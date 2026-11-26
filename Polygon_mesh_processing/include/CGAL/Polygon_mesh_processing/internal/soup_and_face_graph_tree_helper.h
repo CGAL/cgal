@@ -216,6 +216,78 @@ struct AABB_tree_graph_helper
     tree.template custom_build<Concurrency_tag, true, false>(compute_bbox, split_primitives);
   }
 
+  template<class Concurrency_tag=Sequential_tag, class VertexPointMap>
+  void build(const Bbox_3 &tm_bb, Tree& tree, const TriangleMesh& tm, VertexPointMap& vpm){
+    // Float is enough for the reference point, since it is only used for sorting the primitives in the tree.
+    using Float_k = CGAL::Simple_cartesian<float>;
+    using Face_bbox_tag = typename CGAL::dynamic_face_property_t<Bbox_3>;
+    using Face_ref_point_tag = typename CGAL::dynamic_face_property_t<float>;
+    using Bbox_map = typename boost::property_map<TriangleMesh, Face_bbox_tag>::const_type;
+    using Ref_point_map = typename boost::property_map<TriangleMesh, Face_ref_point_tag>::const_type;
+
+    using VPM_kernel = typename Kernel_traits<typename boost::property_traits<VertexPointMap>::value_type>::Kernel;
+    CGAL::Cartesian_converter<VPM_kernel, Float_k> to_input;
+
+    Bbox_map bb_map = get(Face_bbox_tag(), tm);
+    Ref_point_map rp_map_x = get(Face_ref_point_tag(), tm);
+    Ref_point_map rp_map_y = get(Face_ref_point_tag(), tm);
+    Ref_point_map rp_map_z = get(Face_ref_point_tag(), tm);
+
+    std::vector<face_descriptor> faces_intersecting_bb;
+    faces_intersecting_bb.reserve(num_faces(tm));
+
+#ifdef CGAL_LINKED_WITH_TBB
+    if constexpr(std::is_same_v<Concurrency_tag, Parallel_tag>)
+    {
+      CGAL_MUTEX result_mutex;
+      std::vector<face_descriptor> all_faces(faces(tm).first, faces(tm).second);
+      oneapi::tbb::parallel_for(oneapi::tbb::blocked_range<std::size_t>(0, all_faces.size()),
+        [&](const oneapi::tbb::blocked_range<std::size_t>& range)
+        {
+          std::vector<face_descriptor> local_patch;
+          local_patch.reserve(range.size());
+          for(std::size_t i = range.begin(); i != range.end(); ++i)
+          {
+            face_descriptor f = all_faces[i];
+            const Bbox_3 bb = face_bbox(f, tm);
+            if( do_overlap(tm_bb, bb))
+            {
+              local_patch.push_back(f);
+              put(bb_map, f, bb);
+              auto p = to_input(get(vpm, target(halfedge(f, tm), tm)));
+              put(rp_map_x, f, p.x() );
+              put(rp_map_y, f, p.y() );
+              put(rp_map_z, f, p.z() );
+            }
+          }
+          CGAL_SCOPED_LOCK(result_mutex);
+          faces_intersecting_bb.insert(faces_intersecting_bb.end(), local_patch.begin(), local_patch.end());
+        });
+    }
+    else
+#endif
+    {
+      for(face_descriptor f : faces(tm)){
+        const Bbox_3 bb = face_bbox(f, tm);
+        if( do_overlap(tm_bb, bb) )
+        {
+          faces_intersecting_bb.push_back(f);
+          put(bb_map, f, bb);
+          // put(rp_map, f, to_input(get(vpm, target(halfedge(f, tm), tm))) );
+          auto p = to_input(get(vpm, target(halfedge(f, tm), tm)));
+          put(rp_map_x, f, p.x() );
+          put(rp_map_y, f, p.y() );
+          put(rp_map_z, f, p.z() );
+        }
+      }
+    }
+
+    tree.insert(faces_intersecting_bb.begin(), faces_intersecting_bb.end(), tm, vpm);
+    Compute_bbox<Bbox_map> compute_bbox(bb_map);
+    Split_primitives<Ref_point_map> split_primitives(rp_map_x, rp_map_y, rp_map_z);
+    tree.template custom_build<Concurrency_tag, true, false>(compute_bbox, split_primitives);
+  }
+
   template<class ConcurrencyTag=Sequential_tag, class VertexPointMap>
   void build(Tree& tree, const TriangleMesh& tm, VertexPointMap& vpm){
     build<ConcurrencyTag>(faces(tm), tree, tm, vpm);
