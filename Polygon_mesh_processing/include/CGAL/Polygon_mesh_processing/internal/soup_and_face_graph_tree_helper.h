@@ -45,18 +45,91 @@ struct AABB_tree_graph_helper
   template <class RPM>
   struct Split_primitives
   {
-    Split_primitives(const RPM &rpm): rpm(rpm){}
+    Split_primitives(const RPM &rpm_x, const RPM &rpm_y, const RPM &rpm_z): rpm_x(rpm_x), rpm_y(rpm_y), rpm_z(rpm_z){}
 
-    template<typename PrimitiveIterator>
-    void operator()(PrimitiveIterator first,
-                    PrimitiveIterator beyond,
-                    const CGAL::Bbox_3& bbox) const
+    template <typename PrimitiveIterator>
+    PrimitiveIterator operator()(PrimitiveIterator first,
+                                 PrimitiveIterator beyond,
+                                 const CGAL::Bbox_3& bbox) const
+    {
+      const int crd = bbox.largest_span_index();
+      const std::size_t n = beyond - first;
+
+      // TODO finetune this value
+      constexpr std::size_t cutoff = 128;
+      constexpr int s = 0;
+
+      if(n <= cutoff)
       {
-        PrimitiveIterator middle = first + (beyond - first)/2;
-        const int crd = bbox.largest_span_index();
-        std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm, p1.id())[crd] < get(rpm, p2.id())[crd];});
+        PrimitiveIterator middle = first + n / 2;
+        switch(crd)
+        {
+          case 0:
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_x, p1.id()) < get(rpm_x, p2.id()); });
+            break;
+          case 1:
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_y, p1.id()) < get(rpm_y, p2.id()); });
+            break;
+          default: // case 2
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_z, p1.id()) < get(rpm_z, p2.id()); });
+            break;
+        }
+        return middle;
       }
-    const RPM &rpm;
+
+      // sample random primitives
+      std::array<float, 27> samples;
+      Random random(s);
+
+      for(std::size_t i = 0; i < samples.size(); ++i)
+      {
+        const std::size_t index = random.get_int(0, static_cast<int>(n));
+        switch(crd)
+        {
+          case 0:  samples[i] = get(rpm_x, (first + index)->id()); break;
+          case 1:  samples[i] = get(rpm_y, (first + index)->id()); break;
+          default: samples[i] = get(rpm_z, (first + index)->id()); break;
+        }
+      }
+
+      // Estimate the median from the randomly sampled primitives.
+      auto median_of_3 = [](float& a, float& b, float& c){
+        if(a > b) std::swap(a,b);
+        if(b > c) std::swap(b,c);
+        if(a > b) std::swap(a,b);
+      };
+      // Compute median by bins of 3 elements
+      for(std::size_t i = 0; i < samples.size(); i+=3)
+         median_of_3(samples[i], samples[i+1], samples[i+2]);
+      // Further refine the median estimate using middle of each bin
+      median_of_3(samples[1], samples[4], samples[7]);
+      median_of_3(samples[10], samples[13], samples[16]);
+      median_of_3(samples[19], samples[22], samples[25]);
+      // Final median estimate from median of medians
+      median_of_3(samples[4], samples[13], samples[22]);
+      const float pivot = samples[13];
+      // Note: this is an approximation of the median, not the exact median of the 27 samples.
+
+      PrimitiveIterator res;
+      switch(crd)
+      {
+        case 0:
+          res = std::partition(first, beyond, [this, crd, pivot](const Primitive& p){ return get(rpm_x, p.id()) < pivot; });
+          break;
+        case 1:
+          res = std::partition(first, beyond, [this, crd, pivot](const Primitive& p){ return get(rpm_y, p.id()) < pivot; });
+          break;
+        default: // case 2
+          res = std::partition(first, beyond, [this, crd, pivot](const Primitive& p){ return get(rpm_z, p.id()) < pivot; });
+          break;
+      }
+
+      CGAL_assertion(res - first > 3 && beyond - res < 3);
+      return res;
+    }
+    const RPM &rpm_x;
+    const RPM &rpm_y;
+    const RPM &rpm_z;
   };
 
   // For exact side_of_triangle_mesh
@@ -68,9 +141,22 @@ struct AABB_tree_graph_helper
     CGAL::Bbox_3 operator()(ConstPrimitiveIterator first,
                             ConstPrimitiveIterator beyond) const
     {
-      CGAL::Bbox_3 bbox = get(bpm, first->id());
-      for(++first; first != beyond; ++first)
+      CGAL::Bbox_3 bbox;
+      for(; first != beyond; ++first)
         bbox += get(bpm, first->id());
+      return bbox;
+    }
+
+    template<typename ConstPrimitiveIterator>
+    CGAL::Bbox_3 approx(ConstPrimitiveIterator first,
+                        ConstPrimitiveIterator beyond) const
+    {
+      CGAL_assertion(beyond - first >= 4);
+      std::size_t range = beyond-first;
+      CGAL::Bbox_3 bbox = get(bpm, first->id())
+                        + get(bpm, (first+range/4)->id())
+                        + get(bpm, (first+range/2)->id())
+                        + get(bpm, (beyond-1)->id());
       return bbox;
     }
     BPM bpm;
@@ -78,20 +164,20 @@ struct AABB_tree_graph_helper
 
   template<class Concurrency_tag=Sequential_tag, class FaceRange, class VertexPointMap>
   void build(const FaceRange &face_range, Tree& tree, const TriangleMesh& tm, VertexPointMap& vpm){
+    // Float is enough for the reference point, since it is only used for sorting the primitives in the tree.
+    using Float_k = CGAL::Simple_cartesian<float>;
     using Face_bbox_tag = typename CGAL::dynamic_face_property_t<Bbox_3>;
-    // Reference point do not need to be exact, so we use Simple_cartesian for them
-    using FloatK = Simple_cartesian<float>;
-    using Face_ref_point_tag = typename CGAL::dynamic_face_property_t<FloatK::Point_3>;
+    using Face_ref_point_tag = typename CGAL::dynamic_face_property_t<float>;
     using Bbox_map = typename boost::property_map<TriangleMesh, Face_bbox_tag>::const_type;
     using Ref_point_map = typename boost::property_map<TriangleMesh, Face_ref_point_tag>::const_type;
 
     using VPM_kernel = typename Kernel_traits<typename boost::property_traits<VertexPointMap>::value_type>::Kernel;
-    CGAL::Cartesian_converter<VPM_kernel, FloatK> to_input;
+    CGAL::Cartesian_converter<VPM_kernel, Float_k> to_input;
 
-    // we put a default value for case the property vector is not fully allocated.
-    // For exampe maps using a unordered map would have an issue with the concurrent insertion
-    Bbox_map bb_map = get(Face_bbox_tag(), tm, Bbox_3());
-    Ref_point_map rp_map = get(Face_ref_point_tag(), tm, FloatK::Point_3(0.f,0.f,0.f));
+    Bbox_map bb_map = get(Face_bbox_tag(), tm);
+    Ref_point_map rp_map_x = get(Face_ref_point_tag(), tm);
+    Ref_point_map rp_map_y = get(Face_ref_point_tag(), tm);
+    Ref_point_map rp_map_z = get(Face_ref_point_tag(), tm);
 
 #ifdef CGAL_LINKED_WITH_TBB
     if constexpr(Concurrency_tag::is_parallel)
@@ -105,7 +191,10 @@ struct AABB_tree_graph_helper
           {
             face_descriptor f = *it;
             put(bb_map, f, face_bbox(f, tm, parameters::vertex_point_map(vpm)));
-            put(rp_map, f, to_input(get(vpm, target(halfedge(f, tm), tm))));
+            Float_k::Point_3 p = to_input(get(vpm, target(halfedge(f, tm), tm)));
+            put(rp_map_x, f, p.x());
+            put(rp_map_y, f, p.y());
+            put(rp_map_z, f, p.z());
           }
         });
     }
@@ -114,14 +203,17 @@ struct AABB_tree_graph_helper
     {
       for(face_descriptor f : face_range){
         put(bb_map, f, face_bbox(f, tm, parameters::vertex_point_map(vpm)));
-        put(rp_map, f, to_input(get(vpm, target(halfedge(f, tm), tm))) );
+        Float_k::Point_3 p = to_input(get(vpm, target(halfedge(f, tm), tm)));
+        put(rp_map_x, f, p.x());
+        put(rp_map_y, f, p.y());
+        put(rp_map_z, f, p.z());
       }
     }
     tree.insert(face_range.begin(), face_range.end(), tm, vpm);
 
     Compute_bbox<Bbox_map> compute_bbox(bb_map);
-    Split_primitives<Ref_point_map> split_primitives(rp_map);
-    tree.template custom_build<Concurrency_tag>(compute_bbox, split_primitives);
+    Split_primitives<Ref_point_map> split_primitives(rp_map_x, rp_map_y, rp_map_z);
+    tree.template custom_build<Concurrency_tag, true, false>(compute_bbox, split_primitives);
   }
 
   template<class ConcurrencyTag=Sequential_tag, class VertexPointMap>
