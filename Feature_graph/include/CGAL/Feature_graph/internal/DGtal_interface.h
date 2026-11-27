@@ -19,6 +19,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <set>
 #include <vector>
@@ -43,20 +44,20 @@ namespace Feature_graph
 namespace internal
 {
 
-// this structure does not own the data, and must be copy-constructible
+// The image is borrowed and must remain alive while this wrapper is used.
 template <typename Image>
 struct LabelledImageToBinaryWrapper
 {
   typedef std::array<int, 3> Point;
-  const Image* image;
-  const float* label;
+  std::reference_wrapper<const Image> image;
+  float label;
   LabelledImageToBinaryWrapper(const Image& image, const float& label)
-    : image(&image), label(&label)
+    : image(std::cref(image)), label(label)
   { }
   template <typename IntegerVector_3>
   bool operator()(const IntegerVector_3& coords) const
   {
-    return image->value(coords[0], coords[1], coords[2]) == (*label);
+    return image.get().value(coords[0], coords[1], coords[2]) == label;
   }
 };
 
@@ -195,23 +196,14 @@ void compute_AT_normals_and_values_from_surface(
   at_solver.setUp(alpha, lambda);
   at_solver.solveGammaConvergence(width_start, width_end, width_divide);
 
-  // Vector_field_output_translator normal_translator
-      // <SurfelNormalPropertyMap, KSpace, NormalType>
-      // (surfel_normal_property_map, kSpace, surfels, embedder);
-  // at_solver.getOutputVectorFieldU2(normal_translator, surfels.cbegin(), surfels.cend());
-  // out_surfaces.resize(surfels.size());
-  // std::transform(surfels.cbegin(), surfels.cend(), out_surfaces.begin(),
-  // [embedder](const DGtal_types::SH::SCell &c)
-  // { return embedder(c); });
-
   // recover normals on surfels
   std::vector<typename SH::RealVector> out_surfel_normals;
   out_surfel_normals.resize(normals.size());
   at_solver.getOutputVectorFieldU2(
     out_surfel_normals, signed_surfels.cbegin(), signed_surfels.cend());
 
-  int max_x = kSpace.max(0)+1;
-  int max_y = kSpace.max(1)+1;
+  int max_x = kSpace.max(0)*2+3;
+  int max_y = kSpace.max(1)*2+3;
 
   for (std::size_t surfel_id = 0, number_of_signed_surfels = signed_surfels.size();
     surfel_id < number_of_signed_surfels; surfel_id++)

@@ -5,6 +5,8 @@
 // Debugging
 #define CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
 
+#include <filesystem>
+
 #include <CGAL/Image_3.h>
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
@@ -76,12 +78,13 @@ struct Polyline_visitor
 
 int main(int argc, char* argv[])
 {
-  const std::string fname = (argc>1)?argv[1]:CGAL::data_file_path("images/quadDomainCube.inr");
+  const std::filesystem::path filename =
+    (argc > 1) ? argv[1] : CGAL::data_file_path("images/quadDomainCube.inr");
 
   /// [Loads image]
   CGAL::Image_3 image;
-  if(!image.read(fname)){
-    std::cerr << "Error: Cannot read file " <<  fname << std::endl;
+  if(!image.read(filename.string())){
+    std::cerr << "Error: Cannot read file " <<  filename << std::endl;
     return EXIT_FAILURE;
   }
   /// [Loads image]

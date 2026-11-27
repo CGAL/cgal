@@ -109,6 +109,8 @@ class Double_line_selector
     return threshold_provider_(vertex, status);
   }
 
+  // The relaxed threshold avoids missing candidates near the selection boundary.
+  // TODO: Replace this fixed tolerance with a scale-aware comparison.
   template <typename Vertex>
   double update_threshold_squared(const Vertex& vertex) const
   {
@@ -154,6 +156,8 @@ class Double_line_selector
     return min_distance;
   }
 
+  // true if every vertex of the line is within its threshold of another line.
+  // The distance test is directed: it measures this line against each other line, not vice versa.
   template <typename PointMap, typename Vertex>
   bool is_double_line_against_other_line(const Line<Vertex>& line,
                                          const Line<Vertex>& other_line,
@@ -207,8 +211,7 @@ public:
     return false;
   }
 
-  // The relaxed threshold avoids missing candidates near the selection boundary.
-  // TODO: Replace this fixed tolerance with a scale-aware comparison.
+  // computes the lines that may be updated after removing the input line.
   // TODO: Use a spatial acceleration structure to avoid scanning all lines.
   template <typename PointMap, typename Vertex, typename OutputIterator>
   void collect_potentially_updated_lines(std::size_t line_index,
@@ -412,7 +415,6 @@ void merge_lines_following_order(
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
   std::set<std::size_t>& lines_updated_by_merge,
-  std::set<std::size_t>& lines_deleted_by_merge,
   std::vector<Line_status>& lines_status)
 {
   Line<Vertex>& line_container = lines[line_container_index];
@@ -447,7 +449,7 @@ void merge_lines_following_order(
   }
   clear_vertex(pushed, line_adjacency);
   lines_updated_by_merge.insert(line_container_index);
-  lines_deleted_by_merge.insert(line_to_push_index);
+  lines_updated_by_merge.insert(line_to_push_index);
   lines_status[line_to_push_index] = Line_status::not_selected;
 }
 
@@ -461,7 +463,6 @@ void merge_lines_on_corner(
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
   std::set<std::size_t>& lines_updated_by_merge,
-  std::set<std::size_t>& lines_deleted_by_merge,
   std::vector<Line_status>& lines_status)
 {
   if (line_index_a == line_index_b)
@@ -482,8 +483,7 @@ void merge_lines_on_corner(
       // take the reverse of line_A and push line_B
       // result: ( line_A.front() ) ----- > ----- ( line_A.back() )
       merge_lines_following_order(line_index_a, true, line_index_b, false, lines,
-        corner_to_lines, line_adjacency, lines_updated_by_merge,
-        lines_deleted_by_merge, lines_status);
+        corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
     }
     else if (line_b.back() == corner)
     {
@@ -491,8 +491,7 @@ void merge_lines_on_corner(
       // take line_B and push line_A
       // result: ( line_B.back() ) ----- < ----- ( line_B.front() )
       merge_lines_following_order(line_index_b, false, line_index_a, false, lines,
-        corner_to_lines, line_adjacency, lines_updated_by_merge,
-        lines_deleted_by_merge, lines_status);
+        corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
     }
   }
   else if (line_a.back() == corner)
@@ -503,8 +502,7 @@ void merge_lines_on_corner(
       // take line_A and push line_B
       // result: ( line_A.front() ) ----- > ----- ( line_A.back() )
       merge_lines_following_order(line_index_a, false, line_index_b, false, lines,
-        corner_to_lines, line_adjacency, lines_updated_by_merge,
-        lines_deleted_by_merge, lines_status);
+        corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
     }
     else if (line_b.back() == corner)
     {
@@ -512,8 +510,7 @@ void merge_lines_on_corner(
       // take line_A and push the reverse of line_B
       // result: ( line_A.front() ) ----- > ----- ( line_A.back() )
       merge_lines_following_order(line_index_a, false, line_index_b, true, lines,
-        corner_to_lines, line_adjacency, lines_updated_by_merge,
-        lines_deleted_by_merge, lines_status);
+        corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
     }
   }
 }
@@ -578,7 +575,6 @@ void remove_line(
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
   std::set<std::size_t>& lines_updated_by_merge,
-  std::set<std::size_t>& lines_deleted_by_merge,
   std::vector<Line_status>& lines_status)
 {
   Line<Vertex>& line = lines[line_index];
@@ -598,14 +594,12 @@ void remove_line(
   const std::vector<std::size_t> front_neighbors = corner_to_lines[front_corner];
   if (front_neighbors.size() == 2)
     merge_lines_on_corner(front_neighbors.front(), front_neighbors.back(), front_corner,
-      lines, corner_to_lines, line_adjacency, lines_updated_by_merge,
-      lines_deleted_by_merge, lines_status);
+      lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
   const std::vector<std::size_t> back_neighbors = corner_to_lines[back_corner];
   if (back_neighbors.size() == 2)
     merge_lines_on_corner(back_neighbors.front(), back_neighbors.back(), back_corner,
-      lines, corner_to_lines, line_adjacency, lines_updated_by_merge,
-      lines_deleted_by_merge, lines_status);
+      lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
   remove_graph_path(graph, line);
   line.clear();
@@ -744,7 +738,6 @@ void regularize_lines(internal::Construction_feature_graph& graph,
   std::set<std::size_t> lines_to_delete;
   std::set<std::size_t> lines_to_update_status;
   std::set<std::size_t> lines_updated_by_merge;
-  std::set<std::size_t> lines_deleted_by_merge;
   std::set<std::size_t> adjacent_lines;
 
   for (;;)
@@ -795,7 +788,6 @@ void regularize_lines(internal::Construction_feature_graph& graph,
     // collapse lines
     lines_to_update_status.clear();
     lines_updated_by_merge.clear();
-    lines_deleted_by_merge.clear();
     adjacent_lines.clear();
     // Collect adjacent and selector-dependent lines whose statuses may change.
     for (std::size_t line_index : lines_to_delete)
@@ -816,11 +808,11 @@ void regularize_lines(internal::Construction_feature_graph& graph,
       for (std::size_t line_index : lines_to_delete)
         if (lines_updated_by_merge.count(line_index) == 0)
           internal::remove_line(graph, line_index, lines, corner_to_lines,
-            line_adjacency, lines_updated_by_merge, lines_deleted_by_merge, line_status);
+            line_adjacency, lines_updated_by_merge, line_status);
     }
     else if (deletion_status == internal::Line_status::simple)
       internal::remove_line(graph, *lines_to_delete.begin(), lines, corner_to_lines,
-        line_adjacency, lines_updated_by_merge, lines_deleted_by_merge, line_status);
+        line_adjacency, lines_updated_by_merge, line_status);
     else
       internal::collapse_line_to_middle(graph, *lines_to_delete.begin(), lines,
         corner_to_lines, line_adjacency, line_status);

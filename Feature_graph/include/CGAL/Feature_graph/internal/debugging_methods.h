@@ -135,7 +135,7 @@ void output_sharpness_on_surface_elements(
       if (max_sharpness != 0)
         scaled_sharpness /= max_sharpness;
       int sharpness = static_cast<int>(scaled_sharpness * 255.0);
-      std::clamp(sharpness, 0, 255);
+      sharpness = (std::clamp)(sharpness, 0, 255);
       points_output << out_points[i] << " " << sharpness << " 0 0" << std::endl;
     }
     else
@@ -144,7 +144,7 @@ void output_sharpness_on_surface_elements(
       if (min_sharpness != 0)
         scaled_sharpness /= min_sharpness;
       int sharpness = static_cast<int>(scaled_sharpness * 255.0);
-      std::clamp(sharpness, 0, 255);
+      sharpness = (std::clamp)(sharpness, 0, 255);
       points_output << out_points[i] << " " << "0 0 " << sharpness << std::endl;
     }
   }
