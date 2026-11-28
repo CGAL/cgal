@@ -912,7 +912,7 @@ shortest_loop_edge() const
           if (next == dart) { // the edge is a loop
             Number length = dart_cosh_length(it);
             if (shortest_loop_dart == nullptr) {min_length = length;}
-            if (length < min_length) {
+            if (length <= min_length) {
               min_length = min(min_length,length);
               shortest_loop_dart = it;
 	    }
