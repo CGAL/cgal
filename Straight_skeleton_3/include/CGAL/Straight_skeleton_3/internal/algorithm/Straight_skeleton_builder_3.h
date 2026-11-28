@@ -5078,11 +5078,10 @@ public:
     for (FacetWPtr wf : vertex->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 4 && post_op_facets_.size() == 4);
 
-    // faces are smaller so nothing from unmodified vertices
+    // faces are combinatorially smaller so nothing from unmodified vertices
     post_op_vertices_VV_ = {{ vertex }};
 
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(vertex)); // just to see the configurations where this could not be the case
-    post_op_vertices_pierce_.clear();
+    post_op_vertices_pierce_ = {{ vertex }};
 
     // since all faces are getting smaller, we don't need to check unmodified edges
     post_op_edges_edgesplit_ = {{ edge_1, edge_b1, edge_b, edge_b2 }};
@@ -5193,19 +5192,10 @@ public:
     }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 3 && post_op_facets_.size() == 3);
 
-    // faces are smaller so nothing from unmodified vertices
+    // faces are combinatorially smaller so nothing from unmodified vertices
     post_op_vertices_VV_ = {{ new_vertex }};
 
-    // Assume a triangle event with a facet whose incident edges are all wavefront-reflex.
-    // At a wavefront-reflex edge, an epsilon shift is a growth of the facet.
-    // If all edges are wavefront-reflex, the facet will grow and there could not have been
-    // a triangle event. So at least one edge is wavefront-convex and the resulting vertex
-    // is not wavefront-reflex. Thus, we don't need to look at its pierce events.
-    //
-    // @todo checking for wavefront-reflexness is (relatively) so cheap that we should insert it
-    // anyway, in case the reasoning above is wrong!
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(new_vertex));
-    post_op_vertices_pierce_.clear();
+    post_op_vertices_pierce_ = {{ new_vertex}};
 
     // faces are getting smaller so no need to check unmodified edges
     post_op_edges_edgesplit_ = post_op_edges_;
@@ -5320,14 +5310,12 @@ public:
                          edge_21->get_facet_R() }};
     CGAL_postcondition(post_op_vertices_.empty() && post_op_edges_.size() == 2 && post_op_facets_.size() == 4);
 
-    // faces are smaller so nothing from unmodified vertices
+    // faces are combinatorially smaller so nothing from unmodified vertices
     post_op_vertices_VV_.clear();
 
     // no new vertices & only reducing the size of facets so no edge disconnection
     post_op_vertices_pierce_.clear();
 
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(edge_11));
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(edge_21));
     post_op_edges_edgesplit_.clear();
 
     add_event(event);
@@ -5435,7 +5423,7 @@ public:
     post_op_facets_ = {{ facet_ll, facet_rr }};
     CGAL_postcondition(post_op_vertices_.empty() && post_op_edges_.size() == 1 && post_op_facets_.size() == 2);
 
-    // faces are smaller so nothing from unmodified vertices
+    // faces are combinatorially smaller so nothing from unmodified vertices
     post_op_vertices_VV_.clear();
 
     // no new vertices & only reducing the size of facets so no edge disconnection
@@ -5905,7 +5893,7 @@ public:
     for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
-    // facets did not grow
+    // facets did not grow combinatorially
     post_op_vertices_VV_ = {{ vertex_1, vertex_2 }};
 
     // probably could improve this but flip vertex events are uncommon, so we are rarely
@@ -6082,7 +6070,6 @@ public:
     post_op_facets_ = {{ edge_1->get_facet_L(), edge_1->get_facet_R(),
                          edge_2->get_facet_L(), edge_2->get_facet_R() }};
 
-    // not sure if we need that much stuff
     post_op_vertices_VV_ = {{ vertex, vertex_21, vertex_22 }};
     for (const VertexSPtr& v : { vertex, vertex_21, vertex_22 }) {
       for (EdgeWPtr we : v->edges()) {
@@ -6453,13 +6440,17 @@ public:
     for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 7 && post_op_facets_.size() == 4);
 
+    // disconnected CCs within the face, yet still need to be considered for potential VVs
     post_op_vertices_VV_ = {{ vertex_1, vertex_2 }};
+    for (const VertexSPtr& v : { vertex_1, vertex_2 }) {
+      for (EdgeWPtr edge_wptr : v->edges()) {
+        if (EdgeSPtr edge = edge_wptr.lock()) {
+          post_op_vertices_VV_.insert(edge->other(v));
+        }
+      }
+    }
 
-    // and all faces are getting smaller so shouldn't there be a need to check disconnections
-    // @todo actually assert that all faces involved get smaller
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(vertex_1));
-    CGAL_assertion(!Hds_utils::is_wavefront_reflex(vertex_2));
-    post_op_vertices_pierce_.clear();
+    post_op_vertices_pierce_ = {{ vertex_1, vertex_2 }};
 
     add_event(event);
 
@@ -6605,7 +6596,6 @@ public:
     post_op_facets_ = {{ facet_l1, facet_r1, facet_l2, facet_r2 }};
     CGAL_postcondition(post_op_vertices_.size() == 4 && post_op_edges_.size() == 8 && post_op_facets_.size() == 4);
 
-    // @todo do it a bit more elegantly
     post_op_vertices_VV_ = {{ vertices[0], vertices[1], vertices[2], vertices[3] }};
     for (const VertexSPtr& v : { vertices[0], vertices[1], vertices[2], vertices[3] }) {
       for (EdgeWPtr we : v->edges()) {
@@ -6662,7 +6652,7 @@ public:
     }
 #endif
 
-    // the 3 new vertices cannot be wavefront-reflex, but since we grow faces,
+    // the 3 new vertices are handled below; since we grow faces,
     // we need to check the other extremities of the edges
     for (EdgeWPtr ew : vertex->edges()) {
       EdgeSPtr edge = ew.lock();
@@ -6759,10 +6749,7 @@ public:
       }
     }
 
-    // the edge with 'facet offset' is wavefront-convex so these vertices are not interesting
-    CGAL_postcondition(!Hds_utils::is_wavefront_reflex(vertices[0]));
-    CGAL_postcondition(!Hds_utils::is_wavefront_reflex(vertices[1]));
-    CGAL_postcondition(!Hds_utils::is_wavefront_reflex(vertices[2]));
+    post_op_vertices_pierce_ = {{ vertices[0], vertices[1], vertices[2] }};
 
     add_event(event);
 
