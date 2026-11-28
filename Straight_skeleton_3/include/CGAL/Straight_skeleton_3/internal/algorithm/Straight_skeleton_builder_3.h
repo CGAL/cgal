@@ -3412,9 +3412,6 @@ public:
     for (const EdgeSPtr& edge_1 : edges_reflex_1) {
       CGAL_SS3_DEBUG_SPTR(edge_1);
 
-      FacetSPtr facet_1_src = edge_1->get_facet_src();
-      FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
-
       CGAL::Bbox_3 b1;
       if (time_future_bound.has_value()) {
         b1 += edge_1->source()->point().bbox();
@@ -3460,13 +3457,20 @@ public:
           continue;
         }
 
+      FacetSPtr facet_1_src = edge_1->get_facet_src();
+      FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
         if (((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() == facet_1_tgt) ||
              (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() == facet_1_src))) {
-          // polyhedron split event
+          // polyhedron split event (with 'edge_1' vanishing)
           continue;
         }
         FacetSPtr facet_2_src = edge_2->get_facet_src();
         FacetSPtr facet_2_tgt = edge_2->get_facet_tgt();
+        if (((edge_1->get_facet_L() == facet_2_src && edge_1->get_facet_R() == facet_2_tgt) ||
+             (edge_1->get_facet_L() == facet_2_tgt && edge_1->get_facet_R() == facet_2_src))) {
+          // polyhedron split event (with 'edge_2' vanishing)
+          continue;
+        }
         if ((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() != facet_1_tgt) ||
             (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() != facet_1_src) ||
             (edge_2->get_facet_R() == facet_1_src && edge_2->get_facet_L() != facet_1_tgt) ||
@@ -3569,9 +3573,6 @@ public:
     CGAL::Real_timer timer;
     timer.start();
 
-    FacetSPtr facet_1_src = edge_1->get_facet_src();
-    FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
-
     CGAL_SS3_DEBUG_SPTR(edge_1);
     CGAL_SS3_DEBUG_SPTR(edge_2);
 
@@ -3602,13 +3603,20 @@ public:
       return;
     }
 
+    FacetSPtr facet_1_src = edge_1->get_facet_src();
+    FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
     if (((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() == facet_1_tgt) ||
          (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() == facet_1_src))) {
-        // polyhedron split event
+        // polyhedron split event (with 'edge_1' vanishing)
         return;
     }
     FacetSPtr facet_2_src = edge_2->get_facet_src();
     FacetSPtr facet_2_tgt = edge_2->get_facet_tgt();
+    if (((edge_1->get_facet_L() == facet_2_src && edge_1->get_facet_R() == facet_2_tgt) ||
+         (edge_1->get_facet_L() == facet_2_tgt && edge_1->get_facet_R() == facet_2_src))) {
+      // polyhedron split event (with 'edge_2' vanishing)
+      return;
+    }
     if ((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() != facet_1_tgt) ||
         (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() != facet_1_src) ||
         (edge_2->get_facet_R() == facet_1_src && edge_2->get_facet_L() != facet_1_tgt) ||
