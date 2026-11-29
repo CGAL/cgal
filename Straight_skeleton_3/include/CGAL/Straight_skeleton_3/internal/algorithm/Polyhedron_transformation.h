@@ -1346,12 +1346,13 @@ public:
     facet->sort_vertices();
     CGAL_SS3_TRANSF_TRACE_V(16, "Triangulate " << facet->to_string());
 
-    const std::list<VertexSPtr>& facet_vertices = facet->vertices();
-    CGAL_precondition(facet_vertices.size() >= 3);
-
-    if (facet_vertices.size() == 3) {
-      return { facet_vertices, { facet } };
+    if (facet->vertices().size() == 3) {
+      return { facet->vertices(), { facet } };
     }
+
+    // copying because 'remove_facet()' clears the vertex list of 'facet'
+    const std::list<VertexSPtr> facet_vertices = facet->vertices();
+    CGAL_precondition(facet_vertices.size() >= 3);
 
     using CDT2_Tag = CGAL::No_constraint_intersection_tag;
     auto pcdt = construct_facet_triangulation<CDT2_Tag>(facet);
