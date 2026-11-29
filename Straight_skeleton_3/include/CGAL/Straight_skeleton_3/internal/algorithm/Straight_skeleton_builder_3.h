@@ -3090,8 +3090,14 @@ public:
   }
 
   /**
-    * This event occurs when two edges collide.
-    * The first edge is always reflex.
+    * This event occurs when 'edge_1' vanishes onto 'edge_2', which lies between the source and target
+    * facets of 'edge_1'.
+    *
+    * Without weights, 'edge_1' is always wavefront-reflex, but with weights, it can be wavefront-convex:
+    * when the target facet (say) moves fast enough, the tetrahedron formed by the four planes is ahead
+    * of the target facet only, and the event splits the source facet while merging the two pieces
+    * of the target facet. Thus, there is no convexity requirement: the event is real if and only if
+    * the four planes meet in the future, at a point of 'edge_2' (checked at pop time).
     */
   void collect_polyhedron_split_event(const EdgeSPtr& edge_1,
                                       const EdgeSPtr& edge_2,
@@ -3159,10 +3165,8 @@ public:
     for (const EdgeSPtr& edge_1 : edges) {
       CGAL_SS3_DEBUG_SPTR(edge_1);
 
-      if (!Hds_utils::is_wavefront_reflex(edge_1)) {
-        continue;
-      }
-
+      // 'edge_1' is not necessarily wavefront-reflex: with weights, a wavefront-convex edge can also
+      // vanish onto an edge between its source and target facets (see collect_polyhedron_split_event()).
       FacetSPtr facet_1_src = edge_1->get_facet_src();
       CGAL_SS3_DEBUG_SPTR(facet_1_src);
       for (const EdgeSPtr& edge_2 : facet_1_src->edges()) {
