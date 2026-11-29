@@ -63,7 +63,7 @@ inline std::string event_type_to_string(const Event_type type)
     case Event_type::DBL_EDGE_MERGE_EVENT: return "Dbl_edge_merge_event";
     case Event_type::DBL_TRIANGLE_EVENT: return "Dbl_triangle_event";
     case Event_type::TETRAHEDRON_EVENT: return "Tetrahedron_event";
-    case Event_type::GENERIC_VERTEX_EVENT: return "Generic_vanish_event";
+    case Event_type::GENERIC_VERTEX_EVENT: return "Generic_vertex_event";
     case Event_type::VERTEX_EVENT: return "Vertex_event";
     case Event_type::FLIP_VERTEX_EVENT: return "Flip_vertex_event";
     case Event_type::SURFACE_EVENT: return "Surface_event";
