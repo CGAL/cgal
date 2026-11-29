@@ -5554,8 +5554,6 @@ public:
     // The third facet at each vertex
     const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
     const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
-    std::cout << "event facets: " << facet_1->id() << " " << facet_2->id() << std::endl;
-    std::cout << "third facets: " << facet_1b->id() << " " << facet_2b->id() << std::endl;
     // vertex_1 and vertex_2 share exactly two facets
     CGAL_assertion(facet_1b != facet_2b);
 
