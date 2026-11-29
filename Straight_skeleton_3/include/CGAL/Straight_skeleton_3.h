@@ -838,6 +838,14 @@ public:
       edges_.push_back(edge);
     }
 
+    void remove_edge(const EdgeWPtr& edge)
+    {
+      auto it = STL_Extension::internal::weak_find(edges_.begin(), edges_.end(), edge);
+      if (it != edges_.end()) {
+        edges_.erase(it);
+      }
+    }
+
     const std::list<EdgeWPtr>& edges() const
     {
       return edges_;

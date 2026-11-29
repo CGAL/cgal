@@ -821,6 +821,11 @@ public:
         is_vanish_time_known_ = true;
       }
 
+      bool has_sheet() const
+      {
+        return !this->sheet_.expired();
+      }
+
       SheetSPtr get_sheet() const
       {
         CGAL_SS3_DEBUG_WPTR(sheet_);

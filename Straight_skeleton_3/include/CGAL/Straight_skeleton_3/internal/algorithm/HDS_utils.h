@@ -256,6 +256,15 @@ public:
     data->set_vanish_time(vanish_time);
   }
 
+  static bool has_sheet(const EdgeSPtr& edge)
+  {
+    CGAL_SS3_DEBUG_SPTR(edge);
+    CGAL_precondition(edge->has_data());
+    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    CGAL_SS3_DEBUG_SPTR(data);
+    return data->has_sheet();
+  }
+
   static SheetSPtr get_sheet(const EdgeSPtr& edge)
   {
     CGAL_SS3_DEBUG_SPTR(edge);

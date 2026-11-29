@@ -837,8 +837,24 @@ public:
   static void set_sheet(EdgeSPtr edge,
                         SheetSPtr sheet)
   {
+    // An edge sweeps a single sheet
+    if (Hds_utils::has_sheet(edge)) {
+      SheetSPtr old_sheet = Hds_utils::get_sheet(edge);
+      if (old_sheet == sheet) {
+        return;
+      }
+      old_sheet->remove_edge(edge);
+    }
     Hds_utils::set_sheet(edge, sheet);
     sheet->add_edge(edge);
+  }
+
+  static void clear_sheet(const EdgeSPtr& edge)
+  {
+    if (Hds_utils::has_sheet(edge)) {
+      Hds_utils::get_sheet(edge)->remove_edge(edge);
+    }
+    Hds_utils::clear_sheet(edge);
   }
 
   void merge_sheets(EdgeSPtr edge_into,
@@ -863,6 +879,7 @@ public:
 
     for (EdgeWPtr edge_wptr : edges_from) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
+        CGAL_assertion(Hds_utils::get_sheet(edge) == sheet_from);
         set_sheet(edge, sheet_into);
       }
     }
@@ -4685,7 +4702,7 @@ public:
     Hds_utils::get_spoke(vertex_tgt)->close_spoke(node);
 
     Hds_utils::get_sheet(edge)->add_node(node);
-    Hds_utils::clear_sheet(edge);
+    clear_sheet(edge);
 #endif
 
     // grab vertices and facets counterclockwise around node
@@ -5745,7 +5762,7 @@ public:
     }
 
 #ifndef CGAL_SS3_NO_SKELETON_DS
-    Hds_utils::clear_sheet(edge_tomerge_2);
+    clear_sheet(edge_tomerge_2);
 
     Hds_utils::set_node(vertex_1, node);
     Hds_utils::set_node(vertex_2, node);
@@ -6751,7 +6768,10 @@ public:
       }
     }
 
-    post_op_vertices_pierce_ = {{ vertices[0], vertices[1], vertices[2] }};
+    // post_op_vertices_pierce_ was filled with other edge extremities during handling (see above)
+    post_op_vertices_pierce_.insert(vertices[0]);
+    post_op_vertices_pierce_.insert(vertices[1]);
+    post_op_vertices_pierce_.insert(vertices[2]);
 
     add_event(event);
 
