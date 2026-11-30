@@ -115,7 +115,7 @@ connected_components(const EdgeConnectivity& adjacent_edges,
 {
   std::size_t nb_poly = adjacent_edges.size();
   ccids.resize(nb_poly, std::size_t(-1));
-  return connected_components(0, nb_poly, 0, 1, adjacent_edges, adjacent_faces, input_ids, -1, ccids);
+  return connected_components(0, nb_poly, 0, 1, adjacent_edges, adjacent_faces, input_ids, static_cast<unsigned int>(-1), ccids);
 }
 
 #ifdef CGAL_LINKED_WITH_TBB
