@@ -861,11 +861,7 @@ private:
       return;
     }
 
-    if(!PMP::is_polygon_soup_a_polygon_mesh(faces))
-    {
-      CGAL_warning_msg(false, "Failed to extract a manifold boundary!");
-      return;
-    }
+    CGAL_postcondition(PMP::is_polygon_soup_a_polygon_mesh(faces));
 
     PMP::polygon_soup_to_polygon_mesh(points, faces, output_mesh,
                                       CGAL::parameters::default_values(),
