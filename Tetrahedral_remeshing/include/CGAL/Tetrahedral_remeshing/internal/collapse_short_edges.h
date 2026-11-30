@@ -203,109 +203,109 @@ public:
 
     Tr& triangulation = c3t3.triangulation();
 
-      Vector_3 v0_new_pos = vec(vh0->point());
+    Vector_3 v0_new_pos = vec(vh0->point());
 
-      if (collapse_type == TO_MIDPOINT){
-        v0_new_pos = v0_new_pos + 0.5 * Vector_3(point(vh0->point()), point(vh1->point()));
-      }
-      else if (collapse_type == TO_V1){
-        v0_new_pos = vec(point(vh1->point()));
-      }
+    if (collapse_type == TO_MIDPOINT){
+      v0_new_pos = v0_new_pos + 0.5 * Vector_3(point(vh0->point()), point(vh1->point()));
+    }
+    else if (collapse_type == TO_V1){
+      v0_new_pos = vec(point(vh1->point()));
+    }
 
-      std::unordered_set<Cell_handle> invalid_cells;
+    std::unordered_set<Cell_handle> invalid_cells;
 
-      typedef typename Tr::Cell_circulator Cell_circulator;
-      Cell_circulator circ = triangulation.incident_cells(edge);
-      Cell_circulator done = circ;
+    typedef typename Tr::Cell_circulator Cell_circulator;
+    Cell_circulator circ = triangulation.incident_cells(edge);
+    Cell_circulator done = circ;
 
-      std::vector<Cell_handle> cells_to_remove;
+    std::vector<Cell_handle> cells_to_remove;
 
-      //Update the vertex before removing it
-      std::vector<Cell_handle> find_incident;
-      triangulation.incident_cells(vh0, std::back_inserter(find_incident));
+    //Update the vertex before removing it
+    std::vector<Cell_handle> find_incident;
+    triangulation.incident_cells(vh0, std::back_inserter(find_incident));
 
-      std::vector<Cell_handle> cells_to_update;
-      triangulation.incident_cells(vh1, std::back_inserter(cells_to_update));
+    std::vector<Cell_handle> cells_to_update;
+    triangulation.incident_cells(vh1, std::back_inserter(cells_to_update));
 
-      do
+    do
+    {
+      const auto sc = make_collapse_star_cell(circ, vh0, vh1);
+
+      //Update neighbors before removing cell
+      sc.n0->set_neighbor(sc.c_in_n0, sc.n1);
+      sc.n1->set_neighbor(sc.c_in_n1, sc.n0);
+
+      Subdomain_index si_n0 = sc.n0->subdomain_index();
+      Subdomain_index si_n1 = sc.n1->subdomain_index();
+      Subdomain_index si = circ->subdomain_index();
+
+      if (si_n0 != si && si_n1 != si)
+        return TOPOLOGICAL_PROBLEM;
+
+      cells_to_remove.push_back(sc.c);
+
+      invalid_cells.insert(sc.c);
+
+    } while (++circ != done);
+
+    // compute and keep worst angle
+    Dihedral_angle_cosine curr_max_cos
+      = max_cos_dihedral_angle_in_range(triangulation, cells_to_update, false);
+
+    vh0->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
+    vh1->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
+
+    Vertex_handle infinite_vertex = triangulation.infinite_vertex();
+
+    bool v0_updated = false;
+    for (const Cell_handle& ch : find_incident)
+    {
+      if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
       {
-        const auto sc = make_collapse_star_cell(circ, vh0, vh1);
+        if (triangulation.is_infinite(ch))
+          infinite_vertex->set_cell(ch);
+        else {
+          vh0->set_cell(ch);
+          v0_updated = true;
+        }
+      }
+    }
 
-        //Update neighbors before removing cell
-        sc.n0->set_neighbor(sc.c_in_n0, sc.n1);
-        sc.n1->set_neighbor(sc.c_in_n1, sc.n0);
-
-        Subdomain_index si_n0 = sc.n0->subdomain_index();
-        Subdomain_index si_n1 = sc.n1->subdomain_index();
-        Subdomain_index si = circ->subdomain_index();
-
-        if (si_n0 != si && si_n1 != si)
-          return TOPOLOGICAL_PROBLEM;
-
-        cells_to_remove.push_back(sc.c);
-
-        invalid_cells.insert(sc.c);
-
-      } while (++circ != done);
-
-      // compute and keep worst angle
-      Dihedral_angle_cosine curr_max_cos
-        = max_cos_dihedral_angle_in_range(triangulation, cells_to_update, false);
-
-      vh0->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
-      vh1->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
-
-      Vertex_handle infinite_vertex = triangulation.infinite_vertex();
-
-      bool v0_updated = false;
-      for (const Cell_handle& ch : find_incident)
+    //Update the vertex before removing it
+    for (Cell_handle ch : cells_to_update)
+    {
+      if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
       {
-        if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
-        {
-          if (triangulation.is_infinite(ch))
-            infinite_vertex->set_cell(ch);
-          else {
+        ch->set_vertex(ch->index(vh1), vh0);
+
+        if (triangulation.is_infinite(ch))
+          infinite_vertex->set_cell(ch);
+        else {
+          if (!v0_updated) {
             vh0->set_cell(ch);
             v0_updated = true;
           }
         }
       }
+    }
 
-      //Update the vertex before removing it
-      for (Cell_handle ch : cells_to_update)
-      {
-        if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
-        {
-          ch->set_vertex(ch->index(vh1), vh0);
+    triangulation.tds().delete_vertex(vh1);
 
-          if (triangulation.is_infinite(ch))
-            infinite_vertex->set_cell(ch);
-          else {
-            if (!v0_updated) {
-              vh0->set_cell(ch);
-              v0_updated = true;
-            }
-          }
-        }
-      }
+    //Removing cells
+    for (Cell_handle ch : cells_to_remove){
+      triangulation.tds().delete_cell(ch);
+    }
 
-      triangulation.tds().delete_vertex(vh1);
+    // check angles
+    for (Cell_handle cit : triangulation.finite_cell_handles())
+    {
+      auto max_cos_after_collapse = max_cos_dihedral_angle(triangulation, cit, false);
+      if (      curr_max_cos < max_cos_after_collapse  // angles decreased
+        && acceptable_max_cos < max_cos_after_collapse) // && angles go below acceptable bound
+        return ANGLE_PROBLEM;
+    }
 
-      //Removing cells
-      for (Cell_handle ch : cells_to_remove){
-        triangulation.tds().delete_cell(ch);
-      }
-
-      // check angles
-      for (Cell_handle cit : triangulation.finite_cell_handles())
-      {
-        auto max_cos_after_collapse = max_cos_dihedral_angle(triangulation, cit, false);
-        if (      curr_max_cos < max_cos_after_collapse  // angles decreased
-         && acceptable_max_cos < max_cos_after_collapse) // && angles go below acceptable bound
-          return ANGLE_PROBLEM;
-      }
-
-      return VALID;
+    return VALID;
   }
 
 protected:
