@@ -52,7 +52,7 @@ enum Collapse_type { TO_MIDPOINT, TO_V0, TO_V1, IMPOSSIBLE };
 enum Result_type   { VALID,
                      V_PROBLEM, C_PROBLEM, E_PROBLEM,
                      ANGLE_PROBLEM,
-                     TOPOLOGICAL_PROBLEM, ORIENTATION_PROBLEM, SHARED_NEIGHBOR_PROBLEM };
+                     TOPOLOGICAL_PROBLEM, ORIENTATION_PROBLEM };
 
 // A cell `c` incident to the edge being collapsed, with the two cells `n0`/`n1`
 // that will take its place once it is removed, and the index of `c` in each of
@@ -235,9 +235,6 @@ public:
       do
       {
         const auto sc = make_collapse_star_cell(circ, vh0, vh1);
-
-        if (sc.n0->has_neighbor(sc.n1))
-          return SHARED_NEIGHBOR_PROBLEM;
 
         //Update neighbors before removing cell
         sc.n0->set_neighbor(sc.c_in_n0, sc.n1);
