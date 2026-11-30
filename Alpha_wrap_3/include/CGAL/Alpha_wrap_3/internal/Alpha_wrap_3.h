@@ -1339,6 +1339,7 @@ private:
         const Cell_handle conflict_cell = m_tr.locate(steiner_point, lt, li, lj, nh);
         CGAL_assertion(lt != Triangulation::VERTEX);
 
+#ifdef CGAL_AW3_USE_SORTED_PRIORITY_QUEUE
         // Using small vectors like in Triangulation_3 does not bring any runtime improvement
         std::vector<Facet> boundary_facets;
         std::vector<Cell_handle> conflict_zone;
@@ -1349,7 +1350,6 @@ private:
                             std::back_inserter(boundary_facets),
                             std::back_inserter(conflict_zone));
 
-#ifdef CGAL_AW3_USE_SORTED_PRIORITY_QUEUE
         // Purge the queue of facets that will be deleted/modified by the Steiner point insertion,
         // and which might have been gates
         for(const Cell_handle& cch : conflict_zone)
