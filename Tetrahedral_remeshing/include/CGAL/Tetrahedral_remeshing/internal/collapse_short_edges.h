@@ -50,7 +50,7 @@ enum Edge_type     { FEATURE, BOUNDARY, INSIDE, MIXTE,
                      NO_COLLAPSE, INVALID, IMAGINARY, MIXTE_IMAGINARY, HULL_EDGE };
 enum Collapse_type { TO_MIDPOINT, TO_V0, TO_V1, IMPOSSIBLE };
 enum Result_type   { VALID,
-                     V_PROBLEM, C_PROBLEM, E_PROBLEM,
+                     C_PROBLEM, E_PROBLEM,
                      ANGLE_PROBLEM,
                      TOPOLOGICAL_PROBLEM };
 
@@ -283,10 +283,6 @@ public:
         }
       }
 
-      if (!v0_updated){
-        std::cout << "CollapseTriangulation::PB i cell not valid!!!" << std::endl;
-        return V_PROBLEM;
-      }
       triangulation.tds().delete_vertex(vh1);
 
       //Removing cells
