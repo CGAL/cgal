@@ -299,15 +299,7 @@ public:
           return ANGLE_PROBLEM;
       }
 
-      //int si_nb_vh0 = nb_incident_subdomains(vh0, c3t3);
-      //int si_nb_vh1 = nb_incident_subdomains(vh1, c3t3);
-      //int vertices_subdomain_nb_vh0 = std::max(si_nb_vh0, si_nb_vh1);
-      //bool is_on_hull_vh0 = is_on_convex_hull(vh0, c3t3) || is_on_convex_hull(vh1, c3t3);
-
-      //if( is_valid_for_domains() )
       return VALID;
-
-      // return TOPOLOGICAL_PROBLEM;
     }
   }
 
