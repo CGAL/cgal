@@ -720,6 +720,11 @@ template< class NT, class Functor >
 struct Is_zero_selector {
   struct Is_zero : public CGAL::cpp98::unary_function<NT, bool > {
     bool operator()( const NT& x ) const {
+      CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+      Uncertain<bool> res = CGAL_NTS is_zero( x.approx() );
+      if (is_certain(res))
+        return get_certain(res);
+      CGAL_BRANCH_PROFILER_BRANCH(tmp);
       return CGAL_NTS is_zero( x.exact() );
     }
   };
@@ -734,6 +739,11 @@ template< class NT, class Functor >
 struct Is_one_selector {
   struct Is_one : public CGAL::cpp98::unary_function<NT, bool > {
     bool operator()( const NT& x ) const {
+      CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+      Uncertain<bool> res = CGAL_NTS is_one( x.approx() );
+      if (is_certain(res))
+        return get_certain(res);
+      CGAL_BRANCH_PROFILER_BRANCH(tmp);
       return CGAL_NTS is_one( x.exact() );
     }
   };
@@ -1054,6 +1064,32 @@ template < typename ET > class Real_embeddable_traits< Lazy_exact_nt<ET> >
                 return get_certain(res);
             CGAL_BRANCH_PROFILER_BRANCH(tmp);
             return CGAL_NTS sign(a.exact());
+        }
+    };
+
+    class Is_positive
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_positive(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_positive(a.exact());
+        }
+    };
+
+    class Is_negative
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_negative(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_negative(a.exact());
         }
     };
 
