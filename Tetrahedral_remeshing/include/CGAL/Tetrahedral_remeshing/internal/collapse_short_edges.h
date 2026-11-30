@@ -236,9 +236,6 @@ public:
         if (si_n0 != si && si_n1 != si)
           return TOPOLOGICAL_PROBLEM;
 
-        if (sc.has_infinite_adjacency(triangulation))
-          return TOPOLOGICAL_PROBLEM;
-
         if ( triangulation.is_infinite(sc.n0)
              && triangulation.is_infinite(sc.n1)
              && !triangulation.is_infinite(circ))
