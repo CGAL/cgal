@@ -429,7 +429,7 @@ public:
                                 const FT& offset_future_bound)
   {
     CGAL_SS3_DEBUG_SPTR(facet);
-    Plane_3 plane = Transformation::shift_plane(facet, offset_future_bound);
+    Plane_3 plane = Transformation::offset_plane_from_base(facet, offset_future_bound);
 
     CGAL_precondition(facet->has_data());
     SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
