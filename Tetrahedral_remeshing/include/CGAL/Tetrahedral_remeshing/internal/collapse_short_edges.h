@@ -169,6 +169,7 @@ public:
             /*allow_non_manifold*/false,
             /*allow_negative_volumes*/true))
     {
+      is_tr_valid = true;
       const Tr& triangulation = c3t3.triangulation();
       CGAL_expensive_assertion(triangulation.tds().is_valid());
       CGAL_assertion(triangulation.infinite_vertex() == new_vertices[0]);
@@ -186,14 +187,20 @@ public:
         edge = Edge(ch, i0, i1);
       }
     }
-#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
     else
+    {
+      is_tr_valid = false;
+#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       std::cout << "Warning : CollapseTriangulation is not valid!" << std::endl;
 #endif
+    }
   }
 
   Result_type collapse()
   {
+    if(!is_tr_valid)
+      return TOPOLOGICAL_PROBLEM;
+
     Tr& triangulation = c3t3.triangulation();
 
       Vector_3 v0_new_pos = vec(vh0->point());
@@ -313,6 +320,8 @@ protected:
   Vertex_handle vh1;
 
   Edge edge;
+
+  bool is_tr_valid;
 
   const Dihedral_angle_cosine acceptable_max_cos{0.995}; // 0.995 cos <=> 5.7 degrees
 };
