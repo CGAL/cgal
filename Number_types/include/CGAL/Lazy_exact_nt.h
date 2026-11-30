@@ -1067,6 +1067,32 @@ template < typename ET > class Real_embeddable_traits< Lazy_exact_nt<ET> >
         }
     };
 
+    class Is_positive
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_positive(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_positive(a.exact());
+        }
+    };
+
+    class Is_negative
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_negative(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_negative(a.exact());
+        }
+    };
+
     class Compare
       : public CGAL::cpp98::binary_function< Type, Type,
                                 Comparison_result > {
