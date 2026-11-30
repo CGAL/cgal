@@ -180,13 +180,11 @@ public:
 
       Cell_handle ch;
       int i0, i1;
-      not_an_edge = true;
       CGAL_assertion(triangulation.tds().is_vertex(vh0));
       CGAL_assertion(triangulation.tds().is_vertex(vh1));
       if (triangulation.is_edge(vh0, vh1, ch, i0, i1))
       {
         edge = Edge(ch, i0, i1);
-        not_an_edge = false;
       }
     }
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
@@ -198,15 +196,6 @@ public:
   Result_type collapse()
   {
     Tr& triangulation = c3t3.triangulation();
-
-    if (not_an_edge)
-    {
-#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
-      std::cout << "CollapseTriangulation::Not an edge..." << std::endl;
-#endif
-      return E_PROBLEM;
-    }
-    else
     {
       Vector_3 v0_new_pos = vec(vh0->point());
 
@@ -353,8 +342,6 @@ protected:
   Vertex_handle vh1;
 
   Edge edge;
-
-  bool not_an_edge;
 
   const Dihedral_angle_cosine acceptable_max_cos{0.995}; // 0.995 cos <=> 5.7 degrees
 };
