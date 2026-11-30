@@ -691,8 +691,7 @@ select(const std::vector<Exact_point>& points,
           {
             if (const Exact_point* p = std::get_if<Exact_point>(&*intersection_result))
               to_sort.emplace_back(tid, *p);
-            else
-              to_sort.emplace_back(tid, std::get<Exact_predicates_exact_constructions_kernel::Segment_3>(*intersection_result).source());
+            // segments are skipt in the orientation test below
           }
         }
 
