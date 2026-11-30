@@ -50,7 +50,6 @@ enum Edge_type     { FEATURE, BOUNDARY, INSIDE, MIXTE,
                      NO_COLLAPSE, INVALID, IMAGINARY, MIXTE_IMAGINARY, HULL_EDGE };
 enum Collapse_type { TO_MIDPOINT, TO_V0, TO_V1, IMPOSSIBLE };
 enum Result_type   { VALID,
-                     C_PROBLEM, E_PROBLEM,
                      ANGLE_PROBLEM,
                      TOPOLOGICAL_PROBLEM };
 
@@ -196,7 +195,7 @@ public:
   Result_type collapse()
   {
     Tr& triangulation = c3t3.triangulation();
-    {
+
       Vector_3 v0_new_pos = vec(vh0->point());
 
       if (collapse_type == TO_MIDPOINT){
@@ -300,7 +299,6 @@ public:
       }
 
       return VALID;
-    }
   }
 
 protected:
