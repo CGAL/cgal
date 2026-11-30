@@ -145,7 +145,8 @@ Straight_skeleton_builder_2<Gt,Ss,V>::FindEdgeEvent( Vertex_handle aLNode,
           //   be seen as two exterior bisectors and one interior bisector of a triangle
           //   target(e0) -- S - source(e2). It is a known result that these three bisectors
           //   meet in a single point. Thus, when we get here e0-e1-e2, we know that
-          //   these will meet in a single, existing point, either the left or the right child (the oldest).
+          //   these will meet in a single, existing point, either the left or the right child
+          //   (the most recent).
 
           if ( CompareEvents(aLNode, aRNode) == SMALLER )
             lTrisegment->set_child_t( GetTrisegment(aRNode) ) ;
