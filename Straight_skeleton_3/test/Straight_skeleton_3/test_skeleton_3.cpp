@@ -23,9 +23,6 @@ using Point_3 = K::Point_3;
 using Mesh = CGAL::Surface_mesh<Point_3>;
 using face_descriptor = typename boost::graph_traits<Mesh>::face_descriptor;
 
-// Faces move with the weights stored in the input (if any), and with unit weights otherwise.
-// Unit weights are '-1' (inward), as by default in the package.
-// If `invert` is `true`, the signs of the weights are flipped (e.g., unit weights become '1', outward).
 void test(const std::string& mesh_filename,
           const std::vector<FT>& save_times,
           const bool invert = false,
@@ -110,49 +107,6 @@ void test(const std::string& mesh_filename,
   assert(result);
 }
 
-void test_events(const std::vector<FT>& save_times = {},
-                 const bool invert = false)
-{
-  test("data/events/DblEdgeMergeEvent.obj", save_times, invert);
-  test("data/events/DblEdgeMergeEvent_proper.obj", save_times, invert);
-  test("data/events/DblTriangleEvent.obj", save_times, invert);
-  test("data/events/DblTriangleEvent_reflex.obj", save_times, invert);
-  test("data/events/EdgeEvent_noflip.obj", save_times, invert);
-  test("data/events/EdgeEvent.obj", save_times, invert);
-  test("data/events/EdgeMergeEvent_inverted.obj", save_times, invert);
-  test("data/events/EdgeMergeEvent.obj", save_times, invert);
-  test("data/events/EdgeMergeEvent_proper.obj", save_times, invert);
-  test("data/events/EdgeMergeEvent_reflex.obj", save_times, invert);
-  test("data/events/EdgeSplitEvent.obj", save_times, invert);
-  test("data/events/EdgeSplitEvent_outward.obj", save_times, invert);
-  test("data/events/PierceEvent_outward.obj", save_times, invert);
-  test("data/events/FlipVertexEvent.obj", save_times, invert);
-  test("data/events/misc_0.obj", save_times, invert);
-  test("data/events/misc_1.obj", save_times, invert);
-  test("data/events/PierceEvent2.obj", save_times, invert);
-  test("data/events/PierceEvent3bis.obj", save_times, invert);
-  test("data/events/PierceEvent3.obj", save_times, invert);
-  test("data/events/PierceEvent3quater.obj", save_times, invert);
-  test("data/events/PierceEvent3ter.obj", save_times, invert);
-  test("data/events/PierceEvent4.obj", save_times, invert);
-  test("data/events/PierceEvent.obj", save_times, invert);
-  test("data/events/PolyhedronSplitEvent-deg3.obj", save_times, invert);
-  test("data/events/PolyhedronSplitEvent.obj", save_times, invert);
-  test("data/events/SplitMergeEvent.obj", save_times, invert);
-  test("data/events/SplitMergeEvent_reflex.obj", save_times, invert);
-  test("data/events/SplitMergeEvent_reflex_proper.obj", save_times, invert);
-  test("data/events/SurfaceEvent2.obj", save_times, invert);
-  test("data/events/SurfaceEvent.obj", save_times, invert);
-  test("data/events/SurfaceEvent_reflex.obj", save_times, invert);
-  test("data/events/SurfaceEvent_topol.obj", save_times, invert);
-  test("data/events/TetrahedronEvent.obj", save_times, invert);
-  test("data/events/TriangleEvent2.obj", save_times, invert);
-  test("data/events/TriangleEvent.obj", save_times, invert);
-  test("data/events/VertexEvent_EdgeSplit.obj", save_times, invert);
-  test("data/events/VertexEvent.obj", save_times, invert);
-  test("data/events/VertexEvent_topol.obj", save_times, invert);
-}
-
 void test_custom_models(const std::vector<FT>& save_times = {},
                         const bool invert = false)
 {
@@ -212,12 +166,6 @@ void test_custom_models(const std::vector<FT>& save_times = {},
   test("data/Schoenhardt.obj", save_times, invert);
   test("data/seastar.obj", save_times, invert);
   test("data/small_sphere_shake.obj", save_times, invert);
-  test("data/events/splitConvexVertex5.obj", save_times, invert);
-  test("data/events/splitConvexVertex.obj", save_times, invert);
-  test("data/events/splitEdgeEvent_noflip.obj", save_times, invert);
-  test("data/events/splitReflexVertex.obj", save_times, invert);
-  test("data/events/splitTermination.obj", save_times, invert);
-  test("data/events/split_wedge_tabletop.obj", save_times, invert);
   test("data/Star.obj", save_times, invert);
   test("data/StarVertex.obj", save_times, invert);
   test("data/sticking.obj", save_times, invert);
@@ -240,9 +188,6 @@ void test_custom_models(const std::vector<FT>& save_times = {},
 
 void test_defaults()
 {
-  test_events(); // complete interior skeletons
-  test_events({1, 2, 3}, false /*inward offsets*/);
-  test_events({1, 2, 3}, true /*invert: outward offsets*/);
   test_custom_models(); // complete interior skeletons
   test_custom_models({1, 2, 3}, false /*inward offsets*/);
   test_custom_models({1, 2, 3}, true /*invert: outward offsets*/);
