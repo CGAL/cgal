@@ -67,7 +67,7 @@ connected_components(std::size_t begin,
   std::vector<std::size_t> queue;
   for (std::size_t tid=begin; tid<end; ++tid)
   {
-    if (is_handled(tid) || (considered_id!=all_id && input_ids[tid]!=considered_id)) continue;
+    if ((considered_id!=all_id && input_ids[tid]!=considered_id) || is_handled(tid)) continue;
     queue.push_back(tid);
     ccids[tid]=i;
     while(!queue.empty())
@@ -88,7 +88,7 @@ connected_components(std::size_t begin,
           case 2:
           {
             std::size_t n_tid = tids[0]!=q_tid ? tids[0] : tids[1];
-            if(!is_handled(n_tid) && (input_ids[n_tid]==input_ids[q_tid])){
+            if((input_ids[n_tid]==input_ids[q_tid]) && !is_handled(n_tid)){
               ccids[n_tid]=i;
               queue.push_back(n_tid);
             }
