@@ -236,11 +236,6 @@ public:
         if (si_n0 != si && si_n1 != si)
           return TOPOLOGICAL_PROBLEM;
 
-        if ( triangulation.is_infinite(sc.n0)
-             && triangulation.is_infinite(sc.n1)
-             && !triangulation.is_infinite(circ))
-          return TOPOLOGICAL_PROBLEM;
-
         cells_to_remove.push_back(sc.c);
 
         invalid_cells.insert(sc.c);
