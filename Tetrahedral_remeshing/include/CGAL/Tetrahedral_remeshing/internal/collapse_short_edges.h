@@ -682,15 +682,16 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
   return true;
 }
 
-template<typename C3t3, typename Sizing, typename CellSelector, typename CellRange>
+template<typename C3t3, typename Sizing, typename CellSelector,
+         typename StarOfV0_Op, typename StarOfV1_Op>
 bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
                             const C3t3& c3t3,
                             const Collapse_type& collapse_type,
                             const typename C3t3::Triangulation::Point& new_pos,
                             const Sizing& sizing,
                             const CellSelector& cell_selector,
-                            const CellRange& full_star_v0, //incident_cells(v0)
-                            const CellRange& full_star_v1) //incident_cells(v1)
+                            const StarOfV0_Op& full_star_of_v0, //incident_cells(v0) operator
+                            const StarOfV1_Op& full_star_of_v1) //incident_cells(v1) operator
 {
   //SqLengthMap::key_type is Vertex_handle
   //SqLengthMap::value_type is double
@@ -703,7 +704,7 @@ bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
 
   // collect neighbors of v0 and v1 that belong to the selection
   boost::container::small_vector<Vertex_handle, 64> neighbors;
-  const auto collect_neighbors = [&](const CellRange& full_star)
+  const auto collect_neighbors = [&](const auto& full_star)
   {
     const Vertex_handle inf = c3t3.triangulation().infinite_vertex();
     for (const Cell_handle c : full_star)
@@ -719,9 +720,9 @@ bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
     }
   };
   if (collapse_type == TO_V1 || collapse_type == TO_MIDPOINT)
-    collect_neighbors(full_star_v0);
+    collect_neighbors(full_star_of_v0());
   if (collapse_type == TO_V0 || collapse_type == TO_MIDPOINT)
-    collect_neighbors(full_star_v1);
+    collect_neighbors(full_star_of_v1());
 
   typename C3t3::Index new_index{};
   int new_dim = -1;
@@ -1206,26 +1207,60 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
     return Vertex_handle();
 
   // The link condition, the orientation tests and the angle and manifold
-  // tests all need the stars of v0 and v1
-  // Each star is collected once here
+  // tests all need the stars of v0 and/or v1.
+  // The mesh is not modified before the actual collapse, so each star is
+  // collected at most once, and only when a test needs it
   using Star = boost::container::small_vector<Cell_handle, 64>;
-  Star full_star_v0, full_star_v1;
-  tr.incident_cells(v0, std::back_inserter(full_star_v0));
-  tr.incident_cells(v1, std::back_inserter(full_star_v1));
+  Star full_star_v0, star_v0,    full_star_v1, star_v1;
+  bool has_full_star_v0 = false, has_full_star_v1 = false;
+  bool has_star_v0 = false,      has_star_v1 = false;
 
-  // test orientation and edge length tests first
-  // because they are cheaper than the link condition
-
-  const auto finite_cells = [&tr](const Star& full_star)
+  const auto full_star_of_v0 = [&]() -> const Star&
   {
-    Star finite_star;
+    if(!has_full_star_v0)
+    {
+      tr.incident_cells(v0, std::back_inserter(full_star_v0));
+      has_full_star_v0 = true;
+    }
+    return full_star_v0;
+  };
+  const auto full_star_of_v1 = [&]() -> const Star&
+  {
+    if(!has_full_star_v1)
+    {
+      tr.incident_cells(v1, std::back_inserter(full_star_v1));
+      has_full_star_v1 = true;
+    }
+    return full_star_v1;
+  };
+
+  const auto finite_cells = [&tr](const Star& full_star, Star& finite_star)
+  {
     for(const Cell_handle c : full_star)
       if(!tr.is_infinite(c))
         finite_star.push_back(c);
-    return finite_star;
   };
-  const Star star_v0 = finite_cells(full_star_v0);
-  const Star star_v1 = finite_cells(full_star_v1);
+  const auto star_of_v0 = [&]() -> const Star&
+  {
+    if(!has_star_v0)
+    {
+      finite_cells(full_star_of_v0(), star_v0);
+      has_star_v0 = true;
+    }
+    return star_v0;
+  };
+  const auto star_of_v1 = [&]() -> const Star&
+  {
+    if(!has_star_v1)
+    {
+      finite_cells(full_star_of_v1(), star_v1);
+      has_star_v1 = true;
+    }
+    return star_v1;
+  };
+
+  // test orientation and edge length tests first
+  // because they are cheaper than the link condition
 
   Point new_pos;
   switch(collapse_type)
@@ -1242,10 +1277,10 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   const auto orientations_ok = [&](const Collapse_type ct, const Point& pos)
   {
     if ((ct == TO_V1 || ct == TO_MIDPOINT)
-        && !collapse_keeps_orientations<C3t3>(star_v0, v0, v1, point(pos)))
+        && !collapse_keeps_orientations<C3t3>(star_of_v0(), v0, v1, point(pos)))
       return false;
     if ((ct == TO_V0 || ct == TO_MIDPOINT)
-        && !collapse_keeps_orientations<C3t3>(star_v1, v1, v0, point(pos)))
+        && !collapse_keeps_orientations<C3t3>(star_of_v1(), v1, v0, point(pos)))
       return false;
     return true;
   };
@@ -1273,8 +1308,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   }
 
   if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector,
-                             full_star_v0, full_star_v1)
-    && does_satisfy_link_condition(edge, tr, full_star_v0, full_star_v1)
+                             full_star_of_v0, full_star_of_v1)
+    && does_satisfy_link_condition(edge, tr, full_star_of_v0(), full_star_of_v1())
     && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector))
   {
     CGAL_expensive_assertion(c3t3.triangulation().tds().is_edge(
@@ -1282,9 +1317,9 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
                        edge.first->vertex(edge.third)));
 
     std::unordered_set<Cell_handle> cells_to_insert;
-    for (const Cell_handle ch : star_v0)
+    for (const Cell_handle ch : star_of_v0())
       cells_to_insert.insert(ch);
-    for (const Cell_handle ch : star_v1)
+    for (const Cell_handle ch : star_of_v1())
       cells_to_insert.insert(ch);
 
     // the angle test is the one that discards most candidates, and the cheaper
