@@ -646,10 +646,6 @@ public:
       post_op_edges_.clear();
       post_op_facets_.clear();
 
-      post_op_vertices_VV_.clear();
-      post_op_vertices_pierce_.clear();
-      post_op_edges_edgesplit_.clear();
-
       if (save_at_stable_times) {
         // Move saves too close to the last processed event away from it.
         //
@@ -3937,6 +3933,18 @@ public:
     CGAL_SS3_CORE_TRACE_V(16, "Past bound = " << current_time);
     CGAL_SS3_CORE_TRACE_IF(time_future_bound, 4, "Initial future bound = " << *time_future_bound);
 
+    // Event handlers collect vertices, edges, and facets that the event created or modified.
+    // An event involving one or two edges only depends on these edges and on their source and target
+    // facets, so the modified edges are enough. An event between two vertices depends on incident edges
+    // so endpoints of modified edges are enough. An event between a vertex and a facet depends on
+    // incident edges of the vertex and on the facet, so again endpoints of modified edges are enough.
+    ID_set<VertexSPtr> local_vertex_set;
+    for (const EdgeSPtr& edge : post_op_edges_) {
+      local_vertex_set.insert(edge->source());
+      local_vertex_set.insert(edge->target());
+    }
+    const std::list<VertexSPtr> local_vertices(local_vertex_set.begin(), local_vertex_set.end());
+
     // == VANISH EVENTS ==
     {
       std::list<EdgeSPtr> local_edges(post_op_edges_.begin(), post_op_edges_.end());
@@ -3951,11 +3959,7 @@ public:
     // == VERTEX-VERTEX EVENTS ==
     {
 #if 1
-      // for these three events, we need to look farther than the vertices that were involved
-      // in the event because an event might add new edges to an edge cycle and so what was
-      // before maybe a simple edge merge event now becomes a vertex event...
-      std::list<VertexSPtr> local_vertices_VV(post_op_vertices_VV_.begin(),
-                                              post_op_vertices_VV_.end());
+      const std::list<VertexSPtr>& local_vertices_VV = local_vertices;
 
       CGAL_SS3_CORE_TRACE_V(16, "Local Vertices for Vertex-Vertex Events (" << local_vertices_VV.size() << "):")
       CGAL_SS3_CORE_TRACE_CODE(std::stringstream ss;)
@@ -4038,18 +4042,7 @@ public:
     // == PIERCE EVENTS ==
     {
 #if 1
-      // For Pierce events, we add new concave corners but we must also add the other endpoints
-      // of modified edges because a Pierce event might be created at an unmodified vertex
-      // after an incident edge got disconnected from a facet by an event
-      //
-      // However, this does not need to be done after all events (e.g. a triangle event
-      // cannot disconnect an edge from another facet so this is a pointless addition,
-      // but surface events can disconnect)
-      //
-      // @speed also, for these vertices, we should not check ALL the extremities and ALL the faces,
-      // but just the vertex and the facet which got disconnected?
-      // something like extra_combinations_for_pierce_events...
-      std::list<VertexSPtr> local_vertices_VF(post_op_vertices_pierce_.begin(), post_op_vertices_pierce_.end());
+      const std::list<VertexSPtr>& local_vertices_VF = local_vertices;
 
       CGAL_SS3_CORE_TRACE_V(16, "Local Vertices for Pierce Events (" << local_vertices_VF.size() << "):");
       CGAL_SS3_CORE_TRACE_CODE(std::stringstream ss;)
@@ -4908,17 +4901,6 @@ public:
         Hds_utils::set_final_point(vertex_src, std::nullopt);
         Hds_utils::set_final_point(vertex_tgt, std::nullopt);
       }
-
-      post_op_vertices_VV_ = {{ vertex_src, vertex_tgt }};
-
-      // now, in the facets that have grown in size, we also need to collect
-      // vertices that might create new events because they are now separated-enough
-      // from other vertices in the cycle
-      post_op_vertices_VV_.insert(vertex_src->prev(facets[0]));
-      post_op_vertices_VV_.insert(vertex_tgt->next(facets[0]));
-      post_op_vertices_VV_.insert(vertex_src->next(facets[2]));
-      post_op_vertices_VV_.insert(vertex_tgt->prev(facets[2]));
-      CGAL_assertion(post_op_vertices_VV_.size() == 6);
     } else {
       // the edge is not flipped, and the incident facets are not changed,
       // but its convexity however might still change, so invalidate the cache
@@ -4963,12 +4945,6 @@ public:
     CGAL_postcondition(post_op_vertices_.size() == 2 &&
                        post_op_edges_.size() == 5 &&
                        post_op_facets_.size() == 4);
-
-    for (const EdgeSPtr& poe : post_op_edges_) {
-        post_op_vertices_pierce_.insert(poe->source());
-        post_op_vertices_pierce_.insert(poe->target());
-    }
-    CGAL_postcondition(post_op_vertices_pierce_.size() == 6);
 
     add_event(event);
 
@@ -5099,15 +5075,6 @@ public:
     for (FacetWPtr wf : vertex->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 4 && post_op_facets_.size() == 4);
 
-    // faces are combinatorially smaller so nothing from unmodified vertices
-    post_op_vertices_VV_ = {{ vertex }};
-
-    post_op_vertices_pierce_ = {{ vertex }};
-
-    // since all faces are getting smaller, we don't need to check unmodified edges
-    post_op_edges_edgesplit_ = {{ edge_1, edge_b1, edge_b, edge_b2 }};
-    CGAL_postcondition(post_op_edges_edgesplit_.size() == 4);
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -5212,15 +5179,6 @@ public:
       post_op_facets_.insert(wf.lock());
     }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 3 && post_op_facets_.size() == 3);
-
-    // faces are combinatorially smaller so nothing from unmodified vertices
-    post_op_vertices_VV_ = {{ new_vertex }};
-
-    post_op_vertices_pierce_ = {{ new_vertex}};
-
-    // faces are getting smaller so no need to check unmodified edges
-    post_op_edges_edgesplit_ = post_op_edges_;
-    CGAL_postcondition(post_op_edges_edgesplit_.size() == 3);
 
     add_event(event);
 
@@ -5331,14 +5289,6 @@ public:
                          edge_21->get_facet_R() }};
     CGAL_postcondition(post_op_vertices_.empty() && post_op_edges_.size() == 2 && post_op_facets_.size() == 4);
 
-    // faces are combinatorially smaller so nothing from unmodified vertices
-    post_op_vertices_VV_.clear();
-
-    // no new vertices & only reducing the size of facets so no edge disconnection
-    post_op_vertices_pierce_.clear();
-
-    post_op_edges_edgesplit_.clear();
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -5444,15 +5394,6 @@ public:
     post_op_facets_ = {{ facet_ll, facet_rr }};
     CGAL_postcondition(post_op_vertices_.empty() && post_op_edges_.size() == 1 && post_op_facets_.size() == 2);
 
-    // faces are combinatorially smaller so nothing from unmodified vertices
-    post_op_vertices_VV_.clear();
-
-    // no new vertices & only reducing the size of facets so no edge disconnection
-    post_op_vertices_pierce_.clear();
-
-    // faces are getting smaller so no need to check unmodified edges
-    post_op_edges_edgesplit_ = {{ edge_l }};
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -5523,11 +5464,6 @@ public:
     post_op_edges_.clear();
     post_op_facets_.clear();
     CGAL_postcondition(post_op_vertices_.empty() && post_op_edges_.empty() && post_op_facets_.empty());
-
-    // no new vertices & only reducing the size of facets so no edge disconnection
-    post_op_vertices_VV_.clear();
-    post_op_vertices_pierce_.clear();
-    post_op_edges_edgesplit_.clear();
 
     add_event(event);
 
@@ -5791,20 +5727,6 @@ public:
     for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
-    // facets incident to 'edge_merge_2' have grown
-    post_op_vertices_VV_ = {{ vertex_1, vertex_2 }};
-    post_op_vertices_VV_.insert(vertex_1->prev(facet_1b));
-    post_op_vertices_VV_.insert(vertex_2->next(facet_1b));
-    // post_op_vertices_VV_.insert(vertex_1->next(facet_2b)); redundant?
-    // post_op_vertices_VV_.insert(vertex_2->prev(facet_2b));
-
-    // probably could improve this but _vertex events are rare_, so we are rarely
-    // looking for new pierce events after a vertex event so it doesn't matter much
-    for (const EdgeSPtr& poe : post_op_edges_) {
-      post_op_vertices_pierce_.insert(poe->source());
-      post_op_vertices_pierce_.insert(poe->target());
-    }
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -5911,16 +5833,6 @@ public:
     for (FacetWPtr wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
     for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
-
-    // facets did not grow combinatorially
-    post_op_vertices_VV_ = {{ vertex_1, vertex_2 }};
-
-    // probably could improve this but flip vertex events are uncommon, so we are rarely
-    // looking for new pierce events after a vertex event, and it does not matter much
-    for (const EdgeSPtr& poe : post_op_edges_) {
-      post_op_vertices_pierce_.insert(poe->source());
-      post_op_vertices_pierce_.insert(poe->target());
-    }
 
     add_event(event);
 
@@ -6089,23 +6001,9 @@ public:
     post_op_facets_ = {{ edge_1->get_facet_L(), edge_1->get_facet_R(),
                          edge_2->get_facet_L(), edge_2->get_facet_R() }};
 
-    post_op_vertices_VV_ = {{ vertex, vertex_21, vertex_22 }};
-    for (const VertexSPtr& v : { vertex, vertex_21, vertex_22 }) {
-      for (EdgeWPtr we : v->edges()) {
-        EdgeSPtr e = we.lock();
-        post_op_vertices_VV_.insert(e->other(v));
-      }
-    }
-
     CGAL_postcondition(post_op_vertices_.size() == 3 &&
                        post_op_edges_.size() == 7 &&
                        post_op_facets_.size() == 4);
-
-    // @speed the vertex at the top of the wavefront-reflex edge is not a modified vertex, so the only
-    // event that could appear is with the facet it just go disconnected from (i.e.,
-    // edge_2->other_face)?
-    post_op_vertices_pierce_ = {{ edge_1->source(), edge_1->target(), vertex_21, vertex_22 }};
-    CGAL_postcondition(post_op_vertices_pierce_.size() == 4);
 
     add_event(event);
 
@@ -6281,12 +6179,6 @@ public:
     for (FacetWPtr wf : vertex_r->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
-    post_op_vertices_VV_ = {{ vertex_l, vertex_r }};
-
-    // probably could improve this but flip vertex events are rare_, so we are rarely
-    // looking for new pierce events after a vertex event so it doesn't matter much
-    post_op_vertices_pierce_ = {{ vertex_l, vertex_r }};
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -6459,18 +6351,6 @@ public:
     for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 7 && post_op_facets_.size() == 4);
 
-    // disconnected CCs within the face, yet still need to be considered for potential VVs
-    post_op_vertices_VV_ = {{ vertex_1, vertex_2 }};
-    for (const VertexSPtr& v : { vertex_1, vertex_2 }) {
-      for (EdgeWPtr edge_wptr : v->edges()) {
-        if (EdgeSPtr edge = edge_wptr.lock()) {
-          post_op_vertices_VV_.insert(edge->other(v));
-        }
-      }
-    }
-
-    post_op_vertices_pierce_ = {{ vertex_1, vertex_2 }};
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -6615,22 +6495,6 @@ public:
     post_op_facets_ = {{ facet_l1, facet_r1, facet_l2, facet_r2 }};
     CGAL_postcondition(post_op_vertices_.size() == 4 && post_op_edges_.size() == 8 && post_op_facets_.size() == 4);
 
-    post_op_vertices_VV_ = {{ vertices[0], vertices[1], vertices[2], vertices[3] }};
-    for (const VertexSPtr& v : { vertices[0], vertices[1], vertices[2], vertices[3] }) {
-      for (EdgeWPtr we : v->edges()) {
-        EdgeSPtr e = we.lock();
-        post_op_vertices_VV_.insert(e->other(v));
-      }
-    }
-
-    // facets grow so we also need to check vertices that are extremities of edges
-    // being subdivided
-    for (const EdgeSPtr& poe : post_op_edges_) {
-      post_op_vertices_pierce_.insert(poe->source());
-      post_op_vertices_pierce_.insert(poe->target());
-    }
-    CGAL_postcondition(post_op_vertices_pierce_.size() == 8);
-
     add_event(event);
 
     return Event_status::EVENT_HANDLED;
@@ -6670,15 +6534,6 @@ public:
       }
     }
 #endif
-
-    // the 3 new vertices are handled below; since we grow faces,
-    // we need to check the other extremities of the edges
-    for (EdgeWPtr ew : vertex->edges()) {
-      EdgeSPtr edge = ew.lock();
-      post_op_vertices_pierce_.insert(edge->other(vertex));
-    }
-
-    CGAL_postcondition(post_op_vertices_pierce_.size() == 3);
 
     std::array<FacetSPtr, 3> facets;
     std::array<EdgeSPtr, 3> edges;
@@ -6758,20 +6613,6 @@ public:
       post_op_facets_.insert(new_edges[i]->get_facet_R());
     }
     CGAL_postcondition(post_op_vertices_.size() == 3 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
-
-    post_op_vertices_VV_ = {{ vertices[0], vertices[1], vertices[2] }};
-    for (const VertexSPtr& v : { vertices[0], vertices[1], vertices[2] }) {
-      for (EdgeWPtr we : v->edges()) {
-        if (EdgeSPtr e = we.lock()) {
-          post_op_vertices_VV_.insert(e->other(v));
-        }
-      }
-    }
-
-    // post_op_vertices_pierce_ was filled with other edge extremities during handling (see above)
-    post_op_vertices_pierce_.insert(vertices[0]);
-    post_op_vertices_pierce_.insert(vertices[1]);
-    post_op_vertices_pierce_.insert(vertices[2]);
 
     add_event(event);
 
@@ -6933,9 +6774,6 @@ private:
   ID_set<VertexSPtr> post_op_vertices_;
   ID_set<EdgeSPtr> post_op_edges_;
   ID_set<FacetSPtr> post_op_facets_;
-  ID_set<VertexSPtr> post_op_vertices_VV_;
-  ID_set<VertexSPtr> post_op_vertices_pierce_;
-  ID_set<EdgeSPtr> post_op_edges_edgesplit_;
 };
 
 } // namespace algorithm
