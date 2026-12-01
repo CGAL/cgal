@@ -354,6 +354,38 @@ bool is_cell(const typename Tr::Vertex_handle v0,
   return tr.is_cell(v0, v1, v2, v3, cell);
 }
 
+// Cheap necessary condition for the link condition
+// For each cell `c` incident to `edge = [v0, v1]`,
+// `n0 = [v1, x, y, z0]` and `n1 = [v0, x, y, z1]` with `[x, y]` an edge of Lk(edge).
+// Returns `false` if the link condition is known to fail,
+// and `true` if the full test `does_satisfy_link_condition()` is required.
+template <typename Triangulation>
+bool may_satisfy_link_condition(const typename Triangulation::Edge& edge,
+                                const Triangulation& tr)
+{
+  using Vertex_handle = typename Triangulation::Vertex_handle;
+  using Cell_handle = typename Triangulation::Cell_handle;
+
+  const Vertex_handle v0 = edge.first->vertex(edge.second);
+  const Vertex_handle v1 = edge.first->vertex(edge.third);
+
+  auto circ = tr.incident_cells(edge);
+  const auto done = circ;
+  do
+  {
+    // If `n0` and `n1` are neighbors, then `z0 == z1 == w`
+    // and `[x, y, w]` belongs
+    // to Lk(v0) and to Lk(v1) but not to Lk(edge) : the link condition fails.
+    const Cell_handle n0 = circ->neighbor(circ->index(v0));
+    const Cell_handle n1 = circ->neighbor(circ->index(v1));
+    if(n0->has_vertex(v0) || n1->has_vertex(v1) || n0->has_neighbor(n1))
+      return false;
+  }
+  while(++circ != done);
+
+  return true;
+}
+
 // check the link condition before collapsing `edge`
 template <typename Triangulation, typename CellRange>
 bool does_satisfy_link_condition(const typename Triangulation::Edge& edge,
@@ -1167,11 +1199,16 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   if (collapse_type == IMPOSSIBLE)
     return Vertex_handle();
 
+  const Tr& tr = c3t3.triangulation();
+
+  // cheap rejection, before collecting the stars
+  if(!may_satisfy_link_condition(edge, tr))
+    return Vertex_handle();
+
   // The link condition, the orientation tests and the angle and manifold
   // tests all need the stars of v0 and v1
   // Each star is collected once here
   using Star = boost::container::small_vector<Cell_handle, 64>;
-  const Tr& tr = c3t3.triangulation();
   Star full_star_v0, full_star_v1;
   tr.incident_cells(v0, std::back_inserter(full_star_v0));
   tr.incident_cells(v1, std::back_inserter(full_star_v1));
