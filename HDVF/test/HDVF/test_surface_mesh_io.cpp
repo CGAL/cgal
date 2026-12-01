@@ -41,10 +41,11 @@ int main() {
 
     SurfaceMesh::face_index fh(*(mesh.faces().begin()));
     SurfaceMesh::halfedge_index he(mesh.halfedge(fh));
-    size_t i(mesh_io.halfedge_handle_to_cell_index(he, 2, complex));
-    SurfaceMesh::halfedge_index he2(mesh_io.cell_index_to_halfedge_handle(i, 2, complex));
+    SurfaceMeshIO::Cgal_cell cell1(SurfaceMeshIO::Cgal_cell(he,2));
+    size_t i(mesh_io.cgal_cell_to_cell_index(cell1, complex));
+    SurfaceMeshIO::Cgal_cell cell2(mesh_io.cell_index_to_cgal_cell(i, 2, complex));
 
-    std::cout << "he == he2: " << (he==he2) << std::endl;
+    std::cout << "cell1 == cell2: " << (cell1==cell2) << std::endl;
 
     CGAL::OSM::Sparse_chain<Coefficient_ring, CGAL::OSM::COLUMN> chain(complex.number_of_cells(1));
     chain.set_coefficient(0, Coefficient_ring(1.));
@@ -57,7 +58,7 @@ int main() {
 
     for (SurfaceMeshIO::iterator<Hdvf_type> it = mesh_io.begin(hdvf); it != mesh_io.end(hdvf); ++it) {
         SurfaceMeshIO::Hole_information<Coefficient_ring> hole(*it);
-        std::cout << "hole of dimension " << hole.dimension << std::endl;
+        std::cout << "hole of dimension " << hole.critical_cell.dimension() << std::endl;
     }
 
     return 0;

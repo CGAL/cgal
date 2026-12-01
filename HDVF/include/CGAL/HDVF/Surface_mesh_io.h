@@ -23,6 +23,7 @@
 #include <CGAL/HDVF/Mesh_object_io.h>
 #include <CGAL/HDVF/Abstract_simplicial_chain_complex.h>
 #include <CGAL/HDVF/Hdvf.h>
+#include <CGAL/HDVF/internal/Io_iterator.h>
 
 namespace CGAL {
 namespace Homological_discrete_vector_field {
@@ -31,6 +32,8 @@ namespace Homological_discrete_vector_field {
  \ingroup PkgHDVFIOClasses
 
  The class `Surface_mesh_io` is an intermediate %IO class, used to load the collection of simplices of a triangle mesh.  These collections are then used as input to produce `Abstract_simplicial_chain_complex`.
+
+ The class loads the vertices, edges and triangles of the surface mesh into a `Mesh_object_io` and provides tools to map homology/cohomology generators computed with HDVFs (as sparse chains) back into the surface mesh data structure.
 
  \tparam TriangleMesh a model of `FaceGraph` and `HalfedgeGraph` concepts, e.g., a `CGAL::Surface_mesh`.
  \tparam Traits a geometric traits class model of the `HDVFTraits` concept.
@@ -43,17 +46,49 @@ public:
     /** \brief Type of the surface mesh. */
     typedef TriangleMesh Surface_mesh;
 
-    /** \brief Type of halfedges of the surface mesh. */
+    /** \brief Type encoding cells of a `TriangleMesh`surface mesh.
+     *
+     * All cells are identified by their dimension together with their associated halfedge.
+     */
+    struct Cgal_cell {
+    private:
+        boost::graph_traits<Surface_mesh>::halfedge_descriptor _cell;
+        int _dimension;
+    public:
+        /** \brief Default constructor. */
+        Cgal_cell() {}
+        /** \brief Constructor from an halfedge `he` and a dimension `q`. */
+        Cgal_cell(boost::graph_traits<Surface_mesh>::halfedge_descriptor he, int q) : _cell(he), _dimension(q) { }
+        /** \brief Returns the associated halfedge. */
+        boost::graph_traits<Surface_mesh>::halfedge_descriptor cell() const { return _cell; }
+        /** \brief Returns the dimension. */
+        int dimension() const { return _dimension; }
+        /** \brief Comparison operator. */
+        bool operator==(const Cgal_cell& other) const { return ((_dimension == other._dimension) && (_cell == other._cell)); }
+    };
+
+    struct Cgal_cell_hash {
+        size_t operator() (const Cgal_cell& cell) const {
+            size_t hash_val(0);
+            boost::hash_combine(hash_val, cell.cell());
+            boost::hash_combine(hash_val, cell.dimension());
+            return hash_val;
+        }
+    };
+
+protected:
     typedef typename boost::graph_traits<Surface_mesh>::halfedge_descriptor halfedge_descriptor ;
+
+public:
 
     /** \brief Type encoding chains on a surface mesh.
      *
      * A chain over a surface mesh is a formal linear combination \f$\lambda_1\sigma_1+\cdots+\lambda_k\sigma_k\f$ of cells \f$\sigma_i\f$ of the surface mesh (all of the same dimension), with coefficients \f$\lambda_i\f$ in `CoefficientRing` (a model of `EuclideanRingWithoutDivision`).
      *
-     * A `Simplex_chain` encodes such a chain as a map between halfedges (each cell \f$\sigma_i\f$ is identified by its associated halfedge) and coefficients (\f$\lambda_i\f$)
+     * A `Simplex_chain` encodes such a chain as an unordered map between `Cgal_cell`s (representing simplices \f$\sigma_i\f$) and coefficients (\f$\lambda_i\f$).
      */
     template <typename CoefficientRing>
-    using Simplex_chain = std::map<halfedge_descriptor, CoefficientRing>;
+    using Simplex_chain = std::unordered_map<Cgal_cell, CoefficientRing, Cgal_cell_hash>;
 
     /*! \brief Hole information returned by the  iterator.
      *
@@ -64,8 +99,7 @@ public:
      */
     template <typename CoefficientRing>
     struct Hole_information {
-        halfedge_descriptor critical_cell; // Index of the critical cell
-        int dimension; // Dimension of the critical cell
+        Cgal_cell critical_cell; // CGAL_cell representing the critical cell
         Simplex_chain<CoefficientRing> homology_chain, cohomology_chain; // Homology and cohomology generators
     };
 
@@ -188,36 +222,46 @@ public:
         }
     }
 
-    /** \brief */
+    /** \brief Returns a constant reference over the underlying triangle mesh. */
     const TriangleMesh& triangle_mesh () const { return _sm; }
 
-    Io_cell_type halfedge_handle_to_io_cell (halfedge_descriptor he, int q) const {
-        return _he_index_to_io_cell.at(q).at(he);
+protected:
+    /* Returns the IO_cell associated to a given Cgal_cell. */
+    Io_cell_type cgal_cell_to_io_cell (Cgal_cell cell) const {
+        const int q(cell.dimension());
+        return _he_index_to_io_cell.at(q).at(cell.cell());
     }
 
-    halfedge_descriptor io_cell_to_halfedge_handle (Io_cell_type io_cell, int q) const {
-        return _io_cell_to_he_index.at(io_cell);
+    /** \brief Returns a constant reference over the underlying triangle mesh. */
+    Cgal_cell io_cell_to_cgal_cell (Io_cell_type io_cell) const {
+        const int q(io_cell.size()-1);
+        Cgal_cell res(_io_cell_to_he_index.at(io_cell),q);
+        return res;
     }
 
-    /** \brief Returns the index of the cell of dimension `q` (in an `AbstractSimplicialChainComplex` `K` built from the `Surface_mesh_io`) associated to a given halfedge handle of the underlying surface mesh (in the underlying triangle mesh).
+public:
+    /** \brief Maps the `Cgal_cell` `cell` of the underlying surface mesh to its index in `K`, an abstract simplicial chain complex.
+     *
+     * Given a complex `K`, built from the `Surface_mesh_io`, returns the index of `cell` (a cell of the underlying surface mesh)  in `K`.
      *
      * \tparam _CT type of the complex `K` (a model of `AbstractSimplicialChainComplex`).
      *
-     * \param he Halfedge handle considered.
-     * \param q Dimension of the cell associated to the halfedge
-     * \param K Abstract simplicial chain complex built from the `Surface_mesh_io`
+     * \param cell `Cgal_cell` considered.
+     * \param K Abstract simplicial chain complex built from the `Surface_mesh_io`.
      */
     template <typename _CT>
-    size_t halfedge_handle_to_cell_index (halfedge_descriptor he, int q, const _CT& K) const {
-        // Get the io_cell associated by SM to he in dimension q
-        Io_cell_type io_cell(halfedge_handle_to_io_cell(he, q));
+    size_t cgal_cell_to_cell_index (Cgal_cell cell, const _CT& K) const {
+        // Get the io_cell associated by SM to cell
+        Io_cell_type io_cell(cgal_cell_to_io_cell(cell));
         // Build the corresponding simplex
         Simplex s(io_cell);
         // Get the index of s in K
         return K.cell_to_index(s);
     }
 
-    /** \brief Returns the halfedge handle of the underlying surface mesh (in the underlying triangle mesh) associated to the cell of index `i` and dimension `q` (in an `AbstractSimplicialChainComplex` `K` built from the `Surface_mesh_io`).
+    /** \brief Maps the cell of index `i`and dimension `q` in `K` (an abstract simplicial chain complex), to the corresponding `Cgal_cell` of the underlying surface mesh.
+     *
+     * Returns the `Cgal_cell` of the underlying `TriangleMesh` surface mesh,  associated to the cell of index `i` and dimension `q` (in an `AbstractSimplicialChainComplex` `K` built from the `Surface_mesh_io`).
      *
      * \tparam _CT type of the complex `K` (a model of `AbstractSimplicialChainComplex`).
      *
@@ -226,13 +270,13 @@ public:
      * \param K Abstract simplicial chain complex built from the `Surface_mesh_io`
      */
     template <typename _CT>
-    halfedge_descriptor cell_index_to_halfedge_handle (size_t i, int q, const _CT& K) const {
+    Cgal_cell cell_index_to_cgal_cell (size_t i, int q, const _CT& K) const {
         // Get the cell associated to the index i in K
         Simplex simplex(K.index_to_cell(i,q));
         // Build the corresponding io_cell
         Io_cell_type io_cell(simplex.vertices());
         // Get the halfedge associated by SM to he in dimension q
-        return io_cell_to_halfedge_handle(io_cell, q);
+        return io_cell_to_cgal_cell(io_cell);
     }
 
     /** \brief Returns the `Simplex_chain` associated to a given `Sparse_chain`.
@@ -251,8 +295,8 @@ public:
         SC res;
         // Visit chain and insert corresponding simplices/coefficients in res
         for (typename _SCT::const_iterator it = chain.cbegin(); it != chain.cend(); ++it) {
-            const halfedge_descriptor he(cell_index_to_halfedge_handle(it->first, q, K));
-            res[he] = it->second;
+            const Cgal_cell cell(cell_index_to_cgal_cell(it->first, q, K));
+            res[cell] = it->second;
         }
         return res;
     }
@@ -262,86 +306,7 @@ public:
      * Given a perfect HDVF, iterates over critical cells and associated homology/cohomlogy generators encoded as `Simplex_chain`.
      */
     template <typename HDVFType>
-    struct iterator
-    {
-        // Iterator tags
-        using iterator_category = std::forward_iterator_tag;
-        using difference_type   = std::ptrdiff_t;
-        using value_type        = Hole_information<typename HDVFType::Coefficient_ring>;
-
-        using Coefficient_ring = typename HDVFType::Coefficient_ring;
-
-        typedef Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
-
-        /*! \brief Iterator constructor
-         *
-         * \param sm_io `Surface_mesh_io` built from an initial surface mesh
-         * \param hdvf Constant reference over the HDVF iterated (computed over a complex built from `sm_io`).
-         * \param dimension Dimension of iteration (if positive, iterate over a single dimension, if -1, iterate over all dimensions computed).
-         * \param mode Iteration mode (iterate homology and/or cohomology generators). Default deduces the iteration mode from `hdvf` computation options.
-         *
-         * \exception Invalid_hdvf_options If computation options of the underlying `hdvf` are incompatible (no homology/cohomology generators computed), raises a `%std::runtime_error`
-         */
-        iterator(const Surface_mesh_io& sm_io, const HDVFType& hdvf, int dimension = -1, Iterator_mode mode = IT_NONE) : _sm_io(sm_io), _hdvf(hdvf), _it(hdvf.begin(dimension, mode)) {}
-
-        // Operators
-        /*! \brief Iterator dereference
-         *
-         * \returns A `Hole_information` structure containing all information related to the current  hole.
-         */
-        value_type operator*() const
-        {
-            typename HDVFType::Hole_information hdvf_it_value(*_it);
-            Hole_information res ;
-            const int q(hdvf_it_value.dimension);
-            res.critical_cell = _sm_io.cell_index_to_halfedge_handle(hdvf_it_value.cell_index, q, _hdvf.complex());
-            res.dimension = q;
-
-            if (_it.mode() & HOMOLOGY)
-            {
-                res.homology_chain = _sm_io.chain_to_simplex_chain(hdvf_it_value.homology_chain, q, _hdvf.complex());
-            }
-            if (_it.mode() & COHOMOLOGY)
-            {
-                res.cohomology_chain = _sm_io.chain_to_simplex_chain(hdvf_it_value.cohomology_chain, q, _hdvf.complex());
-            }
-            return res ;
-        }
-
-        /**
-         * \brief Prefix increment.
-         *
-         * \returns The reference to the current iterator.
-         */
-        iterator& operator++()
-        {
-            ++_it;
-            return *this;
-        }
-
-        /**
-         * \brief Postfix increment.
-         * \returns The pre-increment iterator.
-         */
-        iterator operator++(int) { iterator tmp = *this; ++(*this); return tmp; }
-
-        /**
-         * \brief Equality check.
-         * \returns `true` if  current critical cells are equal.
-         */
-        friend bool operator== (const iterator& a, const iterator& b) { return (a._it == b._it); };
-
-        /**
-         * \brief Inequality check.
-         * \returns `true` if  current critical cells are different.
-         */
-        friend bool operator!= (const iterator& a, const iterator& b) { return (a._it != b._it); };
-
-    private:
-        const HDVFType& _hdvf; // HDVF iterated
-        const Surface_mesh_io& _sm_io; // Corresponding Surface_mesh_io
-        typename HDVFType::iterator _it;
-    };
+    using iterator = io_iterator<Surface_mesh_io<Surface_mesh,Traits>, HDVFType>;
 
     /**
      * \brief Iterator to the beginning of homology/cohomology generators.
@@ -363,13 +328,11 @@ public:
      * \param hdvf Constant reference over the HDVF iterated (computed over a complex built from the `Surface_mesh_io`).
      */
     template <typename HDVFType>
-    iterator<HDVFType> end(const HDVFType& hdvf) const { return iterator<HDVFType>(*this, hdvf, hdvf.complex().dimension()+1, Iterator_mode(0)) ; }
+    iterator<HDVFType> end(const HDVFType& hdvf) const { return iterator<HDVFType>(*this, hdvf, hdvf.complex().dimension()+1, Iterator_mode(0)) ;
+    }
 } ;
-
-
 
 } /* end namespace Homological_discrete_vector_field */
 } /* end namespace CGAL */
-
 
 #endif // CGAL_HDVF_SURFACE_MESH_IO_H
