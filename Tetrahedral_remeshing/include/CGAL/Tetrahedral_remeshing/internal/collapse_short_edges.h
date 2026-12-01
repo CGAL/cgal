@@ -1101,11 +1101,14 @@ bool is_cells_set_manifold(const C3t3&,
 
 enum Angle_verdict { ANGLES_REJECTED, ANGLES_ACCEPTED, ANGLES_UNDECIDED };
 
-template<typename C3t3, typename CellRange>
+// `star` contains the finite cells of star(v0) U star(v1),
+// and `full_star_v1` is incident_cells(v1), already collected by the caller
+template<typename C3t3, typename CellRange, typename FullStarRange>
 Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
                                       const C3t3& c3t3,
                                       const Collapse_type collapse_type,
-                                      const CellRange& star)
+                                      const CellRange& star,
+                                      const FullStarRange& full_star_v1)
 {
   using Tr = typename C3t3::Triangulation;
   using Cell_handle = typename Tr::Cell_handle;
@@ -1127,19 +1130,10 @@ Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
     new_pos = vec(point(v1->point()));
   const auto p_new = point(Point_3(new_pos.x(), new_pos.y(), new_pos.z()));
 
-  boost::container::flat_set<Cell_handle,
-    std::less<Cell_handle>,
-    boost::container::small_vector<Cell_handle, 32> > cells_to_remove;
-
-  typename Tr::Cell_circulator circ = tr.incident_cells(edge);
-  const typename Tr::Cell_circulator done = circ;
-  do { cells_to_remove.insert(circ); } while (++circ != done);
-
-  boost::container::small_vector<Cell_handle, 64> cells_to_update;
-  tr.incident_cells(v1, std::back_inserter(cells_to_update));
-
+  // the cells to be updated by the collapse are incident_cells(v1),
+  // already collected by the caller
   const Dihedral_angle_cosine curr_max_cos
-    = max_cos_dihedral_angle_in_range(tr, cells_to_update, false);
+    = max_cos_dihedral_angle_in_range(tr, full_star_v1, false);
 
   const double angle_margin = 1e-9;
   const double acceptable_sq = acceptable_max_cos.signed_square_value();
@@ -1149,7 +1143,9 @@ Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
   const auto& gt = tr.geom_traits();
   for (const Cell_handle c : star)
   {
-    if (cells_to_remove.find(c) != cells_to_remove.end())
+    // the cells incident to edge are removed by the collapse :
+    // they are the cells of `star` that contain both v0 and v1
+    if (c->has_vertex(v0) && c->has_vertex(v1))
       continue;
     if (tr.is_infinite(c) || c->subdomain_index() == Subdomain_index())
       continue;
@@ -1326,7 +1322,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
     // of the two : it walks the star once, where is_cells_set_manifold() walks
     // the star of each of its vertices
     const Angle_verdict angles
-      = collapse_keeps_angles_acceptable(edge, c3t3, collapse_type, cells_to_insert);
+      = collapse_keeps_angles_acceptable(edge, c3t3, collapse_type, cells_to_insert,
+                                         full_star_of_v1());
     if(angles == ANGLES_REJECTED)
       return Vertex_handle();
 
