@@ -1,10 +1,10 @@
-cmake_minimum_required(VERSION 3.19...3.31)
+cmake_minimum_required(VERSION 3.19...4.4)
 project(Kernel_23_Tests)
 
 find_package(CGAL REQUIRED)
 
 include_directories(BEFORE "include")
-
+create_single_source_cgal_program("test_orientation_3_five_points.cpp")
 create_single_source_cgal_program("Cartesian.cpp")
 create_single_source_cgal_program("determinant_77.cpp")
 create_single_source_cgal_program("Dimension.cpp")
