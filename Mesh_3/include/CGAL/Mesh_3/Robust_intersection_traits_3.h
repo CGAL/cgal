@@ -25,6 +25,7 @@
 #include <CGAL/Cartesian_converter.h>
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Mesh_3/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 
 
@@ -107,65 +108,26 @@ struct Vector_plane_orientation_3_static_filter :
     double acz = cz - az;
     double pqz = qz - pz;
 
-    double maxx = CGAL::abs(abx);
-    double maxy = CGAL::abs(aby);
-    double maxz = CGAL::abs(abz);
+    double maxx = dmax(CGAL::abs(abx), CGAL::abs(acx), CGAL::abs(pqx));
+    double maxy = dmax(CGAL::abs(aby), CGAL::abs(acy), CGAL::abs(pqy));
+    double maxz = dmax(CGAL::abs(abz), CGAL::abs(acz), CGAL::abs(pqz));
 
-    double aprx = CGAL::abs(acx);
-    double apsx = CGAL::abs(pqx);
-
-    double apry = CGAL::abs(acy);
-    double apsy = CGAL::abs(pqy);
-
-    double aprz = CGAL::abs(acz);
-    double apsz = CGAL::abs(pqz);
-
-#ifdef CGAL_USE_SSE2_MAX
-    CGAL::Max<double> mmax;
-
-    maxx = mmax(maxx, aprx, apsx);
-    maxy = mmax(maxy, apry, apsy);
-    maxz = mmax(maxz, aprz, apsz);
-#else
-    if (maxx < aprx) maxx = aprx;
-    if (maxx < apsx) maxx = apsx;
-    if (maxy < apry) maxy = apry;
-    if (maxy < apsy) maxy = apsy;
-    if (maxz < aprz) maxz = aprz;
-    if (maxz < apsz) maxz = apsz;
-#endif
     double det = CGAL::determinant(abx, aby, abz,
                                    acx, acy, acz,
                                    pqx, pqy, pqz);
 
     double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-#ifdef CGAL_USE_SSE2_MAX
-#if 0
-    CGAL::Min<double> mmin;
-    double tmp = mmin(maxx, maxy, maxz);
-    maxz = mmax(maxx, maxy, maxz);
-    maxx = tmp;
-#else
-    sse2minmax(maxx,maxy,maxz);
-    // maxy can contain ANY element
-#endif
-#else
-    // Sort maxx < maxy < maxz.
-    if (maxx > maxz)
-      std::swap(maxx, maxz);
-    if (maxy > maxz)
-      std::swap(maxy, maxz);
-    else if (maxy < maxx)
-      std::swap(maxx, maxy);
-#endif
+    double lo = dmin(maxx, maxy, maxz);
+    double hi = dmax(maxx, maxy, maxz);
+
     // Protect against underflow in the computation of eps.
-    if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-      if (maxx == 0)
+    if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+      if (lo == 0)
         return ZERO;
     }
     // Protect against overflow in the computation of det.
-    else if (maxz < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+    else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
 
       if (det > eps)  return POSITIVE;
       if (det < -eps) return NEGATIVE;
