@@ -22,9 +22,9 @@ set(LIBRARIES_TO_CHECK
   UMFPACK # Search for SuiteSparse::UMFPACK
   VTK
   ZLIB
-  Ceres # Ceres must be *after* the search for SuiteSparse::UMFPACK,
-        # because Ceres has a FindSuiteSparse.cmake that perturbs the
-        # right functions of Suitesparse CMake scripts.
+  Ceres # Ceres must be checked after SuiteSparse::UMFPACK, because
+        # Ceres's FindSuiteSparse.cmake can interfere with the SuiteSparse
+        # CMake scripts and their functions.
 )
 
 include(${CMAKE_CURRENT_LIST_DIR}/CGAL_TweakFindBoost.cmake)
