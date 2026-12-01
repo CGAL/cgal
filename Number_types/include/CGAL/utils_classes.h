@@ -186,7 +186,7 @@ struct Min<double> :public CGAL::cpp98::binary_function< double, double, double 
   double operator()( double w,double x, double y, double z) const
   {
 #ifdef CGAL_USE_SSE2_MAX
-    return sse2min(w,x,y,z);
+    retur dmin(w,x,y,z);
 #else
     return (std::min)((std::min)( x, y), (std::min)(w,z));
 #endif
