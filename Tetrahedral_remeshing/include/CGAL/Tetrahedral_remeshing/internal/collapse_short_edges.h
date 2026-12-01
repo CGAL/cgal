@@ -650,30 +650,46 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
   return true;
 }
 
-template<typename C3t3, typename Sizing, typename CellSelector>
+template<typename C3t3, typename Sizing, typename CellSelector, typename CellRange>
 bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
                             const C3t3& c3t3,
                             const Collapse_type& collapse_type,
                             const typename C3t3::Triangulation::Point& new_pos,
                             const Sizing& sizing,
-                            const CellSelector& cell_selector)
+                            const CellSelector& cell_selector,
+                            const CellRange& full_star_v0, //incident_cells(v0)
+                            const CellRange& full_star_v1) //incident_cells(v1)
 {
   //SqLengthMap::key_type is Vertex_handle
   //SqLengthMap::value_type is double
   typedef typename C3t3::Triangulation::Geom_traits::FT FT;
-  typedef typename C3t3::Edge                           Edge;
   typedef typename C3t3::Vertex_handle                  Vertex_handle;
+  typedef typename C3t3::Cell_handle                    Cell_handle;
 
   const Vertex_handle v0 = edge.first->vertex(edge.second);
   const Vertex_handle v1 = edge.first->vertex(edge.third);
 
-  std::vector<Edge> inc_edges;
+  // collect neighbors of v0 and v1 that belong to the selection
+  boost::container::small_vector<Vertex_handle, 64> neighbors;
+  const auto collect_neighbors = [&](const CellRange& full_star)
+  {
+    const Vertex_handle inf = c3t3.triangulation().infinite_vertex();
+    for (const Cell_handle c : full_star)
+    {
+      if (!get(cell_selector, c))
+        continue;
+      for (int i = 0; i < 4; ++i)
+      {
+        const Vertex_handle vh = c->vertex(i);
+        if (vh != v0 && vh != v1 && vh != inf)
+          neighbors.push_back(vh);
+      }
+    }
+  };
   if (collapse_type == TO_V1 || collapse_type == TO_MIDPOINT)
-    c3t3.triangulation().finite_incident_edges(v0,
-      std::back_inserter(inc_edges));
+    collect_neighbors(full_star_v0);
   if (collapse_type == TO_V0 || collapse_type == TO_MIDPOINT)
-    c3t3.triangulation().finite_incident_edges(v1,
-      std::back_inserter(inc_edges));
+    collect_neighbors(full_star_v1);
 
   typename C3t3::Index new_index{};
   int new_dim = -1;
@@ -709,18 +725,9 @@ bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
     std::less<Vertex_handle>,
     boost::container::small_vector<Vertex_handle, 64> > examined;
 
-  for (const Edge& ei : inc_edges)
+  for (const Vertex_handle vh : neighbors)
   {
-    if (is_outside(ei, c3t3, cell_selector))
-      continue;
-
-    Vertex_handle vh = ei.first->vertex(ei.second);
-    if (vh == v0 || vh == v1)
-      vh = ei.first->vertex(ei.third);
-    if (vh == v0 || vh == v1)
-      continue;
-
-    // a vertex adjacent to both extremities is met once per star, and the test
+    // a vertex is met once per selected cell containing it, and the test
     // below reads nothing but `vh` : running it again cannot change its outcome
     if (!examined.insert(vh).second)
       continue;
@@ -1228,7 +1235,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
       return Vertex_handle();
   }
 
-  if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector)
+  if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector,
+                             full_star_v0, full_star_v1)
     && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector))
   {
     CGAL_expensive_assertion(c3t3.triangulation().tds().is_edge(
