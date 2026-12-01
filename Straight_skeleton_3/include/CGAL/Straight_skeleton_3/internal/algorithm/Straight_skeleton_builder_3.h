@@ -2881,15 +2881,6 @@ public:
       return;
     }
 
-    if (edge_1->source()->find_edge(edge_2->source()) ||
-        edge_1->source()->find_edge(edge_2->target()) ||
-        edge_1->target()->find_edge(edge_2->source()) ||
-        edge_1->target()->find_edge(edge_2->target()) ) {
-      // edge event (when a pyramid grows outwards)
-      // a surface split is not possible with only one edge in between
-      return;
-    }
-
     if ((edge_1->get_facet_L() == facet_2_src && facet_1_src == edge_2->get_facet_L()) ||
         (edge_1->get_facet_L() == facet_2_tgt && facet_1_src == edge_2->get_facet_R()) ||
         (edge_1->get_facet_R() == facet_2_src && facet_1_tgt == edge_2->get_facet_L()) ||
@@ -2899,6 +2890,15 @@ public:
         (edge_1->get_facet_L() == facet_2_src && facet_1_tgt == edge_2->get_facet_R()) ||
         (edge_1->get_facet_L() == facet_2_tgt && facet_1_tgt == edge_2->get_facet_L())) {
       // vertex event
+      return;
+    }
+
+    if (edge_1->source()->find_edge(edge_2->source()) ||
+        edge_1->source()->find_edge(edge_2->target()) ||
+        edge_1->target()->find_edge(edge_2->source()) ||
+        edge_1->target()->find_edge(edge_2->target()) ) {
+      // edge event (when a pyramid grows outwards)
+      // a surface split is not possible with only one edge in between
       return;
     }
 
@@ -3029,15 +3029,6 @@ public:
           continue;
         }
 
-        if (edge_1->source()->find_edge(edge_2->source()) ||
-            edge_1->source()->find_edge(edge_2->target()) ||
-            edge_1->target()->find_edge(edge_2->source()) ||
-            edge_1->target()->find_edge(edge_2->target()) ) {
-          // edge event (when a pyramid grows outwards)
-          // a surface split is not possible with only one edge in between
-          continue;
-        }
-
         if ((edge_1->get_facet_L() == facet_2_src && facet_1_src == edge_2->get_facet_L()) ||
             (edge_1->get_facet_L() == facet_2_tgt && facet_1_src == edge_2->get_facet_R()) ||
             (edge_1->get_facet_R() == facet_2_src && facet_1_tgt == edge_2->get_facet_L()) ||
@@ -3047,6 +3038,15 @@ public:
             (edge_1->get_facet_L() == facet_2_src && facet_1_tgt == edge_2->get_facet_R()) ||
             (edge_1->get_facet_L() == facet_2_tgt && facet_1_tgt == edge_2->get_facet_L())) {
           // vertex event
+          continue;
+        }
+
+        if (edge_1->source()->find_edge(edge_2->source()) ||
+            edge_1->source()->find_edge(edge_2->target()) ||
+            edge_1->target()->find_edge(edge_2->source()) ||
+            edge_1->target()->find_edge(edge_2->target()) ) {
+          // edge event (when a pyramid grows outwards)
+          // a surface split is not possible with only one edge in between
           continue;
         }
 
