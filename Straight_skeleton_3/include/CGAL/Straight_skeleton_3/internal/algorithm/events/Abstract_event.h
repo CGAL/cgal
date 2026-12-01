@@ -24,7 +24,9 @@
 
 #include <CGAL/number_utils.h>
 
+#include <array>
 #include <iostream>
+#include <list>
 #include <memory>
 
 namespace CGAL {
@@ -185,18 +187,46 @@ public:
   }
 };
 
+// The incident facets of the vertex, and its incident edges with the vertex and the facet
+// at their other end: an event at a vertex also depends on its incident edges (adjacency,
+// and vanish times, see crash_time())
 template <typename GeomTraits>
 struct Vertex_facet_neighborhood
 {
   using Polyhedron = HDS::Polyhedron<GeomTraits>;
   using VertexSPtr = typename Polyhedron::VertexSPtr;
+  using EdgeWPtr = typename Polyhedron::EdgeWPtr;
+  using EdgeSPtr = typename Polyhedron::EdgeSPtr;
   using FacetWPtr = typename Polyhedron::FacetWPtr;
   using FacetSPtr = typename Polyhedron::FacetSPtr;
 
   Vertex_facet_neighborhood() {}
   Vertex_facet_neighborhood(const VertexSPtr& v)
-    : incident_facets_(Vertex_facet_neighborhood::collect_incident_facets(v))
+    : incident_facets_(Vertex_facet_neighborhood::collect_incident_facets(v)),
+      incident_edges_(Vertex_facet_neighborhood::collect_incident_edges(v))
   { }
+
+  // for each incident edge: its ID, and the IDs of the vertex and of the facet at its other end
+  static std::array<int, 9> collect_incident_edges(const VertexSPtr& vertex)
+  {
+    CGAL_SS3_DEBUG_SPTR(vertex);
+    std::array<int, 9> result;
+    result.fill(-1);
+    const std::list<EdgeWPtr>& ies = vertex->edges();
+    CGAL_assertion(ies.size() == 3);
+    typename std::list<EdgeWPtr>::const_iterator it = ies.begin();
+    for (int i = 0; i < 3 && it != ies.end(); ++i, ++it) {
+      if (EdgeSPtr e = it->lock()) {
+        const bool is_src = (e->source() == vertex);
+        result[3*i] = e->id();
+        result[3*i + 1] = (is_src ? e->target() : e->source())->id();
+        result[3*i + 2] = (is_src ? e->get_facet_tgt() : e->get_facet_src())->id();
+      } else {
+        CGAL_assertion(false);
+      }
+    }
+    return result;
+  }
 
   static std::array<int, 3> collect_incident_facets(const VertexSPtr& vertex)
   {
@@ -220,7 +250,8 @@ struct Vertex_facet_neighborhood
   {
     CGAL_SS3_DEBUG_SPTR(other);
     const std::array<int, 3>& other_ifs = collect_incident_facets(other);
-    const bool result = (incident_facets_ == other_ifs);
+    const bool result = (incident_facets_ == other_ifs) &&
+                        (incident_edges_ == collect_incident_edges(other));
     // std::cout << "  Compare: " << incident_facets_[0] << " (old) " << other_ifs[0] << " (new)" << std::endl;
     // std::cout << "  Compare: " << incident_facets_[1] << " (old) " << other_ifs[1] << " (new)" << std::endl;
     // std::cout << "  Compare: " << incident_facets_[2] << " (old) " << other_ifs[2] << " (new)" << std::endl;
@@ -229,6 +260,7 @@ struct Vertex_facet_neighborhood
 
 private:
   std::array<int, 3> incident_facets_;
+  std::array<int, 9> incident_edges_;
 };
 
 template <typename GeomTraits>

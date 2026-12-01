@@ -1709,6 +1709,9 @@ public:
     identify_incident_edges(vertex_1, facet_1, facet_2, edge_merge_1, edge_11, edge_12);
     identify_incident_edges(vertex_2, facet_1, facet_2, edge_merge_2, edge_21, edge_22);
 
+    // an event can modify the polyhedron such that below can happen, but the event should be obsolete
+    CGAL_assertion(edge_merge_1 != edge_merge_2);
+
     // Bisector check
     Point_3 point = intersection_point_offset_planes(edge_11->get_facet_L(),
                                                      edge_11->get_facet_R(),
@@ -1935,10 +1938,10 @@ public:
 
     const FT& event_time = event->time();
 
-    // Bisector check
     EdgeSPtr edge_1 = event->get_edge_1();
     EdgeSPtr edge_2 = event->get_edge_2();
 
+    // Bisector check
     Point_3 point = intersection_point_offset_planes(edge_1->get_facet_L(),
                                                      edge_1->get_facet_R(),
                                                      edge_2->get_facet_L(),
@@ -2001,6 +2004,9 @@ public:
         }
       }
     }
+
+    // see is_actual_generic_vertex_event()
+    CGAL_assertion(!vertex_1->find_edge(vertex_2));
 
     const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
     const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
