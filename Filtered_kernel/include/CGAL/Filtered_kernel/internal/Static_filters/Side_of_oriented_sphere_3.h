@@ -14,6 +14,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_SIDE_OF_ORIENTED_SPHERE_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
@@ -70,75 +71,28 @@ public:
                      + CGAL_NTS square(stz);
 
           // Compute the semi-static bound.
-          double maxx = CGAL::abs(ptx);
-          double maxy = CGAL::abs(pty);
-          double maxz = CGAL::abs(ptz);
-
-          double aqtx = CGAL::abs(qtx);
-          double artx = CGAL::abs(rtx);
-          double astx = CGAL::abs(stx);
-
-          double aqty = CGAL::abs(qty);
-          double arty = CGAL::abs(rty);
-          double asty = CGAL::abs(sty);
-
-          double aqtz = CGAL::abs(qtz);
-          double artz = CGAL::abs(rtz);
-          double astz = CGAL::abs(stz);
-
-#ifdef CGAL_USE_SSE2_MAX
-          CGAL::Max<double> mmax;
-          maxx = mmax(maxx, aqtx, artx, astx);
-          maxy = mmax(maxy, aqty, arty, asty);
-          maxz = mmax(maxz, aqtz, artz, astz);
-#else
-          if (maxx < aqtx) maxx = aqtx;
-          if (maxx < artx) maxx = artx;
-          if (maxx < astx) maxx = astx;
-
-          if (maxy < aqty) maxy = aqty;
-          if (maxy < arty) maxy = arty;
-          if (maxy < asty) maxy = asty;
-
-          if (maxz < aqtz) maxz = aqtz;
-          if (maxz < artz) maxz = artz;
-          if (maxz < astz) maxz = astz;
-#endif
+          double maxx = dmax(CGAL::abs(ptx), CGAL::abs(qtx), CGAL::abs(rtx), CGAL::abs(stx));
+          double maxy = dmax(CGAL::abs(pty), CGAL::abs(qty), CGAL::abs(rty), CGAL::abs(sty));
+          double maxz = dmax(CGAL::abs(ptz), CGAL::abs(qtz), CGAL::abs(rtz), CGAL::abs(stz));
 
           double eps = 1.2466136531027298e-13 * maxx * maxy * maxz;
 
-#ifdef CGAL_USE_SSE2_MAX
-          /*
-          CGAL::Min<double> mmin;
-          double tmp = mmin(maxx, maxy, maxz);
-          maxz = mmax(maxx, maxy, maxz);
-          maxx = tmp;
-          */
-          sse2minmax(maxx,maxy,maxz);
-          // maxy can contain ANY element
+          double lo = dmin(maxx, maxy, maxz);
+          double hi = dmax(maxx, maxy, maxz);
 
-#else
-          // Sort maxx < maxy < maxz.
-          if (maxx > maxz)
-              std::swap(maxx, maxz);
-          if (maxy > maxz)
-              std::swap(maxy, maxz);
-          else if (maxy < maxx)
-              std::swap(maxx, maxy);
-#endif
           double det = CGAL::determinant(ptx,pty,ptz,pt2,
                                          rtx,rty,rtz,rt2,
                                          qtx,qty,qtz,qt2,
                                          stx,sty,stz,st2);
 
           // Protect against underflow in the computation of eps.
-          if (maxx < 1e-58) /* sqrt^5(min_double/eps) */ {
-            if (maxx == 0)
+          if (lo < 1e-58) /* sqrt^5(min_double/eps) */ {
+            if (lo == 0)
               return ON_ORIENTED_BOUNDARY;
           }
           // Protect against overflow in the computation of det.
-          else if (maxz < 1e61) /* sqrt^5(max_double/4 [hadamard]) */ {
-            eps *= (maxz * maxz);
+          else if (hi < 1e61) /* sqrt^5(max_double/4 [hadamard]) */ {
+            eps *= (hi * hi);
             if (det > eps)  return ON_POSITIVE_SIDE;
             if (det < -eps) return ON_NEGATIVE_SIDE;
           }
