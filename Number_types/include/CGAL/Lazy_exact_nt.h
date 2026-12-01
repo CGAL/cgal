@@ -353,6 +353,24 @@ struct Lazy_exact_Max final : public Lazy_exact_binary<ET>
   }
 };
 
+// Integral division: since `a` is a multiple of `b`, the result is a/b
+template <typename ET>
+struct Lazy_exact_Integral_div final : public Lazy_exact_binary<ET>
+{
+  typedef typename Lazy_exact_binary<ET>::AT::Protector P;
+  Lazy_exact_Integral_div (const Lazy_exact_nt<ET> &a, const Lazy_exact_nt<ET> &b)
+    : Lazy_exact_binary<ET>((P(), a.approx() / b.approx()), a, b) {}
+
+  void update_exact() const
+  {
+    auto* pet = new typename Lazy_exact_nt_rep<ET>::Indirect(CGAL_NTS integral_division(this->op1.exact(), this->op2.exact()));
+    if (!this->approx().is_point())
+      this->set_at(pet);
+    this->set_ptr(pet);
+    this->prune_dag();
+  }
+};
+
 
 // The real number type, handle class
 template <typename ET_>
@@ -703,6 +721,17 @@ template< class NT, class Functor >
 struct Unit_part_selector {
   struct Unit_part : public CGAL::cpp98::unary_function<NT, NT > {
     NT operator()( const NT& x ) const {
+      typedef typename Algebraic_structure_traits<typename NT::ET>::Algebraic_category Category;
+      return unit_part(x, Category());
+    }
+
+  private:
+    // In a field, every non-zero element is its own unit part
+    static NT unit_part( const NT& x, Field_tag ) {
+      return CGAL_NTS is_zero( x ) ? NT( 1 ) : x;
+    }
+
+    static NT unit_part( const NT& x, Integral_domain_without_division_tag ) {
       return NT( CGAL_NTS unit_part( x.exact() ) );
     }
   };
@@ -760,7 +789,8 @@ template< class NT, class Functor >
 struct Integral_division_selector {
   struct Integral_division : public CGAL::cpp98::binary_function<NT, NT, NT > {
     NT operator()( const NT& x, const NT& y ) const {
-      return NT( CGAL_NTS integral_division( x.exact(), y.exact() ) );
+      CGAL_PROFILER(std::string("calls to    : ") + std::string(CGAL_PRETTY_FUNCTION));
+      return new Lazy_exact_Integral_div<typename NT::ET>(x, y);
     }
 
     CGAL_IMPLICIT_INTEROPERABLE_BINARY_OPERATOR( NT )
