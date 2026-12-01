@@ -17,6 +17,7 @@
 #include <CGAL/enum.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <cmath>
 #include <algorithm>
 #include <array>
@@ -81,18 +82,18 @@ public:
           // det(pq, pr, ps) and det(pq, pr, pt), with the same bounds as the 4-point version.
 
           // Maximum absolute value of each row, over the columns pq and pr (shared)...
-          double maxx = (std::max)(CGAL::abs(pqx), CGAL::abs(prx));
-          double maxy = (std::max)(CGAL::abs(pqy), CGAL::abs(pry));
-          double maxz = (std::max)(CGAL::abs(pqz), CGAL::abs(prz));
+          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx));
+          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry));
+          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz));
 
           // ... then with the third column: ps for the first determinant, pt for the second one.
-          const double maxxs = (std::max)(maxx, CGAL::abs(psx));
-          const double maxys = (std::max)(maxy, CGAL::abs(psy));
-          const double maxzs = (std::max)(maxz, CGAL::abs(psz));
+          const double maxxs = dmax(maxx, CGAL::abs(psx));
+          const double maxys = dmax(maxy, CGAL::abs(psy));
+          const double maxzs = dmax(maxz, CGAL::abs(psz));
 
-          const double maxxt = (std::max)(maxx, CGAL::abs(ptx));
-          const double maxyt = (std::max)(maxy, CGAL::abs(pty));
-          const double maxzt = (std::max)(maxz, CGAL::abs(ptz));
+          const double maxxt = dmax(maxx, CGAL::abs(ptx));
+          const double maxyt = dmax(maxy, CGAL::abs(pty));
+          const double maxzt = dmax(maxz, CGAL::abs(ptz));
 
           const std::array<double,2> det = CGAL::determinants(pqx, prx, psx, ptx,
                                                               pqy, pry, psy, pty,
@@ -102,8 +103,8 @@ public:
           auto filter = [](double d, double mx, double my, double mz, Orientation& o) -> bool
           {
             const double eps = 5.1107127829973299e-15 * mx * my * mz;
-            const double lo = (std::min)((std::min)(mx, my), mz);
-            const double hi = (std::max)((std::max)(mx, my), mz);
+            const double lo = dmin(mx, my, mz);
+            const double hi = dmax(mx, my, mz);
 
             // Protect against underflow in the computation of eps.
             if (lo < 1e-97) /* cbrt(min_double/eps) */ {
@@ -176,64 +177,26 @@ public:
           // CGAL::abs uses fabs on platforms where it is faster than (a<0)?-a:a
           // Then semi-static filter.
 
-          double maxx = CGAL::abs(pqx);
-          double maxy = CGAL::abs(pqy);
-          double maxz = CGAL::abs(pqz);
+          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
 
-          double aprx = CGAL::abs(prx);
-          double apsx = CGAL::abs(psx);
-
-          double apry = CGAL::abs(pry);
-          double apsy = CGAL::abs(psy);
-
-          double aprz = CGAL::abs(prz);
-          double apsz = CGAL::abs(psz);
-#ifdef CGAL_USE_SSE2_MAX
-          CGAL::Max<double> mmax;
-
-          maxx = mmax(maxx, aprx, apsx);
-          maxy = mmax(maxy, apry, apsy);
-          maxz = mmax(maxz, aprz, apsz);
-#else
-          if (maxx < aprx) maxx = aprx;
-          if (maxx < apsx) maxx = apsx;
-          if (maxy < apry) maxy = apry;
-          if (maxy < apsy) maxy = apsy;
-          if (maxz < aprz) maxz = aprz;
-          if (maxz < apsz) maxz = apsz;
-#endif
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
                                          psx, psy, psz);
 
           double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-#ifdef CGAL_USE_SSE2_MAX
-#if 0
-          CGAL::Min<double> mmin;
-          double tmp = mmin(maxx, maxy, maxz);
-          maxz = mmax(maxx, maxy, maxz);
-          maxx = tmp;
-#else
-          sse2minmax(maxx,maxy,maxz);
-          // maxy can contain ANY element
-#endif
-#else
-          // Sort maxx < maxy < maxz.
-          if (maxx > maxz)
-              std::swap(maxx, maxz);
-          if (maxy > maxz)
-              std::swap(maxy, maxz);
-          else if (maxy < maxx)
-              std::swap(maxx, maxy);
-#endif
+          double lo = dmin(maxx, maxy, maxz);
+          double hi = dmax(maxx, maxy, maxz);
+
           // Protect against underflow in the computation of eps.
-          if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-            if (maxx == 0)
+          if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+            if (lo == 0)
               return ZERO;
           }
           // Protect against overflow in the computation of det.
-          else if (maxz < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+          else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
 
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;
