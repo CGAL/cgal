@@ -1213,8 +1213,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   tr.incident_cells(v0, std::back_inserter(full_star_v0));
   tr.incident_cells(v1, std::back_inserter(full_star_v1));
 
-  if(!does_satisfy_link_condition(edge, tr, full_star_v0, full_star_v1))
-    return Vertex_handle();
+  // test orientation and edge length tests first
+  // because they are cheaper than the link condition
 
   const auto finite_cells = [&tr](const Star& full_star)
   {
@@ -1274,6 +1274,7 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
 
   if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector,
                              full_star_v0, full_star_v1)
+    && does_satisfy_link_condition(edge, tr, full_star_v0, full_star_v1)
     && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector))
   {
     CGAL_expensive_assertion(c3t3.triangulation().tds().is_edge(
