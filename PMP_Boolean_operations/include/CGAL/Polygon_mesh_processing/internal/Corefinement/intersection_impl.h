@@ -16,16 +16,16 @@
 #include <CGAL/license/Polygon_mesh_processing/corefinement.h>
 
 #include <boost/graph/graph_traits.hpp>
-#include <CGAL/Polygon_mesh_processing/internal/Corefinement/intersection_callbacks.h>
-#include <CGAL/Polygon_mesh_processing/internal/Corefinement/Intersection_type.h>
+#include <CGAL/boost/graph/iterator.h>
+#include <CGAL/Polygon_mesh_processing/internal/Corefinement/filter_intersections.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/intersection_of_coplanar_triangles_3.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/intersection_nodes.h>
-#include <CGAL/Polygon_mesh_processing/internal/Corefinement/intersect_triangle_and_segment_3.h>
 #include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
 #include <CGAL/Polygon_mesh_processing/Non_manifold_feature_map.h>
 #include <CGAL/Polygon_mesh_processing/bbox.h>
 #include <CGAL/AABB_trees/intersection.h>
 #include <CGAL/utility.h>
+#include <CGAL/algorithm.h>
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/concurrent_vector.h>
@@ -34,6 +34,16 @@
 #include <boost/dynamic_bitset.hpp>
 #include <boost/container/flat_set.hpp>
 #include <boost/functional/hash.hpp>
+
+#ifdef CGAL_LINKED_WITH_TBB
+#include <tbb/concurrent_vector.h>
+#include <tbb/concurrent_unordered_set.h>
+#include <tbb/parallel_sort.h>
+#endif
+
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+#include <CGAL/Real_timer.h>
+#endif
 
 #include <stdexcept>
 #include <unordered_map>
@@ -210,30 +220,23 @@ class Intersection_of_triangle_meshes
   typedef typename graph_traits::halfedge_descriptor halfedge_descriptor;
   typedef typename graph_traits::vertex_descriptor vertex_descriptor;
 
-  typedef std::unordered_set<face_descriptor> Face_set;
-  typedef std::unordered_map<edge_descriptor, Face_set> Edge_to_faces;
-
   static const bool Predicates_on_constructions_needed =
     Node_visitor::Predicates_on_constructions_needed;
 
-  typedef std::pair<face_descriptor, face_descriptor> Face_pair;
-  typedef std::set< Face_pair > Coplanar_face_set;
-
   typedef std::size_t Node_id;
+
+  using Point = typename boost::property_traits<VertexPointMap1>::value_type;
+  Filter_intersections<typename CGAL::Kernel_traits<Point>::Kernel, TriangleMesh, VertexPointMap1, VertexPointMap2, ConcurrencyTag> intersections;
 
   // we use Face_pair_and_int and not Face_pair to handle coplanar case.
   // Indeed the boundary of the intersection of two coplanar triangles
   // may contain several segments.
+  using Face_pair = std::pair<face_descriptor, face_descriptor>;
   typedef std::unordered_map< Face_pair, Node_id_set, boost::hash<Face_pair> >    Faces_to_nodes_map;
   typedef Intersection_nodes<TriangleMesh,
                              VertexPointMap1, VertexPointMap2,
                              Predicates_on_constructions_needed>    Node_vector;
 
-// data members
-  Edge_to_faces stm_edge_to_ltm_faces; // map edges from the triangle mesh with the smaller address to faces of the triangle mesh with the larger address
-  Edge_to_faces ltm_edge_to_stm_faces; // map edges from the triangle mesh with the larger address to faces of the triangle mesh with the smaller address
-  // here face descriptor are from tmi and tmj such that &tmi<&tmj
-  Coplanar_face_set coplanar_faces;
   Node_vector nodes;
   Node_visitor visitor;
   Faces_to_nodes_map         f_to_node;      //Associate a pair of triangles to their intersection points
@@ -243,390 +246,6 @@ class Intersection_of_triangle_meshes
   const TriangleMesh* const_mesh_ptr;
   static const constexpr std::size_t NM_NID = (std::numeric_limits<std::size_t>::max)();
   CGAL_assertion_code(bool doing_autorefinement;)
-
-// member functions
-  template <class VPM1, class VPM2, class ISFM1, class ISFM2, class ISEM1, class ISEM2>
-  void filter_intersections(const TriangleMesh& tm1,
-                            const TriangleMesh& tm2,
-                            const VPM1& vpm1,
-                            const VPM2& vpm2,
-                            const Non_manifold_feature_map<TriangleMesh>& non_manifold_feature_map_1,
-                            const Non_manifold_feature_map<TriangleMesh>& non_manifold_feature_map_2,
-                            bool throw_on_self_intersection,
-                            std::set<face_descriptor>& tm1_faces,
-                            std::set<face_descriptor>& tm2_faces,
-                            Bbox_3 bb,
-                            ISFM1 is_shared_face_map_1,
-                            ISFM2 is_shared_face_map_2,
-                            ISEM1 is_shared_edge_map_1,
-                            ISEM2 is_shared_edge_map_2)
-  {
-    using Point = typename boost::property_traits<VPM1>::value_type;
-    using GT = typename CGAL::Kernel_traits<Point>::Kernel;
-    using AABB_tree_helper_1 = CGAL::Polygon_mesh_processing::internal::AABB_tree_graph_helper<TriangleMesh, GT, VPM1>;
-    using AABB_tree_helper_2 = CGAL::Polygon_mesh_processing::internal::AABB_tree_graph_helper<TriangleMesh, GT, VPM2>;
-    using Tree_1 = typename AABB_tree_helper_1::Tree;
-    using Tree_2 = typename AABB_tree_helper_2::Tree;
-    AABB_tree_helper_1 helper_1;
-    AABB_tree_helper_2 helper_2;
-
-    std::vector<face_descriptor> tm1_faces_intersecting_bb;
-    std::vector<face_descriptor> tm2_faces_intersecting_bb;
-    tm1_faces_intersecting_bb.reserve((std::min)(faces(tm1).size(), faces(tm2).size()));
-    tm2_faces_intersecting_bb.reserve((std::min)(faces(tm1).size(), faces(tm2).size()));
-
-    for(face_descriptor f: faces(tm1))
-      if( !get(is_shared_face_map_1, f) &&
-           do_overlap(face_bbox(f, tm1, parameters::vertex_point_map(vpm1)), bb))
-        tm1_faces_intersecting_bb.push_back(f);
-    for(face_descriptor f: faces(tm2))
-      if( !get(is_shared_face_map_2, f) &&
-           do_overlap(face_bbox(f, tm2, parameters::vertex_point_map(vpm2)), bb))
-        tm2_faces_intersecting_bb.push_back(f);
-
-    // If one set is empty, no intersection
-    if(tm1_faces_intersecting_bb.empty() || tm2_faces_intersecting_bb.empty())
-      return;
-
-    Tree_1 tree1;
-    Tree_2 tree2;
-
-    auto process_candidates_without_non_manifold_map = [&](face_descriptor f_1, face_descriptor f_2, auto &callback12, auto &callback21){
-      std::array<halfedge_descriptor, 3> hf1 = { halfedge(f_1, tm1),
-                                                 next(halfedge(f_1, tm1), tm1),
-                                                 next(next(halfedge(f_1, tm1), tm1), tm1) };
-
-      std::array<halfedge_descriptor, 3> hf2 = { halfedge(f_2, tm2),
-                                                 next(halfedge(f_2, tm2), tm2),
-                                                 next(next(halfedge(f_2, tm2), tm2), tm2) };
-
-      for(halfedge_descriptor h : hf2){
-        if( (is_border_edge(h, tm2) || h < opposite(h, tm2)) && !get(is_shared_edge_map_2, edge(h, tm2)) )
-          callback12(hf1[0], h);
-      }
-      for(halfedge_descriptor h : hf1){
-        if( (is_border_edge(h, tm1) || h < opposite(h, tm1)) && !get(is_shared_edge_map_1, edge(h, tm1)) )
-          callback21(hf2[0], h);
-      }
-    };
-    auto process_candidates_with_non_manifold_map = [&](face_descriptor f_1, face_descriptor f_2, auto &callback12, auto &callback21){
-      std::array<halfedge_descriptor, 3> hf1 = { halfedge(f_1, tm1),
-                                                 next(halfedge(f_1, tm1), tm1),
-                                                 next(next(halfedge(f_1, tm1), tm1), tm1) };
-
-      std::array<halfedge_descriptor, 3> hf2 = { halfedge(f_2, tm2),
-                                                 next(halfedge(f_2, tm2), tm2),
-                                                 next(next(halfedge(f_2, tm2), tm2), tm2) };
-
-      for(halfedge_descriptor h : hf2){
-        edge_descriptor ed = edge(h, tm2);
-        std::size_t eid = non_manifold_feature_map_2.non_manifold_edges.empty()
-                          ? NM_NID
-                          : get(non_manifold_feature_map_2.e_nm_id, ed);
-        if (eid!=NM_NID && non_manifold_feature_map_2.non_manifold_edges[eid].front()!=ed) continue;
-
-        if( !get(is_shared_edge_map_2, ed) && (is_border_edge(h, tm2) || h < opposite(h, tm2)))
-          callback12(hf1[0], h);
-      }
-      for(halfedge_descriptor h : hf1){
-        edge_descriptor ed = edge(h, tm1);
-        std::size_t eid = non_manifold_feature_map_1.non_manifold_edges.empty()
-                          ? NM_NID
-                          : get(non_manifold_feature_map_1.e_nm_id, ed);
-        if (eid!=NM_NID && non_manifold_feature_map_1.non_manifold_edges[eid].front()!=ed) continue;
-
-        if( !get(is_shared_edge_map_1, ed) && (is_border_edge(h, tm1) || h < opposite(h, tm1)))
-          callback21(hf2[0], h);
-      }
-    };
-
-    // Wrap the call of AABB intersections given two callback functions
-    auto AABB_call = [&](auto &callback12, auto &callback21){
-#ifdef CGAL_LINKED_WITH_TBB
-      if constexpr(ConcurrencyTag::is_parallel)
-      {
-        oneapi::tbb::task_group tg;
-        tg.run([&]{ helper_1.template build<ConcurrencyTag>(tm1_faces_intersecting_bb, tree1, tm1, vpm1); });
-        helper_2.template build<ConcurrencyTag>(tm2_faces_intersecting_bb, tree2, tm2, vpm2);
-        tg.wait();
-
-        tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor>> inter;
-        CGAL::AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2, std::back_inserter(inter), parameters::concurrency_tag(ConcurrencyTag()));
-
-        // Callback are not thread safe since Edge_to_faces is not.
-        // Edge_to_faces is an unordered_map<Edge_index, unordered_set<Face_index>>
-        // pass them would be a lot of concurrent write and unefficient, use local vectors then merged and check doublon is probably better
-        // Currently, in explored examples, this step is negligeable in runtime and thus not parallellized
-        if(non_manifold_feature_map_1.non_manifold_edges.empty() && non_manifold_feature_map_2.non_manifold_edges.empty())
-          for(const auto& [f_1, f_2]: inter)
-            process_candidates_without_non_manifold_map(f_1, f_2, callback12, callback21);
-        else
-          for(const auto& [f_1, f_2]: inter)
-            process_candidates_with_non_manifold_map(f_1, f_2, callback12, callback21);
-      }
-      else
-#endif
-      {
-        helper_1.template build<ConcurrencyTag>(tm1_faces_intersecting_bb, tree1, tm1, vpm1);
-        helper_2.template build<ConcurrencyTag>(tm2_faces_intersecting_bb, tree2, tm2, vpm2);
-
-        std::vector<std::pair<face_descriptor, face_descriptor>> inter;
-        CGAL::AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2, std::back_inserter(inter));
-
-        if(non_manifold_feature_map_1.non_manifold_edges.empty() && non_manifold_feature_map_2.non_manifold_edges.empty())
-          for(const auto& [f_1, f_2]: inter)
-            process_candidates_without_non_manifold_map(f_1, f_2, callback12, callback21);
-        else
-          for(const auto& [f_1, f_2]: inter)
-            process_candidates_with_non_manifold_map(f_1, f_2, callback12, callback21);
-      }
-    };
-
-    Edge_to_faces& tm1_edge_to_tm2_faces = &tm1 < &tm2
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-    Edge_to_faces& tm2_edge_to_tm1_faces = &tm2 < &tm1
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-    // Select the desire callbacks
-    using Callback = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
-                      TriangleMesh, VPM1, VPM2, Edge_to_faces, Coplanar_face_set, Node_visitor>;
-    Callback callback12(tm1, tm2, vpm1, vpm2, tm2_edge_to_tm1_faces, coplanar_faces, visitor);
-    Callback callback21(tm2, tm1, vpm2, vpm1, tm1_edge_to_tm2_faces, coplanar_faces, visitor);
-
-    if (throw_on_self_intersection){
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_12(callback12, tm1_faces, tm2_faces);
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_21(callback21, tm2_faces, tm1_faces);
-      AABB_call(callback_si_12, callback_si_21);
-      if (throw_on_self_intersection && (callback_si_21.self_intersections_found() || callback_si_12.self_intersections_found()))
-            throw Self_intersection_exception();
-    }
-    else {
-      if (const_mesh_ptr==&tm1)
-      {
-        // tm1 might feature degenerate features
-        auto filtered_callback_12 = [&](halfedge_descriptor h1, halfedge_descriptor h2){
-          if (get(vpm2, source(h2, tm2)) != get(vpm2, target(h2, tm2)))
-            callback12(h1, h2);
-          else
-          {
-            for (int i=0; i<2; ++i)
-            {
-              if (!is_border(h2, tm2))
-              {
-                if ( get(vpm2, target(next(h2, tm2), tm2))==get(vpm2, target(h2, tm2)) &&
-                      coplanar(get(vpm1, source(h1, tm1)),
-                                get(vpm1, target(h1, tm1)),
-                                get(vpm1, target(next(h1, tm1), tm1)),
-                                get(vpm2, target(h2, tm2))) )
-                {
-                  coplanar_faces.insert(
-                      &tm1 < &tm2
-                      ? std::make_pair(face(h1, tm1), face(h2, tm2))
-                      : std::make_pair(face(h2, tm2), face(h1, tm1))
-                    );
-                }
-              }
-              h2=opposite(h2, tm2);
-            }
-          }
-        };
-        auto filtered_callback_21 = [&](halfedge_descriptor h2, halfedge_descriptor h1){
-          if(!callback21.is_face_degenerated(h2))
-            callback21(h2, h1);
-        };
-        AABB_call(filtered_callback_12, filtered_callback_21);
-      }
-      else
-      {
-        if (const_mesh_ptr==&tm2)
-        {
-          // tm2 might feature degenerate features
-          auto filtered_callback_12 = [&](halfedge_descriptor h1, halfedge_descriptor h2){
-            if(!callback12.is_face_degenerated(h1))
-              callback12(h1, h2);
-          };
-          auto filtered_callback_21 = [&](halfedge_descriptor h2, halfedge_descriptor h1){
-            if (get(vpm1, source(h1, tm1)) != get(vpm1, target(h1, tm1)))
-              callback21(h2, h1);
-            else
-            {
-              for (int i=0; i<2; ++i)
-              {
-                if (!is_border(h1, tm1))
-                {
-                  if ( get(vpm1, target(next(h1, tm1), tm1))==get(vpm1, target(h1, tm1)) &&
-                        coplanar(get(vpm2, source(h2, tm2)),
-                                get(vpm2, target(h2, tm2)),
-                                get(vpm2, target(next(h2, tm2), tm2)),
-                                get(vpm1, target(h1, tm1))) )
-                  {
-                    coplanar_faces.insert(
-                        &tm1 < &tm2
-                        ? std::make_pair(face(h1, tm1), face(h2, tm2))
-                        : std::make_pair(face(h2, tm2), face(h1, tm1))
-                      );
-                  }
-                }
-                h1=opposite(h1, tm1);
-              }
-            }
-          };
-          AABB_call(filtered_callback_12, filtered_callback_21);
-        }
-        else
-        {
-          AABB_call(callback12, callback21);
-        }
-      }
-    }
-  }
-
-  // for autorefinement
-  template <class VPM>
-  void filter_intersections(const TriangleMesh& tm,
-                            const VPM& vpm)
-  {
-    using Point = typename boost::property_traits<VPM>::value_type;
-    using GT = typename CGAL::Kernel_traits<Point>::Kernel;
-    using AABB_tree_helper = CGAL::Polygon_mesh_processing::internal::AABB_tree_graph_helper<TriangleMesh, GT, VPM>;
-    using Tree = typename AABB_tree_helper::Tree;
-    AABB_tree_helper helper;
-
-    Tree tree;
-    helper.template build<ConcurrencyTag>(faces(tm), tree, tm, vpm);
-
-    using Callback = Collect_face_bbox_per_edge_bbox_with_coplanar_handling_one_mesh<
-                      TriangleMesh, VPM, Edge_to_faces, Coplanar_face_set>;
-    Callback callback(tm, vpm, stm_edge_to_ltm_faces, coplanar_faces);
-
-#ifdef CGAL_LINKED_WITH_TBB
-    using Intersections = std::conditional_t<ConcurrencyTag::is_parallel,
-      tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor>>,
-      std::vector<std::pair<face_descriptor, face_descriptor>>>;
-#else
-    using Intersections = std::vector<std::pair<face_descriptor, face_descriptor>>;
-#endif
-    Intersections inter;
-#ifdef CGAL_LINKED_WITH_TBB
-    if constexpr(ConcurrencyTag::is_parallel)
-    {
-      CGAL::AABB_trees::all_pairs_of_intersecting_primitives<ConcurrencyTag>(tree, std::back_inserter(inter));
-    }
-    else
-#endif
-    {
-      CGAL::AABB_trees::all_pairs_of_intersecting_primitives(tree, std::back_inserter(inter));
-    }
-    for(std::size_t i=0; i<inter.size(); ++i){
-      const auto& [f_1, f_2] = inter[i];
-
-      halfedge_descriptor h0_f1 = halfedge(f_1, tm);
-      halfedge_descriptor h1_f1 = next(h0_f1, tm);
-      halfedge_descriptor h2_f1 = next(h1_f1, tm);
-
-      halfedge_descriptor h0_f2 = halfedge(f_2, tm);
-      halfedge_descriptor h1_f2 = next(h0_f2, tm);
-      halfedge_descriptor h2_f2 = next(h1_f2, tm);
-
-      if (is_border_edge(h0_f1, tm) || h0_f1 < opposite(h0_f1, tm))
-        callback(h0_f2, h0_f1);
-      if (is_border_edge(h1_f1, tm) || h1_f1 < opposite(h1_f1, tm))
-        callback(h0_f2, h1_f1);
-      if (is_border_edge(h2_f1, tm) || h2_f1 < opposite(h2_f1, tm))
-        callback(h0_f2, h2_f1);
-
-      if (is_border_edge(h0_f2, tm) || h0_f2 < opposite(h0_f2, tm))
-        callback(h0_f1, h0_f2);
-      if (is_border_edge(h1_f2, tm) || h1_f2 < opposite(h1_f2, tm))
-        callback(h0_f1, h1_f2);
-      if (is_border_edge(h2_f2, tm) || h2_f2 < opposite(h2_f2, tm))
-        callback(h0_f1, h2_f2);
-    }
-  }
-
-  template<class Cpl_inter_pt,class Key>
-  std::pair<Node_id,bool>
-  get_or_create_node(const Cpl_inter_pt& ipt,
-                           Node_id& current_node,
-                           std::map<Key,Node_id>& coplanar_node_map,
-                           const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
-                           const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                           const TriangleMesh& tm1,
-                           const TriangleMesh& tm2)
-  {
-    halfedge_descriptor h1=graph_traits::null_halfedge(),h2=h1;
-    switch(ipt.type_1){
-      case ON_VERTEX:
-      {
-        std::size_t vid1 = nm_features_map_1.non_manifold_vertices.empty()
-                         ? NM_NID
-                         : get(nm_features_map_1.v_nm_id, target(ipt.info_1,tm1));
-        if (vid1==NM_NID)
-          h1=halfedge(target(ipt.info_1,tm1),tm1);
-        else
-          h1=halfedge(nm_features_map_1.non_manifold_vertices[vid1][0],tm1);
-      }
-      break;
-      case ON_EDGE  :
-      {
-        std::size_t eid1 = nm_features_map_1.non_manifold_edges.empty()
-                         ? NM_NID
-                         : get(nm_features_map_1.e_nm_id, edge(ipt.info_1,tm1));
-        if (eid1==NM_NID)
-          h1=ipt.info_1;
-        else
-          h1=halfedge(nm_features_map_1.non_manifold_edges[eid1][0],tm1);
-        h1=(std::max)(h1, opposite(h1, tm1));
-      }
-      break;
-      case ON_FACE :
-        h1=halfedge(face(ipt.info_1,tm1),tm1);
-      break;
-      default: CGAL_error_msg("Should not get there!");
-    }
-    switch(ipt.type_2){
-      case ON_VERTEX:
-      {
-        std::size_t vid2 = nm_features_map_2.non_manifold_vertices.empty()
-                         ? NM_NID
-                         : get(nm_features_map_2.v_nm_id, target(ipt.info_2,tm2));
-        if (vid2==NM_NID)
-          h2=halfedge(target(ipt.info_2,tm2),tm2);
-        else
-          h2=halfedge(nm_features_map_2.non_manifold_vertices[vid2][0],tm2);
-      }
-      break;
-      case ON_EDGE  :
-      {
-        std::size_t eid2 = nm_features_map_2.non_manifold_edges.empty()
-                         ? NM_NID
-                         : get(nm_features_map_2.e_nm_id, edge(ipt.info_2,tm2));
-        if (eid2==NM_NID)
-          h2=ipt.info_2;
-        else
-          h2=halfedge(nm_features_map_2.non_manifold_edges[eid2][0],tm2);
-        h2=(std::max)(h2, opposite(h2, tm2));
-      }
-      break;
-      case ON_FACE :
-        h2=halfedge(face(ipt.info_2,tm2),tm2);
-      break;
-      default: CGAL_error_msg("Should not get there!");
-    }
-
-    Key key(ipt.type_1, ipt.type_2, h1, h2);
-    if (&tm1==&tm2 && h2<h1)
-      key=Key(ipt.type_2, ipt.type_1, h2, h1);
-
-    std::pair<typename std::map<Key,Node_id>::iterator,bool> res=
-      coplanar_node_map.insert(std::make_pair(key,current_node+1));
-    if (res.second){ //insert a new node
-      nodes.add_new_node(ipt.point);
-      return std::pair<Node_id,bool>(++current_node, true);
-    }
-    return std::pair<Node_id,bool>(res.first->second, false);
-  }
 
   void add_intersection_point_to_face_and_all_edge_incident_faces(face_descriptor f_1,
                                                                   halfedge_descriptor h_2,
@@ -643,8 +262,7 @@ class Intersection_of_triangle_meshes
                                            &tm1<&tm2
                                            ? Face_pair(f_1,f_2)
                                            : Face_pair(f_2,f_1);
-        if ( coplanar_faces.count(face_pair)==0 )
-          f_to_node[face_pair].insert(node_id);
+        f_to_node[face_pair].insert(node_id);
       }
     }
     h_2 = opposite(h_2, tm2);
@@ -657,394 +275,13 @@ class Intersection_of_triangle_meshes
                                            &tm1<&tm2
                                            ? Face_pair(f_1,f_2)
                                            : Face_pair(f_2,f_1);
-        if ( coplanar_faces.count(face_pair) == 0 )
-          f_to_node[face_pair].insert(node_id);
+        f_to_node[face_pair].insert(node_id);
       }
-    }
-  }
-
-  void cip_handle_case_edge(Node_id node_id,
-                            Face_set* fset,
-                            halfedge_descriptor e_1,
-                            halfedge_descriptor edge_intersected,
-                            const TriangleMesh& tm1,
-                            const TriangleMesh& tm2)
-  {
-    //associate the intersection point to all faces incident to the intersected edge using edge
-    std::vector<face_descriptor> incident_faces;
-
-    if (!is_border(edge_intersected, tm2))
-    {
-      face_descriptor f_2 = face(edge_intersected, tm2);
-      add_intersection_point_to_face_and_all_edge_incident_faces(f_2,e_1,tm2,tm1,node_id);
-      if (fset!=nullptr) fset->erase(f_2);
-    }
-    edge_intersected = opposite(edge_intersected, tm2);
-    if (!is_border(edge_intersected, tm2))
-    {
-      face_descriptor f_2 = face(edge_intersected, tm2);
-      add_intersection_point_to_face_and_all_edge_incident_faces(f_2,e_1,tm2,tm1,node_id);
-      if (fset!=nullptr) fset->erase(f_2);
-    }
-
-    //associate the intersection point to all faces incident to edge using the intersected edge
-    //at least one pair of faces is already handle above
-
-    Edge_to_faces& tm2_edge_to_tm1_faces = &tm1 < &tm2
-                                         ? ltm_edge_to_stm_faces
-                                         : stm_edge_to_ltm_faces;
-
-    typename Edge_to_faces::iterator it_fset=tm2_edge_to_tm1_faces.find(edge(edge_intersected,tm2));
-    if (it_fset==tm2_edge_to_tm1_faces.end()) return;
-    Face_set& fset_bis=it_fset->second;
-
-    if (!is_border(e_1, tm1))
-    {
-      //the following call is not needed, it is already done in the first loop
-      //add_intersection_point_to_face_and_all_edge_incident_faces(f_1,edge_intersected,tm1,tm2,node_id);
-      fset_bis.erase(face(e_1, tm1));
-    }
-    e_1 = opposite(e_1, tm1);
-    if (!is_border(e_1, tm1))
-    {
-      //the following call is not needed, it is already done in the first loop
-      //add_intersection_point_to_face_and_all_edge_incident_faces(f_1,edge_intersected,tm1,tm2,node_id);
-      fset_bis.erase(face(e_1, tm1));
-    }
-  }
-
-  void cip_handle_case_vertex(Node_id node_id,
-                              Face_set* fset,
-                              halfedge_descriptor edge,
-                              halfedge_descriptor vertex_intersected,
-                              const TriangleMesh& tm1,
-                              const TriangleMesh& tm2)
-  {
-    for(halfedge_descriptor h_2 :
-                  halfedges_around_target(vertex_intersected,tm2))
-    {
-      cip_handle_case_edge(node_id,fset,edge,h_2,tm1,tm2);
-    }
-  }
-
-  void handle_coplanar_case_VERTEX_FACE(halfedge_descriptor v_1,
-                                        halfedge_descriptor f_2,
-                                        const TriangleMesh& tm1,
-                                        const TriangleMesh& tm2,
-                                        const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
-                                        Node_id node_id,
-                                        bool is_new_node)
-  {
-    if(is_new_node)
-      visitor.new_node_added(node_id,ON_FACE,v_1,f_2,tm1,tm2,true,false);
-    else
-      return;
-
-    Edge_to_faces& tm1_edge_to_tm2_faces = &tm1 <= &tm2
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-
-    std::vector<vertex_descriptor> tmp_vertices_1(1, target(v_1, tm1));
-
-    std::size_t vid1 = nm_features_map_1.non_manifold_vertices.empty()
-      ? NM_NID
-      : get(nm_features_map_1.v_nm_id, target(v_1, tm1));
-
-    const std::vector<vertex_descriptor>& vertices_1 = vid1==NM_NID
-                                                     ? tmp_vertices_1
-                                                     : nm_features_map_1.non_manifold_vertices[vid1];
-    for(vertex_descriptor v1 : vertices_1)
-      for(halfedge_descriptor h_1 :
-                    halfedges_around_target(v1,tm1))
-      {
-        add_intersection_point_to_face_and_all_edge_incident_faces(face(f_2,tm2),h_1,tm2,tm1,node_id);
-        typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(h_1,tm1));
-        if (it_ets!=tm1_edge_to_tm2_faces.end()) it_ets->second.erase(face(f_2,tm2));
-      }
-  }
-
-  void handle_coplanar_case_VERTEX_EDGE(halfedge_descriptor v_1,
-                                        halfedge_descriptor h_2,
-                                        const TriangleMesh& tm1,
-                                        const TriangleMesh& tm2,
-                                        const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
-                                        const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                                        Node_id node_id,
-                                        bool is_new_node)
-  {
-    if(is_new_node)
-      visitor.new_node_added(node_id,ON_VERTEX,h_2,v_1,tm2,tm1,false,false);
-    else
-      return;
-
-    Edge_to_faces& tm1_edge_to_tm2_faces = &tm1 <= &tm2
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-
-    std::vector<vertex_descriptor> tmp_vertices_1(1, target(v_1, tm1));
-
-    std::size_t vid1 = nm_features_map_1.non_manifold_vertices.empty()
-                     ? NM_NID
-                     : get(nm_features_map_1.v_nm_id, target(v_1, tm1));
-
-    const std::vector<vertex_descriptor>& vertices_1 = vid1==NM_NID
-                                                      ? tmp_vertices_1
-                                                      : nm_features_map_1.non_manifold_vertices[vid1];
-
-    std::vector<edge_descriptor> tmp_edges_2(1, edge(h_2, tm2));
-
-    std::size_t eid2 = nm_features_map_2.non_manifold_edges.empty()
-                     ? NM_NID
-                     : get(nm_features_map_2.e_nm_id, edge(h_2, tm2));
-
-    const std::vector<edge_descriptor>& edges_2 = eid2==NM_NID
-                                                ? tmp_edges_2
-                                                : nm_features_map_2.non_manifold_edges[eid2];
-
-    for (vertex_descriptor v1 : vertices_1)
-      for(halfedge_descriptor h_1 :
-                    halfedges_around_target(v1,tm1))
-      {
-        typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(h_1,tm1));
-        Face_set* fset = (it_ets!=tm1_edge_to_tm2_faces.end())?&(it_ets->second):nullptr;
-        for (edge_descriptor e2 : edges_2)
-          cip_handle_case_edge(node_id,fset,h_1,halfedge(e2, tm2),tm1,tm2);
-      }
-  }
-
-  void handle_coplanar_case_VERTEX_VERTEX(halfedge_descriptor v_1,
-                                          halfedge_descriptor v_2,
-                                          const TriangleMesh& tm1,
-                                          const TriangleMesh& tm2,
-                                          const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
-                                          const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                                          Node_id node_id,
-                                          bool is_new_node)
-  {
-    if(is_new_node)
-      visitor.new_node_added(node_id,ON_VERTEX,v_2,v_1,tm2,tm1,true,false);
-    else
-      return;
-
-    Edge_to_faces& tm1_edge_to_tm2_faces = &tm1 <= &tm2
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-
-    std::vector<vertex_descriptor> tmp_vertices_1(1, target(v_1, tm1)),
-                                   tmp_vertices_2(1, target(v_2, tm2));
-
-    std::size_t vid1 = nm_features_map_1.non_manifold_vertices.empty()
-                     ? NM_NID
-                     : get(nm_features_map_1.v_nm_id, target(v_1, tm1));
-
-    std::size_t vid2 = nm_features_map_2.non_manifold_vertices.empty()
-                     ? NM_NID
-                     : get(nm_features_map_2.v_nm_id, target(v_2, tm2));
-
-    const std::vector<vertex_descriptor>& vertices_1 = vid1==NM_NID
-                                                     ? tmp_vertices_1
-                                                     : nm_features_map_1.non_manifold_vertices[vid1];
-    const std::vector<vertex_descriptor>& vertices_2 = vid2==NM_NID
-                                                     ? tmp_vertices_2
-                                                     : nm_features_map_2.non_manifold_vertices[vid2];
-
-    for (vertex_descriptor v1 : vertices_1)
-      for(halfedge_descriptor h_1 :
-                    halfedges_around_target(v1,tm1))
-      {
-        typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(h_1,tm1));
-        Face_set* fset = (it_ets!=tm1_edge_to_tm2_faces.end())?&(it_ets->second):nullptr;
-        for (vertex_descriptor v2 : vertices_2)
-          cip_handle_case_vertex(node_id,fset,h_1,halfedge(v2, tm2),tm1,tm2);
-      }
-  }
-
-  template <typename VPM1, typename VPM2>
-  void compute_intersection_of_coplanar_faces(Node_id& current_node,
-                                              const TriangleMesh& tm1,
-                                              const TriangleMesh& tm2,
-                                              const VPM1& vpm1,
-                                              const VPM2& vpm2,
-                                              const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
-                                              const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                                              std::map<vertex_descriptor, Node_id>* vids1=nullptr)
-  {
-    CGAL_assertion( &tm1 < &tm2 || &tm1==&tm2 );
-
-    typedef std::tuple<Intersection_type,
-                         Intersection_type,
-                         halfedge_descriptor,
-                         halfedge_descriptor> Key;
-
-    typedef std::map<Key,Node_id> Coplanar_node_map;
-    Coplanar_node_map coplanar_node_map;
-
-    visitor.start_handling_intersection_of_coplanar_faces(coplanar_faces.size());
-    for(const Face_pair& face_pair : coplanar_faces)
-    {
-      visitor.intersection_of_coplanar_faces_step();
-      face_descriptor f1=face_pair.first;
-      face_descriptor f2=face_pair.second;
-
-      typedef typename Node_vector::Exact_kernel EK;
-      typedef Coplanar_intersection<TriangleMesh, EK> Cpl_inter_pt;
-      std::list<Cpl_inter_pt> inter_pts;
-
-      //handle degenerate faces
-      if (const_mesh_ptr)
-      {
-        halfedge_descriptor h2 = halfedge(f2,tm2);
-        if (const_mesh_ptr == &tm1)
-        {
-          const typename boost::property_traits<VPM2>::reference
-            a = get(vpm2, source(h2, tm2)),
-            b = get(vpm2, target(h2, tm2)),
-            c = get(vpm2, target(next(h2, tm2), tm2));
-
-          if (collinear(a, b, c))
-          {
-            intersection_coplanar_faces(f2, f1, tm2, tm1, vpm2, vpm1, inter_pts);
-            for (Cpl_inter_pt& ipt : inter_pts)
-            {
-              std::swap(ipt.type_1,ipt.type_2);
-              std::swap(ipt.info_1,ipt.info_2);
-            }
-          }
-        }
-      }
-
-      // compute the intersection points between the two coplanar faces
-      if (inter_pts.empty())
-        intersection_coplanar_faces(f1, f2, tm1, tm2, vpm1, vpm2, inter_pts);
-
-      std::size_t nb_pts=inter_pts.size();
-      std::vector<Node_id> cpln_nodes; cpln_nodes.reserve(nb_pts);
-
-      for(const Cpl_inter_pt& ipt : inter_pts)
-      {
-        Node_id node_id;
-        bool is_new_node;
-        std::tie(node_id, is_new_node) =
-            get_or_create_node(ipt,current_node,coplanar_node_map,nm_features_map_1,nm_features_map_2,tm1,tm2);
-        cpln_nodes.push_back(node_id);
-
-        switch(ipt.type_1){
-        case ON_VERTEX:
-        {
-          switch(ipt.type_2){
-          case ON_VERTEX:
-          {
-            if (vids1!=nullptr)
-            {
-              if (is_new_node)
-                vids1->emplace(target(ipt.info_1, tm1), node_id);
-            }
-
-            handle_coplanar_case_VERTEX_VERTEX(ipt.info_1,ipt.info_2,tm1,tm2,nm_features_map_1,nm_features_map_2,node_id,is_new_node);
-          }
-          break;
-          case ON_EDGE:
-            handle_coplanar_case_VERTEX_EDGE(ipt.info_1,ipt.info_2,tm1,tm2,nm_features_map_1,nm_features_map_2,node_id,is_new_node);
-          break;
-          case ON_FACE:
-            handle_coplanar_case_VERTEX_FACE(ipt.info_1,ipt.info_2,tm1,tm2,nm_features_map_1,node_id,is_new_node);
-          break;
-          default: CGAL_error_msg("Should not get there!");
-          }
-        }
-        break;
-        case ON_EDGE:
-        {
-          switch(ipt.type_2){
-            case ON_VERTEX:
-              handle_coplanar_case_VERTEX_EDGE(ipt.info_2,ipt.info_1,tm2,tm1,nm_features_map_2,nm_features_map_1,node_id,is_new_node);
-            break;
-            case ON_EDGE:
-            {
-              std::vector<edge_descriptor> tmp_edges_1(1, edge(ipt.info_1,tm1)),
-                                           tmp_edges_2(1, edge(ipt.info_2,tm2));
-              std::size_t eid1 = nm_features_map_1.non_manifold_edges.empty()
-                 ? NM_NID
-                 : get(nm_features_map_1.e_nm_id, edge(ipt.info_1, tm1));
-              std::size_t eid2 = nm_features_map_2.non_manifold_edges.empty()
-                 ? NM_NID
-                 : get(nm_features_map_2.e_nm_id, edge(ipt.info_2, tm2));
-              const std::vector<edge_descriptor>& edges_1 = eid1==NM_NID
-                                                          ? tmp_edges_1
-                                                          : nm_features_map_1.non_manifold_edges[eid1];
-              const std::vector<edge_descriptor>& edges_2 = eid2==NM_NID
-                                                          ? tmp_edges_2
-                                                          : nm_features_map_2.non_manifold_edges[eid2];
-              if(is_new_node)
-                visitor.new_node_added(node_id,ON_EDGE,halfedge(edges_1.front(), tm1),halfedge(edges_2.front(),tm2),tm1,tm2,false,false);
-              for(edge_descriptor e1 : edges_1)
-                for(edge_descriptor e2 : edges_2)
-                {
-                  typename Edge_to_faces::iterator it_ets=stm_edge_to_ltm_faces.find(e1);
-                  Face_set* fset = (it_ets!=stm_edge_to_ltm_faces.end())?&(it_ets->second):nullptr;
-                  cip_handle_case_edge(node_id,fset,halfedge(e1,tm1),halfedge(e2,tm2),tm1,tm2);
-                }
-            }
-            break;
-            default: CGAL_error_msg("Should not get there!");
-          }
-        }
-        break;
-        case ON_FACE:
-        {
-          CGAL_assertion(ipt.type_2==ON_VERTEX);
-          handle_coplanar_case_VERTEX_FACE(ipt.info_2,ipt.info_1,tm2,tm1,nm_features_map_2,node_id,is_new_node);
-        }
-        break;
-        default: CGAL_error_msg("Should not get there!");
-        }
-      }
-
-      switch (nb_pts){
-        case 0: break;
-        case 1:
-        {
-            f_to_node[face_pair].insert(cpln_nodes[0]); // TODO: really?
-        }
-        break;
-        default:
-        {
-          Node_id_set& node_id_set = f_to_node[face_pair];
-          std::size_t stop=nb_pts + (nb_pts<3?-1:0);
-          for (std::size_t k=0;k<stop;++k)
-            node_id_set.insert( cpln_nodes[k], cpln_nodes[(k+1)%nb_pts] );
-        }
-      }
-    }
-    visitor.end_handling_intersection_of_coplanar_faces();
-  }
-
-  //add a new node in the final graph.
-  //it is the intersection of the triangle with the segment
-  template <typename VPM1, typename VPM2>
-  void add_new_node(halfedge_descriptor h_1,
-                    face_descriptor f_2,
-                    const TriangleMesh& tm1,
-                    const TriangleMesh& tm2,
-                    const VPM1& vpm1,
-                    const VPM2& vpm2,
-                    std::tuple<Intersection_type,
-                                 halfedge_descriptor,
-                                 bool,bool> inter_res)
-  {
-    if ( std::get<3>(inter_res) ) // is edge target in triangle plane
-      nodes.add_new_node(get(vpm1, target(h_1,tm1)));
-    else{
-      if (std::get<2>(inter_res)) // is edge source in triangle plane
-        nodes.add_new_node(get(vpm1, source(h_1,tm1)));
-      else
-        nodes.add_new_node(h_1,f_2,tm1,tm2,vpm1,vpm2);
     }
   }
 
   template <typename VPM1, typename VPM2>
-  void compute_intersection_points(Edge_to_faces& tm1_edge_to_tm2_faces,
-                                   const TriangleMesh& tm1,
+  void compute_intersection_points(const TriangleMesh& tm1,
                                    const TriangleMesh& tm2,
                                    const VPM1& vpm1,
                                    const VPM2& vpm2,
@@ -1052,229 +289,120 @@ class Intersection_of_triangle_meshes
                                    const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
                                    Node_id& current_node)
   {
-    typedef std::tuple<Intersection_type, halfedge_descriptor, bool,bool>  Inter_type;
-
-    visitor.start_handling_edge_face_intersections(tm1_edge_to_tm2_faces.size());
-
-    for(typename Edge_to_faces::iterator it=tm1_edge_to_tm2_faces.begin();
-                                         it!=tm1_edge_to_tm2_faces.end();++it)
+    for(auto [v1, v2] : intersections.common_vertices)
     {
-      visitor.edge_face_intersections_step();
-      edge_descriptor e_1=it->first;
+      // TODO Create a node, I guess
+      std::cerr << "Common vertex intersection not yet implemented." << std::endl;
+      exit(1);
+    }
 
-      halfedge_descriptor h_1=halfedge(e_1,tm1);
-      Face_set& fset=it->second;
-      while (!fset.empty()){
-        face_descriptor f_2=*fset.begin();
+    for(auto [e1, e2] : intersections.pairs_of_intersecting_edges)
+    {
+      halfedge_descriptor h1 = halfedge(e1, tm1);
+      halfedge_descriptor h2 = halfedge(e2, tm2);
+      Node_id node_id=++current_node;
+      nodes.add_new_node(h1, h2, tm1, tm2, vpm1, vpm2); // Make a constructor for two lines
+      visitor.new_node_added(node_id, ON_EDGE, h1, h2, tm1, tm2, false, false);
+      if(!is_border(h2, tm2))
+        add_intersection_point_to_face_and_all_edge_incident_faces(face(h2,tm2), h1, tm2, tm1, node_id);
+      if(!is_border(h1, tm1))
+        add_intersection_point_to_face_and_all_edge_incident_faces(face(h1,tm1), h2, tm1, tm2, node_id);
+    }
 
-        Inter_type res=intersection_type(h_1,f_2,tm1,tm2,vpm1,vpm2);
-        Intersection_type type=std::get<0>(res);
-
-    //handle degenerate case: one extremity of edge belong to f_2
-        std::vector<halfedge_descriptor> all_edges;
-        if ( std::get<3>(res) ) // is edge target in triangle plane
+    for(edge_descriptor e1 : intersections.tm1_intersecting_edges)
+    {
+      halfedge_descriptor h1 = halfedge(e1, tm1);
+      if(get(intersections.tm1_edge_to_tm2_faces, e1) != nullptr)
+        for(face_descriptor f2 : *get(intersections.tm1_edge_to_tm2_faces, e1))
         {
-          if (!nm_features_map_1.non_manifold_edges.empty())
-          {
-            std::size_t vid1 = get(nm_features_map_1.v_nm_id, target(h_1, tm1));
-            if (vid1 != NM_NID)
-            {
-              for (vertex_descriptor vd : nm_features_map_1.non_manifold_vertices[vid1])
-              {
-                std::copy(halfedges_around_target(vd,tm1).first,
-                          halfedges_around_target(vd,tm1).second,
-                          std::back_inserter(all_edges));
-              }
-              if (all_edges.front()!=h_1)
-              {
-                // restore expected property
-                typename std::vector<halfedge_descriptor>::iterator pos =
-                  std::find(all_edges.begin(), all_edges.end(), h_1);
-                CGAL_assertion(pos!=all_edges.end());
-                std::swap(*pos, all_edges.front());
-              }
-            }
-            else
-              std::copy(halfedges_around_target(h_1,tm1).first,
-                        halfedges_around_target(h_1,tm1).second,
-                        std::back_inserter(all_edges));
-          }
-          else
-            std::copy(halfedges_around_target(h_1,tm1).first,
-                      halfedges_around_target(h_1,tm1).second,
-                      std::back_inserter(all_edges));
+          Node_id node_id=++current_node;
+
+          nodes.add_new_node(h1, f2, tm1, tm2, vpm1, vpm2);
+          visitor.new_node_added(node_id, ON_FACE, h1, halfedge(f2,tm2), tm1, tm2, false, false);
+          add_intersection_point_to_face_and_all_edge_incident_faces(f2, h1, tm2, tm1, node_id);
         }
-        else{
-          if ( std::get<2>(res) ) // is edge source in triangle plane
-          {
-            if (!nm_features_map_1.non_manifold_edges.empty())
-            {
-              std::size_t vid1 = get(nm_features_map_1.v_nm_id, source(h_1, tm1));
-              if (vid1 != NM_NID)
-              {
-                for (vertex_descriptor vd : nm_features_map_1.non_manifold_vertices[vid1])
-                {
-                  std::copy(halfedges_around_source(vd,tm1).first,
-                            halfedges_around_source(vd,tm1).second,
-                            std::back_inserter(all_edges));
-                }
-                if (all_edges.front()!=h_1)
-                {
-                  // restore expected property
-                  typename std::vector<halfedge_descriptor>::iterator pos =
-                    std::find(all_edges.begin(), all_edges.end(), h_1);
-                  CGAL_assertion(pos!=all_edges.end());
-                  std::swap(*pos, all_edges.front());
-                }
-              }
-              else
-                std::copy(halfedges_around_source(h_1,tm1).first,
-                          halfedges_around_source(h_1,tm1).second,
-                          std::back_inserter(all_edges));
-            }
-            else
-              std::copy(halfedges_around_source(h_1,tm1).first,
-                        halfedges_around_source(h_1,tm1).second,
-                        std::back_inserter(all_edges));
-          }
-          else
-          {
-            all_edges.push_back(h_1);
-            edge_descriptor e_1 = edge(h_1, tm1);
-            if (!nm_features_map_1.non_manifold_edges.empty())
-            {
-              std::size_t eid1 = get(nm_features_map_1.e_nm_id, e_1);
-              if (eid1 != NM_NID)
-              {
-                CGAL_assertion( nm_features_map_1.non_manifold_edges[eid1][0]==e_1 );
-                for (std::size_t k=1;
-                                 k<nm_features_map_1.non_manifold_edges[eid1].size();
-                                 ++k)
-                {
-                  edge_descriptor e_1b = nm_features_map_1.non_manifold_edges[eid1][k];
-                  // note that the orientation of the halfedge pushed back is
-                  // not relevant for how it is used in the following
-                  all_edges.push_back(halfedge(e_1b, tm1));
-                }
-              }
-            }
-          }
+
+      if(get(intersections.tm1_edge_to_tm2_vertices, e1) != nullptr)
+        for(vertex_descriptor v2 : *get(intersections.tm1_edge_to_tm2_vertices, e1))
+        {
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm2, v2));
+          for(halfedge_descriptor h2 : halfedges_around_target(v2, tm2))
+            if(!is_border(h1, tm1))
+              add_intersection_point_to_face_and_all_edge_incident_faces(face(h1, tm1), h2, tm1, tm2, node_id);
+            else if(!is_border(opposite(h1, tm1), tm1))
+              add_intersection_point_to_face_and_all_edge_incident_faces(face(opposite(h1, tm1), tm1), h2, tm1, tm2, node_id);
         }
-        CGAL_precondition(all_edges[0]==h_1 || all_edges[0]==opposite(h_1,tm1));
 
-        // #ifdef USE_DETECTION_MULTIPLE_DEFINED_EDGES
-        // check_coplanar_edges(std::next(all_edges.begin()),
-        //                      all_edges.end(),std::get<1>(res),type);
-        // #endif
+      if(!is_border(h1, tm1) && h1 == halfedge(face(h1, tm1), tm1) &&
+          get(intersections.tm1_face_to_tm2_vertices, face(h1, tm1)) != nullptr)
+        for(vertex_descriptor v2 : *get(intersections.tm1_face_to_tm2_vertices, face(h1, tm1)))
+        {
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm2, v2));
+          for(halfedge_descriptor h2 : halfedges_around_target(v2, tm2))
+            add_intersection_point_to_face_and_all_edge_incident_faces(face(h1, tm1), h2, tm1, tm2, node_id);
+        }
 
-        typename std::vector<halfedge_descriptor>::iterator it_edge=all_edges.begin();
-        switch(type){
-          case COPLANAR_TRIANGLES:
-            //nothing needs to be done, cf. comments at the beginning of the file
-          break;
-          case EMPTY:
-            fset.erase(fset.begin());
-          break;
+      h1 = opposite(h1, tm1);
+      if(!is_border(h1, tm1) && h1 == halfedge(face(h1, tm1), tm1) &&
+          get(intersections.tm1_face_to_tm2_vertices, face(h1, tm1)) != nullptr)
+        for(vertex_descriptor v2 : *get(intersections.tm1_face_to_tm2_vertices, face(h1, tm1)))
+        {
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm2, v2));
+          for(halfedge_descriptor h2 : halfedges_around_target(v2, tm2))
+            add_intersection_point_to_face_and_all_edge_incident_faces(face(h1, tm1), h2, tm1, tm2, node_id);
+        }
+    }
 
-          // Case when the edge pierces the face in its interior.
-          case ON_FACE:
-          {
-            CGAL_assertion(f_2==face(std::get<1>(res),tm2));
+    for(edge_descriptor e2 : intersections.tm2_intersecting_edges)
+    {
+      halfedge_descriptor h2 = halfedge(e2, tm2);
+      if(get(intersections.tm2_edge_to_tm1_faces, e2) != nullptr)
+        for(face_descriptor f1 : *get(intersections.tm2_edge_to_tm1_faces, e2))
+        {
+          Node_id node_id=++current_node;
 
-            Node_id node_id=++current_node;
-            add_new_node(h_1,f_2,tm1,tm2,vpm1,vpm2,res);
-            visitor.new_node_added(node_id,ON_FACE,h_1,halfedge(f_2,tm2),tm1,tm2,std::get<3>(res),std::get<2>(res));
-            for (;it_edge!=all_edges.end();++it_edge){
-              add_intersection_point_to_face_and_all_edge_incident_faces(f_2,*it_edge,tm2,tm1,node_id);
-              //erase face from the list to test intersection with it_edge
-              if ( it_edge==all_edges.begin() )
-              {
-                fset.erase(fset.begin());
-              }
-              else
-              {
-                typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(*it_edge,tm1));
-                if(it_ets!=tm1_edge_to_tm2_faces.end()) it_ets->second.erase(f_2);
-              }
-            }
-          } // end case ON_FACE
-          break;
+          nodes.add_new_node(h2, f1, tm2, tm1, vpm2, vpm1);
+          visitor.new_node_added(node_id, ON_FACE, h2, halfedge(f1,tm1), tm2, tm1, false, false);
+          add_intersection_point_to_face_and_all_edge_incident_faces(f1, h2, tm1, tm2, node_id);
+        }
 
-          // Case when the edge intersect one edge of the face.
-          case ON_EDGE:
-          {
-            Node_id node_id=++current_node;
-            add_new_node(h_1,f_2,tm1,tm2,vpm1,vpm2,res);
-            halfedge_descriptor h_2=std::get<1>(res);
+      if(get(intersections.tm2_edge_to_tm1_vertices, e2) != nullptr)
+        for(vertex_descriptor v1 : *get(intersections.tm2_edge_to_tm1_vertices, e2))
+        {
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm1, v1));
+          for(halfedge_descriptor h1 : halfedges_around_target(v1, tm1))
+            if(!is_border(h1, tm1))
+              add_intersection_point_to_face_and_all_edge_incident_faces(face(h2, tm2), h1, tm2, tm1, node_id);
+            else if(!is_border(opposite(h1, tm1), tm1))
+              add_intersection_point_to_face_and_all_edge_incident_faces(face(opposite(h2, tm2), tm2), h1, tm2, tm1, node_id);
+        }
 
-            std::size_t eid2 = nm_features_map_2.non_manifold_edges.empty()
-                             ? NM_NID
-                             : get(nm_features_map_2.e_nm_id, edge(h_2, tm2));
+      if(!is_border(h2, tm2) && h2 == halfedge(face(h2, tm2), tm2) &&
+          get(intersections.tm2_face_to_tm1_vertices, face(h2, tm2)) != nullptr)
+        for(vertex_descriptor v1 : *get(intersections.tm2_face_to_tm1_vertices, face(h2, tm2)))
+        {
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm1, v1));
+          for(halfedge_descriptor h1 : halfedges_around_target(v1, tm1))
+            add_intersection_point_to_face_and_all_edge_incident_faces(face(h2, tm2), h1, tm2, tm1, node_id);
+        }
 
-            if (eid2!=NM_NID)
-              h_2 = halfedge(nm_features_map_2.non_manifold_edges[eid2].front(), tm2);
-
-            visitor.new_node_added(node_id,ON_EDGE,h_1,h_2,tm1,tm2,std::get<3>(res),std::get<2>(res));
-            for (;it_edge!=all_edges.end();++it_edge){
-              if ( it_edge!=all_edges.begin() ){
-                typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(*it_edge,tm1));
-                Face_set* fset_bis = (it_ets!=tm1_edge_to_tm2_faces.end())?&(it_ets->second):nullptr;
-                if( eid2 == NM_NID )
-                  cip_handle_case_edge(node_id,fset_bis,*it_edge,h_2,tm1,tm2);
-                else
-                {
-                  for (edge_descriptor e2 : nm_features_map_2.non_manifold_edges[eid2])
-                    cip_handle_case_edge(node_id,fset_bis,*it_edge,halfedge(e2, tm2),tm1,tm2);
-                }
-              }
-              else
-              {
-                if( eid2 == NM_NID )
-                  cip_handle_case_edge(node_id,&fset,*it_edge,h_2,tm1,tm2);
-                else
-                  for (edge_descriptor e2 : nm_features_map_2.non_manifold_edges[eid2])
-                    cip_handle_case_edge(node_id,&fset,*it_edge,halfedge(e2, tm2),tm1,tm2);
-              }
-            }
-          } // end case ON_EDGE
-          break;
-
-          case ON_VERTEX:
-          {
-            Node_id node_id=++current_node;
-            halfedge_descriptor h_2=std::get<1>(res);
-            nodes.add_new_node(get(vpm2, target(h_2,tm2))); //we use the original vertex to create the node
-            //before it was ON_FACE but do not remember why, probably a bug...
-            visitor.new_node_added(node_id,ON_VERTEX,h_1,h_2,tm1,tm2,std::get<3>(res),std::get<2>(res));
-
-            std::size_t vid2 = nm_features_map_2.non_manifold_vertices.empty()
-                             ? NM_NID
-                             : get(nm_features_map_2.v_nm_id, target(h_2, tm2));
-
-            for (;it_edge!=all_edges.end();++it_edge){
-              if ( it_edge!=all_edges.begin() ){
-                typename Edge_to_faces::iterator it_ets=tm1_edge_to_tm2_faces.find(edge(*it_edge,tm1));
-                Face_set* fset_bis = (it_ets!=tm1_edge_to_tm2_faces.end())?&(it_ets->second):nullptr;
-                if( vid2 == NM_NID )
-                  cip_handle_case_vertex(node_id,fset_bis,*it_edge,h_2,tm1,tm2);
-                else
-                  for (vertex_descriptor vd2 : nm_features_map_2.non_manifold_vertices[vid2])
-                    cip_handle_case_vertex(node_id,fset_bis,*it_edge,halfedge(vd2, tm2),tm1,tm2);
-              }
-              else
-                if( vid2 == NM_NID )
-                  cip_handle_case_vertex(node_id,&fset,*it_edge,h_2,tm1,tm2);
-                else
-                  for (vertex_descriptor vd2 : nm_features_map_2.non_manifold_vertices[vid2])
-                    cip_handle_case_vertex(node_id,&fset,*it_edge,halfedge(vd2, tm2),tm1,tm2);
-            }
-          } // end case ON_VERTEX
-          break;
-        } // end switch on the type of the intersection
-      } // end loop on all faces that intersect the edge
-    } // end loop on all entries (edges) in 'edge_to_face'
-    CGAL_assertion(nodes.size()==unsigned(current_node+1));
-    visitor.end_handling_edge_face_intersections();
+      h2= opposite(h2, tm2);
+      if(!is_border(h2, tm2) && h2 == halfedge(face(h2, tm2), tm2) &&
+          get(intersections.tm2_face_to_tm1_vertices, face(h2, tm2)) != nullptr)
+        for(vertex_descriptor v1 : *get(intersections.tm2_face_to_tm1_vertices, face(h2, tm2)))
+        {
+          // Not sure why I can't do it directly in filter_intersections
+          Node_id node_id=++current_node;
+          nodes.add_new_node(get(vpm1, v1));
+          for(halfedge_descriptor h1 : halfedges_around_target(v1, tm1))
+            add_intersection_point_to_face_and_all_edge_incident_faces(face(h2, tm2), h1, tm2, tm1, node_id);
+        }
+    }
   }
 
   struct Graph_node{
@@ -1789,6 +917,7 @@ public:
                                   const TriangleMesh* const_mesh_ptr=nullptr)
   : nodes(tm1, tm2, vpm1, vpm2)
   , visitor(v)
+  , intersections(tm1, tm2, vpm1, vpm2)
   , const_mesh_ptr(const_mesh_ptr)
   {
     CGAL_precondition(is_triangle_mesh(tm1));
@@ -1828,15 +957,26 @@ public:
   {
     CGAL_assertion(!doing_autorefinement);
 
+    using Point = typename boost::property_traits<VertexPointMap1>::value_type;
+    using GT = typename CGAL::Kernel_traits<Point>::Kernel;
+    using AABB_tree_helper_1 = CGAL::Polygon_mesh_processing::internal::AABB_tree_graph_helper<TriangleMesh, GT, VertexPointMap1>;
+    using AABB_tree_helper_2 = CGAL::Polygon_mesh_processing::internal::AABB_tree_graph_helper<TriangleMesh, GT, VertexPointMap2>;
+    using Tree_1 = typename AABB_tree_helper_1::Tree;
+    using Tree_2 = typename AABB_tree_helper_2::Tree;
+    AABB_tree_helper_1 helper_1;
+    AABB_tree_helper_2 helper_2;
+
     const TriangleMesh& tm1=nodes.tm1;
     const TriangleMesh& tm2=nodes.tm2;
     const VertexPointMap1& vpm1=nodes.vpm1;
     const VertexPointMap2& vpm2=nodes.vpm2;
 
-
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    Real_timer t;
+    t.start();
+#endif
     Bbox_3 tm1_bb=bbox(tm1, parameters::vertex_point_map(vpm1)),
            tm2_bb=bbox(tm2, parameters::vertex_point_map(vpm2));
-
 
     if (!do_overlap(tm1_bb, tm2_bb))
     {
@@ -1844,70 +984,79 @@ public:
       return output;
     }
 
+    Tree_1 tree1;
+    Tree_2 tree2;
+
     Bbox_3 bb12((std::max)(tm1_bb.xmin(),tm2_bb.xmin()), (std::max)(tm1_bb.ymin(),tm2_bb.ymin()), (std::max)(tm1_bb.zmin(),tm2_bb.zmin()),
                 (std::min)(tm1_bb.xmax(),tm2_bb.xmax()), (std::min)(tm1_bb.ymax(),tm2_bb.ymax()), (std::min)(tm1_bb.zmax(),tm2_bb.zmax()));
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "Compute bbox time: " << t.time() << " sec\n";
+#endif
 
-    // used only if throw_on_self_intersection == true
-    // TODO: use a hashmap or dynamic_property?
-    std::set<face_descriptor> tm1_faces;
-    std::set<face_descriptor> tm2_faces;
-
-    // preprocessing to detect identical faces/edges and
-    // ignore them in the intersection tests
-    std::vector<vertex_descriptor> tm1_verts, tm2_verts;
-    tm1_verts.reserve(num_vertices(tm1));
-    tm2_verts.reserve(num_vertices(tm2));
-    for (vertex_descriptor v : vertices(tm1))
+#ifdef CGAL_LINKED_WITH_TBB
+    if constexpr(ConcurrencyTag::is_parallel)
     {
-      const auto& p = get(vpm1, v);
-      if (p.x()<=bb12.xmax() && p.x()>=bb12.xmin() &&
-          p.y()<=bb12.ymax() && p.y()>=bb12.ymin() &&
-          p.z()<=bb12.zmax() && p.z()>=bb12.zmin())
-      {
-        tm1_verts.push_back(v);
-      }
+      oneapi::tbb::task_group tg;
+      tg.run([&]{ helper_1.template build<ConcurrencyTag>(bb12, tree1, tm1, vpm1); });
+                  helper_2.template build<ConcurrencyTag>(bb12, tree2, tm2, vpm2);
+      tg.wait();
     }
-    for (vertex_descriptor v : vertices(tm2))
+    else
+#endif
     {
-      const auto& p = get(vpm2, v);
-      if (p.x()<=bb12.xmax() && p.x()>=bb12.xmin() &&
-          p.y()<=bb12.ymax() && p.y()>=bb12.ymin() &&
-          p.z()<=bb12.zmax() && p.z()>=bb12.zmin())
-      {
-        tm2_verts.push_back(v);
-      }
+      helper_1.build(bb12, tree1, tm1, vpm1);
+      helper_2.build(bb12, tree2, tm2, vpm2);
     }
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "Build tree: " << t.time() << std::endl;
+#endif
 
-    std::sort(tm1_verts.begin(), tm1_verts.end(),
-              [&vpm1](vertex_descriptor v1, vertex_descriptor v2)
-              { return get(vpm1, v1) < get(vpm1, v2);});
-    std::sort(tm2_verts.begin(), tm2_verts.end(),
-              [&vpm2](vertex_descriptor v1, vertex_descriptor v2)
-              { return get(vpm2, v1) < get(vpm2, v2);});
+#ifdef CGAL_LINKED_WITH_TBB
+    using Face_pair_range = std::conditional_t<ConcurrencyTag::is_parallel,
+                                             tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor>>,
+                                             std::vector<std::pair<face_descriptor, face_descriptor>>>;
+#else
+    using Face_pair_range = std::vector<std::pair<face_descriptor, face_descriptor>>;
+#endif
+    Face_pair_range pairs;
+    CGAL::AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2, std::back_inserter(pairs), parameters::concurrency_tag(ConcurrencyTag()));
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "Traversal: " << t.time() << std::endl;
+#endif
 
-    static constexpr std::size_t NOT_SHARED = std::size_t(-1);
+    // Use the pairs from the intersection of the AABB tree to detect common vertices
+    static constexpr std::size_t NOT_SHARED = (std::numeric_limits<std::size_t>::max)();
     auto is_vshared_map1 = get(CGAL::dynamic_vertex_property_t<std::size_t>(), tm1, NOT_SHARED);
     auto is_vshared_map2 = get(CGAL::dynamic_vertex_property_t<std::size_t>(), tm2, NOT_SHARED);
     std::vector<std::pair<vertex_descriptor, vertex_descriptor> > common_vertices;
-
-    auto itv1=tm1_verts.begin(), itv1_end=tm1_verts.end(),
-         itv2=tm2_verts.begin(), itv2_end=tm2_verts.end();
-    while (itv1!=itv1_end && itv2!=itv2_end)
+    for(auto &[f1, f2]: pairs)
     {
-      if (get(vpm1, *itv1) < get(vpm2, *itv2))
-        ++itv1;
-      else
+      for (vertex_descriptor v1 : vertices_around_face(halfedge(f1, tm1), tm1))
       {
-        if (!(get(vpm2, *itv2) < get(vpm1, *itv1)))
+        // Use the face of halfedge of v1 to avoid testing pair of vertices several times
+        halfedge_descriptor h1 = halfedge(v1, tm1);
+        if (is_border(h1, tm1)) h1 = opposite(h1, tm1);
+        if (face(h1, tm1) != f1) continue;
+
+        const Point& p1 = get(vpm1, v1);
+        for (vertex_descriptor v2 : vertices_around_face(halfedge(f2, tm2), tm2))
         {
-          put(is_vshared_map1, *itv1, common_vertices.size());
-          put(is_vshared_map2, *itv2, common_vertices.size());
-          common_vertices.emplace_back(*itv1, *itv2);
-          ++itv1;
+          halfedge_descriptor h2 = halfedge(v2, tm2);
+          if(is_border(h2, tm2)) h2 = opposite(h2, tm2);
+          if(face(h2, tm2) != f2) continue;
+
+          // the two vertices are common
+          if(p1 == get(vpm2, v2)){
+            put(is_vshared_map1, v1, common_vertices.size());
+            put(is_vshared_map2, v2, common_vertices.size());
+            common_vertices.emplace_back(v1, v2);
+          }
         }
-        ++itv2;
       }
     }
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "Detect common vertices time: " << t.time() << " sec\n";
+#endif
 
     std::vector<std::pair<halfedge_descriptor, halfedge_descriptor>> identical_patches;
     if (common_vertices.size()>=4) // one triangle is useless
@@ -1916,77 +1065,76 @@ public:
       auto is_fshared_map2 = get(CGAL::dynamic_face_property_t<bool>(), tm2, false);
       auto is_eshared_map1 = get(CGAL::dynamic_edge_property_t<bool>(), tm1, false);
       auto is_eshared_map2 = get(CGAL::dynamic_edge_property_t<bool>(), tm2, false);
-      bool identical_meshes = tm1_bb==tm2_bb && tm1_verts.size()==tm2_verts.size() && tm1_verts.size()==common_vertices.size();
+      bool identical_meshes = tm1_bb==tm2_bb && vertices(tm1).size()==vertices(tm2).size() && vertices(tm1).size()==common_vertices.size();
 
-      // detect and make identical faces in tm1 and tm2
-      std::size_t k0=0;
-      for (const std::pair<vertex_descriptor, vertex_descriptor>& vp : common_vertices)
+      // detect and make identical faces and edges in tm1 and tm2
+      for(auto &[f1, f2]: pairs)
       {
-        for (halfedge_descriptor h1 : halfedges_around_target(vp.first, tm1))
+        std::array<halfedge_descriptor, 3> h_f1 = {halfedge(f1, tm1),
+                                                   next(halfedge(f1, tm1), tm1),
+                                                   next(next(halfedge(f1, tm1), tm1), tm1)};
+        std::array<std::size_t, 3> shared_ids = {get(is_vshared_map1, target(h_f1[0], tm1)),
+                                                 get(is_vshared_map1, target(h_f1[1], tm1)),
+                                                 get(is_vshared_map1, target(h_f1[2], tm1))};
+
+        // Search equal edges
+        for (int i = 0; i < 3; ++i)
         {
-          face_descriptor f1 = face(h1, tm1);
-          if (f1 == graph_traits::null_face()) continue;
+          const std::size_t id0 = shared_ids[i];
+          const std::size_t id1 = shared_ids[(i + 1) % 3];
+          if (id0 == NOT_SHARED || id1 == NOT_SHARED)
+            continue;
 
-          std::size_t k1 = get(is_vshared_map1, target(next(h1,tm1),tm1));
-          if (k1 == NOT_SHARED || k0>k1) continue;
-          std::size_t k2 = get(is_vshared_map1, source(h1,tm1));
-          if (k2 == NOT_SHARED || k0 > k2) continue;
+          vertex_descriptor src = common_vertices[id0].second;
+          vertex_descriptor tgt = common_vertices[id1].second;
 
-          //looking for (k0,k1,k2) in tm2
-          vertex_descriptor v0=common_vertices[k0].second,
-                            v1=common_vertices[k1].second,
-                            v2=common_vertices[k2].second;
-          auto [h2, found] = halfedge(v2,v0,tm2);
-          if (found)
+          for (halfedge_descriptor h2 : halfedges_around_face(halfedge(f2, tm2), tm2))
           {
-            if (target(next(h2, tm2), tm2)!=v1)
+            if (source(h2, tm2) == src && target(h2, tm2) == tgt)
             {
-              h2=opposite(h2,tm2);
-              if (target(next(h2, tm2), tm2)!=v1)
-              {
-                identical_meshes=false;
-                continue;
-              }
-            }
-            face_descriptor f2 = face(h2,tm2);
-            if (f2 == graph_traits::null_face())
-            {
-              identical_meshes=false;
-              continue;
-            }
-
-            identical_patches.emplace_back(h1,h2);
-            visitor.input_have_coplanar_faces();
-            put(is_fshared_map1, f1, true);
-            put(is_fshared_map2, f2, true);
-
-            for (int i=0;i<3;++i)
-            {
+              halfedge_descriptor h1 = h_f1[i];
               put(is_eshared_map1, edge(h1, tm1), true);
-              h1=next(h1,tm1);
-            }
-            for (int i=0;i<3;++i)
-            {
               put(is_eshared_map2, edge(h2, tm2), true);
-              h2=next(h2,tm2);
+              break;
             }
           }
-          else
-            identical_meshes=false;
         }
-        ++k0;
+
+        // If edges are equal, faces are equal
+        if(get(is_eshared_map1, edge(h_f1[0], tm1)) &&
+           get(is_eshared_map1, edge(h_f1[1], tm1)) &&
+           get(is_eshared_map1, edge(h_f1[2], tm1)))
+        {
+          put(is_fshared_map1, f1, true);
+          put(is_fshared_map2, f2, true);
+        }
       }
+      if(identical_meshes)
+        for(face_descriptor f1: faces(tm1))
+          if(!get(is_fshared_map1, f1))
+          {
+            identical_meshes=false;
+            break;
+          }
 
       // TODO: we should also be able to fill coplanar_patches_of_tm[1/2] as we might exclude entirely some components
       if (!identical_meshes)
       {
         visitor.start_filtering_intersections();
-        filter_intersections(tm1, tm2, vpm1, vpm2,
-                             non_manifold_feature_map_1, non_manifold_feature_map_2,
-                             throw_on_self_intersection,
-                             tm1_faces, tm2_faces,
-                             bb12,
-                             is_fshared_map1, is_fshared_map2, is_eshared_map1, is_eshared_map2);
+#ifdef CGAL_LINKED_WITH_TBB
+        if constexpr (ConcurrencyTag::is_parallel)
+        {
+          tbb::parallel_for(std::size_t(0), pairs.size(), [&](std::size_t i){
+            auto [f1, f2] = pairs[i];
+            intersections(f1, f2);
+          });
+        }
+        else
+#endif
+        {
+          for(auto [f1, f2] : pairs)
+            intersections(f1, f2);
+        }
         visitor.end_filtering_intersections();
 
         // dumping shared edges in output
@@ -2029,77 +1177,89 @@ public:
     {
       Static_boolean_property_map<face_descriptor,false> is_fshared_map;
       Static_boolean_property_map<edge_descriptor,false> is_eshared_map;
+
       visitor.start_filtering_intersections();
-      filter_intersections(tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, throw_on_self_intersection, tm1_faces, tm2_faces, bb12, is_fshared_map, is_fshared_map, is_eshared_map, is_eshared_map);
+#ifdef CGAL_LINKED_WITH_TBB
+      if constexpr (ConcurrencyTag::is_parallel)
+      {
+        tbb::parallel_for(std::size_t(0), pairs.size(), [&](std::size_t i){
+          auto [f1, f2] = pairs[i];
+          intersections(f1, f2);
+        });
+      }
+      else
+#endif
+      {
+        for(auto [f1, f2] : pairs)
+          intersections(f1, f2);
+      }
       visitor.end_filtering_intersections();
     }
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "filtering intersections time: " << t.time() << " sec\n";
+#endif
 
     Node_id current_node((std::numeric_limits<Node_id>::max)());
     CGAL_assertion(current_node+1==0);
-// TODO: handle non-manifold edges in coplanar
+    // TODO: handle non-manifold edges in coplanar
     //first handle coplanar triangles
     std::map<vertex_descriptor, Node_id> vids1;
-    if (&tm1<&tm2)
-      compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1);
-    else
-      compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, nullptr);
+    // if (&tm1<&tm2)
+    //   compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1);
+    // else
+    //   compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, nullptr);
 
     // look for border halfedges of common faces
-    for (auto [h1, h2] : identical_patches)
-    {
-      bool same_ori = (get(vpm1, target(h1, tm1))==get(vpm2, target(h2, tm2)));
+    // for (auto [h1, h2] : identical_patches)
+    // {
+    //   bool same_ori = (get(vpm1, target(h1, tm1))==get(vpm2, target(h2, tm2)));
 
-      for (int l=0; l<3; ++l)
-      {
-        if (is_border(opposite(h1, tm1), tm1) || is_border(opposite(h2, tm2), tm2))
-        {
-          Node_id_set& node_id_set = f_to_node[std::make_pair(face(h1, tm1), face(h2, tm2))];
-          auto same_ori_h2 = same_ori ? h2 : opposite(h2,tm2);
-          CGAL_assertion(get(vpm1, source(h1, tm1))==get(vpm2, source(same_ori_h2, tm2)));
-          CGAL_assertion(get(vpm1, target(h1, tm1))==get(vpm2, target(same_ori_h2, tm2)));
+    //   for (int l=0; l<3; ++l)
+    //   {
+    //     if (is_border(opposite(h1, tm1), tm1) || is_border(opposite(h2, tm2), tm2))
+    //     {
+    //       Node_id_set& node_id_set = f_to_node[std::make_pair(face(h1, tm1), face(h2, tm2))];
+    //       auto same_ori_h2 = same_ori ? h2 : opposite(h2,tm2);
+    //       CGAL_assertion(get(vpm1, source(h1, tm1))==get(vpm2, source(same_ori_h2, tm2)));
+    //       CGAL_assertion(get(vpm1, target(h1, tm1))==get(vpm2, target(same_ori_h2, tm2)));
 
-          auto insert_res = vids1.emplace(source(h1, tm1), current_node+1);
-          if ( insert_res.second )
-          {
-            ++current_node;
-            nodes.add_new_node(get(vpm1,source(h1, tm1)));
-            handle_coplanar_case_VERTEX_VERTEX(opposite(h1, tm1), opposite(same_ori_h2, tm2), tm1, tm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node, true);
-          }
-          std::size_t nid1=insert_res.first->second;
-          insert_res = vids1.emplace(target(h1, tm1), current_node+1);
-          if ( insert_res.second )
-          {
-            ++current_node;
-            nodes.add_new_node(get(vpm1, target(h1, tm1)));
-            handle_coplanar_case_VERTEX_VERTEX(h1, same_ori_h2, tm1, tm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node, true);
-          }
-          std::size_t nid2=insert_res.first->second;
-          node_id_set.insert(nid1,nid2);
-        }
+    //       auto insert_res = vids1.emplace(source(h1, tm1), current_node+1);
+    //       if ( insert_res.second )
+    //       {
+    //         ++current_node;
+    //         nodes.add_new_node(get(vpm1,source(h1, tm1)));
+    //         handle_coplanar_case_VERTEX_VERTEX(opposite(h1, tm1), opposite(same_ori_h2, tm2), tm1, tm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node, true);
+    //       }
+    //       std::size_t nid1=insert_res.first->second;
+    //       insert_res = vids1.emplace(target(h1, tm1), current_node+1);
+    //       if ( insert_res.second )
+    //       {
+    //         ++current_node;
+    //         nodes.add_new_node(get(vpm1, target(h1, tm1)));
+    //         handle_coplanar_case_VERTEX_VERTEX(h1, same_ori_h2, tm1, tm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node, true);
+    //       }
+    //       std::size_t nid2=insert_res.first->second;
+    //       node_id_set.insert(nid1,nid2);
+    //     }
 
-        h1=next(h1,tm1);
-        if (same_ori)
-          h2=next(h2, tm2);
-        else
-          h2=prev(h2, tm2);
-      }
-    }
+    //     h1=next(h1,tm1);
+    //     if (same_ori)
+    //       h2=next(h2, tm2);
+    //     else
+    //       h2=prev(h2, tm2);
+    //   }
+    // }
 
     visitor.set_number_of_intersection_points_from_coplanar_faces(current_node+1);
-    if (!coplanar_faces.empty())
+    if (!intersections.coplanar_faces.empty())
       visitor.input_have_coplanar_faces();
 
     //compute intersection points of segments and triangles.
     //build the nodes of the graph and connectivity infos
-    Edge_to_faces& tm1_edge_to_tm2_faces = (&tm1<&tm2)
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-    Edge_to_faces& tm2_edge_to_tm1_faces = (&tm1>&tm2)
-                                         ? stm_edge_to_ltm_faces
-                                         : ltm_edge_to_stm_faces;
-
-    compute_intersection_points(tm1_edge_to_tm2_faces, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node);
-    compute_intersection_points(tm2_edge_to_tm1_faces, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, current_node);
+    compute_intersection_points(tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, current_node);
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "compute intersections node time: " << t.time() << " sec\n";
+#endif
 
     visitor.check_no_duplicates(nodes);
 
@@ -2126,7 +1286,9 @@ public:
     else
       construct_polylines_with_info(nodes,out); //direct construction by propagation
 #endif
-
+#ifdef CGAL_PMP_BENCH_FILTER_INTERSECTIONS
+    std::cout << "before finalize time: " << t.time() << " sec\n";
+#endif
     visitor.finalize(nodes,tm1,tm2,vpm1,vpm2, identical_patches);
 
     return output;
@@ -2142,21 +1304,21 @@ public:
     const TriangleMesh& tm=nodes.tm1;
     const VertexPointMap1& vpm=nodes.vpm1;
 
-    filter_intersections(tm, vpm);
+    // filter_intersections(tm, vpm);
 
     Node_id current_node((std::numeric_limits<Node_id>::max)());
     CGAL_assertion(current_node+1==0);
 
     //first handle coplanar triangles
     compute_intersection_of_coplanar_faces(current_node, tm, tm, vpm, vpm, non_manifold_feature_map_1, non_manifold_feature_map_1);
-    if (!coplanar_faces.empty())
+    // if (!coplanar_faces.empty())
       visitor.input_have_coplanar_faces();
 
-    CGAL_assertion(ltm_edge_to_stm_faces.empty());
+    // CGAL_assertion(ltm_edge_to_stm_faces.empty());
 
     //compute intersection points of segments and triangles.
     //build the nodes of the graph and connectivity infos
-    compute_intersection_points(stm_edge_to_ltm_faces, tm, tm, vpm, vpm, non_manifold_feature_map_1, non_manifold_feature_map_1, current_node);
+    // compute_intersection_points(tm1_edge_to_tm2_faces, tm, tm, vpm, vpm, non_manifold_feature_map_1, non_manifold_feature_map_1, current_node);
 
     if (!build_polylines){
       visitor.finalize(nodes,tm,tm,vpm,vpm,{});
