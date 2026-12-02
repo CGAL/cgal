@@ -61,6 +61,21 @@ sign_of_determinants(const RT& a00, const RT& a01, const RT& a02, const RT& b02,
  return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]) };
 }
 
+template <class RT>
+inline
+std::array<typename Sgn<RT>::result_type,3>
+sign_of_determinants(const RT& a00, const RT& a01, const RT& a02, const RT& b02, const RT& c02,
+                     const RT& a10, const RT& a11, const RT& a12, const RT& b12, const RT& c12,
+                     const RT& a20, const RT& a21, const RT& a22, const RT& b22, const RT& c22)
+{
+  std::array<RT,3> det = determinants(a00, a01, a02, b02, c02,
+                                      a10, a11, a12, b12, c12,
+                                      a20, a21, a22, b22, c22);
+
+ return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]), CGAL_NTS sign(det[2]) };
+}
+
+
 
 template <class RT>
 inline

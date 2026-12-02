@@ -195,20 +195,22 @@ T get_certain(Uncertain<T> a)
   return a.inf();
 }
 
-template < typename T>
+template < std::size_t k, typename T>
 inline
-bool is_certain(std::array<Uncertain<T>, 2> a)
+bool is_certain(const std::array<Uncertain<T>, k> &a)
 {
-  return is_certain(a[0]) && is_certain(a[1]);
+  return std::all_of(a.begin(), a.end(), [](Uncertain<T> u){ return u.is_certain(); });
 }
 
-template < typename T >
+template < std::size_t k, typename T >
 inline
-std::array<T,2>
-get_certain(std::array<Uncertain<T>, 2> a)
+std::array<T,k>
+get_certain(const std::array<Uncertain<T>, k> &a)
 {
-  CGAL_assertion(is_certain(a[0]) && is_certain(a[1]));
-  return make_array(a[0].inf(), a[1].inf());
+  CGAL_assertion(is_certain(a));
+  std::array<T,k> res;
+  std::transform(a.begin(), a.end(), res.begin(), [](Uncertain<T> u){ return u.inf(); });
+  return res;
 }
 
 template < typename T >
