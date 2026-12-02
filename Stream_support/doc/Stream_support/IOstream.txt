@@ -247,6 +247,12 @@ public:
 };
 \endcode
 
+`Output_rep` is specialized for the built-in integer types, as well as for `float` and `double`,
+in order to write them with `std::to_chars()`. The output is the same as that of the stream output
+operator with the C locale, which is still called when the formatting state of the stream (width, locale, base, ...)
+cannot be reproduced with `std::to_chars()`, or when the standard library does not provide
+`std::to_chars()` for floating-point types.
+The usage of `std::to_chars()` can be disabled by defining the preprocessor macro `CGAL_DISABLE_TO_CHARS`.
 
 \subsubsection IOstreamCustomizingInputFormatting Customizing Input Formatting
 
