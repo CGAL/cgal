@@ -116,15 +116,15 @@ collinearC3(const FT &px, const FT &py, const FT &pz,
 template < class FT >
 CGAL_KERNEL_MEDIUM_INLINE
 typename Same_uncertainty_nt<std::array<Orientation,3>, FT>::type
-orientations_with_two_common_C3(const FT &px, const FT &py, const FT &pz,
-                                const FT &qx, const FT &qy, const FT &qz,
-                                const FT &rx, const FT &ry, const FT &rz,
-                                const FT &sx, const FT &sy, const FT &sz,
-                                const FT &tx, const FT &ty, const FT &tz)
+orientations_with_common_edge_C3(const FT &px, const FT &py, const FT &pz,
+                                 const FT &qx, const FT &qy, const FT &qz,
+                                 const FT &rx, const FT &ry, const FT &rz,
+                                 const FT &sx, const FT &sy, const FT &sz,
+                                 const FT &tx, const FT &ty, const FT &tz)
 {
-  return sign_of_determinants_with_two_common<FT>(qx-px,rx-px,sx-px,tx-px,
-                                                  qy-py,ry-py,sy-py,ty-py,
-                                                  qz-pz,rz-pz,sz-pz,tz-pz);
+  return sign_of_determinants_with_common_edge<FT>(qx-px,rx-px,sx-px,tx-px,
+                                                   qy-py,ry-py,sy-py,ty-py,
+                                                   qz-pz,rz-pz,sz-pz,tz-pz);
 }
 
 template < class FT >

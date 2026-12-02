@@ -56,7 +56,7 @@ determinant(
 template <class RT>
 CGAL_KERNEL_MEDIUM_INLINE
 std::array<RT,3>
-determinants_with_two_common(
+determinants_with_common_edge(
  const RT& a0,  const RT& b0,  const RT& c0, const RT& d0,
  const RT& a1,  const RT& b1,  const RT& c1, const RT& d1,
  const RT& a2,  const RT& b2,  const RT& c2, const RT& d2)
