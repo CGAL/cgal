@@ -3594,15 +3594,15 @@ public:
             continue;
           }
 
-          // if the facets are neighbors, it's not a split edge
-          EdgeSPtr common_e = input_facet_1->find_edge(input_facet_2);
-          if (common_e != EdgeSPtr()) {
-            continue;
-          }
-
           // map original facets -> fan positions
           int a = local_facet_indices.at(input_facet_1);
           int b = local_facet_indices.at(input_facet_2);
+
+          // if the facets are consecutive around the vertex, it's not a split edge.
+          const int degree = static_cast<int>(vertex->degree());
+          if ((a + 1) % degree == b || (b + 1) % degree == a) {
+            continue;
+          }
 
           // canonicalize so begin < end (matches create_single_split_combinations())
           int begin = (std::min)(a, b);
