@@ -14,6 +14,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_ORIENTATION_4_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/determinant.h>
 #include <cmath>
@@ -89,97 +90,16 @@ double m01;
     double det;
     det = ::CGAL::determinant( m01, m02, m03, m04, m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34 );
     double eps;
-    double max1 = CGAL::abs(m01);
-    double am = CGAL::abs(m02);
-    if( (max1 < am) ) { max1 = am; }
-    am = CGAL::abs(m03);
-    if( (max1 < am) ) { max1 = am; }
-    am = CGAL::abs(m11);
-    if( (max1 < am) ) { max1 = am; }
-    am = CGAL::abs(m12);
-    if( (max1 < am) ) { max1 = am; }
-    am = CGAL::abs(m13);
-    if( (max1 < am) ) { max1 = am; }
-    am = CGAL::abs(m23);
-    if( (max1 < am) ) { max1 = am; }
+    double max1 = dmax(dmax(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m03), CGAL::abs(m11)),
+                       dmax(CGAL::abs(m12), CGAL::abs(m13), CGAL::abs(m23)));
+    double max2 = dmax(dmax(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m11), CGAL::abs(m12)),
+                       dmax(CGAL::abs(m21), CGAL::abs(m22), CGAL::abs(m23), CGAL::abs(m33)));
+    double max3 = dmax(CGAL::abs(m04), CGAL::abs(m14), CGAL::abs(m24), CGAL::abs(m34));
+    double max4 = dmax(dmax(CGAL::abs(m11), CGAL::abs(m12), CGAL::abs(m21)),
+                       dmax(CGAL::abs(m22), CGAL::abs(m31), CGAL::abs(m32)));
 
-
-    double max2 = CGAL::abs(m01);
-    am = CGAL::abs(m02);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m11);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m12);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m21);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m22);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m23);
-    if( (max2 < am) ) { max2 = am; }
-    am = CGAL::abs(m33);
-    if( (max2 < am) ) { max2 = am; }
-
-
-    double max3 = CGAL::abs(m04);
-    am = CGAL::abs(m14);
-    if( (max3 < am) ) { max3 = am; }
-    am = CGAL::abs(m24);
-    if( (max3 < am) ) { max3 = am; }
-    am = CGAL::abs(m34);
-    if( (max3 < am) ) { max3 = am; }
-
-
-    double max4 = CGAL::abs(m11);
-    am = CGAL::abs(m12);
-    if( (max4 < am) ) { max4 = am; }
-    am = CGAL::abs(m21);
-    if( (max4 < am) ) { max4 = am; }
-    am = CGAL::abs(m22);
-    if( (max4 < am) ) { max4 = am; }
-    am = CGAL::abs(m31);
-    if( (max4 < am) ) { max4 = am; }
-    am = CGAL::abs(m32);
-    if( (max4 < am) ) { max4 = am; }
-
-
-    double lower_bound_1;
-    double upper_bound_1;
-    lower_bound_1 = max1;
-    upper_bound_1 = max1;
-    if( (max2 < lower_bound_1) )
-    {
-        lower_bound_1 = max2;
-    }
-    else
-    {
-        if( (max2 > upper_bound_1) )
-        {
-            upper_bound_1 = max2;
-        }
-    }
-    if( (max3 < lower_bound_1) )
-    {
-        lower_bound_1 = max3;
-    }
-    else
-    {
-        if( (max3 > upper_bound_1) )
-        {
-            upper_bound_1 = max3;
-        }
-    }
-    if( (max4 < lower_bound_1) )
-    {
-        lower_bound_1 = max4;
-    }
-    else
-    {
-        if( (max4 > upper_bound_1) )
-        {
-            upper_bound_1 = max4;
-        }
-    }
+    double lower_bound_1 = dmin(max1, max2, max3, max4);
+    double upper_bound_1 = dmax(max1, max2, max3, max4);
     if( (lower_bound_1 < 2.89273249588395272840e-74) )
     {
         return Base::operator()(p, q, r, s, t);
