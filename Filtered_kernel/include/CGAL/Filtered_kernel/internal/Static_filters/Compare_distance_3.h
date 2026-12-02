@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_COMPARE_DISTANCE_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
 #include <iostream>
@@ -80,27 +81,8 @@ public:
       double double_tmp_result;
       double eps;
       double_tmp_result = (qp2 - rp2);
-      double max1 = CGAL::abs(qpx);
-      if( (max1 < CGAL::abs(qpy)) )
-        {
-          max1 = CGAL::abs(qpy);
-        }
-      if( (max1 < CGAL::abs(qpz)) )
-        {
-          max1 = CGAL::abs(qpz);
-        }
-      if( (max1 < CGAL::abs(rpx)) )
-        {
-          max1 = CGAL::abs(rpx);
-        }
-      if( (max1 < CGAL::abs(rpy)) )
-        {
-          max1 = CGAL::abs(rpy);
-        }
-      if( (max1 < CGAL::abs(rpz)) )
-        {
-          max1 = CGAL::abs(rpz);
-        }
+      double max1 = dmax(dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz)),
+                         dmax(CGAL::abs(rpx), CGAL::abs(rpy), CGAL::abs(rpz)));
       if( (max1 < 2.42701102401884262260e-147) )
         {
           return Base::operator()(p, q, r);
