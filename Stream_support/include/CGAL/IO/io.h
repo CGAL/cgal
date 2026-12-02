@@ -272,8 +272,7 @@ std::ostream& to_chars_output(std::ostream& os, const T& t)
   char buffer[128];
   std::to_chars_result result{buffer, std::errc::invalid_argument};
 
-  if (os.width() == 0 && !(flags & std::ios_base::showpos) &&
-      os.getloc() == std::locale::classic())
+  if (os.width() == 0 && !(flags & std::ios_base::showpos))
   {
     char* const end_buffer = buffer + sizeof(buffer);
 
