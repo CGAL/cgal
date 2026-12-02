@@ -46,16 +46,17 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
       double px, py, pz, pwt, qx, qy, qz, qwt, rx, ry, rz, rwt, sx, sy, sz, swt, tx, ty, tz, twt;
       init_double(px, py, pz, pwt, qx, qy, qz, qwt, rx, ry, rz, rwt, (FT*)(0));
       init_double(sx, sy, sz, swt, tx, ty, tz, twt, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)       &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pwt) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)       &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qwt) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)       &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rwt) &&
-          fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy)       &&
-          fit_in_double(s.z(), sz) && fit_in_double(s.weight(), swt) &&
-          fit_in_double(t.x(), tx) && fit_in_double(t.y(), ty)       &&
-          fit_in_double(t.z(), tz) && fit_in_double(t.weight(), twt)
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)       &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pwt) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)       &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qwt) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)       &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rwt) &&
+          fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy)       &&
+          fit_in_double(get_approx(s).z(), sz) && fit_in_double(get_approx(s).weight(), swt) &&
+          fit_in_double(get_approx(t).x(), tx) && fit_in_double(get_approx(t).y(), ty)       &&
+          fit_in_double(get_approx(t).z(), tz) && fit_in_double(get_approx(t).weight(), twt)
         )
       {
         CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
@@ -146,14 +147,15 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
       double px, py, pz, pwt, qx, qy, qz, qwt, rx, ry, rz, rwt, tx, ty, tz, twt;
       init_double(px, py, pz, pwt, qx, qy, qz, qwt, (FT*)(0));
       init_double( rx, ry, rz, rwt, tx, ty, tz, twt, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)       &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pwt) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)       &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qwt) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)       &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rwt) &&
-          fit_in_double(t.x(), tx) && fit_in_double(t.y(), ty)       &&
-          fit_in_double(t.z(), tz) && fit_in_double(t.weight(), twt)
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)       &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pwt) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)       &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qwt) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)       &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rwt) &&
+          fit_in_double(get_approx(t).x(), tx) && fit_in_double(get_approx(t).y(), ty)       &&
+          fit_in_double(get_approx(t).z(), tz) && fit_in_double(get_approx(t).weight(), twt)
         )
       {
         CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
@@ -272,12 +274,13 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
       double px, py, pz, pwt, qx, qy, qz, qwt, tx, ty, tz, twt;
       init_double(px, py, pz, pwt, qx, qy, qz, qwt, tx, ty, tz, twt, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)       &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pwt) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)       &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qwt) &&
-          fit_in_double(t.x(), tx) && fit_in_double(t.y(), ty)       &&
-          fit_in_double(t.z(), tz) && fit_in_double(t.weight(), twt)
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)       &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pwt) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)       &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qwt) &&
+          fit_in_double(get_approx(t).x(), tx) && fit_in_double(get_approx(t).y(), ty)       &&
+          fit_in_double(get_approx(t).z(), tz) && fit_in_double(get_approx(t).weight(), twt)
         )
       {
         CGAL_BRANCH_PROFILER_BRANCH_1(tmp);

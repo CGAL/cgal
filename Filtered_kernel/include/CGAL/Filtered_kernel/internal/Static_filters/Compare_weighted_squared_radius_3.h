@@ -51,14 +51,15 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
       init_double(px, py, pz, pw, qx, qy, qz, qw, (FT*)(0));
       init_double(rx, ry, rz, rw, sx, sy, sz, sw, alpha, (FT*)(0));
 
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)      &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rw) &&
-          fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy)      &&
-          fit_in_double(s.z(), sz) && fit_in_double(s.weight(), sw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)      &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rw) &&
+          fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy)      &&
+          fit_in_double(get_approx(s).z(), sz) && fit_in_double(get_approx(s).weight(), sw) &&
           fit_in_double(w, alpha)
         )
       {
@@ -146,12 +147,13 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
       double px, py, pz, pw, qx, qy, qz, qw, rx, ry, rz, rw, alpha;
       init_double(px, py, pz, pw, qx, qy, qz, qw, rx, ry, rz, rw, alpha, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)      &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)      &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rw) &&
           fit_in_double(w, alpha)
         )
       {
@@ -233,10 +235,11 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
       double px, py, pz, pw, qx, qy, qz, qw, alpha;
       init_double(px, py, pz, pw, qx, qy, qz, qw, alpha, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
           fit_in_double(w, alpha)
         )
       {
