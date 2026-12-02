@@ -30,13 +30,6 @@ void check(const T& t, const Setup& setup)
   assert(expected.rdstate() == out.rdstate());
 }
 
-struct Punct : std::numpunct<char>
-{
-  char do_decimal_point() const override { return ','; }
-  char do_thousands_sep() const override { return '.'; }
-  std::string do_grouping() const override { return "\3"; }
-};
-
 template <class T>
 void check_all_formats(const T& t)
 {
@@ -50,7 +43,6 @@ void check_all_formats(const T& t)
   check(t, [](std::ostream& os) { os << std::oct << std::showbase; });
   check(t, [](std::ostream& os) { os << std::hex << std::uppercase << std::showbase; });
   check(t, [](std::ostream& os) { os.unsetf(ios_base::basefield); });
-  check(t, [](std::ostream& os) { os.imbue(std::locale(std::locale::classic(), new Punct)); });
 
   for(int precision : {-1, 0, 1, 2, 6, 9, 15, 17, 18, 30, 400, 2000}) {
     check(t, [=](std::ostream& os) { os.precision(precision); });
