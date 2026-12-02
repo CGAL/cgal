@@ -52,6 +52,29 @@ determinant(
   return m012;
 }
 
+// compute determinants (a, b, c), (a, c, d), (a, d, b)
+template <class RT>
+CGAL_KERNEL_MEDIUM_INLINE
+std::array<RT,3>
+determinants_with_two_common(
+ const RT& a0,  const RT& b0,  const RT& c0, const RT& d0,
+ const RT& a1,  const RT& b1,  const RT& c1, const RT& d1,
+ const RT& a2,  const RT& b2,  const RT& c2, const RT& d2)
+{
+// First compute the det2x2
+  const RT mab = a0*b1 - b0*a1;
+  const RT mac = a0*c1 - c0*a1;
+  const RT mad = a0*d1 - d0*a1;
+  const RT mbc = b0*c1 - c0*b1;
+  const RT mbd = b0*d1 - d0*b1;
+  const RT mcd = c0*d1 - d0*c1;
+// Now compute the minors of rank 3
+  const RT mabc = mab*c2 - mac*b2 + mbc*a2;
+  const RT macd = mac*d2 - mad*c2 + mcd*a2;
+  const RT madb = mad*b2 - mab*d2 - mbd*a2;
+  return {mabc, macd, madb};
+}
+
 template <class RT>
 CGAL_KERNEL_MEDIUM_INLINE
 std::array<RT,2>

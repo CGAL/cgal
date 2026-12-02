@@ -49,6 +49,19 @@ sign_of_determinant( const RT& a00,  const RT& a01,  const RT& a02,
 
 template <class RT>
 inline
+std::array<typename Sgn<RT>::result_type,3>
+sign_of_determinants_with_common_edge(const RT& a0, const RT& b0, const RT& c0, const RT& d0,
+                                      const RT& a1, const RT& b1, const RT& c1, const RT& d1,
+                                      const RT& a2, const RT& b2, const RT& c2, const RT& d2)
+{
+  std::array<RT,3> det = determinants_with_common_edge(a0, b0, c0, d0,
+                                                       a1, b1, c1, d1,
+                                                       a2, b2, c2, d2);
+ return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]), CGAL_NTS sign(det[2]) };
+}
+
+template <class RT>
+inline
 std::array<typename Sgn<RT>::result_type,2>
 sign_of_determinants(const RT& a00, const RT& a01, const RT& a02, const RT& b02,
                      const RT& a10, const RT& a11, const RT& a12, const RT& b12,
