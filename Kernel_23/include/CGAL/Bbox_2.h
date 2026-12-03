@@ -71,10 +71,13 @@ public:
   inline Bbox_2     operator+(const Bbox_2 &b) const;
   inline Bbox_2&     operator+=(const Bbox_2 &b);
 
+  inline const Bbox_2& bbox() const;
+
   inline int largest_span_index() const;
 
   inline void dilate(int dist);
   inline void scale(double factor);
+  inline void pad(double factor);
 };
 
 inline
@@ -152,6 +155,12 @@ Bbox_2::max BOOST_PREVENT_MACRO_SUBSTITUTION (int i) const
 }
 
 inline
+const Bbox_2&
+Bbox_2::bbox() const{
+  return *this;
+}
+
+inline
 Bbox_2
 Bbox_2::operator+(const Bbox_2 &b) const
 {
@@ -199,6 +208,19 @@ Bbox_2::scale(double factor)
   rep[1] = center[1] - factor * half_width[1];
   rep[2] = center[0] + factor * half_width[0];
   rep[3] = center[1] + factor * half_width[1];
+}
+
+inline
+void
+Bbox_2::pad(double offset)
+{
+  if (offset == 0.)
+    return;
+
+  rep[0] -= offset;
+  rep[1] -= offset;
+  rep[2] += offset;
+  rep[3] += offset;
 }
 
 inline
