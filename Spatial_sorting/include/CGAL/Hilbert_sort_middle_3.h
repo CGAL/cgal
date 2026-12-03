@@ -91,8 +91,6 @@ namespace internal {
     template<class Kernel>
     struct Approximate_point_bbox_traits_3
     {
-      using type = Approximate_point_bbox_traits_3<Kernel>;
-
       Kernel _k;
       Approximate_point_bbox_traits_3(Kernel k) : _k(k) {}
 
@@ -104,10 +102,10 @@ namespace internal {
         template <typename T>
         Bbox_3 operator()(const T& obj) const
         {
-        auto x = to_double(_k.compute_x_3_object()(obj));
-        auto y = to_double(_k.compute_y_3_object()(obj));
-        auto z = to_double(_k.compute_z_3_object()(obj));
-        return Bbox_3(x, y, z, x, y, z);
+          auto x = to_double(_k.compute_x_3_object()(obj));
+          auto y = to_double(_k.compute_y_3_object()(obj));
+          auto z = to_double(_k.compute_z_3_object()(obj));
+          return Bbox_3(x, y, z, x, y, z);
         }
       };
       Construct_bbox_3 construct_bbox_3_object() const { return Construct_bbox_3(_k); }
@@ -271,7 +269,7 @@ public:
               break;
             }
           if(all_equal) return;
-          Bbox_3 bb=bbox_3(begin, end, internal::Approximate_point_bbox_traits_3<Kernel>(_k));
+          Bbox_3 bb=bbox_3(begin, end, internal::Approximate_point_bbox_traits_3(_k));
           skip_empty_cells (x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, bb);
         }
         else
@@ -291,7 +289,7 @@ public:
     void operator() (RandomAccessIterator begin, RandomAccessIterator end) const
     {
       if (begin == end) return;
-      Bbox_3 bb = bbox_3(begin, end, internal::Approximate_point_bbox_traits_3<Kernel>(_k));
+      Bbox_3 bb = bbox_3(begin, end, internal::Approximate_point_bbox_traits_3(_k));
       sort <0, false, false, false> (begin, end, bb.xmin(),bb.ymin(),bb.zmin(),bb.xmax(),bb.ymax(),bb.zmax());
     }
 };

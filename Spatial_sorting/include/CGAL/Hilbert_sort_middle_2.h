@@ -16,7 +16,6 @@
 #include <CGAL/Bbox_2.h>
 #include <functional>
 #include <cstddef>
-#include <array>
 #include <utility>
 #include <CGAL/Hilbert_sort_middle_base.h>
 #include <CGAL/FPU.h>
@@ -76,8 +75,6 @@ struct Fixed_hilbert_cmp_2<K,1,false>
 template<class Kernel>
 struct Approximate_point_bbox_traits_2
 {
-  using type = Approximate_point_bbox_traits_2<Kernel>;
-
   Kernel _k;
   Approximate_point_bbox_traits_2(Kernel k) : _k(k) {}
 
@@ -89,9 +86,9 @@ struct Approximate_point_bbox_traits_2
     template <typename T>
     Bbox_2 operator()(const T& obj) const
     {
-    auto x = to_double(_k.compute_x_2_object()(obj));
-    auto y = to_double(_k.compute_y_2_object()(obj));
-    return Bbox_2(x, y, x, y);
+      auto x = to_double(_k.compute_x_2_object()(obj));
+      auto y = to_double(_k.compute_y_2_object()(obj));
+      return Bbox_2(x, y, x, y);
     }
   };
   Construct_bbox_2 construct_bbox_2_object() const { return Construct_bbox_2(_k); }
