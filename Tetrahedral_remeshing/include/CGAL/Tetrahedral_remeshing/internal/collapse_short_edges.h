@@ -583,17 +583,7 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
   tr.finite_incident_facets(v0, std::inserter(facets, facets.end()));
   tr.finite_incident_facets(v1, std::inserter(facets, facets.end()));
 
-// note : checking a 2nd ring of facets does not change the result
-//  std::unordered_set<Facet, boost::hash<Facet>> ring2;
-//  for (const Facet& f : facets)
-//  {
-//    for (int i = 1; i < 4; ++i)
-//    {
-//      Vertex_handle vi = f.first->vertex((f.second + i) % 4);
-//      tr.finite_incident_facets(vi, std::inserter(ring2, ring2.end()));
-//    }
-//  }
-//  facets.insert(ring2.begin(), ring2.end());
+  // note : checking a 2nd ring of facets does not change the result
 
   Vector_3 reference_normal = CGAL::NULL_VECTOR;
   //Point_3 reference_c;
@@ -655,28 +645,6 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
     const double dot = product(n_before_collapse, n_after_collapse);
     if(dot < 0)
       return false;
-
-//    if (dot * dotref < 0)
-//    {
-//      std::cout << "\ncollapse edge : ";
-//      std::cout << point(v0->point()) << " " << point(v1->point()) << std::endl;
-//      const auto vs = c3t3.triangulation().vertices(f);
-//      const std::array<Point_3, 3> ps = { {point(vs[0]->point()),
-//                                           point(vs[1]->point()),
-//                                           point(vs[2]->point())} };
-//      std::cout << "facet : ";
-//      std::cout << ps[0] << " " << ps[1] << " " << ps[2] << std::endl;
-//      const Point_3 c = CGAL::centroid(ps[0], ps[1], ps[2]);
-//      std::cout << "n_before_collapse ";
-//      std::cout << c << " " << (c + n_before_collapse) << std::endl;
-//      std::cout << "n_after_collapse  ";
-//      std::cout << c << " " << (c + n_after_collapse) << std::endl;
-//      std::cout << "reference_normal  ";
-//      std::cout << reference_c << " " << (reference_c + reference_normal) << std::endl;
-//      std::cout << std::endl;
-//    }
-//    if (dotref < 0 || dot < 0)
-//      return false;
   }
 
   return true;
