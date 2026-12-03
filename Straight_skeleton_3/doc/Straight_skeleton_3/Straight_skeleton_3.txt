@@ -8,7 +8,7 @@ namespace CGAL {
 
 \cgalFigureAnchor{SPS3Banner}
 <center>
-<img src="complex_skeleton_3.png" style="max-width:60%;"/>
+<img src="snowflakes.png" style="max-width:60%;"/>
 </center>
 
 \authors Mael Rouxel-Labbé
