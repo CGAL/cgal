@@ -13,14 +13,15 @@
 #define CGAL_HILBERT_SORT_MIDDLE_3_H
 
 #include <CGAL/config.h>
-#include <cmath>
+#include <CGAL/Bbox_3.h>
 #include <functional>
 #include <cstddef>
 #include <array>
 #include <utility>
 #include <CGAL/Hilbert_sort_middle_base.h>
 #include <CGAL/FPU.h>
-#include <CGAL/Spatial_sorting/internal/Spatial_sorting_helper.h>
+#include <CGAL/number_utils.h>
+#include <CGAL/assertions.h>
 
 namespace CGAL {
 
@@ -86,7 +87,32 @@ namespace internal {
           return to_double(k.compute_z_3_object()(p)) < value ;
         }
     };
-}
+
+    template<class Kernel>
+    struct Approximate_point_bbox_traits_3
+    {
+      using type = Approximate_point_bbox_traits_3<Kernel>;
+
+      Kernel _k;
+      Approximate_point_bbox_traits_3(Kernel k) : _k(k) {}
+
+      struct Construct_bbox_3
+      {
+        Kernel _k;
+        explicit Construct_bbox_3(Kernel k) : _k(k){}
+
+        template <typename T>
+        Bbox_3 operator()(const T& obj) const
+        {
+        auto x = to_double(_k.compute_x_3_object()(obj));
+        auto y = to_double(_k.compute_y_3_object()(obj));
+        auto z = to_double(_k.compute_z_3_object()(obj));
+        return Bbox_3(x, y, z, x, y, z);
+        }
+      };
+      Construct_bbox_3 construct_bbox_3_object() const { return Construct_bbox_3(_k); }
+    };
+} // namespace internal
 
 template <class K>
 class Hilbert_sort_middle_3
@@ -107,11 +133,12 @@ public:
       : _k(k), _limit (limit)
     {}
 
-    // Hilbert sort use double representations so two points not strictly equal will treat identically by hilbert sort
-    bool have_equal_representations(Point a, Point b) const{
-            return to_double(_k.compute_x_3_object()(a)) == to_double(_k.compute_x_3_object()(b)) &&
-                   to_double(_k.compute_y_3_object()(a)) == to_double(_k.compute_y_3_object()(b)) &&
-                   to_double(_k.compute_z_3_object()(a)) == to_double(_k.compute_z_3_object()(b));
+    // The sort only looks at the double approximations of the coordinates, so two points
+    // that are not equal but have the same approximations are treated identically.
+    bool have_equal_representations(const Point& a, const Point& b) const{
+      return to_double(_k.compute_x_3_object()(a)) == to_double(_k.compute_x_3_object()(b)) &&
+             to_double(_k.compute_y_3_object()(a)) == to_double(_k.compute_y_3_object()(b)) &&
+             to_double(_k.compute_z_3_object()(a)) == to_double(_k.compute_z_3_object()(b));
     }
 
     // Make a sort table to avoid a switch of 24 cases
@@ -152,26 +179,19 @@ public:
         const double ymed= CGAL_IA_FORCE_TO_DOUBLE((ymin+ymax)/2);
         const double zmed= CGAL_IA_FORCE_TO_DOUBLE((zmin+zmax)/2);
 
-        const bool x_degen = (xmin == xmed || xmed == xmax);
-        const bool y_degen = (ymin == ymed || ymed == ymax);
-        const bool z_degen = (zmin == zmed || zmed == zmax);
+        const bool x_lower = xmed <= lo[x], x_upper = hi[x] < xmed;
+        const bool y_lower = ymed <= lo[y], y_upper = hi[y] < ymed;
+        const bool z_lower = zmed <= lo[z], z_upper = hi[z] < zmed;
 
-        if(x_degen && y_degen && z_degen)
-          return;
-
-        const bool x_lower = xmed <= lo[x], x_upper = xmed >= hi[x];
-        const bool y_lower = ymed <= lo[y], y_upper = ymed >= hi[y];
-        const bool z_lower = zmed <= lo[z], z_upper = zmed >= hi[z];
-
-        if( (!x_degen && !x_lower && !x_upper) || (!y_degen && !y_lower && !y_upper) || (!z_degen && !z_lower && !z_upper) ){
+        if( (!x_lower && !x_upper) || (!y_lower && !y_upper) || (!z_lower && !z_upper) ){
           // Not contained in one octant
           dispatch_sort(x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax);
           return;
         }
 
-        CGAL_assertion(!x_upper || !x_lower || lo[x] == hi[x]);
-        CGAL_assertion(!y_upper || !y_lower || lo[y] == hi[y]);
-        CGAL_assertion(!z_upper || !z_lower || lo[z] == hi[z]);
+        // the cell cannot be split anymore
+        if( (xmin == xmed || xmed == xmax) && (ymin == ymed || ymed == ymax) && (zmin == zmed || zmed == zmax) )
+          return;
 
         // new state: axis, flags, and cell (same transitions as in sort())
         auto set = [&](int d, bool u0, bool u1, bool u2, double min0, double min1, double min2, double max0, double max1, double max2) {
@@ -196,14 +216,14 @@ public:
         }
         else
         {
-          if(y_upper != upy)
+          if(y_lower == upy)
           {
-            if(z_upper != upz) set(z, !upz, !upx, upy, zmed, xmax, ymin, zmin, xmed, ymed);
+            if(z_lower == upz) set(z, !upz, !upx, upy, zmed, xmax, ymin, zmin, xmed, ymed);
             else               set(y, !upy, upz, !upx, ymed, zmed, xmax, ymin, zmax, xmed);
           }
           else
           {
-            if(z_upper != upz) set(x, upx, !upy, !upz, xmed, ymax, zmed, xmax, ymed, zmin);
+            if(z_lower == upz) set(x, upx, !upy, !upz, xmed, ymax, zmed, xmax, ymed, zmin);
             else               set(y, !upy, upz, !upx, ymax, zmed, xmax, ymed, zmax, xmed);
           }
         }
@@ -251,7 +271,7 @@ public:
               break;
             }
           if(all_equal) return;
-          Bbox_3 bb=bbox_3(begin, end, Spatial_sorting::internal::Kernel_wrapper_3<Kernel>(_k));
+          Bbox_3 bb=bbox_3(begin, end, internal::Approximate_point_bbox_traits_3<Kernel>(_k));
           skip_empty_cells (x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, bb);
         }
         else
@@ -271,7 +291,7 @@ public:
     void operator() (RandomAccessIterator begin, RandomAccessIterator end) const
     {
       if (begin == end) return;
-      Bbox_3 bb = bbox_3(begin, end, Spatial_sorting::internal::Kernel_wrapper_3<Kernel>(_k));
+      Bbox_3 bb = bbox_3(begin, end, internal::Approximate_point_bbox_traits_3<Kernel>(_k));
       sort <0, false, false, false> (begin, end, bb.xmin(),bb.ymin(),bb.zmin(),bb.xmax(),bb.ymax(),bb.zmax());
     }
 };

@@ -14,6 +14,7 @@
 
 #include <iostream>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include <CGAL/Real_timer.h>
@@ -65,6 +66,20 @@ int main ()
                             Point_2(3.,2.)});
     std::vector<Point_2> v2 (v);
     CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
+    assert(v[0] == v2[2] && v[1] == v2[3] && v[2] == v2[0] && v[3] == v2[1]);
+  }
+  {
+    // (0,0.25) and (0.5,0) are alone in the bottom-left quarter, and the descent reaches a cell
+    // whose medians lie exactly on their bounding box (y = 0.25 and x = 0.5): they must
+    // still be split there, as the plain recursion does.
+    std::vector<Point_2> v({Point_2(8.,4.),
+                            Point_2(0.,0.25),
+                            Point_2(0.5,0.)});
+    std::vector<Point_2> v2 (v);
+
+    CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
+    assert(v[0] == v2[2] && v[1] == v2[1] && v[2] == v2[0]);
+    std::cout << "OK." << std::endl;
   }
   {
     std::cout << "Testing 3D (middle policy): Testing Fix cases " << std::flush;
@@ -87,6 +102,19 @@ int main ()
     std::vector<Point_3> v2 (v);
 
     CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
+    assert(v[0] == v2[4] && v[1] == v2[5] && v[2] == v2[3] &&
+           v[3] == v2[0] && v[4] == v2[1] && v[5] == v2[2]);
+  }
+  {
+    // The y and z ranges are a single value equal to the median: all points are on the
+    // upper side of these axes, whatever the direction of the curve.
+    std::vector<Point_3> v({Point_3(3.,0.,0.),
+                            Point_3(1.,0.,0.),
+                            Point_3(0.5,0.,0.)});
+    std::vector<Point_3> v2 (v);
+
+    CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
+    assert(v[0] == v2[2] && v[1] == v2[1] && v[2] == v2[0]);
   }
   {
     std::vector<Point_3> v({Point_3(1.,0.,0.),
@@ -96,7 +124,20 @@ int main ()
     std::vector<Point_3> v2 (v);
 
     CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
-    assert(v[0] == v2[1] && v[1] == v2[2] && v[2] == v2[0]);
+    // The y and z ranges are empty, so all points lie on the upper side of these axes,
+    // and the curve visits the three first points with decreasing x.
+    assert(v[0] == v2[0] && v[1] == v2[2] && v[2] == v2[1] && v[3] == v2[3]);
+  }
+  {
+    // Same as the 2D case above: medians lying exactly on the bounding box of the points.
+    std::vector<Point_3> v({Point_3(0.25,0.5,0.75),
+                            Point_3(4.,4.,4.),
+                            Point_3(0.5,0.,0.5)});
+    std::vector<Point_3> v2 (v);
+
+    CGAL::hilbert_sort (v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
+    assert(v[0] == v2[2] && v[1] == v2[0] && v[2] == v2[1]);
+    std::cout << "OK." << std::endl;
   }
   {
     std::cout << "Testing 2D (median policy): Generating "<<nb_points_2<<" random points... " << std::flush;
@@ -226,7 +267,7 @@ int main ()
 
   {
     int dim = 3;
-    std::cout << "Testing "<<dim<<"D (middle policy): Genere points at one ulp distance " << std::flush;
+    std::cout << "Testing "<<dim<<"D (middle policy): Generating points at one ulp distance " << std::flush;
 
     std::vector<Point_3> v({Point_3(0.,0.,0.),
                             Point_3(std::nextafter(0., 1.), std::nextafter(0., 1.), std::nextafter(0., 1.)),
