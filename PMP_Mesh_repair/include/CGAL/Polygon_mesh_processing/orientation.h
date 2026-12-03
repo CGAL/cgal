@@ -462,6 +462,9 @@ volume_connected_components(const TriangleMesh& tm,
     for(vertex_descriptor vd : vertices(tm))
     {
       halfedge_descriptor h = halfedge(vd, tm);
+      // skip isolated vertices
+      if (h==GT::null_halfedge())
+        continue;
       if (is_border(h, tm)) h = opposite(h, tm);
       std::size_t cc_id = face_cc[get(fid_map, face(h, tm))];
       if (cc_handled.test(cc_id)) continue;
