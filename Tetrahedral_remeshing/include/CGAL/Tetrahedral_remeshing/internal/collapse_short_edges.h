@@ -552,11 +552,13 @@ bool facet_has_edge(const Facet& f, const Vh v0, const Vh v1)
   return false;
 }
 
-template<typename C3t3, typename CellSelector>
+template<typename C3t3, typename CellSelector, typename CellRange>
 bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
                                      const C3t3& c3t3,
                                      const typename C3t3::Triangulation::Point& new_pos,
-                                     const CellSelector& cell_selector)
+                                     const CellSelector& cell_selector,
+                                     const CellRange& full_star_v0,//incident_cells(v0)
+                                     const CellRange& full_star_v1)//incident_cells(v1)
 {
   typedef typename C3t3::Triangulation       Tr;
   typedef typename C3t3::Vertex_handle       Vertex_handle;
@@ -579,9 +581,26 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
   typename Tr::Geom_traits::Construct_normal_3
     normal = gt.construct_normal_3_object();
 
-  std::unordered_set<Facet, boost::hash<Facet>> facets;
-  tr.finite_incident_facets(v0, std::inserter(facets, facets.end()));
-  tr.finite_incident_facets(v1, std::inserter(facets, facets.end()));
+  // collect facets incident to v from its full_star
+  boost::container::small_vector<Facet, 128> facets;
+  const auto collect_facets = [&](const CellRange& full_star, const Vertex_handle v)
+  {
+    for(const auto c : full_star)
+    {
+      for(int i = 0; i < 4; ++i)
+      {
+        if(c->vertex(i) == v) // skip facets opposite to v
+          continue;
+        if(!(c < c->neighbor(i))) // collect each facet only once
+          continue;
+        const Facet f(c, i);
+        if(!tr.is_infinite(f))
+          facets.push_back(f);
+      }
+    }
+  };
+  collect_facets(full_star_v0, v0);
+  collect_facets(full_star_v1, v1);
 
   // note : checking a 2nd ring of facets does not change the result
 
@@ -1274,7 +1293,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector,
                              full_star_of_v0, full_star_of_v1)
     && does_satisfy_link_condition(edge, tr, full_star_of_v0(), full_star_of_v1())
-    && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector))
+    && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector,
+                                       full_star_of_v0(), full_star_of_v1()))
   {
     CGAL_expensive_assertion(c3t3.triangulation().tds().is_edge(
                        edge.first->vertex(edge.second),
