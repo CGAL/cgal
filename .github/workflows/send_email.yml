@@ -17,15 +17,28 @@ on:
       host:
         required: true
 
+permissions: {}
+
+# The message may contain text written by others (e.g. wiki page titles): pass it
+# and the secrets through the environment, never with ${{ }} in a script.
 jobs:
   send_email:
     runs-on: ubuntu-latest
     steps:
     - name: install ssh keys
+      env:
+        PRIVATE_KEY: ${{ secrets.private_key }}
+        SSH_HOST: ${{ secrets.host }}
       run: |
         install -m 600 -D /dev/null ~/.ssh/id_rsa
-        echo "${{ secrets.private_key }}" > ~/.ssh/id_rsa
-        ssh-keyscan -H ${{ secrets.host }} > ~/.ssh/known_hosts
+        printf '%s\n' "${PRIVATE_KEY}" > ~/.ssh/id_rsa
+        ssh-keyscan -H "${SSH_HOST}" > ~/.ssh/known_hosts
     - name: send email via ssh
+      env:
+        MESSAGE: ${{ inputs.message }}
+        SSH_USER: ${{ secrets.user }}
+        SSH_HOST: ${{ secrets.host }}
+        EMAIL: ${{ secrets.email }}
       run: |
-        echo -e '${{ inputs.message }}' | ssh  ${{ secrets.user }}@${{ secrets.host }} "/sbin/sendmail -t ${{ secrets.email }}"
+        # %b expands the backslash escapes (\n) used by the callers, like `echo -e` did
+        printf '%b\n' "${MESSAGE}" | ssh "${SSH_USER}@${SSH_HOST}" "/sbin/sendmail -t ${EMAIL}"
