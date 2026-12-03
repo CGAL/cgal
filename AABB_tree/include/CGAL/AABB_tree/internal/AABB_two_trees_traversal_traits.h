@@ -64,7 +64,7 @@ public:
 
   // If true, the next step of traversal continue on A, if false, the next step of traversal is on B
   template<typename Node_A, typename Node_B>
-  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b, const std::size_t&, const std::size_t&) const {
+  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b) const {
     return node_a.bbox().squared_diagonal_length() > node_b.bbox().squared_diagonal_length();
   }
 
@@ -76,20 +76,20 @@ public:
     traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), primitive2);
   }
 
-  void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
+  void intersection(const Primitive1& primitive1, const Node2& node2)
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
     Listing_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits, nb_primitives_2);
+    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits);
   }
 
-  void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
+  void intersection(const Node1& node1, const Primitive2& primitive2)
   {
     using Wrap_iterator= Wrap_output_iterator<false, typename Primitive2::Id, typename Primitive1::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive2.id(), out);
     Listing_primitive_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits1);
-    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits, nb_primitives_1);
+    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits);
   }
 
   bool do_intersect(const Node1& node1, const Node2& node2) const
@@ -133,7 +133,7 @@ public:
 
   // If true, the next step of traversal continue on A, if false, the next step of traversal is on B
   template<typename Node_A, typename Node_B>
-  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b, const std::size_t&, const std::size_t&) const {
+  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b) const {
     return node_a.bbox().squared_diagonal_length() > node_b.bbox().squared_diagonal_length();
   }
 
@@ -146,7 +146,7 @@ public:
     traits.intersection( datum1, primitive2);
   }
 
-  void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
+  void intersection(const Primitive1& primitive1, const Node2& node2)
   {
     // Use inverse transformation is faster but less numerically stable.
     if constexpr(Use_inverse_transformation::value)
@@ -155,7 +155,7 @@ public:
       Wrap_iterator wrap_out(primitive1.id(), out);
       Listing_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
       auto datum = (internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).transform(m_tr1)).transform(m_tr2_inverse);
-      node2.traversal( datum, traits, nb_primitives_2);
+      node2.traversal( datum, traits);
     }
     else
     {
@@ -163,11 +163,11 @@ public:
       Wrap_iterator wrap_out(primitive1.id(), out);
       Listing_primitive_traits_with_transformation<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator, AffTransformation> traits(wrap_out, m_traits2, m_tr2);
       auto datum = (internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).transform(m_tr1));
-      node2.traversal( datum, traits, nb_primitives_2);
+      node2.traversal( datum, traits);
     }
   }
 
-  void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
+  void intersection(const Node1& node1, const Primitive2& primitive2)
   {
     // Use inverse transformation is faster but less numerically stable.
     if constexpr(Use_inverse_transformation::value)
@@ -176,7 +176,7 @@ public:
       Wrap_iterator wrap_out(primitive2.id(), out);
       Listing_primitive_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits1);
       auto datum = (internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).transform(m_tr2)).transform(m_tr1_inverse);
-      node1.traversal( datum, traits, nb_primitives_1);
+      node1.traversal( datum, traits);
     }
     else
     {
@@ -184,7 +184,7 @@ public:
       Wrap_iterator wrap_out(primitive2.id(), out);
       Listing_primitive_traits_with_transformation<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator, AffTransformation> traits(wrap_out, m_traits1, m_tr1);
       auto datum = (internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).transform(m_tr2));
-      node1.traversal( datum, traits, nb_primitives_1);
+      node1.traversal( datum, traits);
     }
   }
 
@@ -226,7 +226,7 @@ public:
 
   // If true, the next step of traversal continue on A, if false, the next step of traversal is on B
   template<typename Node_A, typename Node_B>
-  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b, const std::size_t&, const std::size_t&) const {
+  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b) const {
     return node_a.bbox().squared_diagonal_length() > node_b.bbox().squared_diagonal_length();
   }
 
@@ -238,20 +238,20 @@ public:
     traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), primitive2);
   }
 
-  void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
+  void intersection(const Primitive1& primitive1, const Node2& node2)
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
     Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits, nb_primitives_2);
+    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits);
   }
 
-  void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
+  void intersection(const Node1& node1, const Primitive2& primitive2)
   {
     using Wrap_iterator= Wrap_output_iterator<false, typename Primitive2::Id, typename Primitive1::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive2.id(), out);
     Listing_bbox_primitive_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits1);
-    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits, nb_primitives_1);
+    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits);
   }
 
   bool do_intersect(const Node1& node1, const Node2& node2) const
@@ -284,7 +284,7 @@ public:
 
   // If true, the next step of traversal continues on A, if false, the next step of traversal is on B
   template<typename Node_A, typename Node_B>
-  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b, const std::size_t&, const std::size_t&) const {
+  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b) const {
     return node_a.bbox().squared_diagonal_length() > node_b.bbox().squared_diagonal_length();
   }
 
@@ -296,18 +296,18 @@ public:
       m_is_found = true;
   }
 
-  void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
+  void intersection(const Primitive1& primitive1, const Node2& node2)
   {
     Do_intersect_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum> traits(m_traits2);
-    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits, nb_primitives_2);
+    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits);
     if(traits.is_intersection_found())
       m_is_found = true;
   }
 
-  void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
+  void intersection(const Node1& node1, const Primitive2& primitive2)
   {
     Do_intersect_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum> traits(m_traits1);
-    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits, nb_primitives_1);
+    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits);
     if(traits.is_intersection_found())
       m_is_found = true;
   }
@@ -353,7 +353,7 @@ public:
 
   // If true, the next step of traversal continues on A, if false, the next step of traversal is on B
   template<typename Node_A, typename Node_B>
-  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b, const std::size_t&, const std::size_t&) const {
+  bool prefer_A_for_next_step(const Node_A& node_a, const Node_B& node_b) const {
     return node_a.bbox().squared_diagonal_length() > node_b.bbox().squared_diagonal_length();
   }
 
@@ -377,7 +377,7 @@ public:
     }
   }
 
-  void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
+  void intersection(const Primitive1& primitive1, const Node2& node2)
   {
     // It is more efficient to apply the inverse transformation to the query and then use the original traits,
     // but except if the constructions are exact, the result may differ from applying the original transformation to the tree.
@@ -385,7 +385,7 @@ public:
     {
       Do_intersect_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum> traits(m_traits2);
       auto datum = (internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).transform(m_tr1)).transform(m_tr2_inverse);
-      node2.traversal( datum, traits, nb_primitives_2);
+      node2.traversal( datum, traits);
 
       if(traits.is_intersection_found())
         m_is_found = true;
@@ -394,20 +394,20 @@ public:
     {
       Do_intersect_traits_with_transformation<AABBTraits2, typename AABBTraits1::Primitive::Datum, AffTransformation> traits(m_traits2, m_tr2);
       auto datum = (internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).transform(m_tr1));
-      node2.traversal( datum, traits, nb_primitives_2);
+      node2.traversal( datum, traits);
 
       if(traits.is_intersection_found())
         m_is_found = true;
     }
   }
 
-  void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
+  void intersection(const Node1& node1, const Primitive2& primitive2)
   {
     if constexpr(Use_inverse_transformation::value)
     {
       Do_intersect_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum> traits(m_traits1);
       auto datum = (internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).transform(m_tr2)).transform(m_tr1_inverse);
-      node1.traversal( datum, traits, nb_primitives_1);
+      node1.traversal( datum, traits);
 
       if(traits.is_intersection_found())
         m_is_found = true;
@@ -416,7 +416,7 @@ public:
     {
       Do_intersect_traits_with_transformation<AABBTraits1, typename AABBTraits2::Primitive::Datum, AffTransformation> traits(m_traits1, m_tr1);
       auto datum = (internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).transform(m_tr2));
-      node1.traversal( datum, traits, nb_primitives_1);
+      node1.traversal( datum, traits);
 
       if(traits.is_intersection_found())
         m_is_found = true;
@@ -484,4 +484,4 @@ private:
 
 }}} // end namespace CGAL::internal::AABB_tree
 
-#endif // CGAL_AABB_TRAVERSAL_TRAITS_H
+#endif // CGAL_AABB_TWO_TREES_TRAVERSAL_TRAITS_H

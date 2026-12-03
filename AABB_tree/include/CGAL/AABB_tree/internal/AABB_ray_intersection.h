@@ -48,10 +48,7 @@ public:
 
   std::optional< Ray_intersection_and_primitive_id >
   ray_intersection(const Ray& query, SkipFunctor skip) const {
-    // We hit the root, now continue on the children. Keep track of
-    // nb_primitives through a variable in each Node on the stack. In
-    // BVH_node::traversal this is done through the function parameter
-    // nb_primitives in the recursion.
+    // We hit the root, now continue on the children.
     typedef boost::heap::priority_queue< Node_ptr_with_ft, boost::heap::compare< std::greater<Node_ptr_with_ft> > >
           Heap_type;
 
@@ -73,13 +70,13 @@ public:
     // numeric_limits<FT>::{max,infinity} will not work with Epeck.
     FT t = (std::numeric_limits<double>::max)();
     // Start with the root node.
-    pq.push(Node_ptr_with_ft(tree_.root_node(), 0, tree_.size()));
+    pq.push(Node_ptr_with_ft(tree_.root_node(), 0));
 
     while(!pq.empty() && pq.top().value < t) {
       Node_ptr_with_ft current = pq.top();
       pq.pop();
 
-      switch(current.nb_primitives) { // almost copy-paste from BVH_node::traversal
+      switch(current.node->range()) { // almost copy-paste from AABB_node::traversal
       case 2: // Left & right child both leaves
       {
         //left child
@@ -107,7 +104,7 @@ public:
         }
         break;
       }
-      case 3: // Left child leaf, right child inner node
+      case 3: // Left data is a primitive, the only child node is a leaf
       {
         //left child
         if(!skip(current.node->left_data().id()) /* && do_intersect_obj(query, current.node->left_data()) */) {
@@ -121,11 +118,11 @@ public:
           }
         }
 
-        // right child
-        const Node* child = &(current.node->right_child());
+        // child node
+        const Node* child = &(current.node->first_child());
         std::optional< FT > dist = intersection_distance_obj(query, child->bbox());
         if(dist)
-          pq.push(Node_ptr_with_ft(child, *dist, 2));
+          pq.push(Node_ptr_with_ft(child, *dist));
 
         break;
       }
@@ -134,12 +131,12 @@ public:
         const Node* child = &(current.node->left_child());
         std::optional<FT> dist = intersection_distance_obj(query, child->bbox());
         if(dist)
-          pq.push(Node_ptr_with_ft(child, *dist, current.nb_primitives/2));
+          pq.push(Node_ptr_with_ft(child, *dist));
 
         child = &(current.node->right_child());
         dist = intersection_distance_obj(query, child->bbox());
         if(dist)
-          pq.push(Node_ptr_with_ft(child, *dist, current.nb_primitives - current.nb_primitives/2));
+          pq.push(Node_ptr_with_ft(child, *dist));
 
         break;
       }
@@ -156,10 +153,9 @@ private:
   typedef typename AABBTree::size_type size_type;
 
   struct Node_ptr_with_ft {
-    Node_ptr_with_ft(const Node* node, const FT& value, size_type nb_primitives)
-      : node(node), nb_primitives(nb_primitives), value(value) {}
+    Node_ptr_with_ft(const Node* node, const FT& value)
+      : node(node), value(value) {}
     const Node* node;
-    size_type nb_primitives;
     FT value;
     bool operator<(const Node_ptr_with_ft& other) const { return value < other.value; }
     bool operator>(const Node_ptr_with_ft& other) const { return value > other.value; }

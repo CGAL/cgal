@@ -18,13 +18,36 @@
 #include <CGAL/AABB_tree/internal/AABB_node.h>
 #include <CGAL/AABB_tree/internal/AABB_traversal_traits.h>
 
-#if CGAL_LINKED_WITH_TBB
+#ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/task_group.h>
+#include <tbb/parallel_for.h>
 #endif
 
 namespace CGAL {
 
 namespace internal { namespace AABB_tree {
+
+// Forward declaration
+template <typename AABBTraits_A,
+          typename AABBTraits_B,
+          typename TwoTreeTraversalTraits>
+void sequential_two_trees_traversal(
+  const CGAL::AABB_node<AABBTraits_A>& node_A,
+  const CGAL::AABB_node<AABBTraits_B>& node_B,
+  TwoTreeTraversalTraits& traversal_traits,
+  bool split_A);
+
+template <typename AABBTraits_A,
+          typename AABBTraits_B,
+          typename TwoTreeTraversalTraits>
+void sequential_two_trees_traversal(
+  const CGAL::AABB_node<AABBTraits_A>& node_A,
+  const CGAL::AABB_node<AABBTraits_B>& node_B,
+  TwoTreeTraversalTraits& traversal_traits)
+{
+  sequential_two_trees_traversal(node_A, node_B, traversal_traits,
+                      traversal_traits.prefer_A_for_next_step(node_A, node_B));
+}
 
 template <typename AABBTraits_A,
           typename AABBTraits_B,
@@ -33,7 +56,7 @@ void sequential_two_trees_traversal(
   const CGAL::AABB_node<AABBTraits_A>& node_A,
   const CGAL::AABB_node<AABBTraits_B>& node_B,
   TwoTreeTraversalTraits& traversal_traits,
-  bool split_A = true)
+  bool split_A)
 {
   // Mixed iterative/recursive version
   // Keep iterative while only one child do intersect
@@ -46,16 +69,16 @@ void sequential_two_trees_traversal(
     {
       if(current_A->range() == 2)
       {
-        traversal_traits.intersection(current_A->left_data(),  *current_B, current_B->range());
-        traversal_traits.intersection(current_A->right_data(), *current_B, current_B->range());
+        traversal_traits.intersection(current_A->left_data(),  *current_B);
+        traversal_traits.intersection(current_A->right_data(), *current_B);
         return;
       }
       else if(current_A->range() == 3)
       {
         // Treat directly the three primitives
-        traversal_traits.intersection(current_A->left_data(), *current_B, current_B->range());
-        traversal_traits.intersection(current_A->first_child().left_data() , *current_B, current_B->range());
-        traversal_traits.intersection(current_A->first_child().right_data(), *current_B, current_B->range());
+        traversal_traits.intersection(current_A->left_data(), *current_B);
+        traversal_traits.intersection(current_A->first_child().left_data() , *current_B);
+        traversal_traits.intersection(current_A->first_child().right_data(), *current_B);
         return;
       }
       else
@@ -64,8 +87,7 @@ void sequential_two_trees_traversal(
         bool do_intersect_right = traversal_traits.do_intersect(current_A->right_child(), *current_B);
         if(do_intersect_left && do_intersect_right)
         {
-          sequential_two_trees_traversal(current_A->left_child(), *current_B, traversal_traits,
-                    traversal_traits.prefer_A_for_next_step(current_A->left_child(), *current_B, current_A->left_child().range(), current_B->range()));
+          sequential_two_trees_traversal(current_A->left_child(), *current_B, traversal_traits);
           current_A = &current_A->right_child();
         }
         else if(!do_intersect_left && !do_intersect_right)
@@ -78,16 +100,16 @@ void sequential_two_trees_traversal(
     {
       if(current_B->range() == 2)
       {
-        traversal_traits.intersection(*current_A, current_A->range(), current_B->left_data());
-        traversal_traits.intersection(*current_A, current_A->range(), current_B->right_data());
+        traversal_traits.intersection(*current_A, current_B->left_data());
+        traversal_traits.intersection(*current_A, current_B->right_data());
         return;
       }
       else if(current_B->range() == 3)
       {
         // Treat directly the three primitives
-        traversal_traits.intersection(*current_A, current_A->range(), current_B->left_data());
-        traversal_traits.intersection(*current_A, current_A->range(), current_B->first_child().left_data());
-        traversal_traits.intersection(*current_A, current_A->range(), current_B->first_child().right_data());
+        traversal_traits.intersection(*current_A, current_B->left_data());
+        traversal_traits.intersection(*current_A, current_B->first_child().left_data());
+        traversal_traits.intersection(*current_A, current_B->first_child().right_data());
         return;
       }
       else
@@ -96,8 +118,7 @@ void sequential_two_trees_traversal(
         bool do_intersect_right = traversal_traits.do_intersect(*current_A, current_B->right_child());
         if(do_intersect_left && do_intersect_right)
         {
-          sequential_two_trees_traversal(*current_A, current_B->left_child(), traversal_traits,
-                    traversal_traits.prefer_A_for_next_step(*current_A, current_B->left_child(), current_A->range(), current_B->left_child().range()));
+          sequential_two_trees_traversal(*current_A, current_B->left_child(), traversal_traits);
           current_B = &current_B->right_child();
         }
         else if(!do_intersect_left && !do_intersect_right)
@@ -106,7 +127,7 @@ void sequential_two_trees_traversal(
           current_B = do_intersect_left ? &current_B->left_child() : &current_B->right_child();
       }
     }
-    split_A = traversal_traits.prefer_A_for_next_step(*current_A, *current_B, current_A->range(), current_B->range());
+    split_A = traversal_traits.prefer_A_for_next_step(*current_A, *current_B);
   }
 }
 
@@ -166,7 +187,7 @@ class Two_trees_traversal_range
         }
         m_node_B = do_intersect_left ? &m_node_B->left_child() : &m_node_B->right_child();
       }
-      m_split_A = traits.prefer_A_for_next_step(*m_node_A, *m_node_B, m_node_A->range(), m_node_B->range());
+      m_split_A = traits.prefer_A_for_next_step(*m_node_A, *m_node_B);
     }
   }
 
@@ -182,7 +203,7 @@ public:
     TwoTreeTraversalTraits& traits)
     : m_node_A(&node_A),
       m_node_B(&node_B),
-      m_split_A(true),
+      m_split_A(traits.prefer_A_for_next_step(node_A, node_B)),
       traits(traits)
   {
     traversal_until_split_or_cutoff();
@@ -212,8 +233,8 @@ public:
       m_node_B = &other.m_node_B->right_child();
       other.m_node_B = &other.m_node_B->left_child();
     }
-    m_split_A = traits.prefer_A_for_next_step(*m_node_A, *m_node_B, m_node_A->range(), m_node_B->range());
-    other.m_split_A = traits.prefer_A_for_next_step(*other.m_node_A, *other.m_node_B, other.m_node_A->range(), other.m_node_B->range());
+    m_split_A = traits.prefer_A_for_next_step(*m_node_A, *m_node_B);
+    other.m_split_A = traits.prefer_A_for_next_step(*other.m_node_A, *other.m_node_B);
 
     // Do traversals until next splits
     other.traversal_until_split_or_cutoff();
@@ -240,15 +261,15 @@ void two_trees_traversal(const Tree_A& tree_A,
     if(tree_B.size() == 1)
       traits.intersection(tree_A.singleton_data(), tree_B.singleton_data());
     else
-      traits.intersection(tree_A.singleton_data(), *tree_B.root_node(), tree_B.size());
+      traits.intersection(tree_A.singleton_data(), *tree_B.root_node());
   }
   else if(tree_B.size() == 1)
   {
-    traits.intersection(*tree_A.root_node(), tree_A.size(), tree_B.singleton_data());
+    traits.intersection(*tree_A.root_node(), tree_B.singleton_data());
   }
   else
   {
-#if CGAL_LINKED_WITH_TBB
+#ifdef CGAL_LINKED_WITH_TBB
     using Range = Two_trees_traversal_range<typename Tree_A::Node,
                                             typename Tree_B::Node,
                                             TwoTreeTraversalTraits>;
@@ -262,7 +283,7 @@ void two_trees_traversal(const Tree_A& tree_A,
     else
 #endif
     {
-      sequential_two_trees_traversal(*tree_A.root_node(), *tree_B.root_node(), traits, false);
+      sequential_two_trees_traversal(*tree_A.root_node(), *tree_B.root_node(), traits);
     }
   }
 }
@@ -271,15 +292,13 @@ template<typename ConcurrencyTag = Sequential_tag,
          typename Node_A,
          typename Node_B,
          typename TwoTreeTraversalTraits>
-void two_trees_traversal(const Node_A& node_A,
-                         const Node_B& node_B,
-                         const std::size_t nb_primitives_A,
-                         const std::size_t nb_primitives_B,
-                         TwoTreeTraversalTraits &traits)
+void two_trees_traversal_from_nodes(const Node_A& node_A,
+                                    const Node_B& node_B,
+                                    TwoTreeTraversalTraits &traits)
 {
-#if CGAL_LINKED_WITH_TBB
+#ifdef CGAL_LINKED_WITH_TBB
   using Range = Two_trees_traversal_range<Node_A, Node_B, TwoTreeTraversalTraits>;
-  if(ConcurrencyTag::is_parallel && nb_primitives_A > Range::grain_size && nb_primitives_B > Range::grain_size)
+  if(ConcurrencyTag::is_parallel && node_A.range() > Range::grain_size && node_B.range() > Range::grain_size)
   {
     Range range(node_A, node_B, traits);
     oneapi::tbb::parallel_for(range,
@@ -311,10 +330,12 @@ void sequential_one_tree_traversal(const ::CGAL::AABB_node<AABBTraits>& node,
     }
     else if(current->range() == 3)
     {
-      // Treat directly the three primitives
+      // Treat directly the three primitives.
+      // Note: a node with 3 primitives has a single child node (its first child),
+      // `right_child()` must not be used here.
       const auto& p1 = current->left_data(),
-                  p2 = current->right_child().left_data(),
-                  p3 = current->right_child().right_data();
+                  p2 = current->first_child().left_data(),
+                  p3 = current->first_child().right_data();
       traversal_traits.intersection(p1, p2);
       traversal_traits.intersection(p2, p3);
       traversal_traits.intersection(p1, p3);
@@ -337,17 +358,17 @@ template <typename ConcurrencyTag = Sequential_tag,
 void one_tree_traversal(const ::CGAL::AABB_node<AABBTraits>& node,
                         TwoTreeTraversalTraits& traversal_traits)
 {
-  // TODO finetune and move in a functor
-  const std::size_t cutoff = 3000;
-#if CGAL_LINKED_WITH_TBB
+#ifdef CGAL_LINKED_WITH_TBB
   if constexpr(ConcurrencyTag::is_parallel)
   {
+    // TODO finetune and move in a functor
+    const std::size_t cutoff = 3000;
     if(node.range() > cutoff)
     {
       oneapi::tbb::task_group tg;
       if(traversal_traits.do_intersect(node.left_child(), node.right_child())){
         tg.run([&]{
-          two_trees_traversal<ConcurrencyTag>(node.left_child(), node.right_child(), node.left_child().range(), node.right_child().range(), traversal_traits);}
+          two_trees_traversal_from_nodes<ConcurrencyTag>(node.left_child(), node.right_child(), traversal_traits);}
         );
       }
       tg.run([&]{

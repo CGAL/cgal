@@ -739,7 +739,7 @@ public:
       const std::size_t n = beyond - first;
       double best_cost = (std::numeric_limits<double>::max)();
       int best_axis = -1;
-      double best_pivot;
+      double best_pivot = 0.;
 
       // Iterate over each axis (X, Y, Z)
       for(int axis = 0; axis < 3; ++axis)

@@ -65,20 +65,16 @@ public:
    */
   template<class Traversal_traits, class Query>
   void traversal(const Query& query,
-                 Traversal_traits& traits,
-                 const std::size_t nb_primitives) const;
+                 Traversal_traits& traits) const;
 
   template<class Traversal_traits, class Query>
   void traversal_with_priority(const Query& query,
-                               Traversal_traits& traits,
-                               const std::size_t nb_primitives) const;
+                               Traversal_traits& traits) const;
 
   template<class Primitive_vector, class Traversal_traits, class Query>
   void traversal_with_priority_and_group_traversal(const Primitive_vector& primitives,
                                                    const Query& query,
                                                    Traversal_traits& traits,
-                                                   const std::size_t nb_primitives,
-                                                   std::size_t first_primitive_index,
                                                    const std::size_t group_size_bound) const;
 
 
@@ -135,8 +131,7 @@ template<typename Tr>
 template<class Traversal_traits, class Query>
 void
 AABB_node<Tr>::traversal(const Query& query,
-                         Traversal_traits& traits,
-                         const std::size_t /*nb_primitives*/) const
+                         Traversal_traits& traits) const
 {
   // Mixed iterative/recursive version
   // Keep iterative for right child
@@ -161,7 +156,7 @@ AABB_node<Tr>::traversal(const Query& query,
     else
     {
       if(traits.do_intersect(query, current->left_child()))
-        current->left_child().traversal(query, traits, current->left_child().range());
+        current->left_child().traversal(query, traits);
       if(!traits.go_further() || !traits.do_intersect(query, current->right_child()))
         return;
       current = &current->right_child();
@@ -173,8 +168,7 @@ template<typename Tr>
 template<class Traversal_traits, class Query>
 void
 AABB_node<Tr>::traversal_with_priority(const Query& query,
-                                       Traversal_traits& traits,
-                                       const std::size_t /*nb_primitives*/) const
+                                       Traversal_traits& traits) const
 {
   // Recursive traversal
   switch(range())
@@ -190,7 +184,7 @@ AABB_node<Tr>::traversal_with_priority(const Query& query,
     traits.intersection(query, left_data());
     if( traits.go_further() && traits.do_intersect(query, first_child()) )
     {
-      first_child().traversal_with_priority(query, traits, 2);
+      first_child().traversal_with_priority(query, traits);
     }
     break;
   default:
@@ -209,22 +203,22 @@ AABB_node<Tr>::traversal_with_priority(const Query& query,
         if(pleft >= pright)
         {
           // Inspect the left child first, has higher priority.
-          left_child().traversal_with_priority(query, traits, left_range);
+          left_child().traversal_with_priority(query, traits);
           if( traits.go_further() )
-            right_child().traversal_with_priority(query, traits, range()-left_range);
+            right_child().traversal_with_priority(query, traits);
         }
         else
         {
           // Inspect the right child first, has higher priority.
-          right_child().traversal_with_priority(query, traits, range()-left_range);
+          right_child().traversal_with_priority(query, traits);
           if( traits.go_further() )
-            left_child().traversal_with_priority(query, traits, left_range);
+            left_child().traversal_with_priority(query, traits);
         }
       }
       else
       {
         // Only the left child has to be inspected.
-        left_child().traversal_with_priority(query, traits, left_range);
+        left_child().traversal_with_priority(query, traits);
       }
     }
     else
@@ -232,7 +226,7 @@ AABB_node<Tr>::traversal_with_priority(const Query& query,
       if(iright)
       {
         // Only the right child has to be inspected.
-        right_child().traversal_with_priority(query, traits, range()-left_range);
+        right_child().traversal_with_priority(query, traits);
       }
     }
   }
@@ -245,8 +239,6 @@ void
 AABB_node<Tr>::traversal_with_priority_and_group_traversal(const Primitive_vector& primitives,
                                                            const Query& query,
                                                            Traversal_traits& traits,
-                                                           const std::size_t /*nb_primitives*/,
-                                                           std::size_t first_primitive_index,
                                                            const std::size_t group_traversal_bound) const
 {
   // Group traversal
@@ -255,6 +247,7 @@ AABB_node<Tr>::traversal_with_priority_and_group_traversal(const Primitive_vecto
   {
     if ( !traits.do_intersect(query, *this) ) return;
     CGAL_assertion(traits.do_intersect(query, *this));
+    std::ptrdiff_t first_primitive_index = m_p_first_primitive - primitives.begin();
     traits.traverse_group(query, primitives.begin()+first_primitive_index, primitives.begin()+first_primitive_index+range());
     return;
   }
@@ -273,7 +266,7 @@ AABB_node<Tr>::traversal_with_priority_and_group_traversal(const Primitive_vecto
     traits.intersection(query, left_data());
     if( traits.go_further() && traits.do_intersect(query, first_child()) )
     {
-      first_child().traversal_with_priority_and_group_traversal(primitives, query, traits, 2, first_primitive_index+1, group_traversal_bound);
+      first_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
     }
     break;
   default:
@@ -292,22 +285,22 @@ AABB_node<Tr>::traversal_with_priority_and_group_traversal(const Primitive_vecto
         if(pleft >= pright)
         {
           // Inspect the left child first, has higher priority.
-          left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, left_range, first_primitive_index, group_traversal_bound);
+          left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
           if( traits.go_further() )
-            right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, range()-left_range, first_primitive_index+left_range, group_traversal_bound);
+            right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
         }
         else
         {
           // Inspect the right child first, has higher priority.
-          right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, range()-left_range, first_primitive_index+left_range, group_traversal_bound);
+          right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
           if( traits.go_further() )
-            left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, left_range, first_primitive_index, group_traversal_bound);
+            left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
         }
       }
       else
       {
         // Only the left child has to be inspected.
-        left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, left_range, first_primitive_index, group_traversal_bound);
+        left_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
       }
     }
     else
@@ -315,7 +308,7 @@ AABB_node<Tr>::traversal_with_priority_and_group_traversal(const Primitive_vecto
       if(iright)
       {
         // Only the right child has to be inspected.
-        right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, range()-left_range, first_primitive_index+left_range, group_traversal_bound);
+        right_child().traversal_with_priority_and_group_traversal(primitives, query, traits, group_traversal_bound);
       }
     }
   }

@@ -559,7 +559,7 @@ public:
         traits.intersection(query, singleton_data());
         break;
       default: // if(size() >= 2)
-        root_node()->template traversal<Traversal_traits,Query>(query, traits, m_primitives.size());
+        root_node()->template traversal<Traversal_traits,Query>(query, traits);
       }
     }
 
@@ -574,7 +574,7 @@ public:
         traits.intersection(query, singleton_data());
         break;
       default: // if(size() >= 2)
-        root_node()->template traversal_with_priority<Traversal_traits,Query>(query, traits, m_primitives.size());
+        root_node()->template traversal_with_priority<Traversal_traits,Query>(query, traits);
       }
     }
 
@@ -589,7 +589,7 @@ public:
         traits.intersection(query, singleton_data());
         break;
       default: // if(size() >= 2)
-        root_node()->traversal_with_priority_and_group_traversal(m_primitives, query, traits, m_primitives.size(), 0, group_traversal_bound);
+        root_node()->traversal_with_priority_and_group_traversal(m_primitives, query, traits, group_traversal_bound);
       }
     }
 
@@ -1031,8 +1031,8 @@ namespace AABB_tree {
     {
       postprocess_bbox<ConcurrencyTag>(node.left_child(), minsize);
       postprocess_bbox<ConcurrencyTag>(node.right_child(), minsize);
+      node.set_bbox(node.left_child().bbox() + node.right_child().bbox());
     }
-    node.set_bbox(node.left_child().bbox() + node.right_child().bbox());
   }
 #endif
 
@@ -1049,10 +1049,10 @@ namespace AABB_tree {
     const ComputeBbox& compute_bbox,
     const SplitPrimitives& split_primitives)
   {
-    if(m_primitives.size() <= 1) return;
     clear_nodes();
     // allocates tree nodes
     m_nodes.resize(m_primitives.size()-1);
+    if(m_primitives.size() <= 1) return;
 #ifdef CGAL_LINKED_WITH_TBB
     using NodeIterator = typename std::vector<Node>::iterator;
     using ConstPrimitiveIterator = typename std::vector<Primitive>::iterator;
