@@ -191,7 +191,9 @@ public:
         Persistence_interval hole ;
         std::vector<std::vector<int> > labelsPSC ;
         Column_chain homology_chain_birth, homology_chain_death, cohomology_chain_birth, cohomology_chain_death ;
-    } Persistent_hole ;
+    } Hole_information ;
+
+    const static int hdvf_id = 1;
 
 protected:
     /* \brief Reference to the filtration used for persistence */
@@ -253,7 +255,7 @@ public:
      * \param K A chain complex (a model of `AbstractChainComplex`).
      * \param f A filtration (a model of `Filtration`).
      * \param hdvf_opt Option for HDVF computation (`OPT_BND`, `OPT_F`, `OPT_G` or `OPT_FULL`)
-     * \param with_export Boolean option to activate or not the storage of the `Persistent_hole` informations (PSC labels and homology/cohomology generators) for persistent intervals of positive duration. This information is required for vtk exporters.
+     * \param with_export Boolean option to activate or not the storage of the `Hole_information` informations (PSC labels and homology/cohomology generators) for persistent intervals of positive duration. This information is required for vtk exporters.
      * \param dimension_restriction Determines if persistence is computed along any dimensions (if `dimension_restriction` is -1) or a single dimension (specified by `dimension_restrictions`)
      *
      * \exception Empty_complex If the complex `K` is empty, raises a `%std::runtime_error`.
@@ -489,7 +491,7 @@ public:
 
     /*! \brief Iterator over (finite) persistent intervals.
      *
-     * Iterate over persistent intervals of finite degree duration.
+     * Given a perfect `Hdvf_persistence`, iterates over persistent intervals of finite degree duration.
      * If `discard_small` is true (which is the default), the iterator discards persistent intervals with a null degree duration (that is, small persistent holes).
      */
     struct iterator
@@ -497,7 +499,7 @@ public:
         // Iterator tags
         using iterator_category = std::forward_iterator_tag;
         using difference_type   = std::ptrdiff_t;
-        using value_type        = Persistent_hole;
+        using value_type        = Hole_information;
 
         /*! \brief Iterator constructor
          *
@@ -525,11 +527,11 @@ public:
         // Operators
         /*! \brief Iterator dereference
          *
-         * \returns A `Persistent_hole` structure containing all information related to the current persistence hole.
+         * \returns A `Hole_information` structure containing all information related to the current persistence hole.
          */
         value_type operator*() const
         {
-            Persistent_hole res ;
+            Hole_information res ;
             res.hole = _per_hdvf._persist.at(_i) ;
             res.labelsPSC = _per_hdvf._export_labels.at(_i) ;
             if (_per_hdvf._hdvf_opt & (OPT_G | OPT_FULL))

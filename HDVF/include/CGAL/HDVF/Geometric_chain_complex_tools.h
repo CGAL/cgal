@@ -158,7 +158,7 @@ void write_VTK (const Homological_discrete_vector_field::Hdvf_persistence<ChainC
     std::ofstream info_file(filename+"_infos.txt") ;
     size_t i = 0 ;
     for (typename HDVF_type::iterator it = per_hdvf.begin(); it != per_hdvf.end(); ++it) {
-        typename HDVF_type::Persistent_hole hole_data(*it) ;
+        typename HDVF_type::Hole_information hole_data(*it) ;
         const Persistence_interval hole(hole_data.hole) ;
         // Export informations of this hole
         /* V1 */

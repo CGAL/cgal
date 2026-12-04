@@ -27,6 +27,48 @@
 namespace CGAL {
 namespace Homological_discrete_vector_field {
 
+template <typename HDVFType, typename MeshObjectIO, int HDVFId>
+class Hole_information_type {};
+
+template <typename HDVFType, typename MeshObjectIO>
+class Hole_information_type<HDVFType, MeshObjectIO, 0> {
+public:
+    typedef typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
+    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const HDVFType::Hole_information& hole) {
+        Hole_information res;
+        const int q(hole.dimension);
+        res.critical_cell = mo_io.cell_index_to_cgal_cell(hole.cell_index, q, hdvf.complex());
+
+        res.homology_chain = mo_io.chain_to_simplex_chain(hole.homology_chain, q, hdvf.complex());
+        res.cohomology_chain = mo_io.chain_to_simplex_chain(hole.cohomology_chain, q, hdvf.complex());
+        return res;
+    }
+};
+
+template <typename HDVFType, typename MeshObjectIO>
+class Hole_information_type<HDVFType, MeshObjectIO, 1> {
+public:
+    typedef typename MeshObjectIO::template Hole_information_persistence<typename HDVFType::Coefficient_ring, HDVFType::Degree> Hole_information;
+    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const HDVFType::Hole_information& hole) {
+        Hole_information res;
+        const int q1(hole.hole.cell_birth.second), q2(hole.hole.cell_death.second);
+        const size_t index1(hole.hole.cell_birth.first), index2(hole.hole.cell_death.first);
+        res.critical_cell_birth = mo_io.cell_index_to_cgal_cell(index1, q1, hdvf.complex());
+        res.critical_cell_death = mo_io.cell_index_to_cgal_cell(index2, q2, hdvf.complex());
+        res.time_birth = hole.hole.time_birth;
+        res.time_death = hole.hole.time_death;
+        res.degree_birth = hole.hole.degree_birth;
+        res.degree_death = hole.hole.degree_death;
+
+        res.homology_chain_birth = mo_io.chain_to_simplex_chain(hole.homology_chain_birth, q1, hdvf.complex());
+        res.homology_chain_death = mo_io.chain_to_simplex_chain(hole.homology_chain_death, q2, hdvf.complex());
+
+        res.cohomology_chain_birth = mo_io.chain_to_simplex_chain(hole.cohomology_chain_birth, q1, hdvf.complex());
+        res.cohomology_chain_death = mo_io.chain_to_simplex_chain(hole.cohomology_chain_death, q2, hdvf.complex());
+        return res;
+    }
+};
+
 /*! \brief Iterator over homology/cohomology generators of an `Hdvf` computed over a complex built from the initial surface mesh.
  *
  * Given a perfect HDVF, iterates over critical cells and associated homology/cohomlogy generators encoded as `Simplex_chain`.
@@ -34,14 +76,17 @@ namespace Homological_discrete_vector_field {
 template <typename MeshObjectIO, typename HDVFType>
 struct io_iterator
 {
+    using Coefficient_ring = typename HDVFType::Coefficient_ring;
+
+//    typedef typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
+//    typedef Hole_information_type<HDVFType, MeshObjectIO, HDVFType::hdvf_id> Hole_information_type;
+    typedef Hole_information_type<HDVFType, MeshObjectIO, HDVFType::hdvf_id>::Hole_information Hole_information;
+
     // Iterator tags
     using iterator_category = std::forward_iterator_tag;
     using difference_type   = std::ptrdiff_t;
-    using value_type        = typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring>;
+    using value_type        = Hole_information;
 
-    using Coefficient_ring = typename HDVFType::Coefficient_ring;
-
-    typedef typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
 
     /** \brief Iterator constructor
      *
@@ -62,18 +107,8 @@ struct io_iterator
     value_type operator*() const
     {
         typename HDVFType::Hole_information hdvf_it_value(*_it);
-        Hole_information res ;
-        const int q(hdvf_it_value.dimension);
-        res.critical_cell = _mo_io.cell_index_to_cgal_cell(hdvf_it_value.cell_index, q, _hdvf.complex());
+        Hole_information res(Hole_information_type<HDVFType, MeshObjectIO, HDVFType::hdvf_id>::adapt_hole_information(_mo_io, _hdvf, hdvf_it_value)) ;
 
-        if (_it.mode() & HOMOLOGY)
-        {
-            res.homology_chain = _mo_io.chain_to_simplex_chain(hdvf_it_value.homology_chain, q, _hdvf.complex());
-        }
-        if (_it.mode() & COHOMOLOGY)
-        {
-            res.cohomology_chain = _mo_io.chain_to_simplex_chain(hdvf_it_value.cohomology_chain, q, _hdvf.complex());
-        }
         return res ;
     }
 

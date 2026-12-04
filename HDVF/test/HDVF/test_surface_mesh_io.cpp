@@ -12,6 +12,9 @@
 #include <CGAL/Zp.h>
 #include <CGAL/HDVF/Simplicial_chain_complex.h>
 #include <CGAL/HDVF/Hdvf.h>
+#include <CGAL/HDVF/Filtration_lower_star.h>
+#include <CGAL/HDVF/Hdvf_persistence.h>
+#include <CGAL/HDVF/Sub_sparse_matrix.h>
 
 namespace HDVF = CGAL::Homological_discrete_vector_field;
 
@@ -22,6 +25,13 @@ typedef CGAL::Homological_discrete_vector_field::Surface_mesh_io<SurfaceMesh,Tra
 typedef CGAL::Zp<5, char, true> Coefficient_ring;
 typedef HDVF::Simplicial_chain_complex<Coefficient_ring,Traits> Complex;
 typedef HDVF::Hdvf<Complex> Hdvf_type;
+
+
+typedef double Degree;
+typedef HDVF::Simplicial_chain_complex<Coefficient_ring,Traits,CGAL::OSM::Sub_sparse_matrix_structure<CGAL::OSM::Sparse_chain> > Complex_persist;
+typedef HDVF::Filtration_lower_star<Complex_persist, Degree> FiltrationType;
+typedef HDVF::Hdvf_persistence<Complex_persist, Degree, FiltrationType> HDVF_type_persist;
+typedef K::Compute_z_3 Compute_z;
 
 namespace HDVF = CGAL::Homological_discrete_vector_field;
 
@@ -52,13 +62,29 @@ int main() {
     chain.set_coefficient(2, Coefficient_ring(1.));
     SurfaceMeshIO::Simplex_chain<Coefficient_ring> simplex_chain(mesh_io.chain_to_simplex_chain(chain, 1, complex));
 
-    // Computation of a perfect HDVF and iteration on generators as Simplex_chain
+    // Computation of a perfect Hdvf and iteration on generators as Simplex_chain
     Hdvf_type hdvf(complex);
     hdvf.compute_perfect_hdvf();
 
     for (SurfaceMeshIO::iterator<Hdvf_type> it = mesh_io.begin(hdvf); it != mesh_io.end(hdvf); ++it) {
-        SurfaceMeshIO::Hole_information<Coefficient_ring> hole(*it);
+        SurfaceMeshIO::iterator<Hdvf_type>::Hole_information hole(*it);
         std::cout << "hole of dimension " << hole.critical_cell.dimension() << std::endl;
+    }
+
+    // Computation of a perfect Hdvf_persistence and iteration on generators as Simplex_chain
+    Complex_persist complex_persist(mesh_io);
+    Compute_z compute_z = K().compute_z_3_object() ;
+    std::function<Degree(size_t)> f = HDVF::degree_function<Complex_persist,K::Point_3>(complex_persist, compute_z);
+    FiltrationType filtration(complex_persist, f);
+    HDVF_type_persist hdvf_persist(complex_persist, filtration, HDVF::OPT_FULL, true, 1);
+    hdvf_persist.compute_perfect_hdvf();
+
+    size_t cpt(0);
+    for (SurfaceMeshIO::iterator<Hdvf_type> it = mesh_io.begin(hdvf); it != mesh_io.end(hdvf); ++it) {
+        SurfaceMeshIO::iterator<Hdvf_type>::Hole_information hole(*it);
+
+        std::cout << cpt++ << std::endl;
+
     }
 
     return 0;

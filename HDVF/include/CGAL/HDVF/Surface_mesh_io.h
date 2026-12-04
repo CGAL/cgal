@@ -103,6 +103,21 @@ public:
         Simplex_chain<CoefficientRing> homology_chain, cohomology_chain; // Homology and cohomology generators
     };
 
+    /*! \brief Hole information returned by the  iterator.
+     *
+     * Information comprises:
+     * - `critical_cell` halfedge associated to the critical cell.
+     * - `dimension` dimension of the critical cell.
+     * - `homology_chain`, `cohomology_chain` associated `Simplex_chain` encoding homology and/or cohomolgy generators.
+     */
+    template <typename CoefficientRing, typename Degree>
+    struct Hole_information_persistence {
+        Cgal_cell critical_cell_birth, critical_cell_death; // CGAL_cell representing the birth/death critical cells
+        size_t time_birth, time_death;
+        Degree degree_birth, degree_death;
+        Simplex_chain<CoefficientRing> homology_chain_birth, homology_chain_death, cohomology_chain_birth, cohomology_chain_death; // Homology and cohomology generators
+    };
+
 protected:
     typedef typename boost::graph_traits<Surface_mesh>::vertex_descriptor vertex_descriptor ;
     typedef typename boost::graph_traits<Surface_mesh>::edge_descriptor edge_descriptor ;

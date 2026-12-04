@@ -108,6 +108,8 @@ private:
     std::vector<std::vector<size_t> > _critical_K, _critical_L_K ;
 
 public:
+    const static int hdvf_id = 0;
+
     /**
      * \brief Hdvf_duality constructor ( from a complex `L` and a sub-complex `K`)
      *
