@@ -224,7 +224,8 @@ jobs:
   publish_doc:
     name: Publish Documentation
     needs: [pre_build_checks, build_doc]
-    permissions: {} # the push uses PUSH_TO_CGAL_GITHUB_IO_TOKEN
+    permissions:
+      pull-requests: read # for `gh pr view` in cleanup.bash (the push uses PUSH_TO_CGAL_GITHUB_IO_TOKEN)
     runs-on: ubuntu-latest
     steps:
       # The artifact is only copied, never executed
@@ -236,6 +237,7 @@ jobs:
 
       - name: Upload Doc
         env:
+          GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}
           PR_NUMBER: ${{ env.pr_number }}
           ROUND: ${{ needs.pre_build_checks.outputs.doc_version }}
