@@ -16,6 +16,9 @@ on:
         required: true
       host:
         required: true
+      known_hosts:
+        description: 'Trusted SSH host-key entry for the configured host'
+        required: true
 
 permissions: {}
 
@@ -28,11 +31,18 @@ jobs:
     - name: install ssh keys
       env:
         PRIVATE_KEY: ${{ secrets.private_key }}
-        SSH_HOST: ${{ secrets.host }}
+        KNOWN_HOSTS: ${{ secrets.known_hosts }}
       run: |
+        set -euo pipefail
+        if [ -z "${KNOWN_HOSTS}" ]; then
+          echo "ERROR: the trusted SSH host key is not configured" >&2
+          exit 1
+        fi
+        install -m 700 -d ~/.ssh
         install -m 600 -D /dev/null ~/.ssh/id_rsa
         printf '%s\n' "${PRIVATE_KEY}" > ~/.ssh/id_rsa
-        ssh-keyscan -H "${SSH_HOST}" > ~/.ssh/known_hosts
+        printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+        chmod 600 ~/.ssh/known_hosts
     - name: send email via ssh
       env:
         MESSAGE: ${{ inputs.message }}
@@ -40,5 +50,12 @@ jobs:
         SSH_HOST: ${{ secrets.host }}
         EMAIL: ${{ secrets.email }}
       run: |
-        # %b expands the backslash escapes (\n) used by the callers, like `echo -e` did
-        printf '%b\n' "${MESSAGE}" | ssh "${SSH_USER}@${SSH_HOST}" "/sbin/sendmail -t ${EMAIL}"
+        set -euo pipefail
+        case "${EMAIL}" in
+          *$'\n'*|*$'\r'*)
+            echo "ERROR: recipient address must not contain a newline" >&2
+            exit 1
+            ;;
+        esac
+        printf 'To: %s\n%s\n' "${EMAIL}" "${MESSAGE}" |
+          ssh -o StrictHostKeyChecking=yes "${SSH_USER}@${SSH_HOST}" "/sbin/sendmail -t"

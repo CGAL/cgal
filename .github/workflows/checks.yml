@@ -18,14 +18,13 @@ jobs:
         sudo apt-get update && sudo apt-get install -y graphviz ssh bibtex2html
         sudo pip install lxml
         sudo pip install pyquery
-        wget --no-verbose -O doxygen_exe https://cgal.geometryfactory.com/~cgaltest/doxygen_1_17_0_patched/doxygen
-        sudo mv doxygen_exe /usr/bin/doxygen
-        sudo chmod +x /usr/bin/doxygen
+        bash .github/install-doxygen.sh
         git config --global user.email "cgal@geometryfactory.com"
         git config --global user.name "cgaltest"
 
     - name: Run checks
       run: |
+        set -o pipefail
         bash ${RUNNER_DEBUG:+-x} Scripts/developer_scripts/test_merge_of_branch HEAD | tee -a "$GITHUB_STEP_SUMMARY"
         #test dependencies
         bash ${RUNNER_DEBUG:+-x} Scripts/developer_scripts/cgal_check_dependencies.sh --check_headers /usr/bin/doxygen

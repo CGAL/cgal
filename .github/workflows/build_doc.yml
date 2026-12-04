@@ -147,9 +147,7 @@ jobs:
       - name: Install Doxygen
         run: |
           set -ex
-          wget --no-verbose -O doxygen_exe https://cgal.geometryfactory.com/~cgaltest/doxygen_1_17_0_patched/doxygen
-          sudo mv doxygen_exe /usr/bin/doxygen
-          sudo chmod +x /usr/bin/doxygen
+          bash .github/install-doxygen.sh
 
       - name: CMake configuration of Documentation/doc
         run: |
@@ -195,9 +193,11 @@ jobs:
 
           if [ -s build.log ]; then
             delimiter="$(openssl rand -hex 8)"
-            echo "DoxygenError<<${delimiter}" >> "${GITHUB_OUTPUT}"
-            cat build.log >> "${GITHUB_OUTPUT}"
-            echo "${delimiter}" >> "${GITHUB_OUTPUT}"
+            {
+              echo "DoxygenError<<${delimiter}"
+              cat build.log
+              echo "${delimiter}"
+            } >> "${GITHUB_OUTPUT}"
             exit 1
           fi
 
@@ -225,9 +225,17 @@ jobs:
     name: Publish Documentation
     needs: [pre_build_checks, build_doc]
     permissions:
-      pull-requests: read # for `gh pr view` in cleanup.bash (the push uses PUSH_TO_CGAL_GITHUB_IO_TOKEN)
+      contents: read # to check out the trusted publishing helper
+      pull-requests: read # for checking whether documentation previews are still needed
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout trusted publishing helper
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: cgal-repo
+          persist-credentials: false
+
       # The artifact is only copied, never executed
       - name: Download the documentation
         uses: actions/download-artifact@v8
@@ -237,27 +245,14 @@ jobs:
 
       - name: Upload Doc
         env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_TOKEN: ${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}
           PR_NUMBER: ${{ env.pr_number }}
           ROUND: ${{ needs.pre_build_checks.outputs.doc_version }}
           IS_PUSH: ${{ env.is_a_push }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euxo pipefail
-          if [ -z "${PUSH_TOKEN}" ]; then
-            echo "No push token, the documentation is not published."
-            exit 0
-          fi
-
+          set -euo pipefail
           git config --global user.email "cgal@geometryfactory.com"
           git config --global user.name "cgaltest"
-          # Pass the token through .netrc, to keep it out of the command line
-          cat > "${HOME}/.netrc" <<EOF
-          machine github.com
-          login x-access-token
-          password ${PUSH_TOKEN}
-          EOF
-          chmod 600 "${HOME}/.netrc"
 
           cd "${RUNNER_TEMP}"
           git clone https://github.com/CGAL/cgal.github.io.git
@@ -269,12 +264,28 @@ jobs:
           fi
 
           cd ./cgal.github.io
-          ./cleanup.bash
-          git add "${PR_NUMBER}/${ROUND}" index.html
+          bash "${GITHUB_WORKSPACE}/cgal-repo/Scripts/developer_scripts/cleanup_cgal_github_io.sh"
+          if [ -d "${PR_NUMBER}/${ROUND}" ]; then
+            git add -- "${PR_NUMBER}/${ROUND}"
+          fi
+          git add -- index.html
           git commit -q --reset-author --amend -m "sole commit"
-          git push -q -f -u origin master
 
-          rm -f "${HOME}/.netrc"
+      - name: Push documentation
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PUSH_TOKEN}" ]; then
+            echo "No push token, the documentation is not published."
+            exit 0
+          fi
+
+          umask 077
+          trap 'rm -f "${HOME}/.netrc"' EXIT
+          printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PUSH_TOKEN}" > "${HOME}/.netrc"
+          cd "${RUNNER_TEMP}/cgal.github.io"
+          git push -q --force-with-lease -u origin master
 
   report:
     name: Report to the pull request
