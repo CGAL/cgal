@@ -19,11 +19,16 @@ jobs:
           const payload = context.payload;
           const actor = payload.sender;
           const pages = payload.pages;
+          // Page titles are chosen by wiki editors. The backslash is escaped too,
+          // because send_email.yml expands backslash escapes (printf %b).
+          const escape = (s) => String(s).replace(/[&<>"'\\]/g, (c) => `&#${c.charCodeAt(0)};`);
           let messages = "Subject:Updates to CGAL Wiki \nContent-Type: text/html\n";
           messages += "<html><body>";
-          messages += `<p>The following CGAL Wiki page were modified by <a href="${actor.html_url}">"${actor.login}"</a>:</p><ul>\n`
+          messages += `<p>The following CGAL Wiki page were modified by <a href="${escape(actor.html_url)}">"${escape(actor.login)}"</a>:</p><ul>\n`
           for (const page of pages){
-              messages += `<li><a href="${page.html_url}">${page.title}</a> (link to <a href="${page.html_url}/_compare/${page.sha}%5E...${page.sha}">the diff</a>)</li>\n`;
+              const url = escape(page.html_url);
+              const sha = escape(page.sha);
+              messages += `<li><a href="${url}">${escape(page.title)}</a> (link to <a href="${url}/_compare/${sha}%5E...${sha}">the diff</a>)</li>\n`;
           }
           messages += "</ul></body></html>";
           console.log( messages );
