@@ -243,9 +243,9 @@ private:
 
     // compute epsilon for AABB tree of facets
     const CGAL::Bbox_3& bb = m_triangles_aabb_tree.bbox();
-    m_aabb_epsilon = 1e-3 * (std::min)(bb.xmax() - bb.xmin(),
-                            (std::min)(bb.ymax() - bb.ymin(),
-                                       bb.zmax() - bb.zmin()));
+    m_aabb_epsilon = CGAL::square(1e-3 * (std::min)(bb.xmax() - bb.xmin(),
+                                         (std::min)(bb.ymax() - bb.ymin(),
+                                                    bb.zmax() - bb.zmin())));
   }
 
   template<typename IncCellsVector>
