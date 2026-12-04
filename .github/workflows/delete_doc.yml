@@ -23,27 +23,27 @@ jobs:
         PR_NUMBER: ${{ github.event.inputs.PR_NUMBER || github.event.pull_request.number }}
         PUSH_TOKEN: ${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}
       run: |
-         set -x
+         set -euo pipefail
          if ! [[ "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
            echo "ERROR: invalid pull request number '${PR_NUMBER}'"
            exit 1
          fi
          git config --global user.email "cgal@geometryfactory.com"
          git config --global user.name "cgaltest"
-         # Pass the token through .netrc, to keep it out of the command line
-         cat > "${HOME}/.netrc" <<EOF
-         machine github.com
-         login x-access-token
-         password ${PUSH_TOKEN}
-         EOF
-         chmod 600 "${HOME}/.netrc"
          git clone https://github.com/CGAL/cgal.github.io.git
          cd cgal.github.io/
-         sed -i "\@https://cgal.github.io/${PR_NUMBER}/@ d" index.html
+         sed -i "\@https://cgal.github.io/${PR_NUMBER}/@d" index.html
          git add index.html
-         git rm -r "${PR_NUMBER}/" || true
+         git rm -r --ignore-unmatch -- "${PR_NUMBER}/"
          # `git diff --quiet` exits with 1 if there is a diff
          if ! git diff --staged --quiet; then
-           git commit -a --amend -m"sole commit" && git push -f -u origin master
+           if [ -z "${PUSH_TOKEN}" ]; then
+             echo "ERROR: push token is not configured" >&2
+             exit 1
+           fi
+           git commit -a --amend -m"sole commit"
+           umask 077
+           trap 'rm -f "${HOME}/.netrc"' EXIT
+           printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PUSH_TOKEN}" > "${HOME}/.netrc"
+           git push --force-with-lease -u origin master
          fi
-         rm -f "${HOME}/.netrc"
