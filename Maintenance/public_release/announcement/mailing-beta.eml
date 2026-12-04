@@ -1,331 +1,326 @@
-Subject: CGAL 6.2 Beta 1 Released, Computational Geometry Algorithms Library
+Subject: CGAL 6.3 Beta 1 Released, Computational Geometry Algorithms Library
 Content-Type: text/plain; charset="utf-8"
 Body:
 
 The CGAL Open Source Project is pleased to announce the release
-of CGAL 6.2 Beta 1, the Computational Geometry Algorithms Library.
+of CGAL 6.3 Beta 1, the Computational Geometry Algorithms Library.
 
-CGAL version 6.2 Beta 1 is a public testing release. We encourage you to
-use it and report any bugs that should be addressed before the final
-release of CGAL 6.2 in June or July 2026.
+CGAL 6.3 Beta 1 is a public testing release. We encourage users to
+try it and report bugs that should be addressed before the final
+release of CGAL 6.3.
 
 Besides fixes and general enhancements to existing packages, the
-following has changed since CGAL 6.1:
+following has changed since CGAL 6.2:
 
 General Changes
 
 - The new list of supported compilers is:
-  - Visual C++ 15.9, 16.10, 17.14, 18.0 (from Visual Studio 2017, 2019,
-    2022, and 2026) or later
-  - Gnu g++ 13.3.0 or later (on Linux)
-  - LLVM Clang version 22.0.0 or later (on Linux)
+  - Visual C++ 15.9, 16.10, 17.14, 18.0 (from Visual Studio 2017, 2019, 2022,
+    and 2026) or later
+  - Gnu g++ 14.2.0 or later (on Linux)
+  - LLVM Clang version 22.1.8 or later (on Linux)
   - Apple Clang compiler versions 14.0.0 or later (on macOS)
-- The minimal supported version of Boost is still 1.74.0, but only
-  versions 1.79.0 and later were tested.
+- The minimal supported version of Boost is version 1.79.0 or later.
 
-2D Alpha Wrapping (new package)
+3D Mesh Volume Smoothing (new package)
 
-- This component takes a polygon soup, a 2D segment soup, and/or a 2D
-  point set as input, and generates a valid (watertight,
-  intersection-free and 1-manifold) multi-polygon that strictly encloses
-  the input. The algorithm proceeds by shrink-wrapping and refining a 2D
-  Delaunay triangulation starting from a loose bounding box of the
-  input. Two user-defined parameters, alpha and offset, offer control
-  over the maximum size of cavities where the shrink-wrapping process
-  can enter, and the tightness of the final polygon(s) to the input,
-  respectively. Once combined, these parameters provide a means to trade
-  fidelity to the input for complexity of the output.
+- Poorly shaped elements can affect the robustness and accuracy of numerical
+  computations. This new package iteratively moves the vertices of 3D
+  volumetric meshes so as to improve element quality while conforming to
+  geometric targets such as surfaces, curves, and constrained points. Element
+  quality is measured using a conformal distortion energy, designed to favor
+  well-shaped tetrahedra and improve their dihedral angles. The geometric
+  targets are defined through an oracle which returns for each "boundary"
+  element the tangent space that elements should align with, ensuring
+  genericity of the method. Given a valid input, the final result is
+  guaranteed to remain free of inverted elements. Starting from an invalid
+  mesh, the algorithm will attempt to untangle it and recover a valid mesh.
+  The API is compatible with the CGAL::Mesh_complex_3_in_triangulation_3 data
+  structure, and can be applied on the output of the 3D Mesh Generation
+  Package.
 
-  See also the associated news entry.
+  See also the associated news entry:
+  https://www.cgal.org/2026/10/01/mesh_smoothing_3/
 
-Generalized Barycentric Coordinates 3 (new package)
+Polygon Mesh Processing - Boolean Operations on Meshes (major changes)
 
-- This package provides functions to compute various types of
-  generalized barycentric coordinates (Wachspress, mean value, discrete
-  harmonic and tetrahedron coordinates) for points located inside closed
-  convex 3D polyhedra.
+- Added parallel versions for all corefinement-based operations (including
+  Boolean operations):
+  - CGAL::Polygon_mesh_processing::corefine()
+  - CGAL::Polygon_mesh_processing::corefine_and_compute_union()
+  - CGAL::Polygon_mesh_processing::corefine_and_compute_difference()
+  - CGAL::Polygon_mesh_processing::corefine_and_compute_intersection()
+  - CGAL::Polygon_mesh_processing::corefine_and_compute_boolean_operations() A
+    named parameter concurrency_tag is used to control whether the task should
+    be performed using a single or multiple threads.
+- All functions above have had their runtime significantly improved.
+- Corefinement-based operations (including Boolean operations) have been
+  optimized to better handle configurations where some identical faces are
+  shared between the input meshes, leading to a significant speed-up in those
+  cases.
+- Added new functions operating directly on triangle soups, enabling the
+  handling of non-manifold input and output volumes. These functions are
+  compatible with multithreading:
+  - CGAL::Polygon_mesh_processing::compute_union_of_triangle_soups()
+  - CGAL::Polygon_mesh_processing::compute_intersection_of_triangle_soups()
+  - CGAL::Polygon_mesh_processing::compute_difference_of_triangle_soups()
+- Added a new named parameter edge_is_constrained_map to the
+  CGAL::Polygon_mesh_processing::clip() functions, which can be used to
+  preserve constrained edges when clipping a mesh.
+- Breaking change: Added a new named parameter edge_is_marked_map to the
+  corefinement-based functions, which specifically collects new intersection
+  edges. Previously, edge_is_constrained_map was storing both input
+  constrained edges (updated when split) as well as new intersection edges.
+  The previous behavior can be reproduced by passing the same property map to
+  both named parameters.
 
-Polygon Mesh Processing (major changes)
+2D Snap Rounding (major changes)
 
-- The “Polygon Mesh Processing” package has been reorganized into
-  several packages. “Polygon Mesh Processing” retains the core
-  functionalities, while advanced and specialized features have been
-  moved to dedicated packages:
-  - Boolean Operations On Meshes: algorithms for Boolean operations on
-    polygon meshes; clipping, splitting, and slicing with planes, boxes,
-    or other meshes; and kernel computations.
-  - Meshing and Remeshing of Polygon Meshes: algorithms for meshing and
-    remeshing, such as triangulation, refinement, simplification,
-    optimization, and smoothing.
-  - Polygon Mesh Repair: tools for detecting and correcting
-    combinatorial and geometric defects in polygon meshes and polygon
-    soups, including face orientation, hole filling, removal of
-    degeneracies, and boundary stitching. This split does not induce any
-    breaking change and is fully transparent: header includes such as
-    #include <CGAL/Polygon_mesh_processing/XXX.h> do not need to be
-    changed and will include the appropriate header from the new
-    packages.
+- Added the function CGAL::vertical_slab_snap_rounding_2(), a new snap
+  rounding algorithm that offers better performance and supports a wider range
+  of rounding schemes, including floating-point coordinate representations.
+  Users should use the new traits classes
+  CGAL::Double_grid_snap_rounding_traits_2,
+  CGAL::Float_grid_snap_rounding_traits_2, or
+  CGAL::Integer_grid_snap_rounding_traits_2 to operate on double-precision
+  floating-point, single-precision floating-point, and integer coordinates,
+  respectively.
+- Added the function CGAL::hot_pixel_snap_rounding_2(), a new API exposing the
+  original snap rounding algorithm based on hot pixels.
+- The existing function CGAL::snap_rounding_2() has been deprecated, and
+  replaced by a new overload, CGAL::snap_rounding_2(), that automatically
+  dispatches to either CGAL::vertical_slab_snap_rounding_2() or
+  CGAL::hot_pixel_snap_rounding_2(), depending on the provided traits class.
+- The traits class CGAL::Snap_rounding_traits_2 has been deprecated and
+  renamed CGAL::Hot_pixel_snap_rounding_traits_2. Similarly, the concept
+  SnapRoundingTraits_2 has been renamed HotPixelSnapRoundingTraits_2.
+
+Kinetic Space Partition (major changes)
+
+- Breaking change: The concept KineticLCCFaceAttribute requires a new member
+  input_plane_index.
+- Breaking change: CGAL::Kinetic_space_partition_3::input_planes() now
+  contains each plane only once; use the new function input_plane_indices() to
+  map each input polygon to its plane.
+- Reimplemented the kinetic propagation as a vertex-based propagation, which
+  improves robustness, handles singular configurations and creates lower
+  complexity partitions in concave areas. The parameter k now limits the
+  number of intersections per polygon vertex.
+- Added support for coplanar input polygons: polygons that are coplanar up to
+  a small tolerance share a common support plane and expand separately.
+  Degenerate input polygons are dropped.
+- Added the function insert_exact() to provide exact support planes.
+- Added the function init_and_partition(), which needs much less memory than
+  initialize() followed by partition().
+- initialize(), partition() and init_and_partition() have a template parameter
+  ConcurrencyTag, which defaults to CGAL::Parallel_if_available_tag, to
+  compute the partitions of the octree nodes in parallel.
+
+Kinetic Surface Reconstruction (major changes)
+
+- Breaking change: detect_planar_shapes() no longer regularizes. Use the new
+  function regularize_planar_shapes() for that.
+- Breaking change: detected_planar_shapes() and
+  detected_planar_shape_indices() have been replaced by planar_shapes(), which
+  provides the support plane and the inlier indices of each shape.
+- Breaking change: initialize_partition() has been removed. partition() now
+  takes the partition named parameters.
+- Added the functions insert_planar_shapes() and
+  insert_planar_shapes_and_linear_cell_complex() to skip shape detection or
+  partitioning.
+- Added the function get_linear_cell_complex() to access the kinetic partition
+  as a linear cell complex.
+- CGAL::Kinetic_surface_reconstruction_3::partition() has a template parameter
+  ConcurrencyTag, which defaults to CGAL::Parallel_if_available_tag. It also
+  applies to the mapping of the inlier points onto the partition faces during
+  the reconstruction.
 
 2D and 3D Linear Geometry Kernel
 
-- Breaking change: The functors Do_intersect_2 and Do_intersect_3 for
-  intersection now correctly honor the definition of a Circle_2 (resp.
-  Sphere_3) as a 1-manifold (resp. 2-manifold) without borders. In other
-  words, a circle is not a disk, and a sphere is not a ball.
-  Consequently, Circle_2/Segment_2, Sphere_3/Bbox_3,
-  Sphere_3/Iso_cuboid_3 no longer consider inclusion as an intersection.
-  This behavior is consistent with other intersection combinations
-  involving Circle_2 and Sphere_3. The former behavior can be reproduced
-  with:
-  - !Has_on_unbounded_side_2::operator(Circle_2, Segment_2),
-  - !Has_on_unbounded_side_2::operator(Circle_2, Iso_rectangle_2), or
-  - !Has_on_unbounded_side_3::operator(Sphere_3, Iso_cuboid_3)
-- Added a new concept, CompareProjectionAlongDirection_3, to the Kernel
-  concept to compare the order of point projections onto a line.
-  Corresponding functors in the model,
-  Compare_projection_along_direction_3, and free function,
-  compare_projection_along_direction(), have been added.
+- The concept Kernel now requires an additional overload for the functor
+  Orientation_3 that takes 5 points as arguments, with the last two points
+  getting tested against the first three points.
+- Added the function pad(double offset) to the classes CGAL::Bbox_2 and
+  CGAL::Bbox_3.
 
-Intersecting Sequences of dD Iso-oriented Boxes
+dD Geometry Kernel
 
-- The function CGAL::box_intersection_d() now supports ranges with
-  different box types.
-- Added the box type CGAL::Box_with_info_d<FT, dim, Info>, which stores
-  a variable of type Info accessible via the class member function
-  info().
+- Added the function pad(double offset) to the class CGAL::Bbox_d.
 
-2D Arrangements
+2D and 3D Fast Intersection and Distance Computation (AABB Tree)
 
-- Introduced a Geometry Traits concept for arrangement on surfaces that
-  enables the provision of the disconnected portions of an approximation
-  of a curve within a given bounding box.
-- The class CGAL::Arr_linear_traits_2 is now a model of the new concept.
-- Added overloads of
-  CGAL::draw(Arrangement_on_surface_2& arr, Bbox& bbox, ...) that enable
-  the drawing of arrangements induced by unbounded curves.
-- Introduced the concept AosTraits::Do_intersect_2. A model of this
-  concept must provide an operator that accepts two x-monotone curves
-  and a boolean flag that indicates whether common endpoints should be
-  considered or ignored. The operator determines whether the curves
-  intersect, and it can be used with an inexact-construction kernel.
-
-2D Intersection of Curves
-
-- The function CGAL::do_curves_intersect(), which assumed open curves,
-  has been deprecated and replaced by the function
-  CGAL::Surface_sweep_2::do_intersect(). Notice: (i) the introduction of
-  the new namespace Surface_sweep_2, and (ii) the addition of the closed
-  parameter, which defaults to true. To match the behavior of the
-  deprecated function, set closed to false.
-
-2D Regularized Boolean Set-Operations
-
-- Optimized do_intersect():
-  - (i) made it robust even with an inexact-predicates kernel, and
-  - (ii) made it quit once an intersection is detected. (In the past,
-         the intersection was computed in one phase and examined in a
-         subsequent phase.) This optimization somehow breaks backward
-         compatibility as follows: the variants of the free function
-         do_intersect() that accept a third optional parameter, namely
-         UsePolylines, which determines whether the boundaries of the
-         input polygons are treated as cyclic sequences of (x-monotone)
-         segments or as a cyclic sequences of (x-monotone) polylines, do
-         not accept this third parameter any longer. (This third
-         optional parameter was introduced a few years ago, and now
-         abandoned only for do_intersect().)
-
-3D Convex hull
-
-- Added the function CGAL::Convex_hull_3::do_intersect(), which can be
-  used to test for intersection between two convex hulls.
-- Added the function CGAL::extreme_point_3(), which returns the farthest
-  point of a convex hull in a given direction.
-- Added the class CGAL::Convex_hull_hierarchy_3, which represents a
-  convex hull, and is optimized for the functions above.
-
-2D Triangulations
-
-- Added the function insert_unique_constraints() to the class
-  CGAL::Constrained_Delaunay_triangulation_2 identical to the function
-  insert_constraints() except that it removes duplicated constraints
-  before inserting them in the triangulation.
-
-2D Conforming Triangulations and Meshes
-
-- The implementation is now more robust to almost degenerate inputs,
-  such as polygons with microscopic edges or almost collinear points.
-- Breaking change: The concept DelaunayMeshTraits_2 now requires the
-  functor Construct_bbox_2.
-
-Tetrahedral Mesh Generation
-
-- Breaking change: Removed the class template
-  CGAL::Implicit_vector_to_labeling_function_wrapper, as well as the
-  constructor of CGAL::Polyhedral_mesh_domain_with_features_3 that takes
-  a filename as parameter, which were deprecated since CGAL-4.5.
-- Breaking change: Added the requirement for a nested type Iso_cuboid_3
-  to the concept BisectionGeometricTraits_3.
-- Protection of sharp edges (also known as “feature line”) is now
-  significantly faster.
-
-dD Triangulations
-
-- Computation of convex hulls in high dimensions is now significantly
-  faster.
-
-Convex Decomposition of Polyhedra
-
-- Added the function CGAL::approximate_convex_decomposition(), which
-  computes a set of convex volumes that cover an input mesh.
-
-Polygon Mesh Processing
-
-- Breaking change: The header CGAL/Polygon_mesh_processing/border.h has
-  been deprecated and its content (CGAL::border_halfedges() and
-  CGAL::extract_boundary_cycles()) have been moved to a new header:
-  CGAL/boost/graph/border.h.
-- Vertex normal computation is now significantly faster for high-degree
-  vertices.
-
-Polygon Mesh Processing (Boolean Operations on Meshes)
-
-- Added the function CGAL::Polygon_mesh_processing::kernel(), which can
-  be used to compute the kernel of a polygon mesh, and is significantly
-  faster than halfspace intersections.
-- Added the function CGAL::Polygon_mesh_processing::has_empty_kernel(),
-  which can be used to determine if the kernel of a polygon mesh is
-  empty.
-- Added the function CGAL::Polygon_mesh_processing::kernel_point(),
-  which can be used to compute a single point inside the kernel of a
-  polygon mesh.
-- Added an optional parameter use_convex_specialization to the functions
-  CGAL::Polygon_mesh_processing::clip() and
-  CGAL::Polygon_mesh_processing::refine_with_plane(), which can be used
-  to specify that a given input is convex, resulting in much faster
-  computation.
-- The function CGAL::Polygon_mesh_processing::surface_intersection(),
-  which can be used to compute the polylines that represent the
-  intersection between two polyhedral surfaces has been renamed to
-  CGAL::Polygon_mesh_processing::intersection_polylines().
-
-Polygon Mesh Processing (Meshing and Remeshing of Polygon Meshes)
-
-- Breaking change: Update the visitor concepts PMPTriangulateFaceVisitor
-  and PMPHolefillingVisitor to request functions accept_face() and
-  accept_triangle(), respectively. These functions can be used to tweak
-  the way faces and holes are triangles by black listing some candidate
-  triangles. User visitors inheriting from the default visitors do not
-  require any update.
-
-Polygon Mesh Processing (Mesh Repair)
-
-- Added the named parameter erase_policy to
-  CGAL::Polygon_mesh_processing::repair_polygon_soup() and
-  CGAL::Polygon_mesh_processing::merge_duplicate_polygons_in_polygon_soup().
-  This parameter offers three policies: (i) erase all duplicates
-  polygons,
-  (ii) keep one of the duplicates (default), and (iii) keep one iff the
-       number of duplicates is odd. The named parameter
-       erase_all_duplicates is now deprecated.
-
-Quadtrees, Octrees, and Orthtrees
-
-- Added the member function intersected_nodes() with an intersection
-  functor and a convenience overload for a ball query to the class
-  CGAL::Orthree.
+- CGAL::AABB_tree::build() now accepts an optional ConcurrencyTag template
+  parameter (CGAL::Sequential_tag by default). When CGAL::Parallel_tag is
+  specified, the tree construction is performed in parallel.
+- Added the functions CGAL::AABB_trees::do_intersect() and
+  CGAL::AABB_trees::all_pairs_of_intersecting_primitives(). These functions
+  respectively determine whether two AABB trees intersect and compute all
+  pairs of intersecting primitives between two AABB trees.
+- Added a new primitive type, CGAL::AABB_indexed_triangle_primitive_3, which
+  uses as identifier an index into a range of triplets of indices.
 
 Linear Cell Complex
 
-- The following import functions have been deprecated and renamed for
-  better naming clarity and consistency:
-  - import_from_plane_graph() → read_plane_graph_in_lcc()
-  - import_from_polyhedron_3() → polyhedron_3_to_lcc()
-  - import_from_triangulation_3() → triangulation_3_to_lcc() The old
-    function names are still available but marked as deprecated for
-    backward compatibility.
-- Two functions have been added to read and write 3D linear cell
-  complexes (dimension 3, ambient dimension 3) using VTK file formats
-  (legacy ASCII):
-  - CGAL::IO::read_VTK<LCC>(), and
-  - CGAL::IO::write_VTK<LCC>() These functions support per-vertex and
-    per-volume scalar fields and handle various VTK cell types.
+- Added the function CGAL::generate_hexahedral_mesh_using_two_refinement(),
+  which can be used to generate a pure hexahedral mesh from a surface triangle
+  mesh using the two-refinement algorithm described in the paper "A
+  template-based approach for parallel hexahedral two-refinement" by Steven J.
+  Owen, Ryan M. Shih, and Corey D. Ernst.
+- Added CGAL::tetrahedron_soup_to_lcc() to import a tetrahedron soup into a
+  linear cell complex.
+- Added the function CGAL::import_face_graph_to_lcc() (header
+  CGAL/import_face_graph_to_lcc.h), which imports any model of FaceListGraph
+  into a linear cell complex.
+- The following function and header have been deprecated for better naming
+  clarity and consistency:
+  - CGAL::polyhedron_3_to_lcc() → CGAL::import_face_graph_to_lcc()
+  - CGAL/Polyhedron_3_to_lcc.h → CGAL/import_face_graph_to_lcc.h
 
-Shape Detection
+2D Arrangements
 
-- Added the region type
-  CGAL::Shape_detection::Polygon_mesh::Plane_face_region that extends
-  the support plane of the seed face without refitting the plane to the
-  region
-- Added the region type
-  CGAL::Shape_detection::Polygon_mesh::Line_segment_region that extends
-  the support line of the seed segment without refitting the line to the
-  region
-- Added the sorting
-  CGAL::Shape_detection::Polygon_mesh::Face_area_sorting that provides a
-  sorting of faces in descending order of area
-- Added the sorting
-  CGAL::Shape_detection::Polygon_mesh::Segment_length_sorting that
-  provides a sorting of segments in descending order of length
-- Added the optional named parameter face_normal_map to
-  CGAL::Shape_detection::Polygon_mesh::Least_squares_plane_fit_region,
-  CGAL::Shape_detection::Polygon_mesh::Plane_face_region; and
-  CGAL::Polygon_mesh_processing::region_growing_of_planes_on_faces() to
-  allow the use of face normal property maps instead of calculating the
-  face normals.
-- The CGAL::Shape_detection::Polygon_mesh::Plane_face_region and
-  CGAL::Shape_detection::Polygon_mesh::Face_area_sorting are now used as
-  the default in
-  CGAL::Polygon_mesh_processing::region_growing_of_planes_on_faces()
+- Breaking change: Enhanced the metadata traits-class decorators
+  CGAL::Arr_counting_traits_2 and CGAL::Arr_tracing_traits_2. Each is (still)
+  parameterized with another traits class being decorated, but it does not
+  inherit from it. In addition, one can get and set a smart pointer to the
+  class being decorated.
+
+3D Triangulations
+
+- Breaking change: Removed the class template
+  Regular_triangulation_euclidean_traits_3, which was deprecated since
+  CGAL-4.10.
+- Breaking change: Removed the concept WeightedPoint, which was deprecated
+  since CGAL-4.9.
+- Breaking change: Removed the member function vertices_in_conflict() of the
+  classes CGAL::Delaunay_triangulation_3 and CGAL::Regular_triangulation_3,
+  which was deprecated since CGAL-3.8. The function
+  vertices_on_conflict_zone_boundary() should be used instead.
+
+3D Simplicial Mesh Data Structure
+
+- Added the function CGAL::is_tetrahedron_soup_a_triangulation(), which can be
+  used to check if a soup of tetrahedra defines a valid 3D triangulation that
+  can be handled by CGAL::tetrahedron_soup_to_triangulation_3().
+- Added an overload of the function CGAL::IO::read_MEDIT(), which enables
+  reading CGAL 3D mesh complexes.
+
+3D Mesh Generation
+
+- Breaking change: The operator() of the concepts MeshCellCriteria_3 and
+  MeshFacetCriteria_3 now takes the mesh complex c3t3 as first argument,
+  instead of its triangulation.
+- Breaking change: The template parameter of CGAL::Mesh_cell_criteria_3,
+  CGAL::Mesh_edge_criteria_3, and CGAL::Mesh_facet_criteria_3 is now the mesh
+  complex type C3T3, rather than its triangulation type. Code that explicitly
+  instantiates these criteria classes must be updated accordingly.
+  CGAL::Mesh_criteria_3 also uses C3T3 as its template parameter, but
+  continues to accept the triangulation type for backward compatibility.
+
+Polygon Mesh Processing
+
+- The intersection functions CGAL::Polygon_mesh_processing::do_intersect(),
+  CGAL::Polygon_mesh_processing::intersections(), and
+  CGAL::Polygon_mesh_processing::intersecting_meshes() now have a named
+  parameter concurrency_tag, specifying whether the task should be performed
+  using a single or multiple threads.
+- The running times of the functions above have been improved.
+
+Polygon Mesh Processing - Meshing and Remeshing of Polygon Meshes
+
+- Added a new named parameter edge_is_protected_map to
+  CGAL::Polygon_mesh_processing::isotropic_remeshing(), to distinguish between
+  "constrained" edges that can be resampled while the constrained edges
+  polyline graph remains topologically unchanged, and "protected" edges that
+  may not be modified at all by remeshing.
+- The function CGAL::Polygon_mesh_processing::remesh_planar_patches() now
+  returns a Boolean to indicate if all patches could be triangulated (same
+  behavior as the function
+  CGAL::Polygon_mesh_processing::remesh_almost_planar_patches()). Failure to
+  triangulate can happen when coplanarity/collinearity criteria are too
+  relaxed.
+- The functions CGAL::Polygon_mesh_processing::remesh_planar_patches() and
+  CGAL::Polygon_mesh_processing::remesh_almost_planar_patches() now produce a
+  (self-intersecting) mesh in case the output is non-manifold, rather than
+  returning an empty result. Non-manifold occurrences are internally handled
+  using the function CGAL::Polygon_mesh_processing::orient_polygon_soup(),
+  which duplicates elements so as to achieve a combinatorially manifold
+  structure. The new named parameter number_of_corners can be used to check if
+  duplication happened by comparing its value to the number of vertices of the
+  output mesh.
+
+Polygon Mesh Processing - Mesh Repair
+
+- Breaking change: Removed the function
+  CGAL::Polygon_mesh_processing::smooth_mesh(), which was deprecated since
+  CGAL-5.5.
+- Breaking change: Removed the overload of the functions
+  CGAL::Polygon_mesh_processing::triangulate_hole(),
+  CGAL::Polygon_mesh_processing::triangulate_and_refine_hole(), and
+  CGAL::Polygon_mesh_processing::triangulate_refine_and_fair_hole() using
+  output iterators for vertices and faces as parameters, which were deprecated
+  since CGAL-6.0.
 
 Surface Mesh Simplification
 
-- Added the class
-  CGAL::Surface_mesh_simplification::GarlandHeckbert_plane_and_line_policies,
-  which improves other Garland-Heckbert strategies near sharp features.
-- Breaking change:
-  CGAL::Surface_mesh_simplification::GarlandHeckbert_policies.h is is no
-  longer deprecated and has become an alias for the current best
-  Garland-Heckbert policy, which is currently
-  CGAL::Surface_mesh_simplification::GarlandHeckbert_plane_and_line_policies.
+- Two examples have been added to illustrate how to perform parallel mesh
+  simplification using METIS for mesh partitioning:
+  - collapse_small_edges_in_parallel.cpp
+  - edge_collapse_gh_edge_count_parallel.cpp
+- The constructors of the classes
+  CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_plane_policies
+  and
+  CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_triangle_policies
+  now accept an optional vertex point map.
 
-Geometric Object Generators
+2D Polygon Partitioning
 
-- Added three new point generators:
-  - CGAL::Random_points_on_segment_3,
-  - CGAL::Random_points_in_triangle_soup_3, and
-  - CGAL::Random_points_on_graph_edges_3
-- Added the function point_and_support() to several generators to get
-  the last point generated point and the support element containing it.
-  Affected generators are:
-  - CGAL::Random_points_in_triangles_2,
-  - CGAL::Random_points_in_triangles_3,
-  - CGAL::Random_points_in_triangle_mesh_3,
-  - CGAL::Random_points_in_tetrahedral_mesh_boundary_3,
-  - CGAL::Random_points_in_tetrahedral_mesh_3,
-  - CGAL::Random_points_in_triangle_soup_3,
-  - and CGAL::Random_points_on_graph_edges_3.
+- Added a template parameter to the class CGAL::Partition_traits_2 to specify
+  the container type used to store the vertices of output polygons (std::list
+  by default).
 
-STL Extension
+Basic Viewer
 
-- Added new debugging utility for finding minimal failing test cases:
-  - CGAL::bisect_failures is a template function that uses bisection to
-    isolate minimal failing subsets from complex input data.
+- Added the possibility to color the faces by a value mapped to a color
+  palette: the distance to the clipping plane, the cell size, or a scalar
+  value provided by the drawer. A drawer can attach a value to each face
+  through the new members is_face_valued and face_value (with face_value_name
+  for the legend) of the concept GraphicsSceneOptions, which are provided by
+  the class CGAL::Graphics_scene_options. As an example, the surface mesh
+  drawer exposes the aspect ratio of each face.
 
 Stream Support
 
-- Added new stream formatting capabilities for improved debugging and
-  logging:
-  - CGAL::IO::Basic_indenting_streambuf and
-    CGAL::IO::Basic_indenting_stream_guard for automatic indentation of
-    output streams.
-  - CGAL::IO::Basic_color_streambuf and
-    CGAL::IO::Basic_color_stream_guard for ANSI color support in
-    terminal output.
+- Added the functions CGAL::IO::read_MEDIT() and CGAL::IO::write_MEDIT(),
+  which enable reading and writing soups of indexed elements (edges,
+  triangles, quadrilaterals, tetrahedra, and hexahedra) from and to the MEDIT
+  file format.
+- The functions CGAL::IO::read_GOCAD() (and their BGL counterparts) can now
+  read files containing several GOCAD objects. The new named parameter
+  read_only_one_object can be used to read a single object and leave the
+  stream ready for reading the next one.
+- Reading numbers in most I/O functions is now significantly faster, using
+  std::from_chars(), or fast_float::from_chars() if the fast_float library is
+  available. This can be disabled by defining the macro
+  CGAL_DISABLE_FROM_CHARS.
+- Breaking change: The type of the file name parameter of I/O functions, as
+  well as the return type of CGAL::data_file_path(), has been changed from
+  std::string to std::filesystem::path, which enables the use of non-Latin
+  characters (e.g., Chinese) in directory and file names.
+- Breaking change: The deprecated CGAL::IO::Color and the predefined colors
+  (CGAL::IO::black(), CGAL::IO::red(), etc.) are no longer imported into
+  namespace CGAL.
+- Breaking change: The deprecated stream mode functions (CGAL::IO::oformat(),
+  CGAL::IO::iformat(), CGAL::IO::get_mode(), CGAL::IO::set_ascii_mode(),
+  CGAL::IO::set_binary_mode(), CGAL::IO::set_pretty_mode(),
+  CGAL::IO::is_ascii(), etc.) are no longer imported into namespace CGAL.
 
+STL Extension
 
+- Breaking change: Removed the class templates Twotuple, Threetuple,
+  Fourtuple, and Sixtuple, which were deprecated since CGAL-3.4.
 
-See https://www.cgal.org/2026/05/21/cgal62-beta1/ for a
-complete list of changes.
+Release downloads and information:
+https://github.com/CGAL/cgal/releases/tag/v6.3-beta1
 
 
 The CGAL project is a collaborative effort to develop a robust,

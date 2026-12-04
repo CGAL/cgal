@@ -2,6 +2,8 @@ name: Wiki Notification
 
 on: gollum
 
+permissions: {}
+
 jobs:
   prepare_email:
     runs-on: ubuntu-latest

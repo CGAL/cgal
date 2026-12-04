@@ -5,6 +5,10 @@
       - cron: "0 10 * * 1"
   env:
     GH_TOKEN: ${{ github.token }}
+  permissions:
+    contents: read # to fetch code (actions/checkout)
+    actions: read  # to list the workflows and their runs
+    checks: read   # to read the annotations of the runs
   jobs:
     list_workflow:
       runs-on: ubuntu-latest
