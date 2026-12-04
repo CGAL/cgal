@@ -6,6 +6,7 @@
 
 #include <CGAL/Tetrahedral_remeshing/Remeshing_triangulation_3.h>
 #include <CGAL/tetrahedral_remeshing.h>
+#include <CGAL/Real_timer.h>
 
 #include <iostream>
 #include <fstream>
@@ -18,15 +19,29 @@ typedef CGAL::Tetrahedral_remeshing::Remeshing_triangulation_3<K> Remeshing_tria
 
 int main(int argc, char* argv[])
 {
-  const double target_edge_length = (argc > 1) ? atof(argv[1]) : 0.1;
+  const char* filename = (argc > 1) ? argv[1] : "data/sphere.mesh";
+  const double target_edge_length = (argc > 2) ? atof(argv[2]) : 0.1;
+  const int nb_iter = (argc > 3) ? atoi(argv[3]) : 3;
 
   Remeshing_triangulation tr;
 
-  std::ifstream in("data/sphere.mesh");
+  std::ifstream in(filename);
   if (CGAL::SMDS_3::build_triangulation_from_file(in, tr))
     std::cout << "build triangulation ok" << std::endl;
+  std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
+
+  CGAL::Real_timer timer;
+  timer.start();
 
   CGAL::tetrahedral_isotropic_remeshing(tr, target_edge_length);
+
+  timer.stop();
+  std::cout << "Remeshing of " << filename
+            << " (target = "<< target_edge_length << ", "
+            << " nb iterations = " << nb_iter << ")"
+            << " took " << timer.time() << " seconds."
+            << std::endl;
+  std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
 
   return EXIT_SUCCESS;
 }
