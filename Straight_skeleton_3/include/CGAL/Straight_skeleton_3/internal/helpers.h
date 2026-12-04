@@ -13,6 +13,9 @@
 
 #include <CGAL/license/Straight_skeleton_3.h>
 
+#include <boost/container/flat_set.hpp>
+#include <boost/container/flat_map.hpp>
+
 namespace CGAL {
 namespace Straight_skeletons_3 {
 namespace internal {
@@ -29,10 +32,10 @@ struct ID_sorter
 };
 
 template <typename T>
-using ID_set = std::set<T, ID_sorter>;
+using ID_set = boost::container::flat_set<T, ID_sorter>;
 
 template <typename T>
-using ID_map = std::map<T, T, ID_sorter>;
+using ID_map = boost::container::flat_map<T, T, ID_sorter>;
 
 } // namespace internal
 } // namespace Straight_skeletons_3

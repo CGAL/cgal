@@ -2696,7 +2696,7 @@ public:
       EdgeSPtr start_edge = vertex->first_edge();
       EdgeSPtr edge = start_edge;
 
-      std::map<EdgeSPtr, PID> edge_start_pid;
+      CGAL::unordered_flat_map<EdgeSPtr, PID> edge_start_pid;
       auto compute_start_pid = [&](const EdgeSPtr& edge) -> PID {
         FacetSPtr prev_facet = edge->right(vertex);
         FacetSPtr facet = edge->left(vertex);
@@ -2719,7 +2719,7 @@ public:
               continue;
             }
 
-            std::set<FacetSPtr> incident_faces;
+            CGAL::unordered_flat_set<FacetSPtr> incident_faces;
             for (FID fid : fids)
               incident_faces.insert(polygon_to_facet[fid]);
             CGAL_assertion(incident_faces.size() == 2);

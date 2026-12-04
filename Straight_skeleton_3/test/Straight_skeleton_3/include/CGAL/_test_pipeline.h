@@ -24,7 +24,6 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
-#include <set>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -175,7 +174,7 @@ bool parse_args(int argc, char** argv,
   }
 
   // times at which a result should be produced
-  std::set<FT> unique_save_times;
+  boost::container::flat_set<FT> unique_save_times;
   for (const auto& s : time_strings) {
     try {
       FT val = std::stod(s);
