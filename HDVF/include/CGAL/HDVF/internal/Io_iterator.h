@@ -34,7 +34,7 @@ template <typename HDVFType, typename MeshObjectIO>
 class Hole_information_type<HDVFType, MeshObjectIO, 0> {
 public:
     typedef typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
-    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const HDVFType::Hole_information& hole) {
+    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const typename HDVFType::Hole_information& hole) {
         Hole_information res;
         const int q(hole.dimension);
         res.critical_cell = mo_io.cell_index_to_cgal_cell(hole.cell_index, q, hdvf.complex());
@@ -49,7 +49,7 @@ template <typename HDVFType, typename MeshObjectIO>
 class Hole_information_type<HDVFType, MeshObjectIO, 1> {
 public:
     typedef typename MeshObjectIO::template Hole_information_persistence<typename HDVFType::Coefficient_ring, HDVFType::Degree> Hole_information;
-    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const HDVFType::Hole_information& hole) {
+    static Hole_information adapt_hole_information(const MeshObjectIO& mo_io, const HDVFType& hdvf, const typename HDVFType::Hole_information& hole) {
         Hole_information res;
         const int q1(hole.hole.cell_birth.second), q2(hole.hole.cell_death.second);
         const size_t index1(hole.hole.cell_birth.first), index2(hole.hole.cell_death.first);
@@ -78,8 +78,6 @@ struct io_iterator
 {
     using Coefficient_ring = typename HDVFType::Coefficient_ring;
 
-//    typedef typename MeshObjectIO::template Hole_information<typename HDVFType::Coefficient_ring> Hole_information;
-//    typedef Hole_information_type<HDVFType, MeshObjectIO, HDVFType::hdvf_id> Hole_information_type;
     typedef Hole_information_type<HDVFType, MeshObjectIO, HDVFType::hdvf_id>::Hole_information Hole_information;
 
     // Iterator tags
