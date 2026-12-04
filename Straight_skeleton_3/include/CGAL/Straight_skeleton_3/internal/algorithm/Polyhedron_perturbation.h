@@ -2430,6 +2430,7 @@ public:
 
       CGAL_SS3_TRANSF_TRACE_V(32, volume_CCs.size() << " volume CCs");
 
+#ifdef CGAL_SS3_DUMP_FILES_PP
       for (std::size_t i=0; i<volume_CCs.size(); ++i) {
         // build a mesh from the soup
         std::vector<Point_3> cc_points = points;
@@ -2438,12 +2439,11 @@ public:
           cc_polygons.push_back(polygons[fid]);
         }
 
-#ifdef CGAL_SS3_DUMP_FILES_PP
         std::ostringstream oss;
         oss << "results/volume_cc_" << i << ".off";
         CGAL::IO::write_OFF(oss.str(), cc_points, cc_polygons, CGAL::parameters::stream_precision(17));
-#endif
       }
+#endif
 
       enum class CC_in_out_flag
       {
