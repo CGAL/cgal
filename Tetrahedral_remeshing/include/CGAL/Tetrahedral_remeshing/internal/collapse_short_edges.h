@@ -1556,10 +1556,13 @@ void collapse_short_edges(C3T3& c3t3,
       std::vector<Edge> incident_short;
       c3t3.triangulation().finite_incident_edges(vh,
           std::back_inserter(incident_short));
+      // the mesh is not modified in this loop, and vh is in all edges
+      Vertex_patch_cache<C3T3> incident_patch_cache;
       for (const Edge& eshort : incident_short)
       {
         const auto [collapsible, boundary]
-          = can_be_collapsed(eshort, c3t3, protect_boundaries, cell_selector);
+          = can_be_collapsed(eshort, c3t3, protect_boundaries, cell_selector,
+                             &incident_patch_cache);
         if (!collapsible)
           continue;
 
