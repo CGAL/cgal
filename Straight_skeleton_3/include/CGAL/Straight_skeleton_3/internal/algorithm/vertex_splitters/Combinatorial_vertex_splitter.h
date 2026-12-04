@@ -315,7 +315,7 @@ public:
         facet_c_data = Skeleton_facet_data::create(facet_c);
         facet_c_data->set_facet_origin(facet);
         if (facet->has_data()) {
-          facet_c_data->set_speed(std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data())->get_speed());
+          facet_c_data->set_speed(dynamic_cast<Skeleton_facet_data*>(facet->get_data().get())->get_speed());
         }
         result->add_facet(facet_c);
       }
@@ -334,7 +334,7 @@ public:
     facet_c_data = Skeleton_facet_data::create(facet_c);
     facet_c_data->set_facet_origin(facet);
     if (facet->has_data()) {
-        facet_c_data->set_speed(std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data())->get_speed());
+        facet_c_data->set_speed(dynamic_cast<Skeleton_facet_data*>(facet->get_data().get())->get_speed());
     }
     result->add_facet(facet_c);
     result->initialize_all_IDs();
@@ -381,7 +381,7 @@ public:
             edges_to_remove.push_back(edge);
           }
           if (vertex->has_data()) {
-            SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+            auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
             SkelVertexDataSPtr data2 = Skeleton_vertex_data::create(vertex2);
             data2->set_wnode(data->get_wnode());
           }
@@ -398,7 +398,7 @@ public:
 
     typename std::list<EdgeSPtr>::iterator it_e = edges_to_remove.begin();
     while (it_e != edges_to_remove.end()) {
-      EdgeSPtr edge = *it_e++;
+      const EdgeSPtr& edge = *it_e++;
       VertexSPtr vertex_src = edge->source();
       VertexSPtr vertex_tgt = edge->target();
       FacetSPtr facet_l = edge->get_facet_L();
@@ -424,7 +424,7 @@ public:
         FacetSPtr facet_r = facet_l->next(vertex);
         typename std::list<EdgeWPtr>::iterator it_ew = vertex->edges().begin();
         while (it_ew != vertex->edges().end()) {
-          EdgeWPtr edge_wptr = *it_ew++;
+          const EdgeWPtr& edge_wptr = *it_ew++;
           if (EdgeSPtr edge_toremove = edge_wptr.lock()) {
             facet_l->remove_edge(edge_toremove);
             facet_r->remove_edge(edge_toremove);
@@ -433,7 +433,7 @@ public:
         }
         typename std::list<FacetWPtr>::iterator it_fw = vertex->facets().begin();
         while (it_fw != vertex->facets().end()) {
-          FacetWPtr facet_wptr = *it_fw++;
+          const FacetWPtr& facet_wptr = *it_fw++;
           if (FacetSPtr facet = facet_wptr.lock()) {
             facet->remove_vertex(vertex);
           }
@@ -450,7 +450,7 @@ public:
     return polyhedron;
   }
 
-  static PolyhedronSPtr apply(PolyhedronSPtr poly_split,
+  static PolyhedronSPtr apply(const PolyhedronSPtr& poly_split,
                               const VertexSPtr& vertex)
   {
     CGAL_SS3_DEBUG_SPTR(poly_split);
@@ -458,13 +458,13 @@ public:
     PolyhedronSPtr polyhedron = vertex->get_polyhedron();
     NodeWPtr node;
     if (vertex->has_data()) {
-      SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+      auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
       node = data->get_wnode();
     }
     std::map<VertexSPtr, VertexSPtr> vertices;
     typename std::list<VertexSPtr>::iterator it_v = poly_split->vertices().begin();
     while (it_v != poly_split->vertices().end()) {
-      VertexSPtr vertex_ps = *it_v++;
+      const VertexSPtr& vertex_ps = *it_v++;
       if (vertex_ps->degree() > 1) {
         VertexSPtr vertex_vs = Vertex::create(vertex_ps->point());
         vertices[vertex_ps] = vertex_vs;
@@ -476,16 +476,16 @@ public:
 
     typename std::list<EdgeSPtr>::iterator it_e = poly_split->edges().begin();
     while (it_e != poly_split->edges().end()) {
-      EdgeSPtr edge_ps = *it_e++;
-      VertexSPtr vertex_ps_src = edge_ps->source();
-      VertexSPtr vertex_ps_tgt = edge_ps->target();
+      const EdgeSPtr& edge_ps = *it_e++;
+      const VertexSPtr& vertex_ps_src = edge_ps->source();
+      const VertexSPtr& vertex_ps_tgt = edge_ps->target();
       FacetSPtr facet_ps_l = edge_ps->get_facet_L();
       FacetSPtr facet_ps_r = edge_ps->get_facet_R();
       if (vertex_ps_tgt->degree() == 1) {
         EdgeSPtr edge_vs;
         typename std::list<EdgeWPtr>::iterator it_ve = vertex->edges().begin();
         while (it_ve != vertex->edges().end()) {
-          EdgeWPtr edge_wptr = *it_ve++;
+          const EdgeWPtr& edge_wptr = *it_ve++;
           if (EdgeSPtr edge = edge_wptr.lock()) {
             if (edge->source()->point() == vertex_ps_tgt->point() ||
                 edge->target()->point() == vertex_ps_tgt->point()) {
@@ -510,7 +510,7 @@ public:
         EdgeSPtr edge_vs;
         typename std::list<EdgeWPtr>::iterator it_ve = vertex->edges().begin();
         while (it_ve != vertex->edges().end()) {
-          EdgeWPtr edge_wptr = *it_ve++;
+          const EdgeWPtr& edge_wptr = *it_ve++;
           if (EdgeSPtr edge = edge_wptr.lock()) {
             if (edge->source()->point() == vertex_ps_src->point() ||
                 edge->target()->point() == vertex_ps_src->point()) {
@@ -533,8 +533,8 @@ public:
         }
       } else {
         EdgeSPtr edge_vs = Edge::create(vertices[vertex_ps_src], vertices[vertex_ps_tgt]);
-        SkelFacetDataSPtr data_l = std::dynamic_pointer_cast<Skeleton_facet_data>(facet_ps_l->get_data());
-        SkelFacetDataSPtr data_r = std::dynamic_pointer_cast<Skeleton_facet_data>(facet_ps_r->get_data());
+        auto* data_l = dynamic_cast<Skeleton_facet_data*>(facet_ps_l->get_data().get());
+        auto* data_r = dynamic_cast<Skeleton_facet_data*>(facet_ps_r->get_data().get());
         FacetSPtr facet_vs_l = data_l->get_facet_origin();
         FacetSPtr facet_vs_r = data_r->get_facet_origin();
         edge_vs->set_facet_L(facet_vs_l);
@@ -547,7 +547,7 @@ public:
 
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         facet->remove_vertex(vertex);
       }
@@ -569,7 +569,7 @@ public:
     std::list<PolyhedronSPtr> polys_split;
     std::list<combi>::iterator it_combi = combinations.begin();
     while (it_combi != combinations.end()) {
-      combi combination = *it_combi++;
+      const combi& combination = *it_combi++;
       PolyhedronSPtr poly_c = copy_vertex(vertex);
       VertexSPtr vertex_c = poly_c->vertices().front();
       split_vertex(vertex_c, combination);
@@ -598,8 +598,8 @@ public:
     it_combi = combinations_valid.begin();
     typename std::list<PolyhedronSPtr>::iterator it_p = polys_split.begin();
     for (unsigned int i = 0; i < combinations_valid.size(); ++i) {
-      combi combination_valid = *it_combi++;
-      PolyhedronSPtr poly_split = *it_p++;
+      const combi& combination_valid = *it_combi++;
+      const PolyhedronSPtr& poly_split = *it_p++;
       if (i == selected_combinatorial_split) {
         CGAL_SS3_SPLITTER_TRACE_V(16, "Selected split-combination: " << combi_to_string(combination_valid));
         apply(poly_split, vertex);

@@ -363,7 +363,7 @@ public:
     }
 
     // merge facet pairs arbitrarily keeps one of the two facets, so we need the correct plane
-    for (FacetSPtr f : polyhedron->facets()) {
+    for (const FacetSPtr& f : polyhedron->facets()) {
       const Plane_3& pl = get(plane_map, region_of_facet_id[f->id()]);
       f->set_plane(pl);
     }

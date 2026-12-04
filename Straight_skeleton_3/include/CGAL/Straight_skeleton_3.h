@@ -24,7 +24,6 @@
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Geom_utils.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/HDS_utils.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_transformation.h>
-#include <CGAL/Straight_skeleton_3/internal/weak_find.h>
 #include <CGAL/Straight_skeleton_3/IO/String_factory.h>
 
 #include <CGAL/unordered_flat_map.h>
@@ -188,7 +187,7 @@ public:
       return this->skel_.lock();
     }
 
-    void set_skeleton(const StraightSkeletonSPtr& skel)
+    void set_skeleton(const StraightSkeletonWPtr& skel)
     {
       this->skel_ = skel;
     }
@@ -221,10 +220,10 @@ public:
       CGAL_SS3_DEBUG_SPTR(spoke);
       CGAL_precondition(!has_incident_spoke(spoke));
       typename std::list<SpokeWPtr>::iterator it = spokes_.insert(spokes_.end(), SpokeWPtr(spoke));
-      if (spoke->source() == this->shared_from_this()) {
+      if (spoke->source().get() == this) {
         spoke->set_source_list_it(it);
       } else if (spoke->has_target()) {
-        if (spoke->target() == this->shared_from_this()) {
+        if (spoke->target().get() == this) {
           spoke->set_target_list_it(it);
         }
       }
@@ -235,12 +234,12 @@ public:
       CGAL_SS3_DEBUG_SPTR(spoke);
       CGAL_precondition(has_incident_spoke(spoke));
       bool result = false;
-      if (spoke->source() == this->shared_from_this()) {
+      if (spoke->source().get() == this) {
         spokes_.erase(spoke->get_source_list_it());
         spoke->set_source_list_it(typename std::list<SpokeWPtr>::iterator());
         result = true;
       } else if (spoke->has_target()) {
-        if (spoke->target() == this->shared_from_this()) {
+        if (spoke->target().get() == this) {
           spokes_.erase(spoke->get_target_list_it());
           spoke->set_target_list_it(typename std::list<SpokeWPtr>::iterator());
           result = true;
@@ -249,27 +248,23 @@ public:
       return result;
     }
 
-    void add_sheet(const SheetSPtr& sheet)
+    void add_sheet(const SheetWPtr& sheet)
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
+      CGAL_SS3_DEBUG_WPTR(sheet);
       CGAL_precondition(!has_incident_sheet(sheet));
-      sheets_.insert(sheets_.end(), SheetWPtr(sheet));
+      sheets_.insert(sheets_.end(), sheet);
     }
 
-    bool remove_sheet(const SheetSPtr& sheet)
+    bool remove_sheet(const SheetWPtr& sheet)
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
+      CGAL_SS3_DEBUG_WPTR(sheet);
       CGAL_precondition(has_incident_sheet(sheet));
       bool result = false;
-      typename std::list<SheetWPtr>::iterator it = sheets_.begin();
-      while (it != sheets_.end()) {
-        typename std::list<SheetWPtr>::iterator it_current = it;
-        SheetWPtr sheet_wptr = *it++;
-        if (sheet_wptr.lock() == sheet) {
-          sheets_.erase(it_current);
-          result = true;
-          break;
-        }
+      typename std::list<SheetWPtr>::iterator it =
+        STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet);
+      if (it != sheets_.end()) {
+        sheets_.erase(it);
+        result = true;
       }
       return result;
     }
@@ -282,11 +277,10 @@ public:
       return result;
     }
 
-    bool has_incident_sheet(const SheetSPtr& sheet) const
+    bool has_incident_sheet(const SheetWPtr& sheet) const
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
-      SheetWPtr sheet_wptr = SheetWPtr(sheet);
-      bool result = (sheets_.end() != STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet_wptr));
+      CGAL_SS3_DEBUG_WPTR(sheet);
+      bool result = (sheets_.end() != STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet));
       return result;
     }
 
@@ -294,7 +288,7 @@ public:
     {
       typename std::list<SheetWPtr>::iterator it_s = sheets_.begin();
       while (it_s != sheets_.end()) {
-        SheetWPtr sheet_wptr = *it_s++;
+        const SheetWPtr& sheet_wptr = *it_s++;
         if (SheetSPtr sheet = sheet_wptr.lock()) {
           remove_sheet(sheet);
         }
@@ -302,7 +296,7 @@ public:
       sheets_.clear();
       typename std::list<SpokeWPtr>::iterator it_a = spokes_.begin();
       while (it_a != spokes_.end()) {
-        SpokeWPtr spoke_wptr = *it_a++;
+        const SpokeWPtr& spoke_wptr = *it_a++;
         if (SpokeSPtr spoke = spoke_wptr.lock()) {
           remove_spoke(spoke);
         }
@@ -334,7 +328,7 @@ public:
       unsigned int result = 0;
       typename std::list<SpokeWPtr>::const_iterator it_a = spokes_.begin();
       while (it_a != spokes_.end()) {
-        SpokeWPtr spoke_wptr = *it_a++;
+        const SpokeWPtr& spoke_wptr = *it_a++;
         if (!spoke_wptr.expired()) {
           ++result;
         }
@@ -587,7 +581,7 @@ public:
       return this->skel_.lock();
     }
 
-    void set_skeleton(const StraightSkeletonSPtr& skel)
+    void set_skeleton(const StraightSkeletonWPtr& skel)
     {
       this->skel_ = skel;
     }
@@ -615,37 +609,31 @@ public:
       this->id_ = id;
     }
 
-    void add_sheet(const SheetSPtr& sheet)
+    void add_sheet(const SheetWPtr& sheet)
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
+      CGAL_SS3_DEBUG_WPTR(sheet);
       CGAL_precondition(!has_incident_sheet(sheet));
-      sheets_.insert(sheets_.end(), SheetWPtr(sheet));
+      sheets_.insert(sheets_.end(), sheet);
     }
 
-    bool remove_sheet(const SheetSPtr& sheet)
+    bool remove_sheet(const SheetWPtr& sheet)
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
+      CGAL_SS3_DEBUG_WPTR(sheet);
       CGAL_precondition(has_incident_sheet(sheet));
       bool result = false;
-      SheetWPtr sheet_wptr;
-      typename std::list<SheetWPtr>::iterator it = sheets_.begin();
-      while (it != sheets_.end()) {
-        sheet_wptr = *it;
-        if (sheet_wptr.lock() == sheet) {
-          sheets_.erase(it);
-          result = true;
-          break;
-        }
-        it++;
+      typename std::list<SheetWPtr>::iterator it =
+        STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet);
+      if (it != sheets_.end()) {
+        sheets_.erase(it);
+        result = true;
       }
       return result;
     }
 
-    bool has_incident_sheet(const SheetSPtr& sheet) const
+    bool has_incident_sheet(const SheetWPtr& sheet) const
     {
-      CGAL_SS3_DEBUG_SPTR(sheet);
-      SheetWPtr sheet_wptr = SheetWPtr(sheet);
-      bool result = (sheets_.end() != STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet_wptr));
+      CGAL_SS3_DEBUG_WPTR(sheet);
+      bool result = (sheets_.end() != STL_Extension::internal::weak_find(sheets_.begin(), sheets_.end(), sheet));
       return result;
     }
 
@@ -667,13 +655,13 @@ public:
       CGAL_precondition(node == node_src_ || node == node_tgt_);
       SpokeSPtr result = SpokeSPtr();
       // check the spokes incident to the node
-      std::list<SpokeWPtr> wspokes = node->spokes();
+      const std::list<SpokeWPtr>& wspokes = node->spokes();
       typename std::list<SpokeWPtr>::const_iterator it = wspokes.begin();
       while (it != wspokes.end()) {
-        SpokeWPtr spoke_wptr = *it++;
+        const SpokeWPtr& spoke_wptr = *it++;
         CGAL_SS3_DEBUG_WPTR(spoke_wptr);
         if (SpokeSPtr spoke = spoke_wptr.lock()) {
-          if (spoke == this->shared_from_this()) {
+          if (spoke.get() == this) {
             continue;
           }
           if (spoke->has_incident_sheet(sheet)) {
@@ -856,7 +844,7 @@ public:
       return this->skel_.lock();
     }
 
-    void set_skeleton(const StraightSkeletonSPtr& skel)
+    void set_skeleton(const StraightSkeletonWPtr& skel)
     {
       this->skel_ = skel;
     }
@@ -902,8 +890,9 @@ public:
       CGAL_SS3_DEBUG_SPTR(node);
       CGAL_precondition((std::find(nodes_.begin(), nodes_.end(), node) == nodes_.end()));
       /*std::list<NodeSPtr>::iterator it =*/ nodes_.insert(nodes_.end(), node);
-      if (!node->has_incident_sheet(this->shared_from_this())) {
-        node->add_sheet(this->shared_from_this());
+      const SheetWPtr self = this->weak_from_this();
+      if (!node->has_incident_sheet(self)) {
+        node->add_sheet(self);
       }
     }
 
@@ -912,7 +901,7 @@ public:
       CGAL_SS3_DEBUG_SPTR(node);
       bool result = false;
       nodes_.remove(node);
-      result = node->remove_sheet(this->shared_from_this());
+      result = node->remove_sheet(this->weak_from_this());
       return result;
     }
 
@@ -920,7 +909,7 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(spoke);
       /*std::list<SpokeSPtr>::iterator it =*/ spokes_.insert(spokes_.end(), spoke);
-      spoke->add_sheet(this->shared_from_this());
+      spoke->add_sheet(this->weak_from_this());
     }
 
     bool remove_spoke(const SpokeSPtr& spoke)
@@ -928,7 +917,7 @@ public:
       CGAL_SS3_DEBUG_SPTR(spoke);
       bool result = false;
       spokes_.remove(spoke);
-      result = spoke->remove_sheet(this->shared_from_this());
+      result = spoke->remove_sheet(this->weak_from_this());
       return result;
     }
 
@@ -936,7 +925,7 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(contour);
       /*std::list<SpokeSPtr>::iterator it =*/ contours_.insert(contours_.end(), contour);
-      contour->add_sheet(this->shared_from_this());
+      contour->add_sheet(this->weak_from_this());
     }
 
     // merge 'sheet' into this sheet.
@@ -948,21 +937,21 @@ public:
                         (this->facet_b_ == sheet->get_facet_F() && this->facet_f_ == sheet->get_facet_B()));
 
       // copy all spokes that do not yet exist in the sheet
-      for (SpokeSPtr spoke : sheet->spokes()) {
+      for (const SpokeSPtr& spoke : sheet->spokes()) {
         if (std::find(spokes_.begin(), spokes_.end(), spoke) == spokes_.end()) {
           add_spoke(spoke);
         }
       }
 
       // copy all contours that do not yet exist in the sheet
-      for (SpokeSPtr contour : sheet->contours()) {
+      for (const SpokeSPtr& contour : sheet->contours()) {
         if (std::find(contours_.begin(), contours_.end(), contour) == contours_.end()) {
           add_contour(contour);
         }
       }
 
       // copy all nodes that do not yet exist in the sheet
-      for (NodeSPtr node : sheet->nodes()) {
+      for (const NodeSPtr& node : sheet->nodes()) {
         if (std::find(nodes_.begin(), nodes_.end(), node) == nodes_.end()) {
           add_node(node);
         }
@@ -1084,60 +1073,60 @@ public:
     return std::make_shared<Straight_skeleton_3>();
   }
 
-  void add_node(NodeSPtr node)
+  void add_node(const NodeSPtr& node)
   {
     if (node->id() == -1)
       node->set_id(next_node_id_++);
     typename std::list<NodeSPtr>::iterator it = nodes_.insert(nodes_.end(), node);
-    node->set_skeleton(this->shared_from_this());
+    node->set_skeleton(this->weak_from_this());
     node->set_list_it(it);
   }
 
   bool remove_node(NodeSPtr node)
   {
     bool result = false;
-    if (node->get_skeleton() == this->shared_from_this()) {
+    if (node->get_skeleton().get() == this) {
       nodes_.erase(node->get_list_it());
-      node->set_skeleton(StraightSkeletonSPtr());
-      node->set_list_it(std::list<NodeSPtr>::iterator());
+      node->set_skeleton(StraightSkeletonWPtr());
+      node->set_list_it(typename std::list<NodeSPtr>::iterator());
       result = true;
     }
     return result;
   }
 
-  void add_spoke(SpokeSPtr spoke)
+  void add_spoke(const SpokeSPtr& spoke)
   {
     if (spoke->id() == -1)
       spoke->set_id(next_spoke_id_++);
     typename std::list<SpokeSPtr>::iterator it = spokes_.insert(spokes_.end(), spoke);
-    spoke->set_skeleton(this->shared_from_this());
+    spoke->set_skeleton(this->weak_from_this());
     spoke->set_list_it(it);
   }
 
   bool remove_spoke(SpokeSPtr spoke)
   {
     bool result = false;
-    if (spoke->get_skeleton() == this->shared_from_this()) {
+    if (spoke->get_skeleton().get() == this) {
       spokes_.erase(spoke->get_list_it());
-      spoke->set_skeleton(StraightSkeletonSPtr());
+      spoke->set_skeleton(StraightSkeletonWPtr());
       spoke->set_list_it(typename std::list<SpokeSPtr>::iterator());
       result = true;
     }
     return result;
   }
 
-  void add_sheet(SheetSPtr sheet)
+  void add_sheet(const SheetSPtr& sheet)
   {
     if (sheet->id() == -1)
       sheet->set_id(next_sheet_id_++);
     typename std::list<SheetSPtr>::iterator it = sheets_.insert(sheets_.end(), sheet);
-    sheet->set_skeleton(this->shared_from_this());
+    sheet->set_skeleton(this->weak_from_this());
     sheet->set_list_it(it);
   }
 
   // Contours are not skeleton spokes and are not stored in `spokes_`,
   // but they share the spoke ID space.
-  void index_contour(SpokeSPtr contour)
+  void index_contour(const SpokeSPtr& contour)
   {
     if (contour->id() == -1)
       contour->set_id(next_spoke_id_++);
@@ -1146,27 +1135,27 @@ public:
   bool remove_sheet(SheetSPtr sheet)
   {
     bool result = false;
-    if (sheet->get_skeleton() == this->shared_from_this()) {
+    if (sheet->get_skeleton().get() == this) {
       sheets_.erase(sheet->get_list_it());
-      sheet->set_skeleton(StraightSkeletonSPtr());
+      sheet->set_skeleton(StraightSkeletonWPtr());
       sheet->set_list_it(typename std::list<SheetSPtr>::iterator());
       result = true;
     }
     return result;
   }
 
-  void merge_sheets(SheetSPtr sheet_into,
-                    SheetSPtr sheet_from)
+  void merge_sheets(const SheetSPtr& sheet_into,
+                    const SheetSPtr& sheet_from)
   {
     CGAL_SS3_DEBUG_SPTR(sheet_into);
     CGAL_SS3_DEBUG_SPTR(sheet_from);
 
     sheet_into->merge(sheet_from);
 
-    for (NodeSPtr node : sheet_from->nodes()) {
+    for (const NodeSPtr& node : sheet_from->nodes()) {
       node->remove_sheet(sheet_from);
     }
-    for (SpokeSPtr spoke : sheet_from->spokes()) {
+    for (const SpokeSPtr& spoke : sheet_from->spokes()) {
       spoke->remove_sheet(sheet_from);
     }
     remove_sheet(sheet_from);
@@ -1176,7 +1165,7 @@ public:
       return this->polyhedron_;
   }
 
-  void set_polyhedron(PolyhedronSPtr polyhedron) {
+  void set_polyhedron(const PolyhedronSPtr& polyhedron) {
       this->polyhedron_ = polyhedron;
   }
 
@@ -1210,17 +1199,17 @@ public:
   {
     typename std::list<SheetSPtr>::iterator it_s = sheets_.begin();
     while (it_s != sheets_.end()) {
-      SheetSPtr sheet = *it_s++;
+      const SheetSPtr& sheet = *it_s++;
       sheet->set_id(-1);
     }
     typename std::list<SpokeSPtr>::iterator it_a = spokes_.begin();
     while (it_a != spokes_.end()) {
-      SpokeSPtr spoke = *it_a++;
+      const SpokeSPtr& spoke = *it_a++;
       spoke->set_id(-1);
     }
     typename std::list<NodeSPtr>::iterator it_n = nodes_.begin();
     while (it_n != nodes_.end()) {
-      NodeSPtr node = *it_n++;
+      const NodeSPtr& node = *it_n++;
       node->set_id(-1);
     }
   }
@@ -1302,9 +1291,9 @@ public:
 
     typename std::list<NodeSPtr>::const_iterator it_n = nodes_.begin();
     while (it_n != nodes_.end()) {
-      NodeSPtr node = *it_n++;
+      const NodeSPtr& node = *it_n++;
       CGAL_SS3_DEBUG_SPTR(node);
-      if (node->get_skeleton() != this->shared_from_this()) {
+      if (node->get_skeleton().get() != this) {
         CGAL_SS3_SKEL_DS_TRACE("Error: node's skeleton pointer is incorrect");
         CGAL_SS3_SKEL_DS_TRACE(node->to_string());
         result = false;
@@ -1312,7 +1301,7 @@ public:
       }
       typename std::list<SpokeWPtr>::const_iterator it_a = node->spokes().begin();
       while (it_a != node->spokes().end()) {
-        SpokeWPtr spoke_wptr = *it_a++;
+        const SpokeWPtr& spoke_wptr = *it_a++;
         CGAL_SS3_DEBUG_WPTR(spoke_wptr);
         SpokeSPtr spoke = spoke_wptr.lock();
         if (spoke_wptr.expired() || !spoke) {
@@ -1340,7 +1329,7 @@ public:
       }
       typename std::list<SheetWPtr>::const_iterator it_s = node->sheets().begin();
       while (it_s != node->sheets().end()) {
-        SheetWPtr sheet_wptr = *it_s++;
+        const SheetWPtr& sheet_wptr = *it_s++;
         CGAL_SS3_DEBUG_WPTR(sheet_wptr);
         SheetSPtr sheet = sheet_wptr.lock();
         if (sheet_wptr.expired() || !sheet) {
@@ -1358,7 +1347,7 @@ public:
           break;
         }
 
-        std::list<NodeSPtr> nodes = sheet->nodes();
+        const std::list<NodeSPtr>& nodes = sheet->nodes();
         if (nodes.end() == std::find(nodes.begin(), nodes.end(), node)) {
           CGAL_SS3_SKEL_DS_TRACE("Error: incident sheet does not have node");
           CGAL_SS3_SKEL_DS_TRACE(node->to_string());
@@ -1371,11 +1360,11 @@ public:
 
     typename std::list<SpokeSPtr>::const_iterator it_a = spokes_.begin();
     while (it_a != spokes_.end()) {
-      SpokeSPtr spoke = *it_a++;
+      const SpokeSPtr& spoke = *it_a++;
       CGAL_SS3_DEBUG_SPTR(spoke);
       SpokeWPtr spoke_wptr(spoke);
 
-      if (spoke->get_skeleton() != this->shared_from_this()) {
+      if (spoke->get_skeleton().get() != this) {
         CGAL_SS3_SKEL_DS_TRACE("Error: spoke's skeleton pointer is incorrect");
         CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
         result = false;
@@ -1395,7 +1384,7 @@ public:
         break;
       }
 
-      std::list<SpokeWPtr> wspokes = spoke->source()->spokes();
+      const std::list<SpokeWPtr>& wspokes = spoke->source()->spokes();
       if (wspokes.end() == STL_Extension::internal::weak_find(wspokes.begin(), wspokes.end(), spoke_wptr)) {
         CGAL_SS3_SKEL_DS_TRACE("Error: spoke's source node does not have spoke");
         CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
@@ -1412,8 +1401,8 @@ public:
           break;
         }
 
-        wspokes = spoke->target()->spokes();
-        if (wspokes.end() == STL_Extension::internal::weak_find(wspokes.begin(), wspokes.end(), spoke_wptr)) {
+        const std::list<SpokeWPtr>& wspokes_tgt = spoke->target()->spokes();
+        if (wspokes_tgt.end() == STL_Extension::internal::weak_find(wspokes_tgt.begin(), wspokes_tgt.end(), spoke_wptr)) {
           CGAL_SS3_SKEL_DS_TRACE("Error: spoke's target node does not have spoke");
           CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
           CGAL_SS3_SKEL_DS_TRACE(spoke->target()->to_string());
@@ -1436,7 +1425,7 @@ public:
       unsigned int num_sheets = 0;
       typename std::list<SheetWPtr>::const_iterator it_s = spoke->sheets().begin();
       while (it_s != spoke->sheets().end()) {
-        SheetWPtr sheet_wptr = *it_s++;
+        const SheetWPtr& sheet_wptr = *it_s++;
         CGAL_SS3_DEBUG_WPTR(sheet_wptr);
         SheetSPtr sheet = sheet_wptr.lock();
         if (sheet_wptr.expired() || !sheet) {
@@ -1456,7 +1445,7 @@ public:
 
         ++num_sheets;
 
-        std::list<SpokeSPtr> spokes = sheet->spokes();
+        const std::list<SpokeSPtr>& spokes = sheet->spokes();
         if (spokes.end() == std::find(spokes.begin(), spokes.end(), spoke)) {
           CGAL_SS3_SKEL_DS_TRACE("Error: spoke's sheet does not have spoke");
           CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
@@ -1476,10 +1465,10 @@ public:
     }
     typename std::list<SheetSPtr>::const_iterator it_s = sheets_.begin();
     while (it_s != sheets_.end()) {
-      SheetSPtr sheet = *it_s++;
+      const SheetSPtr& sheet = *it_s++;
       CGAL_SS3_DEBUG_SPTR(sheet);
       SheetWPtr sheet_wptr(sheet);
-      if (sheet->get_skeleton() != this->shared_from_this()) {
+      if (sheet->get_skeleton().get() != this) {
         CGAL_SS3_SKEL_DS_TRACE("Error: sheet's skeleton pointer is incorrect");
         CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
         result = false;
@@ -1497,7 +1486,7 @@ public:
       }
       typename std::list<NodeSPtr>::const_iterator it_n = sheet->nodes().begin();
       while (it_n != sheet->nodes().end()) {
-        NodeSPtr node = *it_n++;
+        const NodeSPtr& node = *it_n++;
         CGAL_SS3_DEBUG_SPTR(node);
 
         if (std::find(nodes_.begin(), nodes_.end(), node) == nodes_.end()) {
@@ -1508,7 +1497,7 @@ public:
           break;
         }
 
-        std::list<SheetWPtr> wsheets = node->sheets();
+        const std::list<SheetWPtr>& wsheets = node->sheets();
         if (wsheets.end() == STL_Extension::internal::weak_find(wsheets.begin(), wsheets.end(), sheet_wptr)) {
           CGAL_SS3_SKEL_DS_TRACE("Error: sheet's node does not have sheet");
           CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
@@ -1523,7 +1512,7 @@ public:
 
       typename std::list<SpokeSPtr>::const_iterator it_a = sheet->spokes().begin();
       while (it_a != sheet->spokes().end()) {
-        SpokeSPtr spoke = *it_a++;
+        const SpokeSPtr& spoke = *it_a++;
         CGAL_SS3_DEBUG_SPTR(spoke);
 
         if (std::find(spokes_.begin(), spokes_.end(), spoke) == spokes_.end()) {
@@ -1534,7 +1523,7 @@ public:
           break;
         }
 
-        std::list<SheetWPtr> wsheets = spoke->sheets();
+        const std::list<SheetWPtr>& wsheets = spoke->sheets();
         if (wsheets.end() == STL_Extension::internal::weak_find(wsheets.begin(), wsheets.end(), sheet_wptr)) {
           CGAL_SS3_SKEL_DS_TRACE("Error: sheet's spoke does not have sheet");
           CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
@@ -1547,7 +1536,7 @@ public:
         if (spoke->has_target()) {
           spoke_nodes[spoke->target()]++;
         }
-        for (auto [node, count] : spoke_nodes) {
+        for (const auto& [node, count] : spoke_nodes) {
           if (count > 2) {
             CGAL_SS3_SKEL_DS_TRACE("Error: sheet has a node with more than two incident spokes in the sheet");
             CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
@@ -1556,7 +1545,7 @@ public:
             break;
           }
           CGAL_SS3_DEBUG_SPTR(node);
-          std::list<NodeSPtr> nodes = sheet->nodes();
+          const std::list<NodeSPtr>& nodes = sheet->nodes();
           if (nodes.end() == std::find(nodes.begin(), nodes.end(), node)) {
             CGAL_SS3_SKEL_DS_TRACE("Error: Nodes of spoke of sheet should be nodes of sheet");
             CGAL_SS3_SKEL_DS_TRACE(node->to_string());
@@ -1639,7 +1628,7 @@ public:
   {
     std::ofstream nodes_out(filename);
     nodes_out.precision(17);
-    for (NodeSPtr node : nodes_) {
+    for (const NodeSPtr& node : nodes_) {
       if (node->time() <= time) {
         nodes_out << node->point() << "\n";
       }
@@ -1669,7 +1658,7 @@ public:
       } else {
         CGAL::unordered_flat_set<FacetSPtr> incident_faces;
         CGAL_assertion(spoke->sheets().size() == 3);
-        for (SheetWPtr sheet_wptr : spoke->sheets()) {
+        for (const SheetWPtr& sheet_wptr : spoke->sheets()) {
           if (SheetSPtr sheet = sheet_wptr.lock()) {
             incident_faces.insert(sheet->get_facet_B());
             incident_faces.insert(sheet->get_facet_F());

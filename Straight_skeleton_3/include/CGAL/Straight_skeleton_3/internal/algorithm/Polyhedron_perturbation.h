@@ -244,10 +244,10 @@ public:
     bool result = true;
     typename std::list<FacetSPtr>::iterator it_f1 = polyhedron->facets().begin();
     while (it_f1 != polyhedron->facets().end()) {
-      FacetSPtr facet1 = *it_f1++;
+      const FacetSPtr& facet1 = *it_f1++;
       typename std::list<FacetSPtr>::iterator it_f2 = it_f1;
       while (it_f2 != polyhedron->facets().end()) {
-        FacetSPtr facet2 = *it_f2++;
+        const FacetSPtr& facet2 = *it_f2++;
 
         // Do not use CGAL::do_intersect: here we want to check that the result is a point
         if (!Kernel_wrapper::intersection(facet1->supporting_plane(), facet2->supporting_plane())) {
@@ -277,13 +277,13 @@ public:
     bool result = true;
     typename std::list<FacetSPtr>::iterator it_f1 = polyhedron->facets().begin();
     while (it_f1 != polyhedron->facets().end()) {
-      FacetSPtr facet1 = *it_f1++;
+      const FacetSPtr& facet1 = *it_f1++;
       typename std::list<FacetSPtr>::iterator it_f2 = it_f1;
       while (it_f2 != polyhedron->facets().end()) {
-        FacetSPtr facet2 = *it_f2++;
+        const FacetSPtr& facet2 = *it_f2++;
         typename std::list<FacetSPtr>::iterator it_f3 = it_f2;
         while (it_f3 != polyhedron->facets().end()) {
-          FacetSPtr facet3 = *it_f3++;
+          const FacetSPtr& facet3 = *it_f3++;
 
           // Do not use CGAL::do_intersect: here we want to check that the result is a point
           if (!Kernel_wrapper::intersection(facet1->supporting_plane(), facet2->supporting_plane(), facet3->supporting_plane())) {
@@ -1160,13 +1160,13 @@ public:
             CGAL::unordered_flat_set<FacetSPtr> tv_facets;
             ID_set<FacetSPtr> common_facets;
 
-            for (FacetWPtr wf : sv->facets()) {
+            for (const FacetWPtr& wf : sv->facets()) {
               if (FacetSPtr fptr = wf.lock()) {
                 sv_facets.insert(fptr);
               }
             }
 
-            for (FacetWPtr wf : tv->facets()) {
+            for (const FacetWPtr& wf : tv->facets()) {
               if (FacetSPtr fptr = wf.lock()) {
                 tv_facets.insert(fptr);
               }
@@ -2135,7 +2135,7 @@ public:
       {
         CGAL::unordered_flat_map<std::size_t, std::vector<std::vector<std::size_t> > > id_to_triangles;
         for (std::size_t i=0; i<polygons.size(); ++i) {
-          FacetSPtr fsptr = polygon_to_facet[i];
+          const FacetSPtr& fsptr = polygon_to_facet[i];
           if (fsptr) {
             id_to_triangles[fsptr->id()].push_back(polygons[i]);
           }
@@ -2486,7 +2486,7 @@ public:
 
         std::vector<std::pair<CC_in_out_flag, std::string> > dumps =
           {{CC_in_out_flag::INSIDE, "INSIDE"}, {CC_in_out_flag::OUTSIDE, "OUTSIDE"}};
-        for (auto e : dumps) {
+        for (const auto& e : dumps) {
           std::vector<Point_3> cc_points = points;
           std::vector<std::vector<PID> > cc_polygons;
 
@@ -2822,7 +2822,7 @@ public:
 
         std::vector<std::pair<CC_in_out_flag, std::string> > dumps =
           {{CC_in_out_flag::INSIDE, "INSIDE"}, {CC_in_out_flag::OUTSIDE, "OUTSIDE"}};
-        for (auto e : dumps) {
+        for (const auto& e : dumps) {
           std::vector<Point_3> cc_points = points;
           std::vector<std::vector<PID> > cc_polygons;
 
@@ -2848,7 +2848,7 @@ public:
           CGAL::unordered_flat_map<std::size_t, std::vector<std::vector<std::size_t> > > id_to_polygons;
 
           for (std::size_t i=0; i<polygons.size(); ++i) {
-            FacetSPtr fsptr = polygon_to_facet[i];
+            const FacetSPtr& fsptr = polygon_to_facet[i];
             if (!fsptr)
               continue;
 
@@ -3054,7 +3054,7 @@ public:
       //  CONSTRAINT — Per-facet Euler characteristic (V_c − E_c + F_c = 1)
       // =====================================================================
 
-      for (FacetWPtr wf : vertex->facets()) {
+      for (const FacetWPtr& wf : vertex->facets()) {
         if (FacetSPtr f = wf.lock()) {
           std::vector<BoolVar> b_c;
           for (FID fid=0; fid<polygons.size(); ++fid) {
@@ -3138,7 +3138,7 @@ public:
       //  CONSTRAINT — Local edge manifoldness
       // =====================================================================
 
-      for (FacetWPtr wf : vertex->facets()) {
+      for (const FacetWPtr& wf : vertex->facets()) {
         if (FacetSPtr f = wf.lock()) {
           for (std::size_t pid0=0; pid0<points.size(); ++pid0) {
             for (const auto& pid1_and_edges : edge_map[pid0]) {
@@ -3313,7 +3313,7 @@ public:
         if (!check_CC()) {
           CGAL_SS3_TRANSF_TRACE_V(32, "Issue with global boundary");
         } else {
-          for (FacetWPtr wf : vertex->facets()) {
+          for (const FacetWPtr& wf : vertex->facets()) {
             if (FacetSPtr f = wf.lock()) {
               if (!check_CC(f)) {
                 CGAL_SS3_TRANSF_TRACE_V(32, "Issue with CC of F" << f->id());
@@ -3397,7 +3397,7 @@ public:
 
         std::vector<std::pair<CC_in_out_flag, std::string> > dumps =
           {{CC_in_out_flag::INSIDE, "INSIDE"}, {CC_in_out_flag::OUTSIDE, "OUTSIDE"}};
-        for (auto e : dumps) {
+        for (const auto& e : dumps) {
           std::vector<Point_3> cc_points = points;
           std::vector<std::vector<PID> > cc_polygons;
 
@@ -3494,7 +3494,7 @@ public:
           return false;
         }
 
-        for (FacetWPtr wf : vertex->facets()) {
+        for (const FacetWPtr& wf : vertex->facets()) {
           if (FacetSPtr f = wf.lock()) {
             if (!check_CC(f)) {
               CGAL_SS3_TRANSF_TRACE_V(1, "Error: issue with CC of F" << f->id());

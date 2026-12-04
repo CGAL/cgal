@@ -81,7 +81,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(polyhedron);
     int result = 0;
-    for (EdgeSPtr edge : polyhedron->edges()) {
+    for (const EdgeSPtr& edge : polyhedron->edges()) {
       // wavefront-convex edges, with 'Edge::is_reflex()' relative to the outward normals
       if (edge->is_reflex() == Hds_utils::moves_outward(edge->get_facet_L())) {
         result++;

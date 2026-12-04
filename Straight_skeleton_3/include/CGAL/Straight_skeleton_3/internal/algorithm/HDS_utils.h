@@ -77,8 +77,8 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     Line_3 result;
-    VertexSPtr vertex_src = edge->source();
-    VertexSPtr vertex_tgt = edge->target();
+    const VertexSPtr& vertex_src = edge->source();
+    const VertexSPtr& vertex_tgt = edge->target();
     if (vertex_src->point() == vertex_tgt->point()) {
       FacetSPtr facet_l = edge->get_facet_L();
       FacetSPtr facet_r = edge->get_facet_R();
@@ -108,7 +108,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     const SpokeSPtr& spoke = data->get_spoke();
     CGAL_SS3_DEBUG_SPTR(spoke);
@@ -121,7 +121,7 @@ public:
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_SS3_DEBUG_SPTR(spoke);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_spoke(spoke);
   }
@@ -130,7 +130,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     const NodeSPtr& node = data->get_node();
     CGAL_SS3_DEBUG_SPTR(node);
@@ -143,7 +143,7 @@ public:
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_SS3_DEBUG_SPTR(node);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_node(node);
   }
@@ -152,7 +152,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->has_final_point();
   }
@@ -161,7 +161,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_final_point();
   }
@@ -171,7 +171,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->set_final_point(opt);
   }
@@ -190,7 +190,7 @@ public:
     unsigned int i = 0;
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (i < 3 && it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         if (!has_final_plane(facet)) {
           reset_final_plane(facet, offset_future_bound);
@@ -214,7 +214,7 @@ public:
     CGAL_SS3_TRANSF_TRACE_V(32,"  New final point = " << *point);
 
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_final_point(*point);
 
@@ -226,7 +226,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
 
     // @todo technically we should check if it's the correct point
@@ -241,7 +241,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_vanish_time();
   }
@@ -251,7 +251,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_vanish_time(vanish_time);
   }
@@ -260,7 +260,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->has_sheet();
   }
@@ -269,7 +269,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     const SheetSPtr& sheet = data->get_sheet();
     CGAL_SS3_DEBUG_SPTR(data);
@@ -282,7 +282,7 @@ public:
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_SS3_DEBUG_SPTR(sheet);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_sheet(sheet);
   }
@@ -291,7 +291,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     CGAL_precondition(edge->has_data());
-    SkelEdgeDataSPtr data = std::dynamic_pointer_cast<Skeleton_edge_data>(edge->get_data());
+    auto* data = dynamic_cast<Skeleton_edge_data*>(edge->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_sheet(SheetSPtr());
   }
@@ -317,7 +317,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_speed();
   }
@@ -327,7 +327,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_speed(speed);
   }
@@ -341,7 +341,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_facet_origin();
   }
@@ -352,7 +352,7 @@ public:
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_SS3_DEBUG_SPTR(facet_origin);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_facet_origin(facet_origin);
   }
@@ -361,7 +361,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_input_face_id();
   }
@@ -371,7 +371,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_input_face_id(input_face_id);
   }
@@ -380,7 +380,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_base_plane();
   }
@@ -389,7 +389,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_base_plane(plane);
   }
@@ -398,7 +398,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->has_final_plane();
   }
@@ -407,7 +407,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->get_final_plane();
   }
@@ -416,7 +416,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     return data->set_final_plane(plane);
   }
@@ -432,7 +432,7 @@ public:
     Plane_3 plane = Transformation::offset_plane_from_base(facet, offset_future_bound);
 
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
     data->set_final_plane(plane);
   }
@@ -442,7 +442,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
-    SkelFacetDataSPtr data = std::dynamic_pointer_cast<Skeleton_facet_data>(facet->get_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
 
     // @todo technically we should check if it's the correct plane
@@ -465,8 +465,8 @@ public:
     {
       bool result = false;
 
-      VertexSPtr vertex_src = edge->source();
-      VertexSPtr vertex_tgt = edge->target();
+      const VertexSPtr& vertex_src = edge->source();
+      const VertexSPtr& vertex_tgt = edge->target();
 
       // @todo is degenerate edge? pointer comparison or actual position comparison?
       if (vertex_src->point() == vertex_tgt->point()) {
@@ -539,7 +539,7 @@ public:
       return false;
     }
     bool result = true;
-    for (EdgeWPtr edge_wptr : vertex->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if (!is_wavefront_reflex(edge)) {
           result = false;
@@ -558,7 +558,7 @@ public:
       return false;
     }
     bool result = true;
-    for (EdgeWPtr edge_wptr : vertex->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if (is_wavefront_reflex(edge)) {
           result = false;

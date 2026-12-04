@@ -309,7 +309,7 @@ public:
     auto by_id = [](const auto& a, const auto& b) { return a->id() < b->id(); };
 
     CGAL::unordered_flat_set<EdgeSPtr> candidate_edges;
-    for (EdgeWPtr ew : edges) {
+    for (const EdgeWPtr& ew : edges) {
       if (EdgeSPtr e = ew.lock()) {
         candidate_edges.insert(e);
       }
@@ -587,7 +587,7 @@ public:
       CGAL_SS3_DEBUG_SPTR(facet_r);
 
       std::list<EdgeSPtr> common_edges = facet_l->find_edges(facet_r);
-      for (EdgeSPtr ce : common_edges) {
+      for (const EdgeSPtr& ce : common_edges) {
         CGAL_assertion(std::find(edges_to_remove.begin(), edges_to_remove.end(), ce) != edges_to_remove.end());
         removed_edges.insert(ce);
       }
@@ -673,11 +673,11 @@ public:
     std::list<VertexSPtr> vertices_toremove;
     typename std::list<VertexSPtr>::iterator it_v = polyhedron->vertices().begin();
     while (it_v != polyhedron->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       if (vertex->degree() < 3) {
         vertices_toremove.push_back(vertex);
         CGAL_SS3_TRANSF_TRACE_V(16, "Enlist " << vertex->to_string());
-        for (FacetWPtr wf : vertex->facets()) {
+        for (const FacetWPtr& wf : vertex->facets()) {
           FacetSPtr facet = wf.lock();
           CGAL_SS3_TRANSF_TRACE_V(32, "  Incident facet with: " << facet->vertices().size() << " vertices");
         }
@@ -685,14 +685,14 @@ public:
     }
     it_v = vertices_toremove.begin();
     while (it_v != vertices_toremove.end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       CGAL_SS3_TRANSF_TRACE_V(16, "Removing " << vertex->to_string());
 
       if (vertex->degree() == 0) {
         // degree 0 so there are no incident edges, but it might still be a vertex incident to a face...
         typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
         while (it_f != vertex->facets().end()) { // no C++11
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (FacetSPtr facet = facet_wptr.lock()) {
             facet->remove_vertex(vertex);
           }
@@ -704,13 +704,13 @@ public:
 
         typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
         while (it_f != vertex->facets().end()) { // no C++11
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (FacetSPtr facet = facet_wptr.lock()) {
             facet->remove_vertex(vertex);
           }
         }
-        for (FacetWPtr facet_wptr : { edge->get_facet_L(), edge->get_facet_R() }) {
-          if (FacetSPtr facet = facet_wptr.lock()) {
+        for (const FacetSPtr& facet : { edge->get_facet_L(), edge->get_facet_R() }) {
+          if (facet) {
             facet->remove_edge(edge);
           }
         }
@@ -758,7 +758,7 @@ public:
 
         typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
         while (it_f != vertex->facets().end()) { // no C++11
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (FacetSPtr facet = facet_wptr.lock()) {
             facet->remove_vertex(vertex);
           }
@@ -885,7 +885,7 @@ public:
     unsigned int i = 0;
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (i < 3 && it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         CGAL_SS3_TRANSF_TRACE_V(16, "  Facet " << facet->id());
         CGAL_assertion(facet->has_data());
@@ -943,7 +943,7 @@ public:
     vertex->set_point(*point);
     CGAL_SS3_TRANSF_TRACE_V(64, "  New position = " << *point);
 
-    CGAL_postcondition_code(for (FacetWPtr facet_wptr : vertex->facets()) {)
+    CGAL_postcondition_code(for (const FacetWPtr& facet_wptr : vertex->facets()) {)
     CGAL_postcondition_code(    if (FacetSPtr facet = facet_wptr.lock()) {)
     CGAL_postcondition(             facet->supporting_plane().has_on(*point));
     CGAL_postcondition_code(    })
@@ -964,7 +964,7 @@ public:
     unsigned int i = 0;
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (i < 3 && it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         planes[i++] = &(facet->supporting_plane());
         CGAL_SS3_TRANSF_TRACE_V(64, "  Facet " << facet->id() << " [" << facet->supporting_plane() << "]");
@@ -983,7 +983,7 @@ public:
   {
     CGAL_SS3_TRANSF_TRACE_V(4, "Reset point positions");
     CGAL_SS3_DEBUG_SPTR(polyhedron);
-    for (VertexSPtr vertex : polyhedron->vertices()) {
+    for (const VertexSPtr& vertex : polyhedron->vertices()) {
       if (!reset_point(vertex)) {
         CGAL_SS3_TRANSF_TRACE_V(1, "Warning: failed to reset vertex " << vertex->to_string());
         return false;
@@ -1007,7 +1007,7 @@ public:
     unsigned int i = 0;
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (i < 3 && it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         const Plane_3& plane = facet->supporting_plane();
 
@@ -1122,14 +1122,14 @@ public:
 
     typename std::list<FacetSPtr>::iterator it_f = polyhedron->facets().begin();
     while (it_f != polyhedron->facets().end()) {
-      FacetSPtr facet = *it_f++;
+      const FacetSPtr& facet = *it_f++;
       Plane_3 offset_plane = shift_plane(facet, time);
       facet->set_plane(offset_plane);
     }
 
     typename std::list<VertexSPtr>::iterator it_v = polyhedron->vertices().begin();
     while (it_v != polyhedron->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
 
       // See comment at the top of the function
       CGAL_assertion(vertex->degree() == 3);
@@ -1162,7 +1162,7 @@ public:
 
     typename std::list<VertexSPtr>::iterator it_v = polyhedron->vertices().begin();
     while (it_v != polyhedron->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
 
       // See comment at the top of the function
       CGAL_assertion(vertex->degree() == 3);
@@ -1201,7 +1201,7 @@ public:
         unsigned int i = 0;
         typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
         while (i < 3 && it_f != vertex->facets().end()) {
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (FacetSPtr facet = facet_wptr.lock()) {
             shifted_planes[i++] = &(facet_to_shifted_plane[facet]);
           }
@@ -1224,7 +1224,7 @@ public:
       if (vertex->degree() == 1) {
         EdgeSPtr edge = nullptr;
         CGAL_assertion_code(unsigned int i = 0;)
-        for (EdgeWPtr edge_wptr : vertex->edges()) {
+        for (const EdgeWPtr& edge_wptr : vertex->edges()) {
           if ((edge = edge_wptr.lock())) {
             CGAL_assertion_code(++i;)
           }
@@ -1300,7 +1300,7 @@ public:
 
     typename std::list<VertexSPtr>::iterator it_v = facet->vertices().begin();
     while (it_v != facet->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       auto res = face_vhs.emplace(vertex, PCDT_VH());
       if (res.second) // first time seeing this point
       {

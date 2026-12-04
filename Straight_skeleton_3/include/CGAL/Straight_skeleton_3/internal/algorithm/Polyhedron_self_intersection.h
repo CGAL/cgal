@@ -71,19 +71,19 @@ public:
     CGAL_SS3_DEBUG_SPTR(edge2);
 
     // if handle_degree_1_as_ray is true, then that extremitiy is not considered
-    VertexSPtr v1_src = edge1->source();
+    const auto* v1_src = edge1->source().get();
     if (handle_degree_1_as_ray && v1_src->degree() == 1) {
       v1_src = nullptr;
     }
-    VertexSPtr v1_tgt = edge1->target();
+    const auto* v1_tgt = edge1->target().get();
     if (handle_degree_1_as_ray && v1_tgt->degree() == 1) {
       v1_tgt = nullptr;
     }
-    VertexSPtr v2_src = edge2->source();
+    const auto* v2_src = edge2->source().get();
     if (handle_degree_1_as_ray && v2_src->degree() == 1) {
       v2_src = nullptr;
     }
-    VertexSPtr v2_tgt = edge2->target();
+    const auto* v2_tgt = edge2->target().get();
     if (handle_degree_1_as_ray && v2_tgt->degree() == 1) {
       v2_tgt = nullptr;
     }
@@ -195,10 +195,10 @@ public:
     // We can't use is_simple_polygon_2 + projection traits because some edges are rays
     typename std::list<EdgeSPtr>::iterator it_e1 = facet->edges().begin();
     while (it_e1 != facet->edges().end()) {
-      EdgeSPtr edge1 = *it_e1++;
+      const EdgeSPtr& edge1 = *it_e1++;
       typename std::list<EdgeSPtr>::iterator it_e2 = it_e1;
       while (it_e2 != facet->edges().end()) {
-        EdgeSPtr edge2 = *it_e2++;
+        const EdgeSPtr& edge2 = *it_e2++;
         if (do_facet_edges_intersect(facet, edge1, edge2, true, traits)) {
           CGAL_SS3_ALGO_TRACE_V(64, "edges intersect within the facet:");
           CGAL_SS3_ALGO_TRACE_V(64, facet->to_string());
@@ -608,8 +608,8 @@ public:
     CGAL_SS3_ALGO_TRACE_V(64, "  " << facet->to_string());
     CGAL_SS3_ALGO_TRACE_V(64, "  " << edge->to_string());
 
-    VertexSPtr e_src = edge->source();
-    VertexSPtr e_tgt = edge->target();
+    const VertexSPtr& e_src = edge->source();
+    const VertexSPtr& e_tgt = edge->target();
 
     CGAL_precondition(e_src != e_tgt);
 
@@ -658,7 +658,7 @@ public:
           }
 
           do_tolerate = false;
-          for (VertexSPtr v : facet->vertices()) {
+          for (const VertexSPtr& v : facet->vertices()) {
             if (v->point() == *ipoint) {
               do_tolerate = true;
               break;

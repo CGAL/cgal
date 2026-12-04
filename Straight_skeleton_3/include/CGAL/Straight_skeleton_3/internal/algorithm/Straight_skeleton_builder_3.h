@@ -717,13 +717,13 @@ public:
     CGAL_precondition(vertex->degree() == 3);
     SpokeSPtr result = SpokeSPtr();
     CGAL_precondition(vertex->has_data());
-    SkelVertexDataSPtr data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertex->get_data());
+    auto* data = dynamic_cast<Skeleton_vertex_data*>(vertex->get_data().get());
 
     std::array<FacetSPtr, 3> facets;
     unsigned int i = 0;
     typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
     while (i < 3 && it_f != vertex->facets().end()) {
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         facets[i] = facet;
         ++i;
@@ -830,8 +830,8 @@ public:
     return result;
   }
 
-  static void set_sheet(EdgeSPtr edge,
-                        SheetSPtr sheet)
+  static void set_sheet(const EdgeSPtr& edge,
+                        const SheetSPtr& sheet)
   {
     // An edge sweeps a single sheet
     if (Hds_utils::has_sheet(edge)) {
@@ -853,8 +853,8 @@ public:
     Hds_utils::clear_sheet(edge);
   }
 
-  void merge_sheets(EdgeSPtr edge_into,
-                    EdgeSPtr edge_from)
+  void merge_sheets(const EdgeSPtr& edge_into,
+                    const EdgeSPtr& edge_from)
   {
     CGAL_precondition(edge_into && edge_from);
     CGAL_precondition(edge_into != edge_from);
@@ -873,7 +873,7 @@ public:
     skeleton_->merge_sheets(sheet_into, sheet_from);
     CGAL_SS3_DEBUG_SPTR(sheet_into);
 
-    for (EdgeWPtr edge_wptr : edges_from) {
+    for (const EdgeWPtr& edge_wptr : edges_from) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         CGAL_assertion(Hds_utils::get_sheet(edge) == sheet_from);
         set_sheet(edge, sheet_into);
@@ -950,11 +950,11 @@ public:
     IO::write_OBJ("results/post_split.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
-    CGAL_postcondition_code(for (auto v : polyhedron->vertices()))
+    CGAL_postcondition_code(for (const auto& v : polyhedron->vertices()))
     CGAL_postcondition(v->id() != -1);
-    CGAL_postcondition_code(for (auto e : polyhedron->edges()))
+    CGAL_postcondition_code(for (const auto& e : polyhedron->edges()))
     CGAL_postcondition(e->id() != -1);
-    CGAL_postcondition_code(for (auto f : polyhedron->facets()))
+    CGAL_postcondition_code(for (const auto& f : polyhedron->facets()))
     CGAL_postcondition(f->id() != -1);
 
 #ifndef CGAL_SS3_NO_SKELETON_DS
@@ -1266,7 +1266,7 @@ public:
   {
     edge_merge = edge_on_facet_1 = edge_on_facet_2 = EdgeSPtr();
 
-    for (EdgeWPtr edge_wptr : vertex->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         const FacetSPtr facet_l = edge->get_facet_L();
         const FacetSPtr facet_r = edge->get_facet_R();
@@ -1747,7 +1747,7 @@ public:
 
     // convex split checks
     EdgeSPtr edge_11 = EdgeSPtr();
-    for (EdgeWPtr edge_1_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_1_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
         FacetSPtr facet_1l = edge_1->get_facet_L();
         FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -1759,7 +1759,7 @@ public:
     }
 
     EdgeSPtr edge_22 = EdgeSPtr();
-    for (EdgeWPtr edge_2_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_2_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
         FacetSPtr facet_2l = edge_2->get_facet_L();
         FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -1814,7 +1814,7 @@ public:
 
     // convex split event checks
     EdgeSPtr edge_11 = EdgeSPtr();
-    for (EdgeWPtr edge_1_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_1_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
         FacetSPtr facet_1l = edge_1->get_facet_L();
         FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -1826,7 +1826,7 @@ public:
     }
 
     EdgeSPtr edge_22 = EdgeSPtr();
-    for (EdgeWPtr edge_2_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_2_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
         FacetSPtr facet_2l = edge_2->get_facet_L();
         FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -1982,7 +1982,7 @@ public:
 
     // convex split checks
     EdgeSPtr edge_11 = EdgeSPtr();
-    for (EdgeWPtr edge_1_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_1_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
         FacetSPtr facet_1l = edge_1->get_facet_L();
         FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -1994,7 +1994,7 @@ public:
     }
 
     EdgeSPtr edge_22 = EdgeSPtr();
-    for (EdgeWPtr edge_2_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_2_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
         FacetSPtr facet_2l = edge_2->get_facet_L();
         FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -2089,7 +2089,7 @@ public:
     // updates, but it's simpler to delay the check until the event has become the next event
     // to treat.
     bool has_edge_to_facet = false;
-    for (EdgeWPtr edge_wptr : pv->edges()) {
+    for (const EdgeWPtr& edge_wptr : pv->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         FacetSPtr facet_src = edge->get_facet_src();
         FacetSPtr facet_tgt = edge->get_facet_tgt();
@@ -2153,8 +2153,8 @@ public:
     typename std::list<VertexSPtr>::iterator it_v = pf->vertices().begin();
     typename std::list<VertexSPtr>::iterator it_v_offset = facet_clone->vertices().begin();
     while (it_v != pf->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
-      VertexSPtr offset_vertex = *it_v_offset++;
+      const VertexSPtr& vertex = *it_v++;
+      const VertexSPtr& offset_vertex = *it_v_offset++;
       Point_3 point_offset = Transformation::offset_point_from_base(vertex, event_time);
       offset_vertex->set_point(point_offset);
     }
@@ -2249,8 +2249,8 @@ public:
     for (const EdgeSPtr& edge : edges) {
       CGAL_SS3_DEBUG_SPTR(edge);
 
-      VertexSPtr vertex_src = edge->source();
-      VertexSPtr vertex_tgt = edge->target();
+      const VertexSPtr& vertex_src = edge->source();
+      const VertexSPtr& vertex_tgt = edge->target();
       if (vertex_src->point() == vertex_tgt->point()) {
         Hds_utils::set_vanish_time(edge, std::nullopt);
         continue;
@@ -2315,7 +2315,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (FacetWPtr facet_wptr : vertex_1->facets()) {
+      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
         }
@@ -2375,9 +2375,9 @@ public:
         FacetSPtr facet_1;
         FacetSPtr facet_2;
         int num_equal_facets = 0;
-        for (FacetWPtr facet_1_wptr : v1->facets()) {
+        for (const FacetWPtr& facet_1_wptr : v1->facets()) {
           if (FacetSPtr f1 = facet_1_wptr.lock()) {
-            for (FacetWPtr facet_2_wptr : v2->facets()) {
+            for (const FacetWPtr& facet_2_wptr : v2->facets()) {
               if (FacetSPtr f2 = facet_2_wptr.lock()) {
                 if (f1 == f2) {
                   if (num_equal_facets == 0) {
@@ -2482,7 +2482,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (FacetWPtr facet_wptr : vertex_1->facets()) {
+      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
         }
@@ -2541,9 +2541,9 @@ public:
         FacetSPtr facet_1;
         FacetSPtr facet_2;
         int num_equal_facets = 0;
-        for (FacetWPtr facet_1_wptr : v1->facets()) {
+        for (const FacetWPtr& facet_1_wptr : v1->facets()) {
           if (FacetSPtr f1 = facet_1_wptr.lock()) {
-            for (FacetWPtr facet_2_wptr : v2->facets()) {
+            for (const FacetWPtr& facet_2_wptr : v2->facets()) {
               if (FacetSPtr f2 = facet_2_wptr.lock()) {
                 if (f1 == f2) {
                   if (num_equal_facets == 0) {
@@ -2582,7 +2582,7 @@ public:
 
         EdgeSPtr edge_11 = EdgeSPtr();
         EdgeSPtr edge_12 = EdgeSPtr();
-        for (EdgeWPtr edge_1_wptr : v1->edges()) {
+        for (const EdgeWPtr& edge_1_wptr : v1->edges()) {
           if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
             FacetSPtr facet_1l = edge_1->get_facet_L();
             FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -2597,7 +2597,7 @@ public:
         }
         EdgeSPtr edge_21 = EdgeSPtr();
         EdgeSPtr edge_22 = EdgeSPtr();
-        for (EdgeWPtr edge_2_wptr : v2->edges()) {
+        for (const EdgeWPtr& edge_2_wptr : v2->edges()) {
           if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
             FacetSPtr facet_2l = edge_2->get_facet_L();
             FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -2676,7 +2676,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (FacetWPtr facet_wptr : vertex_1->facets()) {
+      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
         }
@@ -2716,9 +2716,9 @@ public:
         FacetSPtr facet_1;
         FacetSPtr facet_2;
         int num_equal_facets = 0;
-        for (FacetWPtr facet_1_wptr : v1->facets()) {
+        for (const FacetWPtr& facet_1_wptr : v1->facets()) {
           if (FacetSPtr f1 = facet_1_wptr.lock()) {
-            for (FacetWPtr facet_2_wptr : v2->facets()) {
+            for (const FacetWPtr& facet_2_wptr : v2->facets()) {
               if (FacetSPtr f2 = facet_2_wptr.lock()) {
                 if (f1 == f2) {
                   if (num_equal_facets == 0) {
@@ -2757,7 +2757,7 @@ public:
 
         EdgeSPtr edge_11 = EdgeSPtr();
         EdgeSPtr edge_12 = EdgeSPtr();
-        for (EdgeWPtr edge_1_wptr : v1->edges()) {
+        for (const EdgeWPtr& edge_1_wptr : v1->edges()) {
           if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
             FacetSPtr facet_1l = edge_1->get_facet_L();
             FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -2772,7 +2772,7 @@ public:
         }
         EdgeSPtr edge_21 = EdgeSPtr();
         EdgeSPtr edge_22 = EdgeSPtr();
-        for (EdgeWPtr edge_2_wptr : v2->edges()) {
+        for (const EdgeWPtr& edge_2_wptr : v2->edges()) {
           if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
             FacetSPtr facet_2l = edge_2->get_facet_L();
             FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -3235,7 +3235,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (FacetWPtr facet_wptr : vertex_1->facets()) {
+      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
         }
@@ -3275,9 +3275,9 @@ public:
         FacetSPtr facet_1;
         FacetSPtr facet_2;
         int num_equal_facets = 0;
-        for (FacetWPtr facet_1_wptr : v1->facets()) {
+        for (const FacetWPtr& facet_1_wptr : v1->facets()) {
           if (FacetSPtr f1 = facet_1_wptr.lock()) {
-            for (FacetWPtr facet_2_wptr : v2->facets()) {
+            for (const FacetWPtr& facet_2_wptr : v2->facets()) {
               if (FacetSPtr f2 = facet_2_wptr.lock()) {
                 if (f1 == f2) {
                   if (num_equal_facets == 0) {
@@ -3310,7 +3310,7 @@ public:
 
         EdgeSPtr edge_11 = EdgeSPtr();
         EdgeSPtr edge_12 = EdgeSPtr();
-        for (EdgeWPtr edge_1_wptr : v1->edges()) {
+        for (const EdgeWPtr& edge_1_wptr : v1->edges()) {
           if (EdgeSPtr edge_1 = edge_1_wptr.lock()) {
             FacetSPtr facet_1l = edge_1->get_facet_L();
             FacetSPtr facet_1r = edge_1->get_facet_R();
@@ -3325,7 +3325,7 @@ public:
         }
         EdgeSPtr edge_21 = EdgeSPtr();
         EdgeSPtr edge_22 = EdgeSPtr();
-        for (EdgeWPtr edge_2_wptr : v2->edges()) {
+        for (const EdgeWPtr& edge_2_wptr : v2->edges()) {
           if (EdgeSPtr edge_2 = edge_2_wptr.lock()) {
             FacetSPtr facet_2l = edge_2->get_facet_L();
             FacetSPtr facet_2r = edge_2->get_facet_R();
@@ -3858,8 +3858,8 @@ public:
           // # If the facet is so far that even when shifting point and plane by the maximal
           // time, the vertex would not cross it, then we are done
           if (time_future_bound.has_value()) {
-            Point_3 shifted_pt = Hds_utils::get_final_point(vertex, *time_future_bound);
-            Plane_3 shifted_plane = Hds_utils::get_final_plane(facet, *time_future_bound);
+            const Point_3& shifted_pt = Hds_utils::get_final_point(vertex, *time_future_bound);
+            const Plane_3& shifted_plane = Hds_utils::get_final_plane(facet, *time_future_bound);
 
             if (Kernel_wrapper::side(shifted_plane, shifted_pt) == propagation_side) {
               continue; // still in front of the facet at the time bound
@@ -4018,7 +4018,7 @@ public:
           for (const VertexSPtr& vertex_1 : facet_2->vertices()) {
             // keep the edge incident to 'vertex_1' which is not incident to 'facet_2'
             EdgeSPtr edge_1;
-            for (EdgeWPtr edge_wptr : vertex_1->edges()) {
+            for (const EdgeWPtr& edge_wptr : vertex_1->edges()) {
               if (EdgeSPtr edge = edge_wptr.lock()) {
                 if (edge->get_facet_L() != facet_2 && edge->get_facet_R() != facet_2) {
                   edge_1 = edge;
@@ -4087,7 +4087,7 @@ public:
           for (const VertexSPtr& vertex_1 : facet_2->vertices()) {
             // keep the edge incident to 'vertex_1' which is not incident to 'facet_2'
             EdgeSPtr edge_1;
-            for (EdgeWPtr edge_wptr : vertex_1->edges()) {
+            for (const EdgeWPtr& edge_wptr : vertex_1->edges()) {
               if (EdgeSPtr edge = edge_wptr.lock()) {
                 if (edge->get_facet_L() != facet_2 && edge->get_facet_R() != facet_2) {
                   edge_1 = edge;
@@ -4613,7 +4613,7 @@ public:
 #endif
   }
 
-  bool save_polyhedron(PolyhedronSPtr polyhedron,
+  bool save_polyhedron(const PolyhedronSPtr& polyhedron,
                        const FT& current_time)
   {
     CGAL_SS3_DEBUG_SPTR(polyhedron);
@@ -4919,14 +4919,14 @@ public:
     }
 
     // update spokes and sheets
-    for (VertexSPtr vertex_ext : { vertex_src, vertex_tgt }) {
+    for (const VertexSPtr& vertex_ext : { vertex_src, vertex_tgt }) {
       Hds_utils::set_node(vertex_ext, node);
 
       SpokeSPtr spoke = create_spoke(vertex_ext);
       skeleton_->add_spoke(spoke);
 
       // 'edge' is common to both extremities, and is lacking a new sheet at this point
-      for (EdgeWPtr inc_edge_w : vertex_ext->edges()) {
+      for (const EdgeWPtr& inc_edge_w : vertex_ext->edges()) {
         if (EdgeSPtr inc_edge = inc_edge_w.lock()) {
           if (inc_edge != edge) {
             Hds_utils::get_sheet(inc_edge)->add_spoke(spoke);
@@ -5042,14 +5042,14 @@ public:
     edge_2->get_facet_R()->remove_edge(edge_2);
     polyhedron->remove_edge(edge_2);
     for (auto it_f = vertex_1->facets().begin(); it_f != vertex_1->facets().end(); ) { // no C++11
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         facet->remove_vertex(vertex_1);
       }
     }
     polyhedron->remove_vertex(vertex_1);
     for (auto it_f = vertex_2->facets().begin(); it_f != vertex_2->facets().end(); ) { // no C++11
-      FacetWPtr facet_wptr = *it_f++;
+      const FacetWPtr& facet_wptr = *it_f++;
       if (FacetSPtr facet = facet_wptr.lock()) {
         facet->remove_vertex(vertex_2);
       }
@@ -5066,7 +5066,7 @@ public:
     SpokeSPtr spoke = create_spoke(vertex);
     skeleton_->add_spoke(spoke);
 
-    for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const EdgeWPtr& edge_w : vertex->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         Hds_utils::get_sheet(edge)->add_node(node);
         Hds_utils::get_sheet(edge)->add_spoke(spoke);
@@ -5078,7 +5078,7 @@ public:
     post_op_vertices_ = {{ vertex }};
     post_op_edges_ = {{ edge_1, edge_b1, edge_b, edge_b2 }};
     post_op_facets_ = {{ facet_l, facet_r }};
-    for (FacetWPtr wf : vertex->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 4 && post_op_facets_.size() == 4);
 
     add_event(event);
@@ -5166,7 +5166,7 @@ public:
     SpokeSPtr spoke = create_spoke(new_vertex);
     skeleton_->add_spoke(spoke);
 
-    for (EdgeWPtr edge_w : new_vertex->edges()) {
+    for (const EdgeWPtr& edge_w : new_vertex->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         Hds_utils::get_sheet(edge)->add_node(node);
         Hds_utils::get_sheet(edge)->add_spoke(spoke);
@@ -5178,10 +5178,10 @@ public:
 
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ new_vertex }};
-    for (EdgeWPtr we : new_vertex->edges()) {
+    for (const EdgeWPtr& we : new_vertex->edges()) {
       post_op_edges_.insert(EdgeSPtr(we.lock()));
     }
-    for (FacetWPtr wf : new_vertex->facets()) {
+    for (const FacetWPtr& wf : new_vertex->facets()) {
       post_op_facets_.insert(wf.lock());
     }
     CGAL_postcondition(post_op_vertices_.size() == 1 && post_op_edges_.size() == 3 && post_op_facets_.size() == 3);
@@ -5237,7 +5237,7 @@ public:
 #endif
 
     for (unsigned int i = 0; i < 4; ++i) {
-      EdgeSPtr edge = edges[i];
+      const EdgeSPtr& edge = edges[i];
       edge->get_facet_L()->remove_edge(edge);
       edge->get_facet_R()->remove_edge(edge);
       polyhedron->remove_edge(edge);
@@ -5276,9 +5276,9 @@ public:
     edge_22->get_facet_R()->remove_edge(edge_22);
     polyhedron->remove_edge(edge_22);
     for (unsigned int i = 0; i < 4; ++i) {
-      VertexSPtr vertex = vertices[i];
+      const VertexSPtr& vertex = vertices[i];
       for (auto it_f = vertex->facets().begin(); it_f != vertex->facets().end(); ) { // no C++11
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (FacetSPtr facet = facet_wptr.lock()) {
           facet->remove_vertex(vertex);
         }
@@ -5356,7 +5356,7 @@ public:
       polyhedron->remove_facet(facet_r);
     }
     for (unsigned int i = 0; i < 5; ++i) {
-      EdgeSPtr edge = edges[i];
+      const EdgeSPtr& edge = edges[i];
       if (edge->get_facet_L()) {
         edge->get_facet_L()->remove_edge(edge);
       }
@@ -5384,9 +5384,9 @@ public:
     polyhedron->remove_edge(edge_r);
 
     for (unsigned int i = 0; i < 4; ++i) {
-      VertexSPtr vertex = vertices[i];
+      const VertexSPtr& vertex = vertices[i];
       for (auto it_f = vertex->facets().begin(); it_f != vertex->facets().end(); ) { // no C++11
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (FacetSPtr facet = facet_wptr.lock()) {
           facet->remove_vertex(vertex);
         }
@@ -5445,7 +5445,7 @@ public:
       }
     }
     for (unsigned int i = 0; i < 6; ++i) {
-      EdgeSPtr edge = edges[i];
+      const EdgeSPtr& edge = edges[i];
       if (edge->get_facet_L()) {
         edge->get_facet_L()->remove_edge(edge);
       }
@@ -5455,9 +5455,9 @@ public:
       polyhedron->remove_edge(edge);
     }
     for (unsigned int i = 0; i < 4; ++i) {
-      VertexSPtr vertex = vertices[i];
+      const VertexSPtr& vertex = vertices[i];
       for (auto it_f = vertex->facets().begin(); it_f != vertex->facets().end(); ) { // no C++11
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (FacetSPtr facet = facet_wptr.lock()) {
           facet->remove_vertex(vertex);
         }
@@ -5613,7 +5613,7 @@ public:
     EdgeSPtr edge_tomerge_2 = EdgeSPtr();
     EdgeSPtr edge_21 = EdgeSPtr();
     EdgeSPtr edge_22 = EdgeSPtr();
-    for (EdgeWPtr edge_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -5628,7 +5628,7 @@ public:
         }
       }
     }
-    for (EdgeWPtr edge_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -5729,8 +5729,8 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertex_1, vertex_2 }};
     post_op_edges_ = {{ edge_tomerge_1, edge_12, edge_21, edge_tomerge_2, edge_11, edge_22 }};
-    for (FacetWPtr wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
-    for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
     add_event(event);
@@ -5768,8 +5768,8 @@ public:
     Hds_utils::get_spoke(vertex_1)->close_spoke(node);
     Hds_utils::get_spoke(vertex_2)->close_spoke(node);
 
-    for (VertexSPtr vertex : { vertex_1, vertex_2 }) {
-      for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const VertexSPtr& vertex : { vertex_1, vertex_2 }) {
+      for (const EdgeWPtr& edge_w : vertex->edges()) {
         if (EdgeSPtr edge = edge_w.lock()) {
           Hds_utils::get_sheet(edge)->add_node(node);
         }
@@ -5778,7 +5778,7 @@ public:
 #endif
 
     EdgeSPtr edge_1;
-    for (EdgeWPtr edge_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -5788,7 +5788,7 @@ public:
       }
     }
     EdgeSPtr edge_2;
-    for (EdgeWPtr edge_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -5823,8 +5823,8 @@ public:
     SpokeSPtr spoke_2 = create_spoke(vertex_2);
     skeleton_->add_spoke(spoke_2);
 
-    for (VertexSPtr vertex : { vertex_1, vertex_2 }) {
-      for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const VertexSPtr& vertex : { vertex_1, vertex_2 }) {
+      for (const EdgeWPtr& edge_w : vertex->edges()) {
         if (EdgeSPtr edge = edge_w.lock()) {
           Hds_utils::get_sheet(edge)->add_spoke(Hds_utils::get_spoke(vertex));
         }
@@ -5834,10 +5834,10 @@ public:
 
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertex_1, vertex_2 }};
-    for (EdgeWPtr we : vertex_1->edges()) { post_op_edges_.insert(EdgeSPtr(we.lock())); }
-    for (EdgeWPtr we : vertex_2->edges()) { post_op_edges_.insert(EdgeSPtr(we.lock())); }
-    for (FacetWPtr wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
-    for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const EdgeWPtr& we : vertex_1->edges()) { post_op_edges_.insert(EdgeSPtr(we.lock())); }
+    for (const EdgeWPtr& we : vertex_2->edges()) { post_op_edges_.insert(EdgeSPtr(we.lock())); }
+    for (const FacetWPtr& wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
     add_event(event);
@@ -5901,7 +5901,7 @@ public:
       Hds_utils::get_spoke(edge_1->target())->close_spoke(node);
     }
 
-    for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const EdgeWPtr& edge_w : vertex->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         Hds_utils::get_sheet(edge)->add_node(node);
       }
@@ -5997,7 +5997,7 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertex, vertex_21, vertex_22 }};
     for (const VertexSPtr& v : post_op_vertices_) {
-      for (EdgeWPtr edge_w : v->edges()) {
+      for (const EdgeWPtr& edge_w : v->edges()) {
         if (EdgeSPtr edge = edge_w.lock()) {
           post_op_edges_.insert(edge);
         }
@@ -6157,7 +6157,7 @@ public:
     Hds_utils::get_sheet(edge_2)->add_spoke(spoke_l);
     Hds_utils::get_sheet(edge_2)->add_spoke(spoke_r);
 
-    for (EdgeWPtr edge_w : vertex_l->edges()) {
+    for (const EdgeWPtr& edge_w : vertex_l->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         if (Hds_utils::get_sheet(edge) != Hds_utils::get_sheet(edge_2)) {
           Hds_utils::get_sheet(edge)->add_spoke(spoke_l);
@@ -6165,7 +6165,7 @@ public:
       }
     }
 
-    for (EdgeWPtr edge_w : vertex_r->edges()) {
+    for (const EdgeWPtr& edge_w : vertex_r->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         if (Hds_utils::get_sheet(edge) != Hds_utils::get_sheet(edge_2)) {
           Hds_utils::get_sheet(edge)->add_spoke(spoke_r);
@@ -6177,12 +6177,12 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertex_l, vertex_r }};
     for (const VertexSPtr& v : post_op_vertices_) {
-      for (EdgeWPtr we : v->edges()) {
+      for (const EdgeWPtr& we : v->edges()) {
         post_op_edges_.insert(EdgeSPtr(we.lock()));
       }
     }
-    for (FacetWPtr wf : vertex_l->facets()) { post_op_facets_.insert(wf.lock()); }
-    for (FacetWPtr wf : vertex_r->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_l->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_r->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 6 && post_op_facets_.size() == 4);
 
     add_event(event);
@@ -6217,7 +6217,7 @@ public:
     EdgeSPtr edge_tomerge_2 = EdgeSPtr();
     EdgeSPtr edge_21 = EdgeSPtr();
     EdgeSPtr edge_22 = EdgeSPtr();
-    for (EdgeWPtr edge_wptr : vertex_1->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_1->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -6232,7 +6232,7 @@ public:
         }
       }
     }
-    for (EdgeWPtr edge_wptr : vertex_2->edges()) {
+    for (const EdgeWPtr& edge_wptr : vertex_2->edges()) {
       if (EdgeSPtr edge = edge_wptr.lock()) {
         if ((edge->get_facet_L() == facet_1 && edge->get_facet_R() == facet_2) ||
             (edge->get_facet_L() == facet_2 && edge->get_facet_R() == facet_1)) {
@@ -6269,7 +6269,7 @@ public:
     Hds_utils::get_spoke(vertex_1)->close_spoke(node);
     Hds_utils::get_spoke(vertex_2)->close_spoke(node);
 
-    for (EdgeSPtr e : {edge_11, edge_12, edge_21, edge_22}) {
+    for (const EdgeSPtr& e : {edge_11, edge_12, edge_21, edge_22}) {
       Hds_utils::get_sheet(e)->add_node(node);
     }
     Hds_utils::get_sheet(edge_to_split)->add_node(node);
@@ -6335,8 +6335,8 @@ public:
 
     set_sheet(edge_tomerge_2, Hds_utils::get_sheet(edge_to_split));
 
-    for (VertexSPtr vertex : { vertex_1, vertex_2 }) {
-      for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const VertexSPtr& vertex : { vertex_1, vertex_2 }) {
+      for (const EdgeWPtr& edge_w : vertex->edges()) {
         if (EdgeSPtr edge = edge_w.lock()) {
           Hds_utils::get_sheet(edge)->add_spoke(Hds_utils::get_spoke(vertex));
         }
@@ -6347,14 +6347,14 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertex_1, vertex_2 }};
     for (const VertexSPtr& v : post_op_vertices_) {
-      for (EdgeWPtr we : v->edges()) {
+      for (const EdgeWPtr& we : v->edges()) {
         post_op_edges_.insert(EdgeSPtr(we.lock()));
       }
     }
     post_op_edges_.insert(edge_tomerge_1);
     post_op_edges_.insert(edge_tomerge_2);
-    for (FacetWPtr wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
-    for (FacetWPtr wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_1->facets()) { post_op_facets_.insert(wf.lock()); }
+    for (const FacetWPtr& wf : vertex_2->facets()) { post_op_facets_.insert(wf.lock()); }
     CGAL_postcondition(post_op_vertices_.size() == 2 && post_op_edges_.size() == 7 && post_op_facets_.size() == 4);
 
     add_event(event);
@@ -6471,12 +6471,12 @@ public:
     set_sheet(edge_22, Hds_utils::get_sheet(edge_2));
 
     for (unsigned int i = 0; i < 4; ++i) {
-      SkelVertexDataSPtr vertex_data = std::dynamic_pointer_cast<Skeleton_vertex_data>(vertices[i]->get_data());
+      auto* vertex_data = dynamic_cast<Skeleton_vertex_data*>(vertices[i]->get_data().get());
       vertex_data->set_node(node);
       SpokeSPtr spoke = create_spoke(vertices[i]);
       skeleton_->add_spoke(spoke);
 
-      for (EdgeWPtr ew : vertices[i]->edges()) {
+      for (const EdgeWPtr& ew : vertices[i]->edges()) {
         if (EdgeSPtr e = ew.lock()) {
           // could abuse the fact that new edges have no data or sheet yet, but this is clearer
           if (std::find(edges.begin(), edges.end(), e) == edges.end()) {
@@ -6494,7 +6494,7 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertices[0], vertices[1], vertices[2], vertices[3] }};
     for (const VertexSPtr& v : post_op_vertices_) {
-      for (EdgeWPtr we : v->edges()) {
+      for (const EdgeWPtr& we : v->edges()) {
         post_op_edges_.insert(EdgeSPtr(we.lock()));
       }
     }
@@ -6534,7 +6534,7 @@ public:
 
     Hds_utils::get_spoke(vertex)->close_spoke(node);
 
-    for (EdgeWPtr edge_w : vertex->edges()) {
+    for (const EdgeWPtr& edge_w : vertex->edges()) {
       if (EdgeSPtr edge = edge_w.lock()) {
         Hds_utils::get_sheet(edge)->add_node(node);
       }
@@ -6562,7 +6562,7 @@ public:
       polyhedron->add_vertex(vertices[i]);
     }
     for (unsigned int i = 0; i < 3; ++i) {
-      EdgeSPtr edge = edges[i];
+      const EdgeSPtr& edge = edges[i];
       if (edge->source() == vertex) {
         edge->replace_vertex_src(vertices[i]);
       } else if (edge->target() == vertex) {
@@ -6608,7 +6608,7 @@ public:
     // Gather relevant elements for local queue updates
     post_op_vertices_ = {{ vertices[0], vertices[1], vertices[2] }};
     for (const VertexSPtr& v : post_op_vertices_) {
-      for (EdgeWPtr we : v->edges()) {
+      for (const EdgeWPtr& we : v->edges()) {
         if (EdgeSPtr e = we.lock()) {
           post_op_edges_.insert(e);
         }
@@ -6625,7 +6625,7 @@ public:
     return Event_status::EVENT_HANDLED;
   }
 
-  Event_status handle_event(Abstract_event_sptr event,
+  Event_status handle_event(const Abstract_event_sptr& event,
                             const std::optional<FT>& time_future_bound,
                             const PolyhedronSPtr& polyhedron)
   {
@@ -6717,7 +6717,7 @@ public:
     int result = 0;
     typename std::list<Abstract_event_sptr>::const_iterator it_e = events_.begin();
     while (it_e != events_.end()) {
-      Abstract_event_sptr event = *it_e++;
+      const Abstract_event_sptr& event = *it_e++;
       if (event->getType() == type) {
         result += 1;
       }

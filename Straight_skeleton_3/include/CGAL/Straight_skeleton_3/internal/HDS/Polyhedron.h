@@ -20,7 +20,7 @@
 #include <CGAL/license/Straight_skeleton_3.h>
 
 #include <CGAL/Straight_skeleton_3/internal/debug.h>
-#include <CGAL/Straight_skeleton_3/internal/weak_find.h>
+#include <CGAL/Straight_skeleton_3/internal/helpers.h>
 #include <CGAL/Straight_skeleton_3/IO/String_factory.h>
 
 #include <CGAL/number_utils.h>
@@ -151,7 +151,7 @@ public:
         return this->node_.lock();
       }
 
-      void set_wnode(NodeWPtr node)
+      void set_wnode(const NodeWPtr& node)
       {
         this->node_ = node;
       }
@@ -270,7 +270,7 @@ public:
       id_ = id;
     }
 
-    VertexDataSPtr get_data() const
+    const VertexDataSPtr& get_data() const
     {
       CGAL_SS3_DEBUG_SPTR(this->data_);
       return this->data_;
@@ -293,7 +293,7 @@ public:
     unsigned int degree() const
     {
       unsigned int result = 0;
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (!edge_wptr.expired()) {
           ++result;
         }
@@ -306,9 +306,9 @@ public:
       CGAL_SS3_DEBUG_SPTR(edge);
       EdgeWPtr edge_wptr(edge);
       typename std::list<EdgeWPtr>::iterator it = edges_.insert(edges_.end(), edge_wptr);
-      VertexSPtr vertex_src = edge->source();
-      VertexSPtr vertex_tgt = edge->target();
-      if (vertex_src == this->shared_from_this() && vertex_tgt == this->shared_from_this()) {
+      const VertexSPtr& vertex_src = edge->source();
+      const VertexSPtr& vertex_tgt = edge->target();
+      if (vertex_src.get() == this && vertex_tgt.get() == this) {
         typename std::list<EdgeWPtr>::iterator it_e =
           STL_Extension::internal::weak_find(edges_.begin(), edges_.end(), edge_wptr);
         if (it_e == edge->getVertexSrcListIt()) {
@@ -316,9 +316,9 @@ public:
         } else {
           edge->setVertexSrcListIt(it);
         }
-      } else if (vertex_src == this->shared_from_this()) {
+      } else if (vertex_src.get() == this) {
         edge->setVertexSrcListIt(it);
-      } else if (vertex_tgt == this->shared_from_this()) {
+      } else if (vertex_tgt.get() == this) {
         edge->setVertexTgtListIt(it);
       }
     }
@@ -327,11 +327,11 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(edge);
       bool result = false;
-      if (edge->source() == this->shared_from_this()) {
+      if (edge->source().get() == this) {
         edges_.erase(edge->getVertexSrcListIt());
         edge->setVertexSrcListIt(typename std::list<EdgeWPtr>::iterator());
         result = true;
-      } else if (edge->target() == this->shared_from_this()) {
+      } else if (edge->target().get() == this) {
         edges_.erase(edge->getVertexTgtListIt());
         edge->setVertexTgtListIt(typename std::list<EdgeWPtr>::iterator());
         result = true;
@@ -342,7 +342,7 @@ public:
     EdgeSPtr first_edge() const
     {
       EdgeSPtr result = EdgeSPtr();
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           result = edge;
           break;
@@ -354,9 +354,10 @@ public:
 
     EdgeSPtr edge(unsigned int i)
     {
+      const VertexSPtr self = this->shared_from_this();
       EdgeSPtr edge = first_edge();
       for (unsigned int j = 0; j < i; ++j) {
-        edge = edge->next(this->shared_from_this());
+        edge = edge->next(self);
       }
       return edge;
     }
@@ -369,7 +370,7 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(tgt);
       EdgeSPtr result = EdgeSPtr();
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge->source().get() == this && edge->target() == tgt) {
             result = edge;
@@ -392,7 +393,7 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(facet);
       EdgeSPtr result = EdgeSPtr();
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge->src(facet).get() == this) {
             result = edge;
@@ -415,7 +416,7 @@ public:
       typename std::list<FacetWPtr>::iterator it = facets_.begin();
       while (it != facets_.end()) {
         typename std::list<FacetWPtr>::iterator it_current = it;
-        FacetWPtr facet_wptr = *it++;
+        const FacetWPtr& facet_wptr = *it++;
         if (facet_wptr.lock() == facet) {
           facets_.erase(it_current);
           result = true;
@@ -428,7 +429,7 @@ public:
     FacetSPtr first_facet() const
     {
       FacetSPtr result = FacetSPtr();
-      for (FacetWPtr facet_wptr : facets_) {
+      for (const FacetWPtr& facet_wptr : facets_) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           result = facet;
           break;
@@ -440,9 +441,10 @@ public:
 
     FacetSPtr get_facet(unsigned int i)
     {
+      const VertexSPtr self = this->shared_from_this();
       FacetSPtr facet = first_facet();
       for (unsigned int j = 0; j < i; ++j) {
-        facet = facet->next(this->shared_from_this());
+        facet = facet->next(self);
       }
       return facet;
     }
@@ -470,7 +472,7 @@ public:
       typename std::list<EdgeWPtr>::iterator it_e = edges_.begin();
       while (it_e != edges_.end()) {
         typename std::list<EdgeWPtr>::iterator it_current = it_e;
-        EdgeWPtr edge_wptr = *it_e++;
+        const EdgeWPtr& edge_wptr = *it_e++;
         if (edge_wptr.expired()) {
           edges_.erase(it_current);
         }
@@ -478,6 +480,7 @@ public:
       std::list<EdgeSPtr> tmp;
       typename std::list<EdgeSPtr>::iterator it_e_tmp = tmp.begin();
       if (edges_.size() > 0) {
+        const VertexSPtr self = this->shared_from_this();
         EdgeSPtr first = EdgeSPtr();
         EdgeSPtr edge = edges_.front().lock();
         CGAL_SS3_DEBUG_SPTR(edge);
@@ -486,17 +489,17 @@ public:
             first = edge;
           }
           tmp.insert(tmp.end(), edge);
-          edge = edge->next(this->shared_from_this());
+          edge = edge->next(self);
         }
         while (it_e_tmp != tmp.end()) {
-          EdgeSPtr edge = *it_e_tmp++;
+          const EdgeSPtr& edge = *it_e_tmp++;
           remove_edge(edge);
         }
       }
       edges_.clear();
       it_e_tmp = tmp.begin();
       while (it_e_tmp != tmp.end()) {
-        EdgeSPtr edge = *it_e_tmp++;
+        const EdgeSPtr& edge = *it_e_tmp++;
         add_edge(edge);
       }
     }
@@ -506,7 +509,7 @@ public:
       typename std::list<FacetWPtr>::iterator it_f = facets_.begin();
       while (it_f != facets_.end()) {
         typename std::list<FacetWPtr>::iterator it_current = it_f;
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (facet_wptr.expired()) {
           facets_.erase(it_current);
         }
@@ -514,6 +517,7 @@ public:
       std::list<FacetSPtr> tmp;
       typename std::list<FacetSPtr>::iterator it_f_tmp = tmp.begin();
       if (facets_.size() > 0) {
+        const VertexSPtr self = this->shared_from_this();
         FacetSPtr facet = FacetSPtr(facets_.front());
         EdgeSPtr edge_first = find_edge(facet);
         EdgeSPtr edge;
@@ -522,18 +526,18 @@ public:
             edge = edge_first;
           }
           tmp.insert(tmp.end(), facet);
-          edge = edge->next(this->shared_from_this());
+          edge = edge->next(self);
           facet = edge->other(facet);
         }
         while (it_f_tmp != tmp.end()) {
-          FacetSPtr facet = *it_f_tmp++;
+          const FacetSPtr& facet = *it_f_tmp++;
           remove_facet(facet);
         }
       }
       facets_.clear();
       it_f_tmp = tmp.begin();
       while (it_f_tmp != tmp.end()) {
-        FacetSPtr facet = *it_f_tmp++;
+        const FacetSPtr& facet = *it_f_tmp++;
         add_facet(facet);
       }
     }
@@ -543,7 +547,7 @@ public:
       typename std::list<EdgeWPtr>::iterator it_e = edges_.begin();
       while (it_e != edges_.end()) {
         typename std::list<EdgeWPtr>::iterator it_current = it_e;
-        EdgeWPtr edge_wptr = *it_e++;
+        const EdgeWPtr& edge_wptr = *it_e++;
         if (edge_wptr.expired()) {
           edges_.erase(it_current);
         }
@@ -551,7 +555,7 @@ public:
       typename std::list<FacetWPtr>::iterator it_f = facets_.begin();
       while (it_f != facets_.end()) {
         typename std::list<FacetWPtr>::iterator it_current = it_f;
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (facet_wptr.expired()) {
           facets_.erase(it_current);
         }
@@ -561,11 +565,12 @@ public:
       std::list<FacetSPtr> facets_tmp;
       typename std::list<FacetSPtr>::iterator it_f_tmp = facets_tmp.begin();
       if (edges_.size() > 0) {
+        const VertexSPtr self = this->shared_from_this();
         EdgeSPtr edge_first = edges_.front().lock();
         CGAL_SS3_DEBUG_SPTR(edge_first);
         EdgeSPtr edge;
         FacetSPtr facet = edge_first->get_facet_L();
-        if (edge_first->target() == this->shared_from_this()) {
+        if (edge_first->target() == self) {
           facet = edge_first->get_facet_R();
         }
         while (edge != edge_first) {
@@ -574,28 +579,28 @@ public:
           }
           edges_tmp.insert(edges_tmp.end(), edge);
           facets_tmp.insert(facets_tmp.end(), facet);
-          edge = edge->next(this->shared_from_this());
+          edge = edge->next(self);
           facet = edge->other(facet);
         }
         while (it_e_tmp != edges_tmp.end()) {
-          EdgeSPtr edge = *it_e_tmp++;
+          const EdgeSPtr& edge = *it_e_tmp++;
           remove_edge(edge);
         }
         while (it_f_tmp != facets_tmp.end()) {
-          FacetSPtr facet = *it_f_tmp++;
+          const FacetSPtr& facet = *it_f_tmp++;
           remove_facet(facet);
         }
       }
       edges_.clear();
       it_e_tmp = edges_tmp.begin();
       while (it_e_tmp != edges_tmp.end()) {
-        EdgeSPtr edge = *it_e_tmp++;
+        const EdgeSPtr& edge = *it_e_tmp++;
         add_edge(edge);
       }
       facets_.clear();
       it_f_tmp = facets_tmp.begin();
       while (it_f_tmp != facets_tmp.end()) {
-        FacetSPtr facet = *it_f_tmp++;
+        const FacetSPtr& facet = *it_f_tmp++;
         add_facet(facet);
       }
     }
@@ -605,9 +610,9 @@ public:
       VertexSPtr result = VertexSPtr();
       CGAL_assertion(facet->vertices().size() > 1);
 
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
-          if (edge->src(facet) == this->shared_from_this()) {
+          if (edge->src(facet).get() == this) {
             result = edge->tgt(facet);
             break;
           }
@@ -624,9 +629,9 @@ public:
       VertexSPtr result = VertexSPtr();
       CGAL_assertion(facet->vertices().size() > 1);
 
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
-          if (edge->tgt(facet) == this->shared_from_this()) {
+          if (edge->tgt(facet).get() == this) {
             result = edge->src(facet);
             break;
           }
@@ -642,7 +647,7 @@ public:
     * The target vertex will be returned.
     */
     VertexSPtr split(const FacetSPtr& facet_left,
-                     FacetSPtr facet_right)
+                     const FacetSPtr& facet_right)
     {
       CGAL_SS3_DEBUG_SPTR(facet_left);
       VertexSPtr result = VertexSPtr();
@@ -653,6 +658,7 @@ public:
     //      return result;
     //  }
       result = Vertex::create(point());
+      const VertexSPtr self = this->shared_from_this();
 
       // 1. select edges and facets for result
       std::list<FacetSPtr> facets;
@@ -661,7 +667,7 @@ public:
       EdgeSPtr edge_curr = find_edge(poly_curr);
       while (poly_curr != facet_left) {
         facets.insert(facets.end(), poly_curr);
-        edge_curr = edge_curr->next(this->shared_from_this());
+        edge_curr = edge_curr->next(self);
         edges.insert(edges.end(), edge_curr);
         poly_curr = edge_curr->other(poly_curr);
       }
@@ -670,24 +676,24 @@ public:
       // 2. split vertex
       typename std::list<EdgeSPtr>::iterator it_e = edges.begin();
       while (it_e != edges.end()) {
-        EdgeSPtr edge = *it_e++;
-        if (edge->source() == this->shared_from_this()) {
+        const EdgeSPtr& edge = *it_e++;
+        if (edge->source() == self) {
           edge->replace_vertex_src(result);
-        } else if (edge->target() == this->shared_from_this()) {
+        } else if (edge->target() == self) {
           edge->replace_vertex_tgt(result);
         }
       }
       typename std::list<FacetSPtr>::iterator it_f = facets.begin();
       while (it_f != facets.end()) {
-        FacetSPtr facet = *it_f++;
+        const FacetSPtr& facet = *it_f++;
         if (facet != facet_left && facet != facet_right) {
-          facet->remove_vertex(this->shared_from_this());
+          facet->remove_vertex(self);
         }
         facet->add_vertex(result);
       }
 
       // 3. insert connecting edge
-      EdgeSPtr edge = Edge::create(this->shared_from_this(), result);
+      EdgeSPtr edge = Edge::create(self, result);
       edge->set_facet_L(facet_left);
       edge->set_facet_R(facet_right);
       facet_left->add_edge(edge);
@@ -709,14 +715,14 @@ public:
       result += IO::String_factory::fromDouble(CGAL::to_double(point().y())) + " ";
       result += IO::String_factory::fromDouble(CGAL::to_double(point().z())) + ">";
       result += ", Edges:" + IO::String_factory::fromInteger(edges_.size()) + " {";
-      for (EdgeWPtr edge_wptr : edges_) {
+      for (const EdgeWPtr& edge_wptr : edges_) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           result += " " + std::to_string(edge->id());
         }
       }
       result += " }";
       result += ", Facets:" + IO::String_factory::fromInteger(facets_.size()) + " {";
-      for (FacetWPtr facet_wptr : facets_) {
+      for (const FacetWPtr& facet_wptr : facets_) {
         if (FacetSPtr facet = facet_wptr.lock()) {
           result += " " + std::to_string(facet->id());
         }
@@ -894,7 +900,7 @@ public:
       return result;
     }
 
-    VertexSPtr source() const
+    const VertexSPtr& source() const
     {
       CGAL_SS3_DEBUG_SPTR(this->vertex_src_);
       return this->vertex_src_;
@@ -915,7 +921,7 @@ public:
       this->vertex_src_list_it_ = list_it;
     }
 
-    VertexSPtr target() const
+    const VertexSPtr& target() const
     {
       CGAL_SS3_DEBUG_SPTR(this->vertex_tgt_);
       return this->vertex_tgt_;
@@ -946,6 +952,13 @@ public:
       return this->facet_l_.lock();
     }
 
+    // `get_facet_L() == facet` for a shared or weak pointer `facet`, without locking
+    template <typename FacetPtr>
+    bool has_facet_L(const FacetPtr& facet) const
+    {
+      return STL_Extension::internal::same_object(this->facet_l_, facet);
+    }
+
     void set_facet_L(const FacetSPtr& facet)
     {
       this->facet_l_ = facet;
@@ -969,6 +982,13 @@ public:
       return this->facet_r_.lock();
     }
 
+    // `get_facet_R() == facet` for a shared or weak pointer `facet`, without locking
+    template <typename FacetPtr>
+    bool has_facet_R(const FacetPtr& facet) const
+    {
+      return STL_Extension::internal::same_object(this->facet_r_, facet);
+    }
+
     void set_facet_R(const FacetSPtr& facet)
     {
       this->facet_r_ = facet;
@@ -990,10 +1010,9 @@ public:
     FacetSPtr get_facet_src() const
     {
       FacetSPtr result = FacetSPtr();
-      VertexSPtr vertex_src = source();
-      if (vertex_src->degree() == 3) {
-        if (get_facet_L()) {
-          result = get_facet_L()->next(vertex_src);
+      if (vertex_src_->degree() == 3) {
+        if (FacetSPtr facet_l = get_facet_L()) {
+          result = facet_l->next(vertex_src_);
         }
       }
       return result;
@@ -1002,10 +1021,9 @@ public:
     FacetSPtr get_facet_tgt() const
     {
       FacetSPtr result = FacetSPtr();
-      VertexSPtr vertex_tgt = target();
-      if (vertex_tgt->degree() == 3) {
-        if (get_facet_R()) {
-          result = get_facet_R()->next(vertex_tgt);
+      if (vertex_tgt_->degree() == 3) {
+        if (FacetSPtr facet_r = get_facet_R()) {
+          result = facet_r->next(vertex_tgt_);
         }
       }
       return result;
@@ -1042,7 +1060,7 @@ public:
       this->id_ = id;
     }
 
-    EdgeDataSPtr get_data() const
+    const EdgeDataSPtr& get_data() const
     {
       CGAL_SS3_DEBUG_SPTR(this->data_);
       return this->data_;
@@ -1103,36 +1121,36 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(facet);
       FacetSPtr result = FacetSPtr();
-      if (facet == facet_l_.lock()) {
+      if (has_facet_L(facet)) {
         result = facet_r_.lock();
-      } else if (facet == facet_r_.lock()) {
+      } else if (has_facet_R(facet)) {
         result = facet_l_.lock();
       }
       return result;
     }
 
-    VertexSPtr src(const FacetSPtr& facet) const
+    const VertexSPtr& src(const FacetSPtr& facet) const
     {
       CGAL_SS3_DEBUG_SPTR(facet);
-      VertexSPtr result = VertexSPtr();
-      if (facet == facet_l_.lock()) {
-        result = vertex_src_;
-      } else if (facet == facet_r_.lock()) {
-        result = vertex_tgt_;
+      static const VertexSPtr none;
+      if (has_facet_L(facet)) {
+        return vertex_src_;
+      } else if (has_facet_R(facet)) {
+        return vertex_tgt_;
       }
-      return result;
+      return none;
     }
 
-    VertexSPtr tgt(const FacetSPtr& facet) const
+    const VertexSPtr& tgt(const FacetSPtr& facet) const
     {
       CGAL_SS3_DEBUG_SPTR(facet);
-      VertexSPtr result = VertexSPtr();
-      if (facet == facet_l_.lock()) {
-        result = vertex_tgt_;
-      } else if (facet == facet_r_.lock()) {
-        result = vertex_src_;
+      static const VertexSPtr none;
+      if (has_facet_L(facet)) {
+        return vertex_tgt_;
+      } else if (has_facet_R(facet)) {
+        return vertex_src_;
       }
-      return result;
+      return none;
     }
 
     FacetSPtr left(const VertexSPtr& vertex) const
@@ -1163,8 +1181,8 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(facet);
       EdgeSPtr result = EdgeSPtr();
-      VertexSPtr vertex_tgt = tgt(facet);
-      for (EdgeWPtr edge_wptr : vertex_tgt->edges()) {
+      const VertexSPtr& vertex_tgt = tgt(facet);
+      for (const EdgeWPtr& edge_wptr : vertex_tgt->edges()) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge->src(facet) == vertex_tgt) {
             result = edge;
@@ -1180,8 +1198,8 @@ public:
     {
       CGAL_SS3_DEBUG_SPTR(facet);
       EdgeSPtr result = EdgeSPtr();
-      VertexSPtr vertex_src = src(facet);
-      for (EdgeWPtr edge_wptr : vertex_src->edges()) {
+      const VertexSPtr& vertex_src = src(facet);
+      for (const EdgeWPtr& edge_wptr : vertex_src->edges()) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge->tgt(facet) == vertex_src) {
             result = edge;
@@ -1209,7 +1227,7 @@ public:
 
       CGAL_SS3_DEBUG_SPTR(facet);
 
-      for (EdgeWPtr edge_wptr : vertex->edges()) {
+      for (const EdgeWPtr& edge_wptr : vertex->edges()) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge.get() == this) {
             continue;
@@ -1238,7 +1256,7 @@ public:
 
       CGAL_SS3_DEBUG_SPTR(facet);
 
-      for (EdgeWPtr edge_wptr : vertex->edges()) {
+      for (const EdgeWPtr& edge_wptr : vertex->edges()) {
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (edge.get() == this) {
             continue;
@@ -1290,9 +1308,10 @@ public:
         result->set_facet_R(facet_r);
         facet_r->add_edge(result);
       }
-      vertex_tgt_->remove_edge(this->shared_from_this());
+      const EdgeSPtr self = this->shared_from_this();
+      vertex_tgt_->remove_edge(self);
       vertex_tgt_ = middle;
-      middle->add_edge(this->shared_from_this());
+      middle->add_edge(self);
       if (PolyhedronSPtr polyhedron = polyhedron_.lock()) {
         polyhedron->add_edge(result);
       }
@@ -1304,42 +1323,46 @@ public:
       */
     void replace_vertex_src(const VertexSPtr& vertex_src)
     {
-      vertex_src_->remove_edge(this->shared_from_this());
+      const EdgeSPtr self = this->shared_from_this();
+      vertex_src_->remove_edge(self);
       vertex_src_ = vertex_src;
-      vertex_src->add_edge(this->shared_from_this());
+      vertex_src->add_edge(self);
     }
 
     void replace_vertex_tgt(const VertexSPtr& vertex_tgt)
     {
-      vertex_tgt_->remove_edge(this->shared_from_this());
+      const EdgeSPtr self = this->shared_from_this();
+      vertex_tgt_->remove_edge(self);
       vertex_tgt_ = vertex_tgt;
-      vertex_tgt->add_edge(this->shared_from_this());
+      vertex_tgt->add_edge(self);
     }
 
     void replace_facet_L(const FacetSPtr& facet_l)
     {
+      const EdgeSPtr self = this->shared_from_this();
       if (FacetSPtr facet = facet_l_.lock()) {
-        facet->remove_edge(this->shared_from_this());
+        facet->remove_edge(self);
       }
       set_facet_L(facet_l);
-      facet_l->add_edge(this->shared_from_this());
+      facet_l->add_edge(self);
     }
 
     void replace_facet_R(const FacetSPtr& facet_r)
     {
+      const EdgeSPtr self = this->shared_from_this();
       if (FacetSPtr facet = facet_r_.lock()) {
-        facet->remove_edge(this->shared_from_this());
+        facet->remove_edge(self);
       }
       set_facet_R(facet_r);
-      facet_r->add_edge(this->shared_from_this());
+      facet_r->add_edge(self);
     }
 
     bool has_same_facets(const EdgeSPtr& edge) const
     {
-      bool result = (facet_l_.lock() == edge->get_facet_L() &&
-                     facet_r_.lock() == edge->get_facet_R()) ||
-                    (facet_r_.lock() == edge->get_facet_L() &&
-                     facet_l_.lock() == edge->get_facet_R());
+      bool result = (edge->has_facet_L(facet_l_) &&
+                     edge->has_facet_R(facet_r_)) ||
+                    (edge->has_facet_L(facet_r_) &&
+                     edge->has_facet_R(facet_l_));
       return result;
     }
 
@@ -1656,22 +1679,22 @@ private:
       CGAL::unordered_flat_map<VertexSPtr, VertexSPtr> old_to_new;
       typename std::list<VertexSPtr>::const_iterator it_v = vertices_.begin();
       while (it_v != vertices_.end()) {
-        VertexSPtr vertex = *it_v++;
+        const VertexSPtr& vertex = *it_v++;
         VertexSPtr vertex_c = vertex->clone();
         old_to_new[vertex] = vertex_c;
         result->add_vertex(vertex_c);
       }
       typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
       while (it_e != edges_.end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         VertexSPtr src = old_to_new.at(edge->source());
         VertexSPtr tgt = old_to_new.at(edge->target());
         EdgeSPtr edge_c = Edge::create(src, tgt);
         CGAL_assertion(edge_c->source() == src && edge_c->target() == tgt);
-        if (edge->get_facet_L() == this->shared_from_this()) {
+        if (edge->get_facet_L().get() == this) {
           edge_c->set_facet_L(result);
         }
-        if (edge->get_facet_R() == this->shared_from_this()) {
+        if (edge->get_facet_R().get() == this) {
           edge_c->set_facet_R(result);
         }
         result->add_edge(edge_c);
@@ -1702,9 +1725,9 @@ private:
       return result;
     }
 
-    bool has_vertex(const VertexSPtr& vertex)
+    bool has_vertex(const VertexSPtr& vertex) const
     {
-      typename std::list<VertexSPtr>::iterator it_v =
+      typename std::list<VertexSPtr>::const_iterator it_v =
         std::find(vertices_.begin(), vertices_.end(), vertex);
       return (it_v != vertices_.end());
     }
@@ -1717,10 +1740,11 @@ private:
     void add_edge(const EdgeSPtr& edge)
     {
       CGAL_SS3_DEBUG_SPTR(edge);
+      const FacetSPtr self = this->shared_from_this();
       typename std::list<EdgeSPtr>::iterator it = edges_.insert(edges_.end(), edge);
       FacetSPtr facet_l = edge->get_facet_L();
       FacetSPtr facet_r = edge->get_facet_R();
-      if (facet_l == this->shared_from_this() && facet_r == this->shared_from_this()) {
+      if (facet_l == self && facet_r == self) {
         typename std::list<EdgeSPtr>::iterator it_e =
           std::find(edges_.begin(), edges_.end(), edge);
         if (it_e == edge->getFacetLListIt()) {
@@ -1728,25 +1752,25 @@ private:
         } else {
           edge->setFacetLListIt(it);
         }
-      } else if (facet_l == this->shared_from_this()) {
+      } else if (facet_l == self) {
         edge->setFacetLListIt(it);
-      } else if (facet_r == this->shared_from_this()) {
+      } else if (facet_r == self) {
         edge->setFacetRListIt(it);
       } else if (!facet_l) {
-        edge->set_facet_L(this->shared_from_this());
+        edge->set_facet_L(self);
         edge->setFacetLListIt(it);
       } else if (!facet_r) {
-        edge->set_facet_R(this->shared_from_this());
+        edge->set_facet_R(self);
         edge->setFacetRListIt(it);
       } else {
         CGAL_SS3_HDS_TRACE_V(1, edge->to_string());
         throw std::runtime_error("The given edge already has a left and a right facet.");
       }
-      VertexSPtr vertex_src = edge->src(this->shared_from_this());
+      VertexSPtr vertex_src = edge->src(self);
       if (!contains_vertex(vertex_src)) {
         add_vertex(vertex_src);
       }
-      VertexSPtr vertex_tgt = edge->tgt(this->shared_from_this());
+      VertexSPtr vertex_tgt = edge->tgt(self);
       if (!contains_vertex(vertex_tgt)) {
         add_vertex(vertex_tgt);
       }
@@ -1756,12 +1780,12 @@ private:
     {
       CGAL_SS3_DEBUG_SPTR(edge);
       bool result = false;
-      if (edge->get_facet_L() == this->shared_from_this()) {
+      if (edge->get_facet_L().get() == this) {
         edges_.erase(edge->getFacetLListIt());
         edge->set_facet_L(FacetSPtr());
         edge->setFacetLListIt(typename std::list<EdgeSPtr>::iterator());
         result = true;
-      } else if (edge->get_facet_R() == this->shared_from_this()) {
+      } else if (edge->get_facet_R().get() == this) {
         edges_.erase(edge->getFacetRListIt());
         edge->set_facet_R(FacetSPtr());
         edge->setFacetRListIt(typename std::list<EdgeSPtr>::iterator());
@@ -1781,7 +1805,7 @@ private:
       EdgeSPtr result = EdgeSPtr();
       typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
       while (it_e != edges_.end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         if (edge->get_facet_L() == facet || edge->get_facet_R() == facet) {
           result = edge;
           break;
@@ -1796,7 +1820,7 @@ private:
       std::list<EdgeSPtr> result;
       typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
       while (it_e != edges_.end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         if (edge->get_facet_L() == facet || edge->get_facet_R() == facet) {
           result.push_back(edge);
         }
@@ -1807,7 +1831,10 @@ private:
     bool contains_vertex(const VertexSPtr& vertex) const
     {
       CGAL_SS3_DEBUG_SPTR(vertex);
-      bool result = (vertices_.end() != std::find(vertices_.begin(), vertices_.end(), vertex));
+      // usually a vertex has only a few facets, but a facet has many vertices
+      const std::list<FacetWPtr>& facets = vertex->facets();
+      const bool result = (facets.end() != STL_Extension::internal::weak_find(
+        facets.begin(), facets.end(), this->weak_from_this()));
       return result;
     }
 
@@ -1829,7 +1856,7 @@ private:
         EdgeSPtr edge = EdgeSPtr();
         typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
         while (it_e != edges_.end()) {
-          EdgeSPtr my_edge = *it_e++;
+          const EdgeSPtr& my_edge = *it_e++;
           if (vertex == my_edge->src(self)) {
             edge = my_edge;
             break;
@@ -1846,7 +1873,7 @@ private:
           edge = edge->next(self);
         }
         while (it_v_tmp != tmp.end()) {
-          VertexSPtr vertex = *it_v_tmp++;
+          const VertexSPtr& vertex = *it_v_tmp++;
           typename std::list<VertexSPtr>::iterator it_v =
             std::find(vertices_.begin(), vertices_.end(), vertex);
           if (it_v != vertices_.end()) {
@@ -1857,13 +1884,14 @@ private:
       vertices_.clear();
       it_v_tmp = tmp.begin();
       while (it_v_tmp != tmp.end()) {
-        VertexSPtr vertex = *it_v_tmp++;
+        const VertexSPtr& vertex = *it_v_tmp++;
         vertices_.insert(vertices_.end(), vertex);
       }
     }
 
     void sort_edges()
     {
+      const FacetSPtr self = this->shared_from_this();
       std::list<EdgeSPtr> tmp;
       typename std::list<EdgeSPtr>::iterator it_e_tmp;
       while (edges_.size() > 0) {
@@ -1876,17 +1904,17 @@ private:
           } else {
             tmp.insert(tmp.end(), edge);
           }
-          edge = edge->next(this->shared_from_this());
+          edge = edge->next(self);
         }
         while (it_e_tmp != tmp.end()) {
-          EdgeSPtr edge = *it_e_tmp++;
+          const EdgeSPtr& edge = *it_e_tmp++;
           remove_edge(edge);
         }
       }
       edges_.clear();
       it_e_tmp = tmp.begin();
       while (it_e_tmp != tmp.end()) {
-        EdgeSPtr edge = *it_e_tmp++;
+        const EdgeSPtr& edge = *it_e_tmp++;
         add_edge(edge);
       }
     }
@@ -1911,7 +1939,7 @@ private:
       this->polyhedron_list_it_ = list_it;
     }
 
-    FacetDataSPtr get_data() const
+    const FacetDataSPtr& get_data() const
     {
       CGAL_SS3_DEBUG_SPTR(this->data_);
       return this->data_;
@@ -1945,16 +1973,15 @@ private:
     {
       CGAL_SS3_DEBUG_SPTR(vertex);
       FacetSPtr result = FacetSPtr();
+      const auto self = this->weak_from_this();
       typename std::list<FacetWPtr>::const_iterator it_f = vertex->facets().begin();
       while (it_f != vertex->facets().end()) {
-        FacetWPtr facet_wptr = *it_f;
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          if (facet == this->shared_from_this()) {
-            if (vertex->degree() == 1) {
-              result = facet;
-            }
-            break;
+        const FacetWPtr& facet_wptr = *it_f;
+        if (STL_Extension::internal::same_object(facet_wptr, self)) {
+          if (vertex->degree() == 1) {
+            result = facet_wptr.lock();
           }
+          break;
         }
         it_f++;
       }
@@ -1964,22 +1991,20 @@ private:
           it_f = vertex->facets().begin();
         }
         while (it_f != it_f_begin) {
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (it_f == vertex->facets().end()) {
             it_f = vertex->facets().begin();
           }
           if (FacetSPtr facet = facet_wptr.lock()) {
             typename std::list<EdgeWPtr>::const_iterator it_e = vertex->edges().begin();
             while (it_e != vertex->edges().end()) {
-              EdgeWPtr edge_wptr = *it_e++;
+              const EdgeWPtr& edge_wptr = *it_e++;
               if (EdgeSPtr edge = edge_wptr.lock()) {
-                FacetSPtr facet_l = edge->get_facet_L();
-                FacetSPtr facet_r = edge->get_facet_R();
-                if ((facet_l == this->shared_from_this() &&
-                     facet_r == facet &&
+                if ((edge->has_facet_L(self) &&
+                     edge->has_facet_R(facet) &&
                      edge->target() == vertex) ||
-                    (facet_r == this->shared_from_this() &&
-                     facet_l == facet &&
+                    (edge->has_facet_R(self) &&
+                     edge->has_facet_L(facet) &&
                      edge->source() == vertex)) {
                   result = facet;
                   break;
@@ -1997,16 +2022,15 @@ private:
     {
       CGAL_SS3_DEBUG_SPTR(vertex);
       FacetSPtr result = FacetSPtr();
+      const auto self = this->weak_from_this();
       typename std::list<FacetWPtr>::const_reverse_iterator it_f = vertex->facets().rbegin();
       while (it_f != vertex->facets().rend()) {
-        FacetWPtr facet_wptr = *it_f;
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          if (facet == this->shared_from_this()) {
-            if (vertex->degree() == 1) {
-              result = facet;
-            }
-            break;
+        const FacetWPtr& facet_wptr = *it_f;
+        if (STL_Extension::internal::same_object(facet_wptr, self)) {
+          if (vertex->degree() == 1) {
+            result = facet_wptr.lock();
           }
+          break;
         }
         it_f++;
       }
@@ -2016,22 +2040,20 @@ private:
           it_f = vertex->facets().rbegin();
         }
         while (it_f != it_f_begin) {
-          FacetWPtr facet_wptr = *it_f++;
+          const FacetWPtr& facet_wptr = *it_f++;
           if (it_f == vertex->facets().rend()) {
             it_f = vertex->facets().rbegin();
           }
           if (FacetSPtr facet = facet_wptr.lock()) {
             typename std::list<EdgeWPtr>::const_iterator it_e = vertex->edges().begin();
             while (it_e != vertex->edges().end()) {
-              EdgeWPtr edge_wptr = *it_e++;
+              const EdgeWPtr& edge_wptr = *it_e++;
               if (EdgeSPtr edge = edge_wptr.lock()) {
-                FacetSPtr facet_l = edge->get_facet_L();
-                FacetSPtr facet_r = edge->get_facet_R();
-                if ((facet_l == this->shared_from_this() &&
-                     facet_r == facet &&
+                if ((edge->has_facet_L(self) &&
+                     edge->has_facet_R(facet) &&
                      edge->source() == vertex) ||
-                    (facet_r == this->shared_from_this() &&
-                     facet_l == facet &&
+                    (edge->has_facet_R(self) &&
+                     edge->has_facet_L(facet) &&
                      edge->target() == vertex)) {
                   result = facet;
                   break;
@@ -2059,25 +2081,26 @@ private:
           add_vertex(vertex);
         }
       }
+      const FacetSPtr self = this->shared_from_this();
       typename std::list<EdgeSPtr>::iterator it_e = facet->edges().begin();
       while (it_e != facet->edges().end()) {
         EdgeSPtr edge = *it_e++;
         FacetSPtr facet_l = edge->get_facet_L();
         FacetSPtr facet_r = edge->get_facet_R();
-        if ((facet_l == facet && facet_r == this->shared_from_this()) ||
-            (facet_r == facet && facet_l == this->shared_from_this())) {
+        if ((facet_l == facet && facet_r == self) ||
+            (facet_r == facet && facet_l == self)) {
           facet->remove_edge(edge);
           remove_edge(edge);
           edge->get_polyhedron()->remove_edge(edge);
         } else {
           if (facet_l == facet) {
             facet->remove_edge(edge);
-            edge->set_facet_L(this->shared_from_this());
+            edge->set_facet_L(self);
             add_edge(edge);
           }
           if (facet_r == facet) {
             facet->remove_edge(edge);
-            edge->set_facet_R(this->shared_from_this());
+            edge->set_facet_R(self);
             add_edge(edge);
           }
         }
@@ -2120,7 +2143,7 @@ private:
       std::vector<const Point_3*> points;
       typename std::list<VertexSPtr>::iterator it_v = vertices_.begin();
       while (it_v != vertices_.end()) {
-        VertexSPtr vertex = *it_v++;
+        const VertexSPtr& vertex = *it_v++;
         const Point_3& point = vertex->point();
         if (!point_prev || point != *point_prev) {
           points.push_back(&point);
@@ -2185,15 +2208,15 @@ private:
 
       if (edge_begin) {
         typename std::list<EdgeSPtr>::iterator it_e = edges_.insert(edges_.begin(), edge_begin);
-        if (edge_begin->get_facet_L() == this->shared_from_this()) {
+        if (edge_begin->get_facet_L() == self) {
           edges_.erase(edge->getFacetLListIt());
           edge_begin->setFacetLListIt(it_e);
-        } else if (edge_begin->get_facet_R() == this->shared_from_this()) {
+        } else if (edge_begin->get_facet_R() == self) {
           edges_.erase(edge->getFacetRListIt());
           edge_begin->setFacetRListIt(it_e);
         }
         sort_edges();
-        VertexSPtr vertex_begin = edge_begin->src(this->shared_from_this());
+        VertexSPtr vertex_begin = edge_begin->src(self);
         typename std::list<VertexSPtr>::iterator it_v =
           std::find(vertices_.begin(), vertices_.end(), vertex_begin);
         vertices_.erase(it_v);
@@ -2235,7 +2258,7 @@ private:
             << IO::String_factory::fromDouble(CGAL::to_double(plane_.d())) << ">, ";
 
       if (has_data()) {
-        sstr << "Speed: " << std::dynamic_pointer_cast<Skeleton_facet_data>(get_data())->get_speed() << ", ";
+        sstr << "Speed: " << dynamic_cast<Skeleton_facet_data*>(get_data().get())->get_speed() << ", ";
       }
 
       sstr << "Vertices:" + IO::String_factory::fromInteger(vertices_.size()) + ", ";
@@ -2244,7 +2267,7 @@ private:
         sstr << "\n";
         typename std::list<VertexSPtr>::const_iterator it_v = vertices_.begin();
         while (it_v != vertices_.end()) {
-          VertexSPtr vertex = *it_v++;
+          const VertexSPtr& vertex = *it_v++;
           sstr << vertex->to_string() << "\n";
         }
       }
@@ -2252,7 +2275,7 @@ private:
         sstr << "\n";
         typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
           while (it_e != edges_.end()) {
-          EdgeSPtr edge = *it_e++;
+          const EdgeSPtr& edge = *it_e++;
           sstr << edge->to_string() << "\n";
         }
       }
@@ -2326,7 +2349,7 @@ public:
     PolyhedronSPtr result = Polyhedron::create();
     typename std::list<VertexSPtr>::const_iterator it_v = vertices_.begin();
     while (it_v != vertices_.end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       const Point_3& point = vertex->point();
       VertexSPtr vertex_c = Vertex::create(point);
       if (vertex->has_data()) {
@@ -2338,7 +2361,7 @@ public:
     }
     typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
     while (it_e != edges_.end()) {
-      EdgeSPtr edge = *it_e++;
+      const EdgeSPtr& edge = *it_e++;
       VertexSPtr src = vertices_c[edge->source()];
       VertexSPtr tgt = vertices_c[edge->target()];
       EdgeSPtr edge_c = Edge::create(src, tgt);
@@ -2351,17 +2374,17 @@ public:
     }
     typename std::list<FacetSPtr>::const_iterator it_f = facets_.begin();
     while (it_f != facets_.end()) {
-      FacetSPtr facet = *it_f++;
+      const FacetSPtr& facet = *it_f++;
       FacetSPtr facet_c = Facet::create();
       facet_c->set_plane(facet->supporting_plane());
       typename std::list<VertexSPtr>::const_iterator it_v = facet->vertices().begin();
       while (it_v != facet->vertices().end()) {
-        VertexSPtr vertex = *it_v++;
+        const VertexSPtr& vertex = *it_v++;
         facet_c->add_vertex(vertices_c[vertex]);
       }
       typename std::list<EdgeSPtr>::const_iterator it_e = facet->edges().begin();
       while (it_e != facet->edges().end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         EdgeSPtr edge_c = edges_c[edge];
         if (edge->get_facet_L() == facet) {
           edge_c->set_facet_L(facet_c);
@@ -2475,7 +2498,7 @@ public:
     unsigned int max_degree = 0;
     typename std::list<VertexSPtr>::const_iterator it_v = vertices_.begin();
     while (it_v != vertices_.end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       if (vertex->degree() > max_degree) {
         max_degree = vertex->degree();
       }
@@ -2496,20 +2519,20 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(vertex);
     bool result = false;
-    if (vertex->get_polyhedron() == this->shared_from_this()) {
+    if (vertex->get_polyhedron().get() == this) {
       vertices_.erase(vertex->getPolyhedronListIt());
       vertex->setPolyhedronListIt(typename std::list<VertexSPtr>::iterator());
       vertex->set_polyhedron(PolyhedronSPtr());
       typename std::list<FacetWPtr>::iterator it_f = vertex->facets().begin();
       while (it_f != vertex->facets().end()) {
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (FacetSPtr facet = facet_wptr.lock()) {
           this->remove_facet(facet);
         }
       }
       typename std::list<EdgeWPtr>::iterator it_e = vertex->edges().begin();
       while (it_e != vertex->edges().end()) {
-        EdgeWPtr edge_wptr = *it_e++;
+        const EdgeWPtr& edge_wptr = *it_e++;
         if (EdgeSPtr edge = edge_wptr.lock()) {
           this->remove_edge(edge);
         }
@@ -2528,7 +2551,7 @@ public:
     VertexSPtr result = VertexSPtr();
     typename std::list<VertexSPtr>::iterator it_v = vertices_.begin();
     while (it_v != vertices_.end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       if (vertex->point() == needle->point()) {
         result = vertex;
         break;
@@ -2544,13 +2567,11 @@ public:
     typename std::list<EdgeSPtr>::iterator it = edges_.insert(edges_.end(), edge);
     edge->set_polyhedron(this->shared_from_this());
     edge->setPolyhedronListIt(it);
-    VertexSPtr vertex = edge->source();
-    if (vertex->get_polyhedron() != this->shared_from_this()) {
-      this->add_vertex(vertex);
+    if (edge->source()->get_polyhedron().get() != this) {
+      this->add_vertex(edge->source());
     }
-    vertex = edge->target();
-    if (vertex->get_polyhedron() != this->shared_from_this()) {
-      this->add_vertex(vertex);
+    if (edge->target()->get_polyhedron().get() != this) {
+      this->add_vertex(edge->target());
     }
   }
 
@@ -2558,7 +2579,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(edge);
     bool result = false;
-    if (edge->get_polyhedron() == this->shared_from_this()) {
+    if (edge->get_polyhedron().get() == this) {
       edges_.erase(edge->getPolyhedronListIt());
       edge->setPolyhedronListIt(typename std::list<EdgeSPtr>::iterator());
       edge->set_polyhedron(PolyhedronSPtr());
@@ -2587,7 +2608,7 @@ public:
     EdgeSPtr result = EdgeSPtr();
     typename std::list<EdgeSPtr>::iterator it_e = edges_.begin();
     while (it_e != edges_.end()) {
-      EdgeSPtr edge = *it_e++;
+      const EdgeSPtr& edge = *it_e++;
       if (edge->source()->point() == needle->source()->point() &&
           edge->target()->point() == needle->target()->point()) {
         result = edge;
@@ -2612,15 +2633,15 @@ public:
     // add content of facet
     typename std::list<VertexSPtr>::iterator it_v = facet->vertices().begin();
     while (it_v != facet->vertices().end()) {
-      VertexSPtr vertex = *it_v++;
-      if (vertex->get_polyhedron() != this->shared_from_this()) {
+      const VertexSPtr& vertex = *it_v++;
+      if (vertex->get_polyhedron().get() != this) {
         this->add_vertex(vertex);
       }
     }
     typename std::list<EdgeSPtr>::iterator it_e = facet->edges().begin();
     while (it_e != facet->edges().end()) {
-      EdgeSPtr edge = *it_e++;
-      if (edge->get_polyhedron() != this->shared_from_this()) {
+      const EdgeSPtr& edge = *it_e++;
+      if (edge->get_polyhedron().get() != this) {
         this->add_edge(edge);
       }
     }
@@ -2630,7 +2651,7 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     bool result = false;
-    if (facet->get_polyhedron() == this->shared_from_this()) {
+    if (facet->get_polyhedron().get() == this) {
       facets_.erase(facet->getPolyhedronListIt());
       facet->set_polyhedron(PolyhedronSPtr());
       facet->setPolyhedronListIt(typename std::list<FacetSPtr>::iterator());
@@ -2678,7 +2699,7 @@ public:
 
     typename std::list<VertexSPtr>::const_iterator it_v = vertices_.begin();
     while (it_v != vertices_.end()) {
-      VertexSPtr vertex = *it_v++;
+      const VertexSPtr& vertex = *it_v++;
       if (!vertex_ids.insert(vertex->id()).second) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << vertex->to_string());
         result = false;
@@ -2687,7 +2708,7 @@ public:
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << vertex->to_string());
         result = false;
       }
-      if (vertex->get_polyhedron() != this->shared_from_this()) {
+      if (vertex->get_polyhedron().get() != this) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << vertex->to_string());
         result = false;
       }
@@ -2696,7 +2717,7 @@ public:
 
       typename std::list<EdgeWPtr>::const_iterator it_e = vertex->edges().begin();
       while (it_e != vertex->edges().end()) {
-        EdgeWPtr edge_wptr = *it_e++;
+        const EdgeWPtr& edge_wptr = *it_e++;
         if (EdgeSPtr edge = edge_wptr.lock()) {
           if (!has_edge(edge)) {
             CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << edge->to_string());
@@ -2720,13 +2741,13 @@ public:
 
       typename std::list<FacetWPtr>::const_iterator it_f = vertex->facets().begin();
       while (it_f != vertex->facets().end()) {
-        FacetWPtr facet_wptr = *it_f++;
+        const FacetWPtr& facet_wptr = *it_f++;
         if (FacetSPtr facet = facet_wptr.lock()) {
           if (!has_facet(facet)) {
             CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << facet->to_string());
             result = false;
           }
-          if (!facet->contains_vertex(vertex)) {
+          if (!facet->has_vertex(vertex)) {
             CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << vertex->to_string());
             CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << facet->to_string());
             result = false;
@@ -2747,7 +2768,7 @@ public:
 
     typename std::list<EdgeSPtr>::const_iterator it_e = edges_.begin();
     while (it_e != edges_.end()) {
-      EdgeSPtr edge = *it_e++;
+      const EdgeSPtr& edge = *it_e++;
       if (!edge_ids.insert(edge->id()).second) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << edge->to_string());
         result = false;
@@ -2756,7 +2777,7 @@ public:
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << edge->to_string());
         result = false;
       }
-      if (edge->get_polyhedron() != this->shared_from_this()) {
+      if (edge->get_polyhedron().get() != this) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << edge->to_string());
         result = false;
       }
@@ -2885,7 +2906,7 @@ public:
 
     typename std::list<FacetSPtr>::const_iterator it_f = facets_.begin();
     while (it_f != facets_.end()) {
-      FacetSPtr facet = *it_f++;
+      const FacetSPtr& facet = *it_f++;
       if (!facet_ids.insert(facet->id()).second) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << facet->to_string());
         result = false;
@@ -2894,7 +2915,7 @@ public:
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << facet->to_string());
         result = false;
       }
-      if (facet->get_polyhedron() != this->shared_from_this()) {
+      if (facet->get_polyhedron().get() != this) {
         CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << facet->to_string());
         result = false;
       }
@@ -2906,7 +2927,7 @@ public:
       }
       typename std::list<VertexSPtr>::const_iterator it_v = facet->vertices().begin();
       while (it_v != facet->vertices().end()) {
-        VertexSPtr vertex = *it_v++;
+        const VertexSPtr& vertex = *it_v++;
         if (!has_vertex(vertex)) {
           CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << vertex->to_string());
           result = false;
@@ -2925,7 +2946,7 @@ public:
       }
       typename std::list<EdgeSPtr>::const_iterator it_e = facet->edges().begin();
       while (it_e != facet->edges().end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         if (!has_edge(edge)) {
           CGAL_SS3_HDS_TRACE_V(1, "Inconsistency @ L" << __LINE__ << "\n" << edge->to_string());
           result = false;
@@ -2995,7 +3016,7 @@ public:
 
     typename std::list<FacetSPtr>::const_iterator it_f = facets_.begin();
     while (it_f != facets_.end()) {
-      FacetSPtr facet = *it_f++;
+      const FacetSPtr& facet = *it_f++;
       sstr << facet->to_string() << "\n";
     }
     sstr << ")";
@@ -3018,14 +3039,14 @@ public:
     unsigned int fi = 0;
     typename std::list<FacetSPtr>::const_iterator it_f = facets_.begin();
     while (it_f != facets_.end()) {
-      FacetSPtr facet = *it_f++;
+      const FacetSPtr& facet = *it_f++;
 
       std::ofstream edge_out(base_filename + "_" + std::to_string(fi++) + ".polylines.txt");
       edge_out.precision(17);
 
       typename std::list<EdgeSPtr>::const_iterator it_e = facet->edges().begin();
       while (it_e != facet->edges().end()) {
-        EdgeSPtr edge = *it_e++;
+        const EdgeSPtr& edge = *it_e++;
         edge_out << "2 " << edge->source()->point() << " "
                          << edge->target()->point() << std::endl;
       }
