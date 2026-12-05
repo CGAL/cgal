@@ -26,7 +26,7 @@ typename K::Boolean
 do_intersect(const Iso_rectangle_2<K>& rect,
              const Bbox_2& box)
 {
-  return do_intersect(K::Iso_rectangle_2(box), rect);
+  return do_intersect(typename K::Iso_rectangle_2(box), rect);
 }
 
 template <typename K>
