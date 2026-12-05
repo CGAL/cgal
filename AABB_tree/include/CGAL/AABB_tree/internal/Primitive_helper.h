@@ -199,8 +199,8 @@ bool do_intersect_transformed_BB(const CGAL::Bbox_2& b1,
   return do_overlap(bbox_2(ps, ps+2), bbox_2(ps+2, ps+4));
 }
 
-// Tests if two oriented bounding boxes (OBBs) intersect using the Separating Axis Theorem (SAT).
-// Tests separation along the 4 principal axes (2 from each OBB).
+// Test for separation along the two edge directions of each transformed box.
+// A shear can make the half-width vectors non-orthogonal.
 template <typename Kernel>
 bool do_intersect_OBB(const Bbox_2& b1,
                       const Bbox_2& b2,
@@ -244,7 +244,7 @@ bool do_intersect_OBB(const Bbox_2& b1,
     const Vector& axis = A[i];
     const FT dist = CGAL::abs(dir * axis);
 
-    const FT ra = axis.squared_length();
+    const FT ra = axis.squared_length() + CGAL::abs(A[1-i]*axis);
     const FT rb = CGAL::abs(B[0]*axis) + CGAL::abs(B[1]*axis);
     if(dist > ra + rb) return false;
   }
@@ -255,12 +255,11 @@ bool do_intersect_OBB(const Bbox_2& b1,
     const Vector& axis = B[i];
     const FT dist = CGAL::abs(dir * axis);
 
-    const FT rb = axis.squared_length();
+    const FT rb = axis.squared_length() + CGAL::abs(B[1-i]*axis);
     const FT ra = CGAL::abs(A[0]*axis) + CGAL::abs(A[1]*axis);
     if(dist > ra + rb) return false;
   }
 
-  // No separating axis among the 4 face normals.
   return true;
 }
 
