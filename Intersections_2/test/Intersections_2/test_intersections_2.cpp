@@ -259,6 +259,21 @@ struct Test
     check_do_intersect     (p(0,0).bbox() + p(4,5).bbox(), R(p( 4,-3), p(4,1)));
   }
 
+  void B_Rec()
+  {
+    std::cout << "Bbox - Iso_rectangle" << std::endl;
+
+    // no intersection
+    check_no_do_intersect  (p(0,0).bbox() + p(2,3).bbox(), Rec(p(3,0), p(5,3)));
+
+    // point intersection
+    check_do_intersect     (p(0,0).bbox() + p(2,3).bbox(), Rec(p(2,3), p(5,6)));
+
+    // generic intersection
+    check_do_intersect     (p(0,0).bbox() + p(2,3).bbox(), Rec(p(1,1), p(5,6)));
+    check_do_intersect     (p(0,0).bbox() + p(9,9).bbox(), Rec(p(1,1), p(2,2))); // bbox contains the rectangle
+  }
+
   void C_C()
   {
     std::cout << "Circle - Circle" << std::endl;
@@ -895,6 +910,7 @@ struct Test
     B_L();
     B_P();
     B_R();
+    B_Rec();
 
     C_C();
     C_Rec();
