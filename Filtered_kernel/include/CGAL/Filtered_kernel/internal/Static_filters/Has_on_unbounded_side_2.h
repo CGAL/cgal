@@ -46,15 +46,16 @@ public:
     CGAL_BRANCH_PROFILER_3(std::string("semi-static failures/attempts/calls to   : ") +
       std::string(CGAL_PRETTY_FUNCTION), tmp);
 
-    Get_approx<Point_2> get_approx; // Identity functor for all points
+    Get_approx<Circle_2> get_approx; // Identity functor for all circles
+                                     // but lazy circles
 
     double cx, cy, csr;
     double rxmin = r.xmin(), rymin = r.ymin(),
       rxmax = r.xmax(), rymax = r.ymax();
 
-    if (fit_in_double(get_approx(c.center()).x(), cx) &&
-      fit_in_double(get_approx(c.center()).y(), cy) &&
-      fit_in_double(c.squared_radius(), csr))
+    if (fit_in_double(get_approx(c).center().x(), cx) &&
+      fit_in_double(get_approx(c).center().y(), cy) &&
+      fit_in_double(get_approx(c).squared_radius(), csr))
     {
       CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
 
