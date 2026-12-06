@@ -32,9 +32,7 @@ and functors :
 
 - \link RealEmbeddableTraits::To_interval `CGAL::Real_embeddable_traits< RealEmbeddable >::To_interval` \endlink which is a model of `RealEmbeddableTraits_::ToInterval`
 
-Remark:
-
-If a number type is a model of both `IntegralDomainWithoutDivision` and
+\note If a number type is a model of both `IntegralDomainWithoutDivision` and
 `RealEmbeddable`, it follows that the ring represented by such a number type
 is a sub-ring of the real numbers and hence has characteristic zero.
 
