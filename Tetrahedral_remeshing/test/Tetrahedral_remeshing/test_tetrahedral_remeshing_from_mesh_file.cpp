@@ -12,6 +12,9 @@
 #include <fstream>
 
 #include <CGAL/SMDS_3/tet_soup_to_c3t3.h>
+#include <CGAL/IO/File_medit.h>
+
+#include <CGAL/Real_timer.h>
 
 typedef CGAL::Exact_predicates_inexact_constructions_kernel K;
 
@@ -43,6 +46,16 @@ int main(int argc, char* argv[])
             << " took " << timer.time() << " seconds."
             << std::endl;
   std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
+
+  timer.stop();
+  std::cout << "Remeshing done in " << timer.time() << " seconds." << std::endl;
+
+  // optional output, not written by the testsuite
+  if(argc > 3)
+  {
+    std::ofstream out(argv[3]);
+    CGAL::IO::write_MEDIT(out, tr);
+  }
 
   return EXIT_SUCCESS;
 }

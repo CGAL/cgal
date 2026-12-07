@@ -5,6 +5,10 @@
       - cron: "0 10 * * 1"
   env:
     GH_TOKEN: ${{ github.token }}
+  permissions:
+    contents: read # to fetch code (actions/checkout)
+    actions: read  # to list the workflows and their runs
+    checks: read   # to read the annotations of the runs
   jobs:
     list_workflow:
       runs-on: ubuntu-latest
@@ -24,13 +28,15 @@
         - name: set_output
           id: cat_output
           run: |
+            set -euo pipefail
             delimiter="$(openssl rand -hex 8)"
-              echo "message<<${delimiter}" >> "${GITHUB_OUTPUT}"
-              echo "Subject:List workflow run \nContent-Type: text/html; charset=\"UTF-8\"\n" >> "${GITHUB_OUTPUT}"
-              echo "<html><body>" >> "${GITHUB_OUTPUT}"
-              cat output.html >> "${GITHUB_OUTPUT}"
-              echo "</body></html>" >> "${GITHUB_OUTPUT}"
-              echo "${delimiter}" >> "${GITHUB_OUTPUT}"
+            {
+              printf 'message<<%s\n' "${delimiter}"
+              printf 'Subject: List workflow run\n'
+              printf 'Content-Type: text/html; charset="UTF-8"\n\n'
+              cat output.html
+              printf '\n%s\n' "${delimiter}"
+            } >> "${GITHUB_OUTPUT}"
     call_send_email:
       needs: list_workflow
       uses: ./.github/workflows/send_email.yml
@@ -41,3 +47,4 @@
         private_key: ${{ secrets.CGAL_SEND_WORKFLOW_LIST_EMAIL_SSH_PRIVATE_KEY }}
         user: ${{ secrets.CGAL_SEND_WORKFLOW_LIST_EMAIL_SSH_USER }}
         host: ${{ secrets.CGAL_SEND_WORKFLOW_LIST_EMAIL_SSH_HOST }}
+        known_hosts: ${{ secrets.CGAL_SEND_WORKFLOW_LIST_EMAIL_SSH_KNOWN_HOSTS }}

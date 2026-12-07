@@ -50,6 +50,10 @@ intersection(const typename K::Ray_3& r1,
         {
           if(k.equal_3_object()(r1.source(),r2.source()))
           {
+            // same source: the rays are either equal or point in opposite directions
+            if(k.angle_3_object()(r1.second_point(), r1.source(), r2.second_point()) == ACUTE)
+              return intersection_return<typename K::Intersect_3, typename K::Ray_3, typename K::Ray_3>(r1);
+
             return intersection_return<typename K::Intersect_3, typename K::Ray_3, typename K::Ray_3>(r1.source());
           }
           else
