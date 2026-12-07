@@ -963,35 +963,33 @@ std::size_t smooth_internal_vertices(C3t3& c3t3,
 
   for (const auto& [e, i0, i1] : edges)
   {
+    const Vertex_handle vh0 = e.first->vertex(e.second);
+    const Vertex_handle vh1 = e.first->vertex(e.third);
+
+    const bool vh0_moving = (c3t3.in_dimension(vh0) == 3 && is_free(i0));
+    const bool vh1_moving = (c3t3.in_dimension(vh1) == 3 && is_free(i1));
+
+    if (!vh0_moving && !vh1_moving)
+      continue;
+
     if (is_outside(e, c3t3, m_cell_selector))
       continue;
-    else
+
+    const Point_3& p0 = point(vh0->point());
+    const Point_3& p1 = point(vh1->point());
+    const FT density = density_along_segment(e, c3t3);
+
+    if (vh0_moving)
     {
-      const Vertex_handle vh0 = e.first->vertex(e.second);
-      const Vertex_handle vh1 = e.first->vertex(e.third);
-
-      const bool vh0_moving = (c3t3.in_dimension(vh0) == 3 && is_free(i0));
-      const bool vh1_moving = (c3t3.in_dimension(vh1) == 3 && is_free(i1));
-
-      if (!vh0_moving && !vh1_moving)
-        continue;
-
-      const Point_3& p0 = point(vh0->point());
-      const Point_3& p1 = point(vh1->point());
-      const FT density = density_along_segment(e, c3t3);
-
-      if (vh0_moving)
-      {
-        moves[i0].move += density * Vector_3(p0, p1);
-        moves[i0].mass += density;
-        ++moves[i0].neighbors;
-      }
-      if (vh1_moving)
-      {
-        moves[i1].move += density * Vector_3(p1, p0);
-        moves[i1].mass += density;
-        ++moves[i1].neighbors;
-      }
+      moves[i0].move += density * Vector_3(p0, p1);
+      moves[i0].mass += density;
+      ++moves[i0].neighbors;
+    }
+    if (vh1_moving)
+    {
+      moves[i1].move += density * Vector_3(p1, p0);
+      moves[i1].mass += density;
+      ++moves[i1].neighbors;
     }
   }
 
