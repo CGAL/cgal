@@ -983,9 +983,9 @@ bool read_PLY(std::istream& is,
   // static_assert(CGAL::parameters::is_default_parameter<CGAL_NP_CLASS, internal_np::vertex_color_map_t>::value);
   // static_assert(CGAL::parameters::is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value);
 
-  const bool verbose = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::verbose), true);
   const bool compound_properties =
     CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::compound_properties), false);
+  const bool verbose = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::verbose), false);
 
   if(!is.good())
   {

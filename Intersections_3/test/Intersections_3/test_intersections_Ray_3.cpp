@@ -111,6 +111,16 @@ public:
                             R(p(0,0,0), p(1,0,0)));
     check_intersection     (R(p(0,0,0), p(1,0,0)), R(p(2,0,0), p(3,0,0)),
                             R(p(2,0,0), p(6,0,0)));
+
+    // same source and same direction
+    check_intersection     (R(p(0,0,0), p(1,0,0)), R(p(0,0,0), p(1,0,0)),
+                            R(p(0,0,0), p(1,0,0)));
+    check_intersection     (R(p(0,0,0), p(1,0,0)), R(p(0,0,0), p(3,0,0)),
+                            R(p(0,0,0), p(1,0,0)));
+    check_intersection     (R(p(0,2,0), p(1,1,0)), R(p(0,2,0), p(2,0,0)),
+                            R(p(0,2,0), p(1,1,0)));
+    check_intersection     (R(p(1,2,3), p(1,2,4)), R(p(1,2,3), p(1,2,7)),
+                            R(p(1,2,3), p(1,2,4)));
   }
 
   void R_S()

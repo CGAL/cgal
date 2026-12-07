@@ -50,9 +50,8 @@ enum Edge_type     { FEATURE, BOUNDARY, INSIDE, MIXTE,
                      NO_COLLAPSE, INVALID, IMAGINARY, MIXTE_IMAGINARY, HULL_EDGE };
 enum Collapse_type { TO_MIDPOINT, TO_V0, TO_V1, IMPOSSIBLE };
 enum Result_type   { VALID,
-                     V_PROBLEM, C_PROBLEM, E_PROBLEM,
                      ANGLE_PROBLEM,
-                     TOPOLOGICAL_PROBLEM, ORIENTATION_PROBLEM, SHARED_NEIGHBOR_PROBLEM };
+                     TOPOLOGICAL_PROBLEM };
 
 // A cell `c` incident to the edge being collapsed, with the two cells `n0`/`n1`
 // that will take its place once it is removed, and the index of `c` in each of
@@ -170,6 +169,7 @@ public:
             /*allow_non_manifold*/false,
             /*allow_negative_volumes*/true))
     {
+      is_tr_valid = true;
       const Tr& triangulation = c3t3.triangulation();
       CGAL_expensive_assertion(triangulation.tds().is_valid());
       CGAL_assertion(triangulation.infinite_vertex() == new_vertices[0]);
@@ -180,170 +180,132 @@ public:
 
       Cell_handle ch;
       int i0, i1;
-      not_an_edge = true;
       CGAL_assertion(triangulation.tds().is_vertex(vh0));
       CGAL_assertion(triangulation.tds().is_vertex(vh1));
       if (triangulation.is_edge(vh0, vh1, ch, i0, i1))
       {
         edge = Edge(ch, i0, i1);
-        not_an_edge = false;
       }
     }
-#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
     else
+    {
+      is_tr_valid = false;
+#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       std::cout << "Warning : CollapseTriangulation is not valid!" << std::endl;
 #endif
+    }
   }
 
   Result_type collapse()
   {
+    if(!is_tr_valid)
+      return TOPOLOGICAL_PROBLEM;
+
     Tr& triangulation = c3t3.triangulation();
 
-    if (not_an_edge)
-    {
-#ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
-      std::cout << "CollapseTriangulation::Not an edge..." << std::endl;
-#endif
-      return E_PROBLEM;
+    Vector_3 v0_new_pos = vec(vh0->point());
+
+    if (collapse_type == TO_MIDPOINT){
+      v0_new_pos = v0_new_pos + 0.5 * Vector_3(point(vh0->point()), point(vh1->point()));
     }
-    else
+    else if (collapse_type == TO_V1){
+      v0_new_pos = vec(point(vh1->point()));
+    }
+
+    std::unordered_set<Cell_handle> invalid_cells;
+
+    typedef typename Tr::Cell_circulator Cell_circulator;
+    Cell_circulator circ = triangulation.incident_cells(edge);
+    Cell_circulator done = circ;
+
+    std::vector<Cell_handle> cells_to_remove;
+
+    //Update the vertex before removing it
+    std::vector<Cell_handle> find_incident;
+    triangulation.incident_cells(vh0, std::back_inserter(find_incident));
+
+    std::vector<Cell_handle> cells_to_update;
+    triangulation.incident_cells(vh1, std::back_inserter(cells_to_update));
+
+    do
     {
-      Vector_3 v0_new_pos = vec(vh0->point());
+      const auto sc = make_collapse_star_cell(circ, vh0, vh1);
 
-      if (collapse_type == TO_MIDPOINT){
-        v0_new_pos = v0_new_pos + 0.5 * Vector_3(point(vh0->point()), point(vh1->point()));
-      }
-      else if (collapse_type == TO_V1){
-        v0_new_pos = vec(point(vh1->point()));
-      }
+      //Update neighbors before removing cell
+      sc.n0->set_neighbor(sc.c_in_n0, sc.n1);
+      sc.n1->set_neighbor(sc.c_in_n1, sc.n0);
 
-      std::unordered_set<Cell_handle> invalid_cells;
+      Subdomain_index si_n0 = sc.n0->subdomain_index();
+      Subdomain_index si_n1 = sc.n1->subdomain_index();
+      Subdomain_index si = circ->subdomain_index();
 
-      typedef typename Tr::Cell_circulator Cell_circulator;
-      Cell_circulator circ = triangulation.incident_cells(edge);
-      Cell_circulator done = circ;
+      if (si_n0 != si && si_n1 != si)
+        return TOPOLOGICAL_PROBLEM;
 
-      std::vector<Cell_handle> cells_to_remove;
+      cells_to_remove.push_back(sc.c);
 
-      //Update the vertex before removing it
-      std::vector<Cell_handle> find_incident;
-      triangulation.incident_cells(vh0, std::back_inserter(find_incident));
+      invalid_cells.insert(sc.c);
 
-      std::vector<Cell_handle> cells_to_update;
-      triangulation.incident_cells(vh1, std::back_inserter(cells_to_update));
+    } while (++circ != done);
 
-      do
+    // compute and keep worst angle
+    Dihedral_angle_cosine curr_max_cos
+      = max_cos_dihedral_angle_in_range(triangulation, cells_to_update, false);
+
+    vh0->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
+    vh1->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
+
+    Vertex_handle infinite_vertex = triangulation.infinite_vertex();
+
+    bool v0_updated = false;
+    for (const Cell_handle& ch : find_incident)
+    {
+      if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
       {
-        const auto sc = make_collapse_star_cell(circ, vh0, vh1);
+        if (triangulation.is_infinite(ch))
+          infinite_vertex->set_cell(ch);
+        else {
+          vh0->set_cell(ch);
+          v0_updated = true;
+        }
+      }
+    }
 
-        if (sc.n0->has_neighbor(sc.n1))
-          return SHARED_NEIGHBOR_PROBLEM;
-
-        //Update neighbors before removing cell
-        sc.n0->set_neighbor(sc.c_in_n0, sc.n1);
-        sc.n1->set_neighbor(sc.c_in_n1, sc.n0);
-
-        Subdomain_index si_n0 = sc.n0->subdomain_index();
-        Subdomain_index si_n1 = sc.n1->subdomain_index();
-        Subdomain_index si = circ->subdomain_index();
-
-        if (si_n0 != si && si_n1 != si)
-          return TOPOLOGICAL_PROBLEM;
-
-        if (sc.has_infinite_adjacency(triangulation))
-          return TOPOLOGICAL_PROBLEM;
-
-        if ( triangulation.is_infinite(sc.n0)
-             && triangulation.is_infinite(sc.n1)
-             && !triangulation.is_infinite(circ))
-          return TOPOLOGICAL_PROBLEM;
-
-        cells_to_remove.push_back(sc.c);
-
-        invalid_cells.insert(sc.c);
-
-      } while (++circ != done);
-
-      // compute and keep worst angle
-      Dihedral_angle_cosine curr_max_cos
-        = (std::max)(max_cos_dihedral_angle_in_range(triangulation, cells_to_remove, false),
-                     max_cos_dihedral_angle_in_range(triangulation, cells_to_update, false));
-
-
-      vh0->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
-      vh1->set_point(Point_3(v0_new_pos.x(), v0_new_pos.y(), v0_new_pos.z()));
-
-      Vertex_handle infinite_vertex = triangulation.infinite_vertex();
-
-      bool v0_updated = false;
-      for (const Cell_handle& ch : find_incident)
+    //Update the vertex before removing it
+    for (Cell_handle ch : cells_to_update)
+    {
+      if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
       {
-        if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
-        {
-          if (triangulation.is_infinite(ch))
-            infinite_vertex->set_cell(ch);
-          else {
+        ch->set_vertex(ch->index(vh1), vh0);
+
+        if (triangulation.is_infinite(ch))
+          infinite_vertex->set_cell(ch);
+        else {
+          if (!v0_updated) {
             vh0->set_cell(ch);
             v0_updated = true;
           }
         }
       }
-
-      //Update the vertex before removing it
-      for (Cell_handle ch : cells_to_update)
-      {
-        if (invalid_cells.find(ch) == invalid_cells.end()) //valid cell
-        {
-          ch->set_vertex(ch->index(vh1), vh0);
-
-          if (triangulation.is_infinite(ch))
-            infinite_vertex->set_cell(ch);
-          else {
-            if (!v0_updated) {
-              vh0->set_cell(ch);
-              v0_updated = true;
-            }
-          }
-        }
-      }
-
-      if (!v0_updated){
-        std::cout << "CollapseTriangulation::PB i cell not valid!!!" << std::endl;
-        return V_PROBLEM;
-      }
-      triangulation.tds().delete_vertex(vh1);
-
-      //Removing cells
-      for (Cell_handle ch : cells_to_remove){
-        triangulation.tds().delete_cell(ch);
-      }
-
-      // check validity of cells
-      for (Cell_handle cit : triangulation.finite_cell_handles())
-      {
-        if (!is_well_oriented(triangulation, cit))
-          return ORIENTATION_PROBLEM;
-      }
-
-      // check angles
-      for (Cell_handle cit : triangulation.finite_cell_handles())
-      {
-        auto max_cos_after_collapse = max_cos_dihedral_angle(triangulation, cit, false);
-        if (      curr_max_cos < max_cos_after_collapse  // angles decreased
-         && acceptable_max_cos < max_cos_after_collapse) // && angles go below acceptable bound
-          return ANGLE_PROBLEM;
-      }
-
-      //int si_nb_vh0 = nb_incident_subdomains(vh0, c3t3);
-      //int si_nb_vh1 = nb_incident_subdomains(vh1, c3t3);
-      //int vertices_subdomain_nb_vh0 = std::max(si_nb_vh0, si_nb_vh1);
-      //bool is_on_hull_vh0 = is_on_convex_hull(vh0, c3t3) || is_on_convex_hull(vh1, c3t3);
-
-      //if( is_valid_for_domains() )
-      return VALID;
-
-      // return TOPOLOGICAL_PROBLEM;
     }
+
+    triangulation.tds().delete_vertex(vh1);
+
+    //Removing cells
+    for (Cell_handle ch : cells_to_remove){
+      triangulation.tds().delete_cell(ch);
+    }
+
+    // check angles
+    for (Cell_handle cit : triangulation.finite_cell_handles())
+    {
+      auto max_cos_after_collapse = max_cos_dihedral_angle(triangulation, cit, false);
+      if (      curr_max_cos < max_cos_after_collapse  // angles decreased
+        && acceptable_max_cos < max_cos_after_collapse) // && angles go below acceptable bound
+        return ANGLE_PROBLEM;
+    }
+
+    return VALID;
   }
 
 protected:
@@ -359,7 +321,7 @@ protected:
 
   Edge edge;
 
-  bool not_an_edge;
+  bool is_tr_valid;
 
   const Dihedral_angle_cosine acceptable_max_cos{0.995}; // 0.995 cos <=> 5.7 degrees
 };
@@ -381,96 +343,168 @@ Collapse_type get_collapse_type(const typename C3t3::Edge& edge,
   else                        return IMPOSSIBLE;
 }
 
-//template<typename C3t3>
-//Edge_type get_edge_type(const typename C3t3::Edge& edge,
-//                        const C3t3& c3t3)
-//{
-//  typedef typename C3t3::Vertex_handle Vertex_handle;
-//  typedef typename C3t3::Triangulation::Cell_circulator Cell_circulator;
-//  typedef typename C3t3::Subdomain_index Subdomain_index;
-
-//  const Vertex_handle & v0 = edge.first->vertex(edge.second);
-//  const Vertex_handle & v1 = edge.first->vertex(edge.third);
-
-//  const int dim0 = c3t3.in_dimension(v0);
-//  const int dim1 = c3t3.in_dimension(v1);
-
-//  const bool is_v0_on_hull = is_on_convex_hull(v0, c3t3);
-//  const bool is_v1_on_hull = is_on_convex_hull(v1, c3t3);
-
-//  if (c3t3.is_in_complex(edge))
-//    return FEATURE;
-
-//  else if (dim0 == 3 && dim1 == 3)
-//    return INSIDE;
-
-//  else if (dim0 == 2 && dim1 == 2)
-//  {
-//    Cell_circulator circ = c3t3.triangulation().incident_cells(edge);
-//    Cell_circulator done = circ;
-
-//    std::vector<Subdomain_index> indices;
-//    do
-//    {
-//      Subdomain_index current_si = circ->subdomain_index();
-
-//      if (std::find(indices.begin(), indices.end(), current_si) == indices.end()) {
-//        indices.push_back(current_si);
-//      }
-
-//      Subdomain_index si_n0 = circ->neighbor(circ->index(v0))->subdomain_index();
-//      Subdomain_index si_n1 = circ->neighbor(circ->index(v1))->subdomain_index();
-//      if (si_n0 == si_n1 && si_n0 != current_si)
-//        return NO_COLLAPSE;
-
-//    } while (++circ != done);
-
-//    const std::size_t nb_si_v0 = nb_incident_subdomains(v0, c3t3);
-//    const std::size_t nb_si_v1 = nb_incident_subdomains(v1, c3t3);
-
-//    if (indices.size() >= (std::min)(nb_si_v0, nb_si_v1)) {
-//      return BOUNDARY;
-//    }
-//  }
-
-//  //std::cerr << "ERROR : get_edge_type did not return anything valid!" << std::endl;
-//  return NO_COLLAPSE;
-//}
-
-template<typename C3t3>
-bool is_valid_collapse(const typename C3t3::Edge& edge,
-                       const C3t3& c3t3)
+template <typename Tr>
+bool is_cell(const typename Tr::Vertex_handle v0,
+             const typename Tr::Vertex_handle v1,
+             const typename Tr::Vertex_handle v2,
+             const typename Tr::Vertex_handle v3,
+             const Tr& tr)
 {
-  typedef typename C3t3::Vertex_handle Vertex_handle;
-  typedef typename C3t3::Cell_handle   Cell_handle;
-  typedef typename C3t3::Triangulation::Cell_circulator Cell_circulator;
+  typename Tr::Cell_handle cell;
+  return tr.is_cell(v0, v1, v2, v3, cell);
+}
+
+// Cheap necessary condition for the link condition
+// For each cell `c` incident to `edge = [v0, v1]`,
+// `n0 = [v1, x, y, z0]` and `n1 = [v0, x, y, z1]` with `[x, y]` an edge of Lk(edge).
+// Returns `false` if the link condition is known to fail,
+// and `true` if the full test `does_satisfy_link_condition()` is required.
+template <typename Triangulation>
+bool may_satisfy_link_condition(const typename Triangulation::Edge& edge,
+                                const Triangulation& tr)
+{
+  using Vertex_handle = typename Triangulation::Vertex_handle;
+  using Cell_handle = typename Triangulation::Cell_handle;
 
   const Vertex_handle v0 = edge.first->vertex(edge.second);
   const Vertex_handle v1 = edge.first->vertex(edge.third);
 
-  Cell_circulator circ = c3t3.triangulation().incident_cells(edge);
-  Cell_circulator done = circ;
+  auto circ = tr.incident_cells(edge);
+  const auto done = circ;
   do
   {
-    int v0_id = circ->index(v0);
-    int v1_id = circ->index(v1);
-
-    Cell_handle n0_ch = circ->neighbor(v0_id);
-    Cell_handle n1_ch = circ->neighbor(v1_id);
-
-    if (n0_ch->has_vertex(v0)
-        || n1_ch->has_vertex(v1)
-        || n0_ch->has_neighbor(n1_ch))
-    {
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-      if (c3t3.is_in_complex(edge))
-        ++nb_invalid_collapse_short;
-#endif
+    // If `n0` and `n1` are neighbors, then `z0 == z1 == w`
+    // and `[x, y, w]` belongs
+    // to Lk(v0) and to Lk(v1) but not to Lk(edge) : the link condition fails.
+    const Cell_handle n0 = circ->neighbor(circ->index(v0));
+    const Cell_handle n1 = circ->neighbor(circ->index(v1));
+    if(n0->has_vertex(v0) || n1->has_vertex(v1) || n0->has_neighbor(n1))
       return false;
+  }
+  while(++circ != done);
+
+  return true;
+}
+
+// check the link condition before collapsing `edge`
+template <typename Triangulation, typename CellRange>
+bool does_satisfy_link_condition(const typename Triangulation::Edge& edge,
+                                 const Triangulation& tr,
+                                 const CellRange& star_v0, //incident_cells(v0)
+                                 const CellRange& star_v1) //incident_cells(v1)
+{
+  using Vertex_handle = typename Triangulation::Vertex_handle;
+  using Cell_handle = typename Triangulation::Cell_handle;
+  using Facet = typename Triangulation::Facet;
+  using VPair = std::pair<Vertex_handle, Vertex_handle>;
+
+  const Vertex_handle v0 = edge.first->vertex(edge.second);
+  const Vertex_handle v1 = edge.first->vertex(edge.third);
+  if(tr.is_infinite(v0) || tr.is_infinite(v1))
+    return false;
+
+  // Lk(edge) : the cells of star(v0) that contain v1 are the cells around edge
+  boost::container::small_vector<VPair, 16> ring_edges;
+  boost::container::small_vector<Vertex_handle, 16> ring_vertices;
+  for(const Cell_handle c0 : star_v0)
+  {
+    if(!c0->has_vertex(v1))
+      continue;
+
+    const auto vp = opposite_edge(c0, v0, v1, tr); //already ordered
+    ring_edges.push_back(vp);
+    ring_vertices.push_back(vp.first);
+    ring_vertices.push_back(vp.second);
+  }
+  std::sort(ring_vertices.begin(), ring_vertices.end());
+  ring_vertices.erase(std::unique(ring_vertices.begin(), ring_vertices.end()),
+                      ring_vertices.end());
+  std::sort(ring_edges.begin(), ring_edges.end());
+  const std::size_t ring_size = ring_vertices.size();
+  const auto is_in_ring = [&](const Vertex_handle v)
+  {
+    return std::binary_search(ring_vertices.begin(), ring_vertices.end(), v);
+  };
+  const auto is_in_link = [&](const VPair& vp)
+  {
+    return std::binary_search(ring_edges.begin(), ring_edges.end(), vp);
+  };
+
+  // vertices : N(v0) \cap N(v1) must be exactly the ring
+  // the ring is always included in this intersection
+  // so it is enough to count
+  const auto sorted_neighbors = [&](const CellRange& star, const Vertex_handle v)
+  {
+    boost::container::small_vector<Vertex_handle, 64> neighbors;
+    for(const Cell_handle c : star)
+    {
+      const int index_v = c->index(v);
+      for(int k = 1; k < 4; ++k)
+        neighbors.push_back(c->vertex((index_v+k) % 4));
+    }
+    std::sort(neighbors.begin(), neighbors.end());
+    neighbors.erase(std::unique(neighbors.begin(), neighbors.end()),
+                    neighbors.end());
+    return neighbors;
+  };
+  boost::container::small_vector<Vertex_handle, 64> neighbors_v0
+    = sorted_neighbors(star_v0, v0);
+
+  // if N(v0) or N(v1) is reduced to ring + {other endpoint}, there is nothing to count
+  if(neighbors_v0.size() != ring_size + 1) // o.w. N(v0)\v1 is the ring
+  {
+    // so there must be a shared neighbor outside the link
+    boost::container::small_vector<Vertex_handle, 64> neighbors_v1
+      = sorted_neighbors(star_v1, v1); // contains v0
+    if(neighbors_v1.size() != ring_size + 1)//o.w. N(v1)\v0 is the ring
+    {
+      // there must be a shared neighbor outside the link
+      // (neighbors_v0 is already sorted)
+      std::size_t count_common = 0;
+      for(const Vertex_handle nv1 : neighbors_v1)
+      {
+        // if nv1 is a neighbor of v0
+        if(std::binary_search(neighbors_v0.begin(), neighbors_v0.end(), nv1)
+          && ++count_common > ring_size)
+          return false;// there is a shared neighbor of v0 and v1 that is not in the link of edge
+      }
     }
   }
-  while (++circ != done);
 
+  // Check the chords for the link condition
+  // check the case where :
+  // facets [v0, x, y] and [v1, x, y] exist with x and y in the link of edge
+  // but the edge [x, y] is not in the link of edge, so it is a chord
+  for(const Cell_handle c0 : star_v0)
+  {
+    if(c0->has_vertex(v1))
+      continue;
+
+    // c0 is incident to v0 but not to v1
+    const std::array<Vertex_handle, 3> vc0 = tr.vertices(Facet(c0, c0->index(v0)));
+    const std::array<bool, 3> in_ring = {is_in_ring(vc0[0]), is_in_ring(vc0[1]), is_in_ring(vc0[2])};
+
+    // ring of 3 vertices: [v0, x, y, z] and [v1, x, y, z] must not both be cells
+    if(  ring_size == 3
+      && in_ring[0] && in_ring[1] && in_ring[2]
+      && is_cell(v1, vc0[0], vc0[1], vc0[2], tr))
+        return false;
+
+    for(int a = 0; a < 3; ++a)
+    {
+      if(!in_ring[a])
+        continue;
+      for(int b = a + 1; b < 3; ++b)
+      {
+        if(!in_ring[b])
+          continue;
+        if(is_in_link(make_vertex_pair(vc0[a], vc0[b])))
+          continue;
+        if(tr.is_facet(v1, vc0[a], vc0[b])) // check is_facet as the last condition
+          return false;
+      }
+    }
+  }
   return true;
 }
 
@@ -500,102 +534,6 @@ bool collapse_keeps_orientations(const CellRange& star,
   return true;
 }
 
-template<typename C3t3>
-bool is_valid_collapse(const typename C3t3::Edge& edge,
-                       const Collapse_type& collapse_type,
-                       const typename C3t3::Triangulation::Point& new_pos,
-                       const C3t3& c3t3)
-{
-  typedef typename C3t3::Vertex_handle        Vertex_handle;
-  typedef typename C3t3::Cell_handle          Cell_handle;
-  typedef typename C3t3::Triangulation::Point Point;
-
-  const Vertex_handle v0 = edge.first->vertex(edge.second);
-  const Vertex_handle v1 = edge.first->vertex(edge.third);
-
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-  const bool in_cx = c3t3.is_in_complex(edge);
-  if (in_cx)
-  {
-    if (collapse_type == TO_MIDPOINT)
-      nb_test_midpoint++;
-    else if (collapse_type == TO_V1)
-      nb_test_v1++;
-    else
-      nb_test_v0++;
-  }
-#endif
-
-  if (collapse_type == TO_V1 || collapse_type == TO_MIDPOINT)
-  {
-    std::vector<Cell_handle> cells_to_check;
-    c3t3.triangulation().finite_incident_cells(v0,
-        std::back_inserter(cells_to_check));
-
-    for (const Cell_handle& ch : cells_to_check)
-    {
-      if (!ch->has_vertex(v1))
-      {
-        //check orientation
-        std::array<Point, 4> pts = { ch->vertex(0)->point(),
-                                       ch->vertex(1)->point(),
-                                       ch->vertex(2)->point(),
-                                       ch->vertex(3)->point()};
-        pts[ch->index(v0)] = new_pos;
-        if (CGAL::orientation(point(pts[0]), point(pts[1]), point(pts[2]), point(pts[3]))
-            != CGAL::POSITIVE)
-        {
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-          if (in_cx)
-          {
-            if (collapse_type == TO_MIDPOINT)
-              nb_orientation_midpoint++;
-            else
-              nb_orientation_v1++;
-          }
-#endif
-          return false;
-        }
-      }
-    }
-  }
-  if (collapse_type == TO_V0 || collapse_type == TO_MIDPOINT)
-  {
-    std::vector<Cell_handle> cells_to_check;
-    c3t3.triangulation().finite_incident_cells(v1,
-        std::back_inserter(cells_to_check));
-
-    for (const Cell_handle& ch : cells_to_check)
-    {
-      if (!ch->has_vertex(v0))
-      {
-        //check orientation
-        std::array<Point, 4> pts = { ch->vertex(0)->point(),
-                                       ch->vertex(1)->point(),
-                                       ch->vertex(2)->point(),
-                                       ch->vertex(3)->point() };
-        pts[ch->index(v1)] = new_pos;
-        if (CGAL::orientation(point(pts[0]), point(pts[1]), point(pts[2]), point(pts[3]))
-            != CGAL::POSITIVE)
-        {
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-          if (in_cx)
-          {
-            if (collapse_type == TO_MIDPOINT)
-              nb_orientation_midpoint++;
-            else
-              nb_orientation_v0++;
-          }
-#endif
-          return false;
-        }
-      }
-    }
-  }
-
-  return is_valid_collapse(edge, c3t3);
-}
-
 template<typename Facet, typename Vh>
 bool facet_has_edge(const Facet& f, const Vh v0, const Vh v1)
 {
@@ -614,11 +552,13 @@ bool facet_has_edge(const Facet& f, const Vh v0, const Vh v1)
   return false;
 }
 
-template<typename C3t3, typename CellSelector>
+template<typename C3t3, typename CellSelector, typename CellRange>
 bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
                                      const C3t3& c3t3,
                                      const typename C3t3::Triangulation::Point& new_pos,
-                                     const CellSelector& cell_selector)
+                                     const CellSelector& cell_selector,
+                                     const CellRange& full_star_v0,//incident_cells(v0)
+                                     const CellRange& full_star_v1)//incident_cells(v1)
 {
   typedef typename C3t3::Triangulation       Tr;
   typedef typename C3t3::Vertex_handle       Vertex_handle;
@@ -641,21 +581,28 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
   typename Tr::Geom_traits::Construct_normal_3
     normal = gt.construct_normal_3_object();
 
-  std::unordered_set<Facet, boost::hash<Facet>> facets;
-  tr.finite_incident_facets(v0, std::inserter(facets, facets.end()));
-  tr.finite_incident_facets(v1, std::inserter(facets, facets.end()));
+  // collect facets incident to v from its full_star
+  boost::container::small_vector<Facet, 128> facets;
+  const auto collect_facets = [&](const CellRange& full_star, const Vertex_handle v)
+  {
+    for(const auto c : full_star)
+    {
+      for(int i = 0; i < 4; ++i)
+      {
+        if(c->vertex(i) == v) // skip facets opposite to v
+          continue;
+        if(!(c < c->neighbor(i))) // collect each facet only once
+          continue;
+        const Facet f(c, i);
+        if(!tr.is_infinite(f))
+          facets.push_back(f);
+      }
+    }
+  };
+  collect_facets(full_star_v0, v0);
+  collect_facets(full_star_v1, v1);
 
-// note : checking a 2nd ring of facets does not change the result
-//  std::unordered_set<Facet, boost::hash<Facet>> ring2;
-//  for (const Facet& f : facets)
-//  {
-//    for (int i = 1; i < 4; ++i)
-//    {
-//      Vertex_handle vi = f.first->vertex((f.second + i) % 4);
-//      tr.finite_incident_facets(vi, std::inserter(ring2, ring2.end()));
-//    }
-//  }
-//  facets.insert(ring2.begin(), ring2.end());
+  // note : checking a 2nd ring of facets does not change the result
 
   Vector_3 reference_normal = CGAL::NULL_VECTOR;
   //Point_3 reference_c;
@@ -717,57 +664,52 @@ bool collapse_preserves_surface_star(const typename C3t3::Edge& edge,
     const double dot = product(n_before_collapse, n_after_collapse);
     if(dot < 0)
       return false;
-
-//    if (dot * dotref < 0)
-//    {
-//      std::cout << "\ncollapse edge : ";
-//      std::cout << point(v0->point()) << " " << point(v1->point()) << std::endl;
-//      const auto vs = c3t3.triangulation().vertices(f);
-//      const std::array<Point_3, 3> ps = { {point(vs[0]->point()),
-//                                           point(vs[1]->point()),
-//                                           point(vs[2]->point())} };
-//      std::cout << "facet : ";
-//      std::cout << ps[0] << " " << ps[1] << " " << ps[2] << std::endl;
-//      const Point_3 c = CGAL::centroid(ps[0], ps[1], ps[2]);
-//      std::cout << "n_before_collapse ";
-//      std::cout << c << " " << (c + n_before_collapse) << std::endl;
-//      std::cout << "n_after_collapse  ";
-//      std::cout << c << " " << (c + n_after_collapse) << std::endl;
-//      std::cout << "reference_normal  ";
-//      std::cout << reference_c << " " << (reference_c + reference_normal) << std::endl;
-//      std::cout << std::endl;
-//    }
-//    if (dotref < 0 || dot < 0)
-//      return false;
   }
 
   return true;
 }
 
-template<typename C3t3, typename Sizing, typename CellSelector>
+template<typename C3t3, typename Sizing, typename CellSelector,
+         typename StarOfV0_Op, typename StarOfV1_Op>
 bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
                             const C3t3& c3t3,
                             const Collapse_type& collapse_type,
                             const typename C3t3::Triangulation::Point& new_pos,
                             const Sizing& sizing,
-                            const CellSelector& cell_selector)
+                            const CellSelector& cell_selector,
+                            const StarOfV0_Op& full_star_of_v0, //incident_cells(v0) operator
+                            const StarOfV1_Op& full_star_of_v1) //incident_cells(v1) operator
 {
   //SqLengthMap::key_type is Vertex_handle
   //SqLengthMap::value_type is double
   typedef typename C3t3::Triangulation::Geom_traits::FT FT;
-  typedef typename C3t3::Edge                           Edge;
   typedef typename C3t3::Vertex_handle                  Vertex_handle;
+  typedef typename C3t3::Cell_handle                    Cell_handle;
 
   const Vertex_handle v0 = edge.first->vertex(edge.second);
   const Vertex_handle v1 = edge.first->vertex(edge.third);
 
-  std::vector<Edge> inc_edges;
+  // collect neighbors of v0 and v1 that belong to the selection
+  boost::container::small_vector<Vertex_handle, 64> neighbors;
+  const auto collect_neighbors = [&](const auto& full_star)
+  {
+    const Vertex_handle inf = c3t3.triangulation().infinite_vertex();
+    for (const Cell_handle c : full_star)
+    {
+      if (!get(cell_selector, c))
+        continue;
+      for (int i = 0; i < 4; ++i)
+      {
+        const Vertex_handle vh = c->vertex(i);
+        if (vh != v0 && vh != v1 && vh != inf)
+          neighbors.push_back(vh);
+      }
+    }
+  };
   if (collapse_type == TO_V1 || collapse_type == TO_MIDPOINT)
-    c3t3.triangulation().finite_incident_edges(v0,
-      std::back_inserter(inc_edges));
+    collect_neighbors(full_star_of_v0());
   if (collapse_type == TO_V0 || collapse_type == TO_MIDPOINT)
-    c3t3.triangulation().finite_incident_edges(v1,
-      std::back_inserter(inc_edges));
+    collect_neighbors(full_star_of_v1());
 
   typename C3t3::Index new_index{};
   int new_dim = -1;
@@ -803,18 +745,9 @@ bool are_edge_lengths_valid(const typename C3t3::Edge& edge,
     std::less<Vertex_handle>,
     boost::container::small_vector<Vertex_handle, 64> > examined;
 
-  for (const Edge& ei : inc_edges)
+  for (const Vertex_handle vh : neighbors)
   {
-    if (is_outside(ei, c3t3, cell_selector))
-      continue;
-
-    Vertex_handle vh = ei.first->vertex(ei.second);
-    if (vh == v0 || vh == v1)
-      vh = ei.first->vertex(ei.third);
-    if (vh == v0 || vh == v1)
-      continue;
-
-    // a vertex adjacent to both extremities is met once per star, and the test
+    // a vertex is met once per selected cell containing it, and the test
     // below reads nothing but `vh` : running it again cannot change its outcome
     if (!examined.insert(vh).second)
       continue;
@@ -1155,11 +1088,14 @@ bool is_cells_set_manifold(const C3t3&,
 
 enum Angle_verdict { ANGLES_REJECTED, ANGLES_ACCEPTED, ANGLES_UNDECIDED };
 
-template<typename C3t3, typename CellRange>
+// `star` contains the finite cells of star(v0) U star(v1),
+// and `full_star_v1` is incident_cells(v1), already collected by the caller
+template<typename C3t3, typename CellRange, typename FullStarRange>
 Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
                                       const C3t3& c3t3,
                                       const Collapse_type collapse_type,
-                                      const CellRange& star)
+                                      const CellRange& star,
+                                      const FullStarRange& full_star_v1)
 {
   using Tr = typename C3t3::Triangulation;
   using Cell_handle = typename Tr::Cell_handle;
@@ -1181,20 +1117,10 @@ Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
     new_pos = vec(point(v1->point()));
   const auto p_new = point(Point_3(new_pos.x(), new_pos.y(), new_pos.z()));
 
-  boost::container::flat_set<Cell_handle,
-    std::less<Cell_handle>,
-    boost::container::small_vector<Cell_handle, 32> > cells_to_remove;
-
-  typename Tr::Cell_circulator circ = tr.incident_cells(edge);
-  const typename Tr::Cell_circulator done = circ;
-  do { cells_to_remove.insert(circ); } while (++circ != done);
-
-  boost::container::small_vector<Cell_handle, 64> cells_to_update;
-  tr.incident_cells(v1, std::back_inserter(cells_to_update));
-
+  // the cells to be updated by the collapse are incident_cells(v1),
+  // already collected by the caller
   const Dihedral_angle_cosine curr_max_cos
-    = (std::max)(max_cos_dihedral_angle_in_range(tr, cells_to_remove, false),
-                 max_cos_dihedral_angle_in_range(tr, cells_to_update, false));
+    = max_cos_dihedral_angle_in_range(tr, full_star_v1, false);
 
   const double angle_margin = 1e-9;
   const double acceptable_sq = acceptable_max_cos.signed_square_value();
@@ -1204,7 +1130,9 @@ Angle_verdict collapse_keeps_angles_acceptable(const typename C3t3::Edge& edge,
   const auto& gt = tr.geom_traits();
   for (const Cell_handle c : star)
   {
-    if (cells_to_remove.find(c) != cells_to_remove.end())
+    // the cells incident to edge are removed by the collapse :
+    // they are the cells of `star` that contain both v0 and v1
+    if (c->has_vertex(v0) && c->has_vertex(v1))
       continue;
     if (tr.is_infinite(c) || c->subdomain_index() == Subdomain_index())
       continue;
@@ -1252,15 +1180,70 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   const Vertex_handle v1 = edge.first->vertex(edge.third);
 
   Collapse_type collapse_type = get_collapse_type(edge, c3t3, cell_selector);
-
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-  const bool in_cx = c3t3.is_in_complex(edge);
-  if (in_cx && collapse_type == IMPOSSIBLE)
-    nb_impossible++;
-#endif
-
   if (collapse_type == IMPOSSIBLE)
     return Vertex_handle();
+
+  const Tr& tr = c3t3.triangulation();
+
+  // cheap rejection, before collecting the stars
+  if(!may_satisfy_link_condition(edge, tr))
+    return Vertex_handle();
+
+  // The link condition, the orientation tests and the angle and manifold
+  // tests all need the stars of v0 and/or v1.
+  // The mesh is not modified before the actual collapse, so each star is
+  // collected at most once, and only when a test needs it
+  using Star = boost::container::small_vector<Cell_handle, 64>;
+  Star full_star_v0, star_v0,    full_star_v1, star_v1;
+  bool has_full_star_v0 = false, has_full_star_v1 = false;
+  bool has_star_v0 = false,      has_star_v1 = false;
+
+  const auto full_star_of_v0 = [&]() -> const Star&
+  {
+    if(!has_full_star_v0)
+    {
+      tr.incident_cells(v0, std::back_inserter(full_star_v0));
+      has_full_star_v0 = true;
+    }
+    return full_star_v0;
+  };
+  const auto full_star_of_v1 = [&]() -> const Star&
+  {
+    if(!has_full_star_v1)
+    {
+      tr.incident_cells(v1, std::back_inserter(full_star_v1));
+      has_full_star_v1 = true;
+    }
+    return full_star_v1;
+  };
+
+  const auto finite_cells = [&tr](const Star& full_star, Star& finite_star)
+  {
+    for(const Cell_handle c : full_star)
+      if(!tr.is_infinite(c))
+        finite_star.push_back(c);
+  };
+  const auto star_of_v0 = [&]() -> const Star&
+  {
+    if(!has_star_v0)
+    {
+      finite_cells(full_star_of_v0(), star_v0);
+      has_star_v0 = true;
+    }
+    return star_v0;
+  };
+  const auto star_of_v1 = [&]() -> const Star&
+  {
+    if(!has_star_v1)
+    {
+      finite_cells(full_star_of_v1(), star_v1);
+      has_star_v1 = true;
+    }
+    return star_v1;
+  };
+
+  // test orientation and edge length tests first
+  // because they are cheaper than the link condition
 
   Point new_pos;
   switch(collapse_type)
@@ -1273,38 +1256,6 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
     CGAL_assertion(collapse_type == TO_MIDPOINT);
     new_pos = Point(CGAL::midpoint(point(v0->point()), point(v1->point())));
   }
-
-  // The ring test depends on neither the collapse type nor the new position,
-  // so it settles all three attempts below at once - and it is the cheap one:
-  // one cell circulation, against a star walk plus an orientation predicate
-  // per cell of the star.
-  if (!is_valid_collapse(edge, c3t3))
-    return Vertex_handle();
-
-  // Each attempt below walks the star of v0 and/or of v1, and so do the angle
-  // and manifold tests further down. The mesh is not touched in between, so
-  // each star is walked once here and handed to all of them.
-  boost::container::small_vector<Cell_handle, 64> star_v0, star_v1;
-  bool has_star_v0 = false;
-  bool has_star_v1 = false;
-  const auto star_of_v0 = [&]() -> const boost::container::small_vector<Cell_handle, 64>&
-  {
-    if (!has_star_v0)
-    {
-      c3t3.triangulation().finite_incident_cells(v0, std::back_inserter(star_v0));
-      has_star_v0 = true;
-    }
-    return star_v0;
-  };
-  const auto star_of_v1 = [&]() -> const boost::container::small_vector<Cell_handle, 64>&
-  {
-    if (!has_star_v1)
-    {
-      c3t3.triangulation().finite_incident_cells(v1, std::back_inserter(star_v1));
-      has_star_v1 = true;
-    }
-    return star_v1;
-  };
 
   const auto orientations_ok = [&](const Collapse_type ct, const Point& pos)
   {
@@ -1333,26 +1284,17 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
         new_pos = v1->point();
       }
       else
-      {
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-        if (in_cx)
-          nb_invalid_collapse++;
-#endif
         return Vertex_handle();
-      }
     }
     else
-    {
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-      if (in_cx)
-        nb_invalid_collapse++;
-#endif
       return Vertex_handle();
-    }
   }
 
-  if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector)
-    && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector))
+  if (are_edge_lengths_valid(edge, c3t3, collapse_type, new_pos, sizing, cell_selector,
+                             full_star_of_v0, full_star_of_v1)
+    && does_satisfy_link_condition(edge, tr, full_star_of_v0(), full_star_of_v1())
+    && collapse_preserves_surface_star(edge, c3t3, new_pos, cell_selector,
+                                       full_star_of_v0(), full_star_of_v1()))
   {
     CGAL_expensive_assertion(c3t3.triangulation().tds().is_edge(
                        edge.first->vertex(edge.second),
@@ -1368,7 +1310,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
     // of the two : it walks the star once, where is_cells_set_manifold() walks
     // the star of each of its vertices
     const Angle_verdict angles
-      = collapse_keeps_angles_acceptable(edge, c3t3, collapse_type, cells_to_insert);
+      = collapse_keeps_angles_acceptable(edge, c3t3, collapse_type, cells_to_insert,
+                                         full_star_of_v1());
     if(angles == ANGLES_REJECTED)
       return Vertex_handle();
 
@@ -1381,17 +1324,8 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
       if(local_tri.collapse() != VALID)
         return Vertex_handle();
     }
-
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-    if (in_cx)
-      nb_valid_collapse++;
-#endif
     return collapse(edge, collapse_type, cell_selector, c3t3, short_edges);
   }
-#ifdef CGAL_DEBUG_TET_REMESHING_IN_PLUGIN
-  else if (in_cx)
-    nb_invalid_lengths++;
-#endif
   return Vertex_handle();
 }
 

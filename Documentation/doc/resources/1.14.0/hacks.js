@@ -36,36 +36,55 @@ function generate_autotoc() {
     }
 }
 
-// throw a stick at the topics array and hijack gotoNode
-// for our own evil purposes
-$(document).ready(function() {
-    if (typeof topics !== 'undefined') {
-        // topics has been loaded, that means we are inside the
-        // documentation of a package
-        NAVTREE[0][2][1][1] = topics[0][1];
-        NAVTREE[0][2][1][2] = topics[0][2];
-        // override gotoNode from navtree.js
-        gotoNode = function (o,subIndex,root,hash,relpath) {
-            var nti = navTreeSubIndices[subIndex][root+hash];
-            if (!nti)
-            {
-              nti = navTreeSubIndices[subIndex][root];
-            }
-            if(nti && (nti[0] === 1 && nti[0])) {
-                nti.splice(1, 1);
-            }
-            o.breadcrumbs = $.extend(true, [], nti ? nti : navTreeSubIndices[subIndex][root]);
-            if (!o.breadcrumbs && root!=NAVTREE[0][1]) { // fallback: show index
-                navTo(o,NAVTREE[0][1],"",relpath);
-                $('.item').removeClass('selected');
-                $('.item').removeAttr('id');
-            }
-            if (o.breadcrumbs) {
-                o.breadcrumbs.unshift(0); // add 0 for root node
-                showNode(o, o.node, 0, hash);
+// Inside the documentation of a package, replace the global "Topics" node of
+// the navigation tree by the topics of the package.
+//
+// Up to doxygen 1.9.6, this was done by overriding the global gotoNode() of
+// navtree.js. Since doxygen 1.10, gotoNode() and its helpers are local to
+// initNavTree() and cannot be overridden anymore (the override was silently
+// ignored, and the navtree selected/scrolled to wrong nodes). Instead, we now
+// adapt the data that navtree.js consumes:
+//  - NAVTREE is patched before initNavTree() runs: this listener is registered
+//    from <head>, so it runs before the DOMContentLoaded listener that doxygen
+//    adds in <body> to call initNavTree() (jQuery's ready() runs too late);
+//  - the breadcrumbs of navtreeindexN.js, which are paths in the global tree
+//    ([1, <index of the package in the global topics>, ...]), are turned into
+//    paths in the package topics when these scripts are loaded.
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof topics === 'undefined' || typeof NAVTREE === 'undefined' ||
+        typeof NAVTREEINDEX === 'undefined') {
+        return; // not inside the documentation of a package
+    }
+    NAVTREE[0][2][1][1] = topics[0][1];
+    NAVTREE[0][2][1][2] = topics[0][2];
+
+    function fixBreadcrumbs(index) {
+        if (index) {
+            for (var key in index) {
+                var nti = index[key];
+                if (Array.isArray(nti) && nti.length > 1 && nti[0] === 1) {
+                    nti.splice(1, 1);
+                }
             }
         }
+        return index;
     }
+
+    // navtreeindexN.js are loaded on demand and define `var NAVTREEINDEXN = {...}`;
+    // a setter on window intercepts that assignment.
+    for (var i = 0; i < NAVTREEINDEX.length; ++i) {
+        (function(name) {
+            var value = fixBreadcrumbs(window[name]);
+            Object.defineProperty(window, name, {
+                configurable: true,
+                get: function() { return value; },
+                set: function(v) { value = fixBreadcrumbs(v); }
+            });
+        })('NAVTREEINDEX' + i);
+    }
+});
+
+$(document).ready(function() {
     // set-up footnote generation
     $("#doc-content").append('<ol id="autoFootnotes0" class="footnotesList"></ol>');
     $("body").footnotes();

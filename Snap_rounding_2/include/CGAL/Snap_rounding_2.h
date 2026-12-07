@@ -93,7 +93,7 @@ CGAL_DEPRECATED void snap_rounding_2(InputIterator begin,
 *   \cgalParamNBegin{output_unique_segments}
 *     \cgalParamDescription{If set to true, the output polylines are unique pairs of distinct points represented a segment. As a result, the total number of output polylines may differ from the number of input segments.}
 *     \cgalParamType{Boolean}
-*     \cgalParamDefault{true}
+*     \cgalParamDefault{`false`}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 */
