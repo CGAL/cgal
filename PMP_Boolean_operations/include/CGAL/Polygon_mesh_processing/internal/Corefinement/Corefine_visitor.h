@@ -311,10 +311,15 @@ public:
                    TriangleMesh* const_mesh_ptr = nullptr)
     : m_user_visitor(uv), m_output_builder(ob), m_marks(marks)
   {
-    CGAL_USE(m_user_visitor);
     CGAL_USE(const_mesh_ptr);
     CGAL_assertion_msg(const_mesh_ptr == nullptr, "do_not_modify is not handled yet by the new corefinement");
   }
+
+  // progress of `Intersection_of_triangle_meshes`, forwarded to the user visitor
+  void start_filtering_intersections() const { m_user_visitor.start_filtering_intersections(); }
+  void end_filtering_intersections() const { m_user_visitor.end_filtering_intersections(); }
+  void start_handling_edge_face_intersections(std::size_t n) const { m_user_visitor.start_handling_edge_face_intersections(n); }
+  void end_handling_edge_face_intersections() const { m_user_visitor.end_handling_edge_face_intersections(); }
 
   // the polylines of nodes, given before `finalize()`
   void start_new_polyline(Node_id i, Node_id j) { m_output_builder.start_new_polyline(i, j); }
@@ -355,8 +360,10 @@ public:
     for (Node_id n = 0; n < graph.number_of_nodes(); ++n)
       if (graph.degree(n) == 1)
         is_node_of_degree_one.set(n);
+    m_user_visitor.start_building_output();
     m_output_builder(graph, false /* input_have_coplanar_faces */, is_node_of_degree_one, 0 /* unused */,
                      std::vector<std::pair<halfedge_descriptor, halfedge_descriptor> >());
+    m_user_visitor.end_building_output();
   }
 
   void split_edges()
@@ -375,7 +382,9 @@ public:
           return compare_distance_to_point(src_p, m_graph->exact_point(a), m_graph->exact_point(b)) == SMALLER;
         });
 
-        // split e by the nodes
+        // split e by the nodes, the sub-edges of a constrained edge are constrained
+        const bool is_constrained = m_marks.is_constrained(tm, e);
+        m_user_visitor.before_edge_split(halfedge(e, tm), tm);
         for (Node_id n : ids)
         {
           halfedge_descriptor hnew = Euler::split_edge(halfedge(e, tm), tm);
@@ -383,7 +392,12 @@ public:
           put_point(i, v, n);
           put(m_split_vertex_node[i], v, n);
           m_node_to_vertex[i][n] = v;
+          if (is_constrained)
+            m_marks.set_constrained(tm, edge(hnew, tm));
+          m_user_visitor.new_vertex_added(n, v, tm);
+          m_user_visitor.edge_split(hnew, tm);
         }
+        m_user_visitor.after_edge_split();
       }
     }
   }
@@ -544,6 +558,7 @@ private:
       put_point(i, v, n);
       m_node_to_vertex[i][n] = v;
       get_vh(n)->info().v = v;
+      m_user_visitor.new_vertex_added(n, v, tm);
     }
 
     // Create the interior edges
@@ -572,6 +587,7 @@ private:
           set_target(h_opp, a->info().v, tm);
           fh->info()[k] = h;
           nh->info()[nh->index(fh)] = h_opp;
+          m_user_visitor.add_retriangulation_edge(h, tm);
 
           // Update the halfedge of the vertices if needed
           const bool is_constrained = fh->is_constrained(k);
@@ -591,11 +607,17 @@ private:
 
     // Create the new triangles
     // f is reused for the first triangle
+    m_user_visitor.before_subface_creations(f, tm);
     face_descriptor current = f;
     bool first = true;
     for (CDT_fh fh : cdt.finite_face_handles())
     {
-      if (!first) current = add_face(tm);
+      if (!first)
+      {
+        m_user_visitor.before_subface_created(tm);
+        current = add_face(tm);
+        m_user_visitor.after_subface_created(current, tm);
+      }
       first = false;
       const std::array<halfedge_descriptor, 3>& hs = fh->info();
       // hs[2]: v0->v1, hs[0]: v1->v2, hs[1]: v2->v0
@@ -607,16 +629,23 @@ private:
       set_face(hs[2], current, tm);
       set_halfedge(current, hs[2], tm);
     }
+    m_user_visitor.after_subface_creations(tm);
   }
 
 public:
   void triangulate_faces()
   {
+    const std::array<std::vector<face_descriptor>, 2> faces{{faces_to_triangulate(0), faces_to_triangulate(1)}};
+    m_user_visitor.start_triangulating_faces(faces[0].size() + faces[1].size());
     parallel_if_available_for<ConcurrencyTag>(2, [&](std::size_t i)
     {
-      for (face_descriptor f : faces_to_triangulate(i))
-        triangulate_face(i, f);
+      for (face_descriptor f : faces[i])
+      {
+        m_user_visitor.triangulating_faces_step();
+        triangulate_face(int(i), f);
+      }
     });
+    m_user_visitor.end_triangulating_faces();
   }
 };
 

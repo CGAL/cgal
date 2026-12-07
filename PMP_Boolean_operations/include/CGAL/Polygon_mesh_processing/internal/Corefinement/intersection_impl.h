@@ -48,6 +48,10 @@ namespace Corefinement {
 template <class TriangleMesh, bool doing_autorefinement = false>
 struct Default_surface_intersection_visitor
 {
+  void start_filtering_intersections() const {}
+  void end_filtering_intersections() const {}
+  void start_handling_edge_face_intersections(std::size_t) const {}
+  void end_handling_edge_face_intersections() const {}
   void start_new_polyline(std::size_t, std::size_t) {}
   void add_node_to_polyline(std::size_t) {}
   template <class Graph, class VPM1, class VPM2>
@@ -119,7 +123,9 @@ public:
   {
     CGAL_USE(throw_on_self_intersection); // self-intersections are not detected yet
 
+    m_visitor.start_filtering_intersections();
     filter_intersections();
+    m_visitor.end_filtering_intersections();
     compute_all_nodes();
     compute_all_constraints();
 
@@ -239,6 +245,7 @@ public:
     nb_nodes += f.pairs_of_intersecting_edges.size();
 
     m_graph.resize(nb_nodes);
+    m_visitor.start_handling_edge_face_intersections(nb_nodes);
 
     parallel_if_available_for<ConcurrencyTag>(f.common_vertices.size(), [&](std::size_t k)
     {
@@ -288,6 +295,7 @@ public:
       const auto& [e1, e2] = f.pairs_of_intersecting_edges[k];
       m_graph.set_edge_edge_node(ee_offset + k, e1, e2);
     });
+    m_visitor.end_handling_edge_face_intersections();
   }
 
   void compute_all_constraints()

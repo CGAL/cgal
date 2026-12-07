@@ -288,11 +288,15 @@ struct Filter_intersections
       {
         pairs_of_intersecting_edges.emplace_back(edge(h, tm1), edge(h2, tm2));
         {
+#ifdef CGAL_LINKED_WITH_TBB
           CGAL_SCOPED_LOCK(mutexes[static_cast<int>(edge(h, tm1))  % NUM_MUTEXES]);
+#endif
           set_intersecting_tmh(edge(h, tm1));
         }
         {
+#ifdef CGAL_LINKED_WITH_TBB
           CGAL_SCOPED_LOCK(mutexes[static_cast<int>(edge(h2, tm2))  % NUM_MUTEXES]);
+#endif
           set_intersecting_tmf(edge(h2, tm2));
         }
       }
