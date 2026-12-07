@@ -15,7 +15,7 @@
 
 #include <CGAL/license/Polygon_mesh_processing/corefinement.h>
 
-
+#include <CGAL/Polygon_mesh_processing/internal/Corefinement/predicates.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/face_graph_utils.h>
 
 #include <CGAL/Polygon_mesh_processing/orientation.h>

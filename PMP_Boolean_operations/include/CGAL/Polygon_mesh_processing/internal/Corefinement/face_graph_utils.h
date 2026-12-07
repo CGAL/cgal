@@ -276,7 +276,7 @@ struct Side_of_helper
       typename Node_id_map::const_iterator it = node_ids.find(v);
       if (it == node_ids.end())
         return get(vpm, v).bbox();
-      return approx(node_vector.exact_node(it->second)).bbox();
+      return node_vector.exact_node(it->second).bbox();
     };
 
     for (face_descriptor f : faces(tm))

@@ -21,6 +21,7 @@
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/Polygon_mesh_processing/intersection.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Visitor.h>
+#include <CGAL/Polygon_mesh_processing/internal/Corefinement/Corefine_visitor.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Face_graph_output_builder.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Output_builder_for_autorefinement.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Self_intersection_exception.h>
@@ -471,8 +472,8 @@ corefine_and_compute_boolean_operations(
                                                   Edge_properties_out,
                                                   User_visitor> Ob;
 
-  typedef Corefinement::Surface_intersection_visitor_for_corefinement<
-            TriangleMesh, VPM1, VPM2, Ob, Edge_properties_in, User_visitor> Algo_visitor;
+  typedef Corefinement::Corefine_visitor<
+            TriangleMesh, VPM1, VPM2, Ob, Edge_properties_in, User_visitor, ConcurrencyTag> Algo_visitor;
 
   Edge_properties_in em_in(tm1,tm2,np1,np2);
   Edge_properties_out em_out(nps_out);
@@ -862,8 +863,9 @@ corefine(      TriangleMesh& tm1,
 
 // surface intersection algorithm call
   typedef Corefinement::No_extra_output_from_corefinement<TriangleMesh> Ob;
-  typedef Corefinement::Surface_intersection_visitor_for_corefinement<
-  TriangleMesh, VPM1, VPM2, Ob, Edge_properties, User_visitor, false, handle_non_manifold_features> Algo_visitor;
+  typedef Corefinement::Corefine_visitor<
+  TriangleMesh, VPM1, VPM2, Ob, Edge_properties, User_visitor, ConcurrencyTag> Algo_visitor;
+  CGAL_USE(handle_non_manifold_features); // not handled yet
 
   Ob ob;
   Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag>
@@ -973,12 +975,10 @@ autorefine(      TriangleMesh& tm,
   typedef Corefinement::No_extra_output_from_corefinement<TriangleMesh> Ob;
   typedef Corefinement::Surface_intersection_visitor_for_corefinement<
     TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
-  Ob ob;
-
-  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM, VPM, Algo_visitor, ConcurrencyTag>
-    functor(tm, vpm, Algo_visitor(uv,ob,em) );
-
-  functor(CGAL::Emptyset_iterator(), true);
+  // TODO: autorefinement is not ported to the new intersection pipeline yet
+  CGAL_USE(tm); CGAL_USE(vpm); CGAL_USE(uv); CGAL_USE(em);
+  CGAL_error_msg("autorefinement is not ported to the new corefinement yet");
+  return;
 }
 
 /**
@@ -1086,14 +1086,10 @@ autorefine_and_remove_self_intersections(      TriangleMesh& tm,
 
   typedef Corefinement::Surface_intersection_visitor_for_corefinement<
     TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
-  Ob ob(tm, vpm, fid_map, em);
-
-  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM, VPM, Algo_visitor, ConcurrencyTag>
-    functor(tm, vpm, Algo_visitor(uv,ob,em) );
-
-  functor(CGAL::Emptyset_iterator(), true);
-
-  return ob.all_self_intersection_fixed();
+  // TODO: autorefinement is not ported to the new intersection pipeline yet
+  CGAL_USE(tm); CGAL_USE(vpm); CGAL_USE(uv); CGAL_USE(em);
+  CGAL_error_msg("autorefinement is not ported to the new corefinement yet");
+  return false;
 }
 
 } // namespace experimental

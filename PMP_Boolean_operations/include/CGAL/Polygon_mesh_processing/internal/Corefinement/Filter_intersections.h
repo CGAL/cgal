@@ -15,12 +15,39 @@
 #include <CGAL/license/Polygon_mesh_processing/corefinement.h>
 
 #include <CGAL/property_map.h>
+#include <CGAL/Dynamic_property_map.h>
+#include <CGAL/tags.h>
+
 #include <boost/graph/graph_traits.hpp>
+
+#include <array>
+#include <utility>
+#include <vector>
+
+#ifdef CGAL_LINKED_WITH_TBB
+#include <tbb/concurrent_vector.h>
+#include <mutex>
+#endif
 
 namespace CGAL {
 namespace Polygon_mesh_processing {
 namespace Corefinement {
 
+// For each pair of faces (f1, f2) whose bounding boxes overlap, `operator()` classifies
+// every intersection between a simplex of `tm1` and a simplex of `tm2`, and reports it
+// exactly once, attached to the simplices involved:
+//
+//  | intersection                 | storage                        |
+//  |------------------------------|--------------------------------|
+//  | vertex v1 == vertex v2       | `common_vertices`              |
+//  | vertex of tm2 inside edge e1 | `tm1_edge_to_tm2_vertices[e1]` |
+//  | vertex of tm1 inside edge e2 | `tm2_edge_to_tm1_vertices[e2]` |
+//  | vertex of tm2 inside face f1 | `tm1_face_to_tm2_vertices[f1]` |
+//  | vertex of tm1 inside face f2 | `tm2_face_to_tm1_vertices[f2]` |
+//  | edge e1 crosses edge e2      | `pairs_of_intersecting_edges`  |
+//  | edge e1 crosses face f2      | `tm1_edge_to_tm2_faces[e1]`    |
+//  | edge e2 crosses face f1      | `tm2_edge_to_tm1_faces[e2]`    |
+//
 template <class GeomTraits,
           class TriangleMesh,
           class VertexPointMap1,
@@ -44,25 +71,19 @@ struct Filter_intersections
 #ifdef CGAL_LINKED_WITH_TBB
   constexpr static std::size_t NUM_MUTEXES = 2048;
   std::array<std::mutex, NUM_MUTEXES> mutexes;
-
-  using Vertex_pair_range = std::conditional_t< Concurrency_tag::is_parallel,
-                              tbb::concurrent_vector<std::pair<vertex_descriptor, vertex_descriptor>>,
-                              std::vector<std::pair<vertex_descriptor, vertex_descriptor>>>;
-  using Faces_pair_range = std::conditional_t< Concurrency_tag::is_parallel,
-                              tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor>>,
-                              std::vector<std::pair<face_descriptor, face_descriptor>>>;
-  using Edges_pair_range = std::conditional_t< Concurrency_tag::is_parallel,
-                              tbb::concurrent_vector<std::pair<edge_descriptor, edge_descriptor>>,
-                              std::vector<std::pair<edge_descriptor, edge_descriptor>>>;
-  using Edge_range = std::conditional_t< Concurrency_tag::is_parallel,
-                              tbb::concurrent_vector<edge_descriptor>,
-                              std::vector<edge_descriptor>>;
+  template <class T>
+  using Range = std::conditional_t< Concurrency_tag::is_parallel,
+                                    tbb::concurrent_vector<T>,
+                                    std::vector<T> >;
 #else
-  using Vertex_pair_range = std::vector<std::pair<vertex_descriptor, vertex_descriptor>>;
-  using Faces_pair_range = std::vector<std::pair<face_descriptor, face_descriptor>>;
-  using Edges_pair_range = std::vector<std::pair<edge_descriptor, edge_descriptor>>;
-  using Edge_range = std::vector<edge_descriptor>;
+  template <class T>
+  using Range = std::vector<T>;
 #endif
+
+  using Vertex_pair_range = Range<std::pair<vertex_descriptor, vertex_descriptor>>;
+  using Faces_pair_range = Range<std::pair<face_descriptor, face_descriptor>>;
+  using Edges_pair_range = Range<std::pair<edge_descriptor, edge_descriptor>>;
+  using Edge_range = Range<edge_descriptor>;
 
   using Face_range = std::vector<face_descriptor>;
   using Edge_face_range_ptr_tag = typename CGAL::dynamic_edge_property_t< std::unique_ptr<Face_range> >;
@@ -75,6 +96,7 @@ struct Filter_intersections
   using Face_vertex_range_ptr_tag = typename CGAL::dynamic_face_property_t< std::unique_ptr<Vertex_range> >;
   using Face_to_vertices = typename boost::property_map<TriangleMesh, Face_vertex_range_ptr_tag>::const_type;
 
+  // coplanar configurations (not handled yet)
   Faces_pair_range coplanar_faces;
   Edges_pair_range pairs_of_intersecting_edges;
   Vertex_pair_range common_vertices;
@@ -90,6 +112,8 @@ struct Filter_intersections
 
   Edge_range tm1_intersecting_edges;
   Edge_range tm2_intersecting_edges;
+  Range<face_descriptor> tm1_faces_with_vertices;
+  Range<face_descriptor> tm2_faces_with_vertices;
 
   Filter_intersections(const TriangleMesh& tm1, const TriangleMesh& tm2,
                        const VertexPointMap1& vpm1, const VertexPointMap2& vpm2)
@@ -119,60 +143,79 @@ struct Filter_intersections
                               bool h_is_from_tm1,
                               Orientation abcp, Orientation abcq)
   {
-    auto orientation = GeomTraits().orientation_3_object();
     auto orientations_with_common_edge = GeomTraits().orientations_with_common_edge_3_object();
 
     const TriangleMesh& tm_h = h_is_from_tm1 ? tm1 : tm2;
     const TriangleMesh& tm_f = h_is_from_tm1 ? tm2 : tm1;
 
-    auto& tmh_to_tmf = h_is_from_tm1 ? tm1_edge_to_tm2_faces : tm2_edge_to_tm1_faces;
-    auto& tmh_to_tmf_vertices = h_is_from_tm1 ? tm1_edge_to_tm2_vertices : tm2_edge_to_tm1_vertices;
-    auto& tmf_to_tmh_vertices = h_is_from_tm1 ? tm2_face_to_tm1_vertices : tm1_face_to_tm2_vertices;
+    auto& tmh_edge_to_tmf_faces = h_is_from_tm1 ? tm1_edge_to_tm2_faces : tm2_edge_to_tm1_faces;
+    auto& tmf_edge_to_tmh_faces = h_is_from_tm1 ? tm2_edge_to_tm1_faces : tm1_edge_to_tm2_faces;
+    auto& tmh_edge_to_tmf_vertices = h_is_from_tm1 ? tm1_edge_to_tm2_vertices : tm2_edge_to_tm1_vertices;
+    auto& tmf_edge_to_tmh_vertices = h_is_from_tm1 ? tm2_edge_to_tm1_vertices : tm1_edge_to_tm2_vertices;
+    auto& tmf_face_to_tmh_vertices = h_is_from_tm1 ? tm2_face_to_tm1_vertices : tm1_face_to_tm2_vertices;
     auto& tmh_intersecting_edges = h_is_from_tm1 ? tm1_intersecting_edges : tm2_intersecting_edges;
+    auto& tmf_intersecting_edges = h_is_from_tm1 ? tm2_intersecting_edges : tm1_intersecting_edges;
+    auto& tmf_faces_with_vertices = h_is_from_tm1 ? tm2_faces_with_vertices : tm1_faces_with_vertices;
+
+    auto set_intersecting_tmh = [&](edge_descriptor e)
+    {
+      // Mutex must be locked before calling this function
+      if(!get(tmh_edge_to_tmf_faces, e))
+      {
+        CGAL_assertion(!get(tmh_edge_to_tmf_vertices, e));
+        put(tmh_edge_to_tmf_faces, e, std::make_unique<Face_range>());
+        put(tmh_edge_to_tmf_vertices, e, std::make_unique<Vertex_range>());
+        tmh_intersecting_edges.push_back(e);
+      }
+    };
+
+    auto set_intersecting_tmf = [&](edge_descriptor e)
+    {
+      // Mutex must be locked before calling this function
+      if(!get(tmf_edge_to_tmh_faces, e))
+      {
+        CGAL_assertion(!get(tmf_edge_to_tmh_vertices, e));
+        put(tmf_edge_to_tmh_faces, e, std::make_unique<Face_range>());
+        put(tmf_edge_to_tmh_vertices, e, std::make_unique<Vertex_range>());
+        tmf_intersecting_edges.push_back(e);
+      }
+    };
+
+    auto set_with_vertices = [&](face_descriptor f)
+    {
+      // Mutex must be locked before calling this function
+      if(!get(tmf_face_to_tmh_vertices, f))
+      {
+        put(tmf_face_to_tmh_vertices, f, std::make_unique<Vertex_range>());
+        tmf_faces_with_vertices.push_back(f);
+      }
+    };
 
     auto insert_f_on_edge = [&](edge_descriptor e, face_descriptor f)
     {
 #ifdef CGAL_LINKED_WITH_TBB
-      CGAL_SCOPED_LOCK(mutexes[e % NUM_MUTEXES]);
+      CGAL_SCOPED_LOCK(mutexes[static_cast<int>(e) % NUM_MUTEXES]);
 #endif
-      auto& faces_ptr = get(tmh_to_tmf, e);
-      if(!faces_ptr)
-      {
-        auto& vertices_ptr = get(tmh_to_tmf_vertices, e);
-        CGAL_assertion(!vertices_ptr);
-        faces_ptr = std::make_unique<Face_range>();
-        vertices_ptr = std::make_unique<Vertex_range>();
-        tmh_intersecting_edges.push_back(e);
-      }
-      faces_ptr->push_back(f);
+      set_intersecting_tmh(e);
+      get(tmh_edge_to_tmf_faces, e)->push_back(f);
     };
 
     auto insert_v_on_edge = [&](edge_descriptor e, vertex_descriptor v)
     {
 #ifdef CGAL_LINKED_WITH_TBB
-      CGAL_SCOPED_LOCK(mutexes[e % NUM_MUTEXES]);
+      CGAL_SCOPED_LOCK(mutexes[static_cast<int>(e) % NUM_MUTEXES]);
 #endif
-      auto& vertices_ptr = get(tmh_to_tmf_vertices, e);
-      if(!vertices_ptr)
-      {
-        auto& faces_ptr = get(tmh_to_tmf, e);
-        CGAL_assertion(!faces_ptr);
-        faces_ptr = std::make_unique<Face_range>();
-        vertices_ptr = std::make_unique<Vertex_range>();
-        tmh_intersecting_edges.push_back(e);
-      }
-      vertices_ptr->push_back(v);
+      set_intersecting_tmf(e);
+      get(tmf_edge_to_tmh_vertices, e)->push_back(v);
     };
 
     auto insert_on_face = [&](face_descriptor f, vertex_descriptor v)
     {
 #ifdef CGAL_LINKED_WITH_TBB
-      CGAL_SCOPED_LOCK(mutexes[f % NUM_MUTEXES]);
+      CGAL_SCOPED_LOCK(mutexes[static_cast<int>(f) % NUM_MUTEXES]);
 #endif
-      auto& range_ptr = get(tmf_to_tmh_vertices, f);
-      if(!range_ptr)
-        range_ptr = std::make_unique<Vertex_range>();
-      range_ptr->push_back(v);
+      set_with_vertices(f);
+      get(tmf_face_to_tmh_vertices, f)->push_back(v);
     };
 
     bool is_src_coplanar = (abcp == COPLANAR);
@@ -198,7 +241,7 @@ struct Filter_intersections
         (!cut_in_clockwise && (ab == NEGATIVE || bc == NEGATIVE || ca == NEGATIVE)))
     {
       // No intersection.
-        return;
+      return;
     }
 
     int nb_coplanar = (ab == COPLANAR ? 1 : 0)
@@ -224,8 +267,8 @@ struct Filter_intersections
     {
       auto vertex_edge_intersection = [&](vertex_descriptor v, halfedge_descriptor h2)
       {
-        if(vertex_unicity(v, h, tm_h))
-          insert_v_on_edge(edge(h2, tm_h), v);
+        if(vertex_unicity(v, h, tm_h) && edge_unicity(h2, tm_f))
+          insert_v_on_edge(edge(h2, tm_f), v);
       };
 
       halfedge_descriptor h2 = halfedge(f, tm_f);
@@ -244,17 +287,13 @@ struct Filter_intersections
       if (h_is_from_tm1 && edge_unicity(h2, tm2))
       {
         pairs_of_intersecting_edges.emplace_back(edge(h, tm1), edge(h2, tm2));
-        if(!get(tm1_edge_to_tm2_faces, edge(h, tm1)))
         {
-          put(tm1_edge_to_tm2_faces, edge(h, tm1), std::move(std::make_unique<Face_range>()));
-          put(tm1_edge_to_tm2_vertices, edge(h, tm1), std::move(std::make_unique<Vertex_range>()));
-          tm1_intersecting_edges.push_back(edge(h, tm1));
+          CGAL_SCOPED_LOCK(mutexes[static_cast<int>(edge(h, tm1))  % NUM_MUTEXES]);
+          set_intersecting_tmh(edge(h, tm1));
         }
-        if(!get(tm2_edge_to_tm1_faces, edge(h2, tm2)))
         {
-          put(tm2_edge_to_tm1_faces, edge(h2, tm2), std::move(std::make_unique<Face_range>()));
-          put(tm2_edge_to_tm1_vertices, edge(h2, tm2), std::move(std::make_unique<Vertex_range>()));
-          tm2_intersecting_edges.push_back(edge(h2, tm2));
+          CGAL_SCOPED_LOCK(mutexes[static_cast<int>(edge(h2, tm2))  % NUM_MUTEXES]);
+          set_intersecting_tmf(edge(h2, tm2));
         }
       }
     }
@@ -304,8 +343,8 @@ struct Filter_intersections
       get(vpm2, target(next(halfedge(f2, tm2), tm2), tm2))
     }};
 
-    auto orientation = GeomTraits().orientation_3_object();
-    const std::array<Orientation, 3> ori1 = orientation(tr2[0], tr2[1], tr2[2], tr1[0], tr1[1], tr1[2]);
+    auto orientations_with_common_triangles = GeomTraits().orientation_3_object();
+    const std::array<Orientation, 3> ori1 = orientations_with_common_triangles(tr2[0], tr2[1], tr2[2], tr1[0], tr1[1], tr1[2]);
     if (ori1[0] == COPLANAR && ori1[1] == COPLANAR && ori1[2] == COPLANAR)
     {
       // Test if they intersect in the coplanar case.
@@ -327,7 +366,7 @@ struct Filter_intersections
       h = next(h, tm1);
     }
 
-    const std::array<Orientation, 3> ori2 = orientation(tr1[0], tr1[1], tr1[2], tr2[0], tr2[1], tr2[2]);
+    const std::array<Orientation, 3> ori2 = orientations_with_common_triangles(tr1[0], tr1[1], tr1[2], tr2[0], tr2[1], tr2[2]);
     // Test edges of f2.
     h = halfedge(f2, tm2);
     for (int i = 0; i < 3; ++i)
@@ -344,4 +383,4 @@ struct Filter_intersections
 
 } } } // CGAL::Polygon_mesh_processing::Corefinement
 
-#endif // CGAL_POLYGON_MESH_PROCESSING_INTERNAL_COREFINEMENT_INTERSECTION_CALLBACK_H
+#endif // CGAL_POLYGON_MESH_PROCESSING_INTERNAL_COREFINEMENT_FILTER_INTERSECTIONS_H
