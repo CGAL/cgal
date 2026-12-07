@@ -3529,13 +3529,6 @@ public:
           // on same facet
           continue;
         }
-        if (edge_1->source()->point() == edge_2->source()->point() ||
-            edge_1->source()->point() == edge_2->target()->point() ||
-            edge_1->target()->point() == edge_2->source()->point() ||
-            edge_1->target()->point() == edge_2->target()->point()) {
-          // share a vertex
-          continue;
-        }
 
       FacetSPtr facet_1_src = edge_1->get_facet_src();
       FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
@@ -3563,6 +3556,13 @@ public:
             (edge_1->get_facet_R() == facet_2_src && edge_1->get_facet_L() != facet_2_tgt) ||
             (edge_1->get_facet_R() == facet_2_tgt && edge_1->get_facet_L() != facet_2_src)) {
           // surface event
+          continue;
+        }
+        if (edge_1->source()->point() == edge_2->source()->point() ||
+            edge_1->source()->point() == edge_2->target()->point() ||
+            edge_1->target()->point() == edge_2->source()->point() ||
+            edge_1->target()->point() == edge_2->target()->point()) {
+          // share a vertex
           continue;
         }
 
@@ -3675,13 +3675,6 @@ public:
       // on same facet
       return;
     }
-    if (edge_1->source()->point() == edge_2->source()->point() ||
-        edge_1->source()->point() == edge_2->target()->point() ||
-        edge_1->target()->point() == edge_2->source()->point() ||
-        edge_1->target()->point() == edge_2->target()->point()) {
-      // share a vertex
-      return;
-    }
 
     FacetSPtr facet_1_src = edge_1->get_facet_src();
     FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
@@ -3710,6 +3703,13 @@ public:
         (edge_1->get_facet_R() == facet_2_tgt && edge_1->get_facet_L() != facet_2_src)) {
       // surface event
         return;
+    }
+    if (edge_1->source()->point() == edge_2->source()->point() ||
+        edge_1->source()->point() == edge_2->target()->point() ||
+        edge_1->target()->point() == edge_2->source()->point() ||
+        edge_1->target()->point() == edge_2->target()->point()) {
+      // share a vertex
+      return;
     }
 
     std::optional<FT> event_time = crash_time(edge_1, edge_2, current_time, time_future_bound);
