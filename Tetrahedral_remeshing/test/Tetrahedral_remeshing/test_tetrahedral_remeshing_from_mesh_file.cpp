@@ -33,11 +33,12 @@ int main(int argc, char* argv[])
   CGAL::Real_timer timer;
   timer.start();
 
-  CGAL::tetrahedral_isotropic_remeshing(tr, target_edge_length);
+  CGAL::tetrahedral_isotropic_remeshing(tr, target_edge_length,
+    CGAL::parameters::number_of_iterations(nb_iter));
 
   timer.stop();
   std::cout << "Remeshing of " << filename
-            << " (target = "<< target_edge_length << ", "
+            << " (target = "<< target_edge_length << ","
             << " nb iterations = " << nb_iter << ")"
             << " took " << timer.time() << " seconds."
             << std::endl;
