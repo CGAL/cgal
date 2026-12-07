@@ -2018,6 +2018,7 @@ void flip_edges(C3T3& c3t3,
 
   std::unordered_map<Vertex_handle,
     boost::container::small_vector<Cell_handle, 64> > inc_cells;
+  inc_cells.reserve(c3t3.triangulation().number_of_vertices());
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
   nb_flips_in_volume +=
