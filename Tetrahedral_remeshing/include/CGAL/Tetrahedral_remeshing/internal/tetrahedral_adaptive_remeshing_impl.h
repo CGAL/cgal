@@ -738,9 +738,7 @@ public:
 
     // 1. Hilbert order of the finite vertices
     std::vector<Vertex_handle> vertices;
-    vertices.reserve(tr0.number_of_vertices());
     std::vector<Point_3> points;
-    points.reserve(tr0.number_of_vertices());
     for (Vertex_handle v : tr0.finite_vertex_handles())
     {
       vertices.push_back(v);
