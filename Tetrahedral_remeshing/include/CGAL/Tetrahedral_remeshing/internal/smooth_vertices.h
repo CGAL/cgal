@@ -762,7 +762,7 @@ std::size_t smooth_vertices_on_surfaces(C3t3& c3t3,
 
   for (const auto& [e, i0, i1] : edges)
   {
-    if (!c3t3.is_in_complex(e) && is_boundary(c3t3, e, m_cell_selector))
+    if (!c3t3.is_in_complex(e))
     {
       const Vertex_handle vh0 = e.first->vertex(e.second);
       const Vertex_handle vh1 = e.first->vertex(e.third);
@@ -771,6 +771,9 @@ std::size_t smooth_vertices_on_surfaces(C3t3& c3t3,
       const bool vh1_moving = !is_on_feature(vh1) && is_free(i1);
 
       if (!vh0_moving && !vh1_moving)
+        continue;
+
+      if (!is_boundary(c3t3, e, m_cell_selector))
         continue;
 
       const Point_3& p0 = point(vh0->point());
