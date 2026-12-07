@@ -520,8 +520,11 @@ random_level()
        && hierarchy[level_mult_cover]->number_of_sheets() == make_array(1,1,1) )
     ++level_mult_cover;
 
-  std::geometric_distribution<> proba(1.0/static_cast<double>(ratio));
-  return (std::min)(proba(random)-1, level_mult_cover);
+  // Equivalent of the former boost::geometric_distribution(p), which returned
+  // values i >= 1 with probability (1-p) p^(i-1): std::geometric_distribution
+  // returns values >= 0 and takes the probability of success, hence 1-p and +1.
+  std::geometric_distribution<> proba(1.0 - 1.0/static_cast<double>(ratio));
+  return (std::min)(proba(random), level_mult_cover);
 }
 
 } //namespace CGAL

@@ -1189,8 +1189,11 @@ template <class Interval>
   int
   Interval_skip_list<Interval>::randomLevel()
   {
-    std::geometric_distribution<> proba(0.5);
-    return (std::min)(proba(random), (int)maxLevel)+1;
+    // Equivalent of the former boost::geometric_distribution(p), which returned
+    // values i >= 1 with probability (1-p) p^(i-1): std::geometric_distribution
+    // returns values >= 0 and takes the probability of success, hence 1-p and +1.
+    std::geometric_distribution<> proba(1.0 - 0.5);
+    return (std::min)(proba(random) + 1, (int)maxLevel)+1;
 }
 
 

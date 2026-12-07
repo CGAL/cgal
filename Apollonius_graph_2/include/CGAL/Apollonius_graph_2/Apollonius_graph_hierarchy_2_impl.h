@@ -425,9 +425,11 @@ int
 Apollonius_graph_hierarchy_2<Gt,Agds,LTag>::
 random_level()
 {
-  std::geometric_distribution<> proba(1.0/ag_hierarchy_2__ratio);
-
-  return (std::min)(proba(random), (int)ag_hierarchy_2__maxlevel)-1;
+  // Equivalent of the former boost::geometric_distribution(p), which returned
+  // values i >= 1 with probability (1-p) p^(i-1): std::geometric_distribution
+  // returns values >= 0 and takes the probability of success, hence 1-p and +1.
+  std::geometric_distribution<> proba(1.0 - 1.0/ag_hierarchy_2__ratio);
+  return (std::min)(proba(random) + 1, (int)ag_hierarchy_2__maxlevel)-1;
 }
 
 template<class Gt, class Agds, class LTag>
