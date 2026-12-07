@@ -180,8 +180,8 @@ public:
     /// @}
 
     // Computes generalized barycentric coordinates for any query point in the plane with respect to all the vertices of the polygon.
-    // This function accepts a container of the type <a href="https://en.cppreference.com/w/cpp/container/vector">`std::vector`</a>
-    // and returns an iterator of the type <a href="https://en.cppreference.com/w/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
+    // This function accepts a container of the type <a href="https://en.cppreference.com/cpp/container/vector">`std::vector`</a>
+    // and returns an iterator of the type <a href="https://en.cppreference.com/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
     // that is placed past-the-end of the resulting sequence of coordinate values.
     inline std::optional<std::back_insert_iterator<std::vector<FT> > > operator()(const Point_2 &query_point, std::vector<FT> &output_vector, Query_point_location query_point_location = UNSPECIFIED_LOCATION, Type_of_algorithm type_of_algorithm = PRECISE)
     {
@@ -192,8 +192,8 @@ public:
     }
 
     // Computes generalized barycentric coordinates for a query point on the polygon's boundary with known index of the edge to which this point belongs.
-    // This function accepts a container of the type <a href="https://en.cppreference.com/w/cpp/container/vector">`std::vector`</a>
-    // and returns an iterator of the type <a href="https://en.cppreference.com/w/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
+    // This function accepts a container of the type <a href="https://en.cppreference.com/cpp/container/vector">`std::vector`</a>
+    // and returns an iterator of the type <a href="https://en.cppreference.com/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
     // that is placed past-the-end of the resulting sequence of coordinate values.
     //
     // \pre The provided query point belongs to the polygon's boundary.
@@ -207,8 +207,8 @@ public:
     }
 
     // Computes generalized barycentric coordinates for a query point, which coincides with one of the polygon's vertices, with known index.
-    // This function accepts a container of the type <a href="https://en.cppreference.com/w/cpp/container/vector">`std::vector`</a>
-    // and returns an iterator of the type <a href="https://en.cppreference.com/w/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
+    // This function accepts a container of the type <a href="https://en.cppreference.com/cpp/container/vector">`std::vector`</a>
+    // and returns an iterator of the type <a href="https://en.cppreference.com/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
     // that is placed past-the-end of the resulting sequence of coordinate values.
     //
     // \pre (0 <= index) && (index < number of the polygon's vertices).
@@ -221,8 +221,8 @@ public:
     }
 
     // Computes generalized barycentric weights (unnormalized coordinates) for any strictly interior query point with respect to all the vertices of the polygon.
-    // This function accepts a container of the type <a href="https://en.cppreference.com/w/cpp/container/vector">`std::vector`</a>
-    // and returns an iterator of the type <a href="https://en.cppreference.com/w/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
+    // This function accepts a container of the type <a href="https://en.cppreference.com/cpp/container/vector">`std::vector`</a>
+    // and returns an iterator of the type <a href="https://en.cppreference.com/cpp/iterator/back_insert_iterator">`std::back_insert_iterator`</a>
     // that is placed past-the-end of the resulting sequence of weight values.
     //
     // \pre The provided query point belongs to the polygon's interior, excluding the boundary.
@@ -387,23 +387,18 @@ private:
         else {
             // Otherwise, all the coordinates are zero apart from those for the chosen edge with the index = `index`.
             for(int i = 0; i < index; ++i) {
-                *output = FT(0);
-                ++output;
+                *output++ = FT(0);
             }
 
             // Compute segment coordinates along the chosen edge with the index = `index`.
-            Segment_coordinates_2<Traits> segment_coordinates(vertex[index], vertex[index+1]);
-            std::optional<OutputIterator> success = segment_coordinates(query_point, output);
-            ++output;
+            output = segment_coordinates_2(vertex[index], vertex[index+1], query_point, output);
 
             for(int i = index + 1; i < last; ++i) {
-                *output = FT(0);
-                ++output;
+                *output++ = FT(0);
             }
 
             // Return coordinates.
-            if(success) return std::optional<OutputIterator>(output);
-            else return std::optional<OutputIterator>();
+            return output;
         }
 
         // Pointer cannot be here. Something went wrong.
@@ -429,31 +424,24 @@ private:
         else {
             // Otherwise, all the coordinates are zeros apart from those for the edge with the query point.
             int index;
-            bool status = false;
             for(index = 0; index < last; ++index) {
                 if(collinear_2(vertex[index], vertex[index+1], query_point) && collinear_are_ordered_along_line_2(vertex[index], query_point, vertex[index+1])) {
 
                     // Compute segment coordinates along the edge with the query point.
-                    Segment_coordinates_2<Traits> segment_coordinates(vertex[index], vertex[index+1]);
-                    std::optional<OutputIterator> success = segment_coordinates(query_point, output);
-                    if(success) status = true;
-                    ++output;
+                    output = segment_coordinates_2(vertex[index], vertex[index+1], query_point, output);
                     break;
 
                 } else {
-                    *output = FT(0);
-                    ++output;
+                    *output++ = FT(0);
                 }
             }
 
             for(int i = index + 1; i < last; ++i) {
-                *output = FT(0);
-                ++output;
+                *output++ = FT(0);
             }
 
             // Return coordinates.
-            if(status == true) return std::optional<OutputIterator>(output);
-            else return std::optional<OutputIterator>();
+            return output;
         }
 
         // Pointer cannot be here. Something went wrong.
@@ -470,30 +458,24 @@ private:
         // Some convenient typedefs.
         typedef std::vector<FT> Coordinate_vector;
 
-        typedef std::back_insert_iterator<Coordinate_vector> Vector_insert_iterator;
-
         // Create a coordinate vector.
         Coordinate_vector coordinate;
         coordinate.reserve(2);
 
         // Compute segment coordinates along the last edge of the polygon.
         Segment_coordinates_2<Traits> segment_coordinates(vertex[last], vertex[0]);
-        std::optional<Vector_insert_iterator> success = segment_coordinates(query_point, std::back_inserter(coordinate));
+        segment_coordinates_2(vertex[last], vertex[0], query_point, std::back_inserter(coordinate));
 
         // Store all the coordinate values.
         // All the values are zeros apart from those corresponding to the first and the last vertices of the polygon.
-        *output = coordinate[1];
-        ++output;
+        *output++ = coordinate[1];
         for(int i = 1; i < last; ++i) {
-            *output = FT(0);
-            ++output;
+            *output++ = FT(0);
         }
-        *output = coordinate[0];
-        ++output;
+        *output++ = coordinate[0];
 
         // Return computed coordinates.
-        if(success) return std::optional<OutputIterator>(output);
-        else return std::optional<OutputIterator>();
+        return output;
     }
 
     // COORDINATES AT VERTEX.

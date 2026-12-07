@@ -263,8 +263,8 @@ the locked cells are not unlocked by the function, leaving this choice to the us
 This function will try to remove `v` only if the removal does not
 decrease the dimension.
 The return value is only meaningful if `*could_lock_zone` is true:
-  - returns true if the vertex was removed
-  - returns false if the vertex wasn't removed since it would decrease
+  - returns `true` if the vertex was removed
+  - returns `false` if the vertex wasn't removed since it would decrease
     the dimension.
 
 \pre `v` is a finite vertex of the triangulation.
@@ -481,12 +481,6 @@ bool *could_lock_zone = nullptr,
 const Facet *this_facet_must_be_in_the_cz = nullptr,
 bool *the_facet_is_in_its_cz = nullptr);
 
-/*!
-\deprecated This function is renamed `vertices_on_conflict_zone_boundary` since CGAL-3.8.
-*/
-template <class OutputIterator>
-OutputIterator
-vertices_in_conflict(const Weighted_point& p, Cell_handle c, OutputIterator res);
 
 /*!
 Similar to `find_conflicts()`, but reports the vertices which are on the

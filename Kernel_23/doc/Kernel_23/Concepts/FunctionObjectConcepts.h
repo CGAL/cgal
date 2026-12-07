@@ -311,69 +311,8 @@ public:
 
 }; /* end Kernel::AreStrictlyOrderedAlongLine_3 */
 
-/*!
-  \ingroup PkgKernel23ConceptsFunctionObjects
-  \cgalConcept
-
- \deprecated This class is deprecated since \cgal 4.3 and type safe ways should be preferred.
-
-  \cgalRefines{AdaptableBinaryFunction}
-
-  \sa `CGAL::Object`
-  \sa `Kernel::Object_2`
-  \sa `Kernel::Intersect_2`
-
-*/
-class Assign_2 {
-public:
-
-  /// \name Operations
-  /// A model of this concept must provide:
-  /// @{
-
-  /*!
-    assigns `o` to `t` if `o`
-    was constructed from an object of type `T`.
-    Returns `true`, if the assignment was possible.
-  */
-  template <class T>
-  bool operator()(T& t, const Kernel::Object_2&o);
 
 
-  /// @}
-
-}; /* end Kernel::Assign_2 */
-
-/*!
-  \ingroup PkgKernel23ConceptsFunctionObjects
-  \cgalConcept
-
-  \cgalRefines{AdaptableBinaryFunction}
-
- \deprecated This class is deprecated since \cgal 4.3 and type safe ways should be preferred.
-  \sa `CGAL::Object`
-  \sa `Kernel::Object_3`
-  \sa `Kernel::Intersect_3`
-
-*/
-class Assign_3 {
-public:
-
-  /// \name Operations
-  /// A model of this concept must provide:
-  /// @{
-
-  /*!
-    assigns `o` to `t` if `o`
-    was constructed from an object of type `T`.
-    Returns `true`, if the assignment was possible.
-  */
-  template <class T>
-  bool operator()(T& t, const Kernel::Object_3&o);
-
-  /// @}
-
-}; /* end Kernel::Assign_3 */
 
 /*!
   \ingroup PkgKernel23ConceptsFunctionObjects
@@ -804,6 +743,8 @@ public:
                                const K::Vector_3& v1,
                                const K::Vector_3& u2,
                                const K::Vector_3& v2);
+
+  /// @}
 };
 
 /*!
@@ -1239,10 +1180,47 @@ public:
   \ingroup PkgKernel23ConceptsFunctionObjects
   \cgalConcept
 
-  \cgalRefines{AdaptableTernaryFunction}
+  \sa `compare_squared_radius_grp`
+*/
+class CompareSquaredRadius_2 {
+public:
+
+  /// \name Operations
+  /// A model of this concept must provide:
+  /// @{
+
+  /*!
+    compares the squared radius of the circle of radius `0` centered at `p` to `sr`.
+    This returns \ref CGAL::EQUAL if `sr` is zero, \ref CGAL::SMALLER if `sr` is positive,
+    and \ref CGAL::LARGER if `sr` is negative.
+  */
+  Comparison_result operator()(const Kernel::Point_2& p,
+                               const Kernel::FT& sr);
+
+  /*!
+    compares the squared radius of the smallest circle passing through the points `p` and `q` to `sr`.
+  */
+  Comparison_result operator()(const Kernel::Point_2& p,
+                               const Kernel::Point_2& q,
+                               const Kernel::FT& sr);
+
+  /*!
+    compares the squared radius of the circle defined by the points `p`, `q`, and `r` to `sr`.
+  */
+  Comparison_result operator()(const Kernel::Point_2& p,
+                               const Kernel::Point_2& q,
+                               const Kernel::Point_2& r,
+                               const Kernel::FT& sr);
+
+  /// @}
+
+}; /* end Kernel::CompareSquaredRadius_2 */
+
+/*!
+  \ingroup PkgKernel23ConceptsFunctionObjects
+  \cgalConcept
 
   \sa `compare_squared_radius_grp`
-
 */
 class CompareSquaredRadius_3 {
 public:
@@ -1252,24 +1230,22 @@ public:
   /// @{
 
   /*!
-    compares the squared radius of the sphere of radius 0 centered
-    at `p` to `sr`.
-    This returns the opposite sign of `sr`.
+    compares the squared radius of the sphere of radius `0` centered at `p` to `sr`.
+    This returns \ref CGAL::EQUAL if `sr` is zero, \ref CGAL::SMALLER if `sr` is positive,
+    and \ref CGAL::LARGER if `sr` is negative.
   */
   Comparison_result operator()(const Kernel::Point_3& p,
                                const Kernel::FT& sr);
 
   /*!
-    compares the squared radius of the sphere defined by the
-    points `p` and `q` to `sr`.
+    compares the squared radius of the smallest sphere passing through the points `p` and `q` to `sr`.
   */
   Comparison_result operator()(const Kernel::Point_3&p,
                                const Kernel::Point_3&q,
                                const Kernel::FT& sr);
 
   /*!
-    compares the squared radius of the sphere defined by the
-    points `p`, `q`, and `r` to `sr`.
+    compares the squared radius of the smallest sphere defined by the points `p`, `q`, and `r` to `sr`.
   */
   Comparison_result operator()(const Kernel::Point_3&p,
                                const Kernel::Point_3&q,
@@ -1277,8 +1253,7 @@ public:
                                const Kernel::FT& sr);
 
   /*!
-    compares the squared radius of the sphere defined by the
-    points `p`, `q`, `r`, and `s` to `sr`.
+    compares the squared radius of the sphere defined by the points `p`, `q`, `r`, and `s` to `sr`.
   */
   Comparison_result operator()(const Kernel::Point_3&p,
                                const Kernel::Point_3&q,
@@ -1875,7 +1850,7 @@ public:
   /// @{
 
   /*!
-    returns an approximation of the area of `c`.
+    returns an approximation of the area bounded by `c`.
   */
   double operator()(const Kernel::Circle_3& c);
 
@@ -1992,7 +1967,7 @@ public:
   /// @{
 
   /*!
-    returns the area of `c`, divided by \f$ \pi\f$.
+    returns the area bounded by `c`, divided by \f$ \pi\f$.
   */
   Kernel::FT operator()(const Kernel::Circle_3& c);
 
@@ -3102,7 +3077,7 @@ public:
 
   /*!
   returns the squared radius of the
-  smallest sphere circle to the argument(s).
+  smallest circle to the argument(s).
   */
   Kernel::FT operator() (const Kernel::Weighted_point_2& pw,
                          const Kernel::Weighted_point_2& qw,
@@ -3839,6 +3814,12 @@ public:
   /// @{
 
   /*!
+    returns `b`.
+  */
+  CGAL::Bbox_2 operator()(const Kernel::Bbox_2
+                          &b);
+
+  /*!
     returns a bounding box of `p`.
   */
   CGAL::Bbox_2 operator()(const Kernel::Point_2
@@ -3885,6 +3866,12 @@ public:
   /// \name Operations
   /// A model of this concept must provide:
   /// @{
+
+  /*!
+    returns `b`.
+  */
+  CGAL::Bbox_3 operator()(const Kernel::Bbox_3
+                          &b);
 
   /*!
     returns a bounding box of `c`.
@@ -5219,69 +5206,8 @@ public:
 
 }; /* end Kernel::ConstructNormal_3 */
 
-/*!
-  \ingroup PkgKernel23ConceptsFunctionObjects
-  \cgalConcept
-
-  \cgalRefines{AdaptableUnaryFunction}
-
-  \deprecated This class is deprecated since \cgal 4.3 and type safe ways should be preferred.
-
-  \sa `CGAL::Object`
-  \sa `Kernel::Assign_2`
-  \sa `Kernel::Assign_3`
-  \sa `Kernel::Object_2`
-  \sa `Kernel::Object_3`
-
-*/
-class ConstructObject_2 {
-public:
-
-  /// \name Operations
-  /// A model of this concept must provide:
-  /// @{
-
-  /*!
-    constructs an object that contains `t` and returns it.
-  */
-  template <class T>
-  Object_2 operator()(const T& t);
-
-  /// @}
-
-}; /* end Kernel::ConstructObject_2 */
-
-/*!
-  \ingroup PkgKernel23ConceptsFunctionObjects
-  \cgalConcept
-
-  \cgalRefines{AdaptableUnaryFunction}
-
- \deprecated This class is deprecated since \cgal 4.3 and type safe ways should be preferred.
-  \sa `CGAL::Object`
-  \sa `Kernel::Assign_2`
-  \sa `Kernel::Assign_3`
-  \sa `Kernel::Object_2`
-  \sa `Kernel::Object_3`
-
-*/
-class ConstructObject_3 {
-public:
-
-  /// \name Operations
-  /// A model of this concept must provide:
-  /// @{
-
-  /*!
-    constructs an object that contains `t` and returns it.
-  */
-  template <class T>
-  Object_3 operator()(const T& t);
 
 
-  /// @}
-
-}; /* end Kernel::ConstructObject_3 */
 
 /*!
   \ingroup PkgKernel23ConceptsFunctionObjects
@@ -6137,7 +6063,13 @@ public:
     returns the point of `t` that is the closest to `p`.
   */
   Kernel::Point_2 operator()(const Kernel::Triangle_2& t,
-                             const Kernel::Point_3& p);
+                             const Kernel::Point_2& p);
+
+  /*!
+    returns `t`.
+  */
+  Kernel::Point_2 operator()(const Kernel::Point_2& t,
+                             const Kernel::Point_2&);
 
   /// @}
 
@@ -6715,8 +6647,7 @@ public:
                                const Orientation & orientation = COUNTERCLOCKWISE);
 
   /*!
-    introduces a sphere initialized to the diametral sphere of
-    the circle.
+    introduces a sphere initialized to the diametral sphere of the circle.
   */
   Kernel::Sphere_3 operator()( const Kernel::Circle_3 &c);
 
@@ -8073,6 +8004,7 @@ public:
   \sa `CGAL::Circle_2<Kernel>`
   \sa `CGAL::Iso_rectangle_2<Kernel>`
   \sa `CGAL::Triangle_2<Kernel>`
+  \sa `CGAL::Segment_2<Kernel>`
   \sa `::Kernel::HasOnUnboundedSide_2`
   \sa `::Kernel::HasOnBoundary_2`
   \sa `::Kernel::BoundedSide_2`
@@ -8192,7 +8124,7 @@ public:
 
   /*!
     returns true iff `p` lies on the negative side of `l`
-    (`l` is considered a half-space).
+    (`l` is considered a halfspace).
   */
   bool operator()(const Kernel::Line_2&l,
                   const Kernel::Point_2&p);
@@ -8227,7 +8159,7 @@ public:
 
   /*!
     returns true iff `p` lies on the negative side of `h`
-    (`h` is considered a half-space).
+    (`h` is considered a halfspace).
   */
   bool operator()(const Kernel::Plane_3&h,
                   const Kernel::Point_3&p);
@@ -8274,7 +8206,7 @@ public:
 
   /*!
     returns true iff `p` lies on the positive side of `l`
-    (`l` is considered a half-space).
+    (`l` is considered a halfspace).
   */
   bool operator()(const Kernel::Line_2&l,
                   const Kernel::Point_2&p);
@@ -8309,7 +8241,7 @@ public:
 
   /*!
     returns true iff `p` lies on the positive side of `h`
-    (`h` is considered a half-space).
+    (`h` is considered a halfspace).
   */
   bool operator()(const Kernel::Plane_3&h,
                   const Kernel::Point_3&p);
@@ -8358,6 +8290,20 @@ public:
   bool operator()(const Kernel::Circle_2&c,
                   const Kernel::Point_2&p);
 
+
+  /*!
+    returns true iff `i` lies on the unbounded side of `c`.
+  */
+  bool operator()(const Kernel::Circle_2& c,
+                  const Kernel::Iso_rectangle_2& i);
+
+
+  /*!
+    returns true iff `s` lies on the unbounded side of `c`.
+  */
+  bool operator()(const Kernel::Circle_2& c,
+                  const Kernel::Segment_2& s);
+
   /*!
     returns true iff `p` lies on the unbounded side of `i`.
   */
@@ -8401,6 +8347,12 @@ public:
   */
   bool operator()(const Kernel::Sphere_3&s,
                   const Kernel::Point_3&p);
+
+  /*!
+    returns true iff `c` lies on the unbounded side of `s`.
+  */
+  bool operator()(const Kernel::Sphere_3& s,
+                  const Kernel::Iso_cuboid_3& c);
 
   /*!
     returns true iff `p` lies on the unbounded side of `t`.
@@ -9015,6 +8967,34 @@ public:
   \ingroup PkgKernel23ConceptsFunctionObjects
   \cgalConcept
 
+  \cgalRefines{AdaptableTernaryFunction}
+
+  \sa `CGAL::compare_projection_along_direction()`
+
+*/
+class CompareProjectionAlongDirection_3 {
+public:
+
+  /// \name Operations
+  /// A model of this concept must provide:
+  /// @{
+
+  /*!
+    returns `CGAL::SMALLER`, `CGAL::EQUAL`, or `CGAL::LARGER` if the projection of `p` onto
+    a line with direction `dir` precedes, coincides, or follows that of `q` in the direction pointed by `dir`.
+  */
+  Comparison_result operator()(const Kernel::Point_3 &p,
+                               const Kernel::Point_3 &q,
+                               const Kernel::Direction_3 &dir);
+
+  /// @}
+
+}; /* end Kernel::CompareScalarProduct_3 */
+
+/*!
+  \ingroup PkgKernel23ConceptsFunctionObjects
+  \cgalConcept
+
   \cgalRefines{AdaptableBinaryFunction}
 
   \sa `lexicographically_xyz_smaller_grp`
@@ -9353,6 +9333,15 @@ public:
                          const Kernel::Point_3&q,
                          const Kernel::Point_3&r,
                          const Kernel::Point_3&s);
+
+  /*!
+    performs the same test as the previous operator simultaneously for `(p,q,r,s)` and `(p,q,r,t)`.
+  */
+  std::array<Orientation,2> operator()(const Kernel::Point_3&p,
+                                       const Kernel::Point_3&q,
+                                       const Kernel::Point_3&r,
+                                       const Kernel::Point_3&s,
+                                       const Kernel::Point_3&t);
 
   /*!
     returns \ref CGAL::POSITIVE if `u`, `v` and `w` are positively oriented,

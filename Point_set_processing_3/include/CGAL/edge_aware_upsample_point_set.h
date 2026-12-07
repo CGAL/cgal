@@ -286,7 +286,7 @@ update_new_point(
    The type of the objects put in it is
    `std::pair<geom_traits::Point_3, geom_traits::Vector_3>`.
    Note that the user may use a
-   <A HREF="https://www.boost.org/libs/iterator/doc/function_output_iterator.html">function_output_iterator</A>
+   <A HREF="https://www.boost.org/doc/libs/latest/libs/iterator/doc/function_output_iterator.html">boost::function_output_iterator</A>
    to match specific needs.
 
    \param points input point range
@@ -333,11 +333,9 @@ update_new_point(
      \cgalParamNBegin{neighbor_radius}
        \cgalParamDescription{the spherical neighborhood radius}
        \cgalParamType{floating scalar value}
-       \cgalParamDefault{`0` (no limit)}
-       \cgalParamExtra{If provided, the neighborhood of a query point is computed with a fixed spherical
-                       radius instead of a fixed number of neighbors. In that case, the parameter
-                       `k` is used as a limit on the number of points returned by each spherical
-                       query (to avoid overly large number of points in high density areas).}
+       \cgalParamDefault{3 times the average spacing of the point set}
+       \cgalParamExtra{If the value provided is smaller than the average spacing of the point set
+                       (computed using 6 neighbors), the default value is used.}
      \cgalParamNEnd
 
      \cgalParamNBegin{geom_traits}

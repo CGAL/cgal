@@ -144,8 +144,13 @@ public:
   {
     const Triangulation_2 *t;
   public:
-    Infinite_tester() {}
-    Infinite_tester(const Triangulation_2 *tr)          : t(tr) {}
+    Infinite_tester()
+    : t(nullptr)
+    {}
+
+    Infinite_tester(const Triangulation_2 *tr)
+    : t(tr)
+    {}
 
     bool operator()(const All_vertices_iterator & vit) const  {
       return t->is_infinite(vit);
@@ -322,6 +327,10 @@ public:
   Point_2 circumcenter(const Point& p0,
                        const Point& p1,
                        const Point& p2) const;
+
+  const Point& geometry(Vertex_handle v) const { return point(v); }
+  Segment geometry(const Edge& e) const { return segment(e); }
+  Triangle geometry(Face_handle f) const { return triangle(f); }
 
 
   //MOVE - INSERTION - DELETION - Flip

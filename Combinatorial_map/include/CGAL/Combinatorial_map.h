@@ -196,6 +196,7 @@ namespace CGAL {
       {
         this->mfree_marks_stack[i]        = i;
         this->mindex_marks[i]             = i;
+        this->mused_marks_stack[i]        = 0;
         this->mnb_marked_darts[i]         = 0;
         this->mnb_times_reserved_marks[i] = 0;
       }
@@ -3711,7 +3712,7 @@ namespace CGAL {
     { this->automatic_attributes_management = newval; }
 
     /** Creates a halfedge.
-     * @return a dart of the new half-edge.
+     * @return a dart of the new halfedge.
      */
     Dart_descriptor make_half_edge()
     { return create_dart(); }

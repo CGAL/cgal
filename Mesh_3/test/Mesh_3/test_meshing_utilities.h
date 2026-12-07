@@ -27,6 +27,7 @@
 #include <CGAL/optimize_mesh_3.h>
 #include <CGAL/remove_far_points_in_mesh_3.h>
 
+#include <CGAL/SMDS_3/Dump_c3t3.h>
 #include <CGAL/Mesh_3/Triangle_accessor_primitive.h>
 #include <CGAL/Triangle_accessor_3.h>
 #include <CGAL/AABB_tree.h>
@@ -35,17 +36,14 @@
 #include <CGAL/disable_warnings.h>
 
 #include <limits>
-#include <vector>
 #include <boost/optional/optional_io.hpp>
 
 // IO
-#include <fstream>
 #include <iostream>
 
-#include <climits>
 #define STD_SIZE_T_MAX UINT_MAX
 
-struct Bissection_tag {};
+struct Bisection_tag {};
 struct Polyhedral_tag {};
 
 // Verify that the time stamps of vertices and cells are strictly
@@ -124,7 +122,6 @@ struct Tester
                   CGAL::parameters::no_perturb(),
                   CGAL::parameters::no_reset_c3t3());
 
-#ifndef CGAL_MESH_3_USE_OLD_SURFACE_RESTRICTED_DELAUNAY_UPDATE
     // Using adjacencies instead of calling oracle to update restricted
     // Delaunay of the surface during the refinement of the volume
     // does not ensure that refinement is idempotent
@@ -144,7 +141,6 @@ struct Tester
     f = c3t3.number_of_facets_in_complex();
     c = c3t3.number_of_cells_in_complex();
     assert ( n < 11 );
-#endif
 
     verify_c3t3(c3t3,domain,domain_type,v,v,f,f,c,c);
     verify_c3t3_hausdorff_distance(c3t3, domain, domain_type, hdist);
@@ -208,14 +204,20 @@ struct Tester
     //-------------------------------------------------------
     // Verifications
     //-------------------------------------------------------
-    std::cerr << "\tNumber of cells: " << c3t3.number_of_cells_in_complex() << "\n";
-    std::cerr << "\tNumber of facets: " << c3t3.number_of_facets_in_complex() << "\n";
-    std::cerr << "\tNumber of vertices: " << c3t3.triangulation().number_of_vertices() << "\n";
+    std::cerr << "\tNumber of cells: " << c3t3.number_of_cells_in_complex() << " ";
+    std::cerr << "[expected: " << min_cells_expected << " - " << max_cells_expected << "]\n";
+    std::cerr << "\tNumber of facets: " << c3t3.number_of_facets_in_complex() << " ";
+    std::cerr << "[expected: " << min_facets_expected << " - " << max_facets_expected << "]\n";
+    std::cerr << "\tNumber of vertices: " << c3t3.triangulation().number_of_vertices() << " ";
+    std::cerr << "[expected: " << min_vertices_expected << " - " << max_vertices_expected << "]\n";
 
     std::size_t dist_facets ( std::distance(c3t3.facets_in_complex_begin(),
                                             c3t3.facets_in_complex_end()) );
     std::size_t dist_cells ( std::distance(c3t3.cells_in_complex_begin(),
-                                            c3t3.cells_in_complex_end()) );
+                                           c3t3.cells_in_complex_end()) );
+
+    std::cout << "dist_facets " << dist_facets << std::endl;
+    std::cout << "dist_cells " << dist_cells << std::endl;
 
     assert(min_vertices_expected <= c3t3.triangulation().number_of_vertices());
     assert(max_vertices_expected >= c3t3.triangulation().number_of_vertices());
@@ -296,12 +298,12 @@ struct Tester
                                  const Polyhedral_tag) const
   {}
 
-  // For bissection domains, check the consistency between the subdomain
+  // For bisection domains, check the consistency between the subdomain
   // indices and the surface patch indices.
   template<typename C3t3, typename MeshDomain>
   void verify_c3t3_combinatorics(const C3t3& c3t3,
                                  const MeshDomain& domain,
-                                 const Bissection_tag) const
+                                 const Bisection_tag) const
   {
     typedef typename C3t3::Triangulation        Tr;
     typedef typename Tr::Facet                  Facet;
@@ -324,11 +326,11 @@ struct Tester
         assert(index.first != index.second);
         Cell_handle c1 = f.first;
         Cell_handle c2 = f.first->neighbor(f.second);
-        if( c1->subdomain_index() == c2->subdomain_index() )
+        if( c3t3.subdomain_index(c1) == c3t3.subdomain_index(c2) )
         {
           std::cerr << "ERROR:"
-                    << "\nc1->subdomain_index(): " << c1->subdomain_index()
-                    << "\nc2->subdomain_index(): " << c2->subdomain_index()
+                    << "\nc3t3.subdomain_index(c1): " << c3t3.subdomain_index(c1)
+                    << "\nc3t3.subdomain_index(c2): " << c3t3.subdomain_index(c2)
                     << "\nc3t3.surface_patch_index(f).first:  " << index.first
                     << "\nc3t3.surface_patch_index(f).second: " << index.second;
           if(tr.is_infinite(c1)) std::cerr << "\nc1 is infinite";
@@ -350,11 +352,11 @@ struct Tester
     }
   }
 
-  // For bissection domains, do nothing.
+  // For bisection domains, do nothing.
   template<typename C3t3, typename MeshDomain>
   double compute_hausdorff_distance(const C3t3&,
                                     const MeshDomain&,
-                                    const Bissection_tag) const
+                                    const Bisection_tag) const
   {
     return 0.;
   }
@@ -411,7 +413,7 @@ struct Tester
   template<typename C3t3, typename MeshDomain>
   void verify_c3t3_hausdorff_distance(const C3t3&,
                                       const MeshDomain&,
-                                      const Bissection_tag,
+                                      const Bisection_tag,
                                       const double) const
   { //nothing to do
   }

@@ -16,7 +16,7 @@
 #include <CGAL/license/Mesh_3.h>
 
 #include <CGAL/Mesh_3/search_for_connected_components_in_labeled_image.h>
-
+#include <CGAL/Mesh_3/Triangulation_helpers.h>
 #include <CGAL/iterator.h>
 #include <CGAL/point_generators_3.h>
 #include <CGAL/Named_function_parameters.h>
@@ -83,7 +83,7 @@ struct Get_point
  * and constructs points on the surface of each of them.
  * Its goal is to initialize each component, each of them corresponding
  * to a subdomain.
- * It ensures that each component will be initialized, i.e. represented
+ * It ensures that each component will be initialized, i.e., represented
  * by at least one cell of the triangulation.
  *
  * @tparam C3t3 model of `MeshComplex_3InTriangulation_3`
@@ -170,13 +170,16 @@ struct Construct_initial_points_labeled_image
     typedef typename MeshDomain::Index         Index;
 
     typedef typename C3t3::Triangulation       Tr;
+    typedef Mesh_3::Triangulation_helpers<Tr>  Th;
+
     typedef typename Tr::Geom_traits           GT;
     typedef typename GT::FT                    FT;
     typedef typename Tr::Weighted_point        Weighted_point;
     typedef typename Tr::Segment               Segment_3;
+    typedef typename GT::Vector_3              Vector_3;
+
     typedef typename Tr::Vertex_handle         Vertex_handle;
     typedef typename Tr::Cell_handle           Cell_handle;
-    typedef typename GT::Vector_3              Vector_3;
 
     C3t3 c3t3;
     Tr& tr = c3t3.triangulation();
@@ -213,7 +216,8 @@ struct Construct_initial_points_labeled_image
       std::cout << "Construct initial points..." << std::endl;
     }
     int nb_of_points = 0;
-    for(const Seed seed : seeds)
+    Seeds rejected_seeds;
+    auto treat_seed = [&](const Seed& seed)
     {
       const Point_3 seed_point = get_point(seed.i, seed.j, seed.k);
       Cell_handle seed_cell = tr.locate(cwp(seed_point));
@@ -228,10 +232,12 @@ struct Construct_initial_points_labeled_image
           : domain_.is_in_domain_object()(
               seed_cell->weighted_circumcenter(tr.geom_traits()));
 
-      if ( seed_label != std::nullopt
-        && seed_cell_label != std::nullopt
-        && *seed_label == *seed_cell_label)
-          continue; //this means the connected component has already been initialized
+      if(seed_label != std::nullopt && seed_cell_label != std::nullopt &&
+         *seed_label == *seed_cell_label)
+      {
+        rejected_seeds.push_back(seed);
+        return; // this means the connected component has already been initialized
+      }
 
       const double radius = double(seed.radius + 1)* max_v;
       CGAL::Random_points_on_sphere_3<Point_3> points_on_sphere_3(radius);
@@ -325,7 +331,7 @@ struct Construct_initial_points_labeled_image
               continue;
 
             // if the (squared) distance between intersect_point and cv is smaller or equal than cv's weight
-            if (cwsr(cv_wp, - tr.min_squared_distance(intersect_point, cp(cv_wp))) != CGAL::LARGER)
+            if (cwsr(cv_wp, - Th().min_squared_distance(tr, intersect_point, cp(cv_wp))) != CGAL::LARGER)
             {
               pi_inside_protecting_sphere = true;
               break;
@@ -347,7 +353,21 @@ struct Construct_initial_points_labeled_image
           ++nb_of_points;
         }
       }
+    };
+
+
+    auto nb_of_points_before = nb_of_points;
+    do
+    {
+      nb_of_points_before = nb_of_points;
+      std::for_each(seeds.begin(), seeds.end(), treat_seed);
+
+      // retry to initialize the rejected seeds
+      seeds = std::move(rejected_seeds);
+      rejected_seeds.clear();
     }
+    while(nb_of_points_before != nb_of_points && !seeds.empty());
+
     if(verbose_) {
       std::cout << "  " << nb_of_points << " initial points were constructed." << std::endl;
     }

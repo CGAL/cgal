@@ -460,7 +460,7 @@ public :
   // Mixed comparisons with int.
   friend bool operator<(const Lazy_exact_nt& a, int b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = a.approx() < b;
     if (is_certain(res))
       return res;
@@ -470,7 +470,7 @@ public :
 
   friend bool operator>(const Lazy_exact_nt& a, int b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = b < a.approx();
     if (is_certain(res))
       return get_certain(res);
@@ -480,7 +480,7 @@ public :
 
   friend bool operator==(const Lazy_exact_nt& a, int b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = b == a.approx();
     if (is_certain(res))
       return get_certain(res);
@@ -492,7 +492,7 @@ public :
   // Mixed comparisons with double.
   friend bool operator<(const Lazy_exact_nt& a, double b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = a.approx() < b;
     if (is_certain(res))
       return res;
@@ -502,7 +502,7 @@ public :
 
   friend bool operator>(const Lazy_exact_nt& a, double b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = b < a.approx();
     if (is_certain(res))
       return res;
@@ -512,7 +512,7 @@ public :
 
   friend bool operator==(const Lazy_exact_nt& a, double b)
   {
-    CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+    CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
     Uncertain<bool> res = b == a.approx();
     if (is_certain(res))
       return res;
@@ -542,9 +542,6 @@ public :
     const Interval_nt<false>& i = this->approx();
     return Interval_nt<true>(i.inf(), i.sup());
   }
-
-  Interval_nt_advanced approx_adv() const
-  { return this->ptr()->approx(); }
 
 private:
   static double & relative_precision_of_to_double_internal()
@@ -584,7 +581,7 @@ template <typename ET1, typename ET2>
 bool
 operator<(const Lazy_exact_nt<ET1>& a, const Lazy_exact_nt<ET2>& b)
 {
-  CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+  CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
   if (a.identical(b))
     return false;
   Uncertain<bool> res = a.approx() < b.approx();
@@ -598,7 +595,7 @@ template <typename ET1, typename ET2>
 bool
 operator==(const Lazy_exact_nt<ET1>& a, const Lazy_exact_nt<ET2>& b)
 {
-  CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+  CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
   if (a.identical(b))
     return true;
   Uncertain<bool> res = a.approx() == b.approx();
@@ -720,6 +717,11 @@ template< class NT, class Functor >
 struct Is_zero_selector {
   struct Is_zero : public CGAL::cpp98::unary_function<NT, bool > {
     bool operator()( const NT& x ) const {
+      CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+      Uncertain<bool> res = CGAL_NTS is_zero( x.approx() );
+      if (is_certain(res))
+        return get_certain(res);
+      CGAL_BRANCH_PROFILER_BRANCH(tmp);
       return CGAL_NTS is_zero( x.exact() );
     }
   };
@@ -734,6 +736,11 @@ template< class NT, class Functor >
 struct Is_one_selector {
   struct Is_one : public CGAL::cpp98::unary_function<NT, bool > {
     bool operator()( const NT& x ) const {
+      CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+      Uncertain<bool> res = CGAL_NTS is_one( x.approx() );
+      if (is_certain(res))
+        return get_certain(res);
+      CGAL_BRANCH_PROFILER_BRANCH(tmp);
       return CGAL_NTS is_one( x.exact() );
     }
   };
@@ -1048,12 +1055,38 @@ template < typename ET > class Real_embeddable_traits< Lazy_exact_nt<ET> >
       : public CGAL::cpp98::unary_function< Type, ::CGAL::Sign > {
       public:
         ::CGAL::Sign operator()( const Type& a ) const {
-            CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
             Uncertain< ::CGAL::Sign> res = CGAL_NTS sign(a.approx());
             if (is_certain(res))
                 return get_certain(res);
             CGAL_BRANCH_PROFILER_BRANCH(tmp);
             return CGAL_NTS sign(a.exact());
+        }
+    };
+
+    class Is_positive
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_positive(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_positive(a.exact());
+        }
+    };
+
+    class Is_negative
+      : public CGAL::cpp98::unary_function< Type, bool > {
+      public:
+        bool operator()( const Type& a ) const {
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            Uncertain<bool> res = CGAL_NTS is_negative(a.approx());
+            if (is_certain(res))
+                return get_certain(res);
+            CGAL_BRANCH_PROFILER_BRANCH(tmp);
+            return CGAL_NTS is_negative(a.exact());
         }
     };
 
@@ -1063,7 +1096,7 @@ template < typename ET > class Real_embeddable_traits< Lazy_exact_nt<ET> >
       public:
         Comparison_result operator()( const Type& a,
                                             const Type& b ) const {
-            CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
             if (a.identical(b))
                 return EQUAL;
             Uncertain<Comparison_result> res = CGAL_NTS compare(a.approx(), b.approx());
@@ -1082,7 +1115,7 @@ template < typename ET > class Real_embeddable_traits< Lazy_exact_nt<ET> >
       : public CGAL::cpp98::unary_function< Type, double > {
       public:
         double operator()( const Type& a ) const {
-            CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+            CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
 
             const Interval_nt<false>& app = a.approx();
             double r;

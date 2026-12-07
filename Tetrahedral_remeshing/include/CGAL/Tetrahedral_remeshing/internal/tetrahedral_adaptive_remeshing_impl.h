@@ -10,8 +10,8 @@
 //
 // Author(s)     : Jane Tournois, Noura Faraj, Jean-Marc Thiery, Tamy Boubekeur
 
-#ifndef TETRAHEDRAL_REMESHING_IMPL_H
-#define TETRAHEDRAL_REMESHING_IMPL_H
+#ifndef CGAL_TETRAHEDRAL_REMESHING_IMPL_H
+#define CGAL_TETRAHEDRAL_REMESHING_IMPL_H
 
 #include <CGAL/license/Tetrahedral_remeshing.h>
 
@@ -59,7 +59,28 @@ public:
   void after_flip(CellHandle /* c */) {}
 };
 
+struct Remeshing_steps
+{
+  bool do_split = true;
+  bool do_collapse = true;
+  bool do_flip = true;
+  std::size_t nb_smoothing_iterations = 1;
+  std::size_t nb_flip_smooth_iterations = 3;
+};
 
+template<typename NamedParameters>
+Remeshing_steps get_remeshing_steps(const NamedParameters& np)
+{
+  using parameters::choose_parameter;
+  using parameters::get_parameter;
+
+  return Remeshing_steps{
+    choose_parameter(get_parameter(np, internal_np::do_split), true),
+    choose_parameter(get_parameter(np, internal_np::do_collapse), true),
+    choose_parameter(get_parameter(np, internal_np::do_flip), true),
+    static_cast<std::size_t>(choose_parameter(get_parameter(np, internal_np::nb_smoothing_iterations), 1)),
+    static_cast<std::size_t>(choose_parameter(get_parameter(np, internal_np::nb_flip_smooth_iterations), 3))};
+}
 
 template<typename Triangulation
          , typename SizingFunction
@@ -85,6 +106,7 @@ class Adaptive_remesher
   typedef typename C3t3::Surface_patch_index Surface_patch_index;
   typedef typename C3t3::Curve_index         Curve_index;
   typedef typename C3t3::Corner_index        Corner_index;
+  typedef typename C3t3::Index               Index;
 
   typedef Tetrahedral_remeshing_smoother<C3t3, SizingFunction, CellSelector> Smoother;
 
@@ -326,8 +348,25 @@ private:
     std::size_t nbe = 0;
     std::size_t nbv = 0;
 #endif
+    // keep the corner indices of an input C3t3
+    std::vector<std::pair<Vertex_handle, Corner_index>> input_corners;
+    if (input_is_c3t3())
+    {
+      for (Vertex_handle v : m_c3t3.vertices_in_complex())
+        input_corners.emplace_back(v, m_c3t3.corner_index(v));
+    }
+
     //update number_of_cells and number_of_facets in c3t3
     m_c3t3.rescan_after_load_of_triangulation();
+
+    // rescan_after_load() resets all corner indices to 1
+    // so tag them back
+    for(const auto& [v, corner] : input_corners)
+    {
+      if (m_c3t3.is_in_complex(v))
+        m_c3t3.remove_from_complex(v);
+      m_c3t3.add_to_complex(v, corner);
+    }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
     CGAL::Tetrahedral_remeshing::debug::dump_vertices_by_dimension(
@@ -359,7 +398,7 @@ private:
       }
 
       for (Vertex_handle vi : tr().vertices(cit))
-        set_dimension(vi, 3);
+        set_dimension_and_index(vi, 3, m_c3t3.subdomain_index(cit));
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
       if (input_is_c3t3() && m_c3t3.is_in_complex(cit))
@@ -389,7 +428,7 @@ private:
         m_c3t3.add_to_complex(f, patch);
 
         for (Vertex_handle vij : tr().vertices(f))
-          set_dimension(vij, 2);
+          set_dimension_and_index(vij, 2, patch);
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
         ++nbf;
@@ -421,7 +460,7 @@ private:
         m_c3t3.add_to_complex(e, curve_id);
 
         for (Vertex_handle v : tr().vertices(e))
-          set_dimension(v, 1);
+          set_dimension_and_index(v, 1, curve_id);
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
         ++nbe;
@@ -433,7 +472,9 @@ private:
 #endif
 
     //tag vertices
-    Corner_index corner_id = 0;
+    //  new corners are numbered after the corners already in the complex,
+    // so that they do not collide with input corner indices
+    Corner_index corner_id = max_corner_index();
     for (Vertex_handle vit : tr().finite_vertex_handles())
     {
       boost::container::small_vector<Edge, 3> incident_edges;
@@ -448,18 +489,15 @@ private:
         if (!m_c3t3.is_in_complex(vit))
           m_c3t3.add_to_complex(vit, ++corner_id);
 
-        set_dimension(vit, 0);
-        vit->set_index(corner_id);
+        // corner_id is only incremented for new corners:
+        // read the index back from the complex
+        set_dimension_and_index(vit, 0, m_c3t3.corner_index(vit));
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
         ++nbv;
 #endif
       }
     }
-
-    // set all indices depending on underlying dimension
-    for (Vertex_handle v : tr().finite_vertex_handles())
-      set_index(v, m_c3t3);
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
     std::cout << "C3t3 ready :" << std::endl;
@@ -513,6 +551,16 @@ private:
       v->set_dimension(new_dim);
   }
 
+  // The index of a vertex must match its dimension
+  // set_dimension() may refuse the change
+  // (features and corners are kept), and in that case the index is kept too.
+  void set_dimension_and_index(Vertex_handle v, const int new_dim, const Index& index)
+  {
+   set_dimension(v, new_dim);
+   if (v->in_dimension() == new_dim)
+     m_c3t3.set_index(v, index);
+  }
+
   bool check_vertex_dimensions()
   {
     for (Vertex_handle vit : tr().finite_vertex_handles())
@@ -555,7 +603,7 @@ private:
     for (Cell_handle cit : tr().finite_cell_handles())
     {
       const Subdomain_index cid = cit->subdomain_index();
-      if (cid > max_index && cid != Subdomain_index())
+      if (cid > max_index && !(cid == Subdomain_index()))
         max_index = cid;
     }
     return max_index;
@@ -586,6 +634,16 @@ private:
     return max_curve_index() + 1;
   }
 
+  Corner_index max_corner_index() const
+  {
+    Corner_index corner_id = 0;
+    for (Vertex_handle vit : m_c3t3.vertices_in_complex())
+    {
+      corner_id = (std::max)(corner_id, m_c3t3.corner_index(vit));
+    }
+    return corner_id;
+  }
+
 public:
   Tr& tr()
   {
@@ -597,7 +655,7 @@ public:
   }
 
   void remesh(const std::size_t& max_it,
-              const std::size_t& nb_extra_iterations)
+              const Remeshing_steps& steps)
   {
     std::size_t it_nb = 0;
     while (it_nb < max_it)
@@ -608,11 +666,20 @@ public:
 #endif
       if (!resolution_reached())
       {
-        split();
-        collapse();
+        if(steps.do_split)
+          split();
+        if(steps.do_collapse)
+          collapse();
       }
-      flip();
-      smooth();
+      if(steps.do_flip)
+        flip();
+
+      std::size_t it_smoothing = 0;
+      while (it_smoothing < steps.nb_smoothing_iterations)
+      {
+        smooth();
+        ++it_smoothing;
+      }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       std::cout << "# Iteration " << it_nb << " done : "
@@ -634,12 +701,14 @@ public:
     }
 
     m_vertex_smoother.start_flip_smooth_steps(m_c3t3);
-    while (it_nb < max_it + nb_extra_iterations)
+    while (it_nb < max_it + steps.nb_flip_smooth_iterations)
     {
       ++it_nb;
 
-      flip();
-      smooth();
+      if(steps.do_flip)
+        flip();
+      if(steps.nb_smoothing_iterations > 0)
+        smooth();
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       std::cout << "# Iteration " << it_nb << " (flip and smooth only) done : "
@@ -680,7 +749,7 @@ struct Adaptive_remesher_type_generator
   >::type;
 
   using Vertex_handle = typename Tr::Vertex_handle;
-  using Default_VCMap = Constant_property_map<Vertex_handle, bool>;
+  using Default_VCMap = Static_boolean_property_map<Vertex_handle, false>;
   using VCMap = typename internal_np::Lookup_named_param_def<
     internal_np::vertex_is_constrained_t,
     NamedParameters,
@@ -688,7 +757,7 @@ struct Adaptive_remesher_type_generator
   >::type;
 
   using Edge_vv = std::pair<Vertex_handle, Vertex_handle>;
-  using Default_ECMap = Constant_property_map<Edge_vv, bool>;
+  using Default_ECMap = Static_boolean_property_map<Edge_vv, false>;
   using ECMap = typename internal_np::Lookup_named_param_def<
     internal_np::edge_is_constrained_t,
     NamedParameters,
@@ -696,7 +765,7 @@ struct Adaptive_remesher_type_generator
   >::type;
 
   using Facet = typename Tr::Facet;
-  using Default_FCMap = Constant_property_map<Facet, bool>;
+  using Default_FCMap = Static_boolean_property_map<Facet, false>;
   using FCMap = typename internal_np::Lookup_named_param_def<
     internal_np::facet_is_constrained_t,
     NamedParameters,
@@ -718,4 +787,4 @@ struct Adaptive_remesher_type_generator
 }//end namespace Tetrahedral_remeshing
 }//end namespace CGAL
 
-#endif //TETRAHEDRAL_REMESHING_IMPL_H
+#endif //CGAL_TETRAHEDRAL_REMESHING_IMPL_H

@@ -26,10 +26,18 @@
 
 #include <CGAL/SMDS_3/internal/indices_management.h>
 #include <CGAL/SMDS_3/io_signature.h>
+#include <CGAL/assertions.h>
+#include <CGAL/IO/io.h>
+#include <CGAL/tags.h>
+#include <CGAL/Time_stamper.h>
 #include <CGAL/variant.h>
 #include <CGAL/Has_timestamp.h>
 
 
+#include <cstddef>
+#include <istream>
+#include <ostream>
+#include <string>
 #include <tuple>
 
 namespace CGAL {
@@ -125,8 +133,6 @@ public:
 public:
   Simplicial_mesh_vertex_base_3()
     : Vb()
-    , number_of_incident_facets_(0)
-    , number_of_components_(0)
     , index_()
     , dimension_(-1)
     , cache_validity(false)
@@ -145,7 +151,7 @@ public:
   // that contains the vertex
   void set_dimension(const int dimension) {
     CGAL_assertion(dimension < 4);
-    dimension_ = short(dimension);
+    dimension_ = static_cast<short>(dimension);
   }
 
   // Returns the index of the lowest dimensional face of the input 3D complex
@@ -177,19 +183,19 @@ public:
     cache_validity = false;
   }
 
-  void set_c2t3_cache(const std::size_t i, const std::size_t j)
+  void set_c2t3_cache(const int i, const int j)
   {
     number_of_incident_facets_ = i;
     number_of_components_ = j;
     cache_validity = true;
   }
 
-  std::size_t cached_number_of_incident_facets() const
+  int cached_number_of_incident_facets() const
   {
     return number_of_incident_facets_;
   }
 
-  std::size_t cached_number_of_components() const
+  int cached_number_of_components() const
   {
     return number_of_components_;
   }
@@ -202,10 +208,10 @@ public:
       Get_io_signature<int>()() + "+" +
       Get_io_signature<Index>()();
   }
-private:
 
-  std::size_t number_of_incident_facets_;
-  std::size_t number_of_components_; // number of components in the adjacency
+private:
+  int number_of_incident_facets_ = 0;
+  int number_of_components_ = 0; // number of components in the adjacency
   // graph of incident facets (in complex)
 
 
@@ -217,7 +223,7 @@ private:
   // that contains me. Negative values are a marker for special vertices.
   short dimension_;
   bool cache_validity;
-  std::size_t time_stamp_ = std::size_t(-2);
+  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
 
 public:
   friend std::istream& operator>>(std::istream& is,

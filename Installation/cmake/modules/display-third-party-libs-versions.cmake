@@ -1,7 +1,7 @@
 set(LIBRARIES_TO_CHECK
   Boost
-  Ceres
   Eigen3
+  FastFloat
   GLPK
   GMP
   ITK
@@ -17,11 +17,14 @@ set(LIBRARIES_TO_CHECK
   OSQP
   Qt6
   SCIP
-  SuiteSparse
   TBB
   Threads
+  UMFPACK # Search for SuiteSparse::UMFPACK
   VTK
   ZLIB
+  Ceres # Ceres must be checked after SuiteSparse::UMFPACK, because
+        # Ceres's FindSuiteSparse.cmake can interfere with the SuiteSparse
+        # CMake scripts and their functions.
 )
 
 include(${CMAKE_CURRENT_LIST_DIR}/CGAL_TweakFindBoost.cmake)
@@ -47,6 +50,12 @@ function(get_library_version header_path major_macro minor_macro patchlevel_macr
     endif()
   endif()
 endfunction()
+
+# Load ZLIB's complete config export set (ZLIB::ZLIB + ZLIB::ZLIBSTATIC) first.
+# Otherwise FindZLIB.cmake, used by some earlier package, may define only
+# ZLIB::ZLIB, and a later find_dependency(ZLIB) in config mode (e.g. from
+# PNGConfig.cmake via VTK) fails with "Some (but not all) targets ... defined".
+find_package(ZLIB CONFIG QUIET)
 
 function(check_library cgal_3rdparty_lib)
   set(QT_NO_CREATE_VERSIONLESS_TARGETS ON)
@@ -87,7 +96,7 @@ function(check_library cgal_3rdparty_lib)
       get_library_version("${MPFR_INCLUDE_DIR}/mpfr.h" "MPFR_VERSION_MAJOR" "MPFR_VERSION_MINOR" "MPFR_VERSION_PATCHLEVEL" version_var)
     elseif(${cgal_3rdparty_lib} STREQUAL "METIS")
       get_library_version("${METIS_INCLUDE_DIR}/metis.h" "METIS_VER_MAJOR" "METIS_VER_MINOR" "METIS_VER_SUBMINOR" version_var)
-    elseif(${cgal_3rdparty_lib} STREQUAL "SuiteSparse")
+    elseif(${cgal_3rdparty_lib} STREQUAL "UMFPACK")
       get_library_version("${SuiteSparse_Config_INCLUDE_DIR}/SuiteSparse_config.h" "SUITESPARSE_MAIN_VERSION" "SUITESPARSE_SUB_VERSION" "SUITESPARSE_SUBSUB_VERSION" version_var)
     elseif(${cgal_3rdparty_lib} STREQUAL "LASLIB")
       get_library_version("${LASLIB_INCLUDE_DIR}/lasdefinitions.hpp" "LAS_TOOLS_VERSION" "" "" version_var)

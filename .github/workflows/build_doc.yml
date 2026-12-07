@@ -19,223 +19,302 @@ on:
 
   issue_comment:
     types: [created]
+  push:
+    branches:
+      - main
+
+# The pull request code is only built in the job `build_doc`, which has no secret and
+# a read-only token. The job `publish_doc` has the push token, and never runs that code.
 
 env:
-  author_association: ${{ github.event.comment.author_association }}
-  comment_body: ${{ github.event.comment.body }}
+  is_a_push: ${{ github.event_name == 'push' }}
+  pr_number: ${{ inputs.pr_number || github.event.issue.number || github.ref_name }}
+  trigger_build: ${{ inputs && inputs.pr_number || startsWith(github.event.comment.body, '/build:') || startsWith(github.event.comment.body, '/force-build:')  || github.event_name == 'push' }}
+  force_build: ${{ inputs && inputs.force_build || startsWith(github.event.comment.body, '/force-build:') || github.event_name == 'push' }}
+  permission: ${{ inputs.pr_number || github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER' || github.event_name == 'push' }}
 
 permissions:
   contents: read # to fetch code (actions/checkout)
 
 jobs:
   pre_build_checks:
-    if: ${{ inputs.pr_number || startsWith(github.event.comment.body, '/build:') || startsWith(github.event.comment.body, '/force-build:') }}
     runs-on: ubuntu-latest
+    if: ${{ inputs.pr_number || startsWith(github.event.comment.body, '/build:') || startsWith(github.event.comment.body, '/force-build:') || github.event_name == 'push' }}
     name: Trigger the build?
+    permissions:
+      pull-requests: read # to get the head commit of the pull request
     outputs:
       trigger_build: ${{ steps.get_doc_version.outputs.result && steps.get_doc_version.outputs.result != '' }}
-      force_build: ${{ steps.check_comment_body.outputs.force_build }}
-      pr_number: ${{ steps.get_pr_number.outputs.pr_number }}
       doc_version: ${{ steps.get_doc_version.outputs.result }}
+      sha: ${{ steps.get_sha.outputs.result }}
     steps:
-      - name: Display inputs
-        run: |
-          echo "pr_number=${{ inputs.pr_number || github.event.issue.number }}"
-          echo "doc_version=${{ inputs.doc_version }}"
-          echo "force_build=${{ inputs.force_build || startsWith(env.comment_body, '/force-build:') }}"
-      - name: Check comment body
-        id: check_comment_body
-        env:
-          trigger_build: ${{ inputs && inputs.pr_number || startsWith(env.comment_body, '/build:') || startsWith(env.comment_body, '/force-build:') }}
-          force_build: ${{ inputs && inputs.force_build || startsWith(env.comment_body, '/force-build:') }}
-        if: inputs.pr_number || startsWith(env.comment_body, '/build:') || startsWith(env.comment_body, '/force-build:')
-        run: |
-          if [ "${trigger_build}" = "false" ]; then
-            echo "No build requested"
-            exit 1
-          fi
-          echo "force_build=${force_build}" >> $GITHUB_OUTPUT
-          echo "trigger_build=${trigger_build}" >> $GITHUB_OUTPUT
-
       - name: Check permissions
-        if: ( steps.check_comment_body.outputs.trigger_build || false ) && (inputs.pr_number || env.author_association == 'OWNER' || env.author_association == 'MEMBER')
+        if: fromJSON(env.permission || false)
         run: echo "Authorized"
 
       - name: No permissions
-        if: ( steps.check_comment_body.outputs.trigger_build || false ) && (! inputs.pr_number && env.author_association != 'OWNER' && env.author_association != 'MEMBER' )
+        if: ${{ ! fromJSON(env.permission || false) }}
+        env:
+          ACTOR: ${{ github.actor }}
         run: |
-          echo 'ERROR: User ${{ github.actor }} is not allowed to trigger the build of the documentation with /build:* or /force-build:*'
+          echo "ERROR: User ${ACTOR} is not allowed to trigger the build of the documentation with /build:* or /force-build:*"
           exit 1
 
-      - name: Get PR number
-        if: ( steps.check_comment_body.outputs.trigger_build || false )
-        id: get_pr_number
-        env:
-          pr_number: ${{ inputs.pr_number || github.event.issue.number }}
-        run: echo "pr_number=$pr_number" >> $GITHUB_OUTPUT
-
       - name: Get doc version
-        if: ( steps.check_comment_body.outputs.trigger_build || false )
-        uses: actions/github-script@v7
+        if: fromJSON(env.trigger_build || false)
+        uses: actions/github-script@v9
         id: get_doc_version
         with:
           result-encoding: string
           script: |
+            if ( context.eventName === 'push' ) {
+              return '.'
+            }
+            const re = /^\/(force-)?build:([A-Za-z0-9_-]+)\s*/;
+            let version
             if ( context.payload.inputs && context.payload.inputs.doc_version ) {
-              return context.payload.inputs.doc_version
+              version = context.payload.inputs.doc_version
+            } else {
+              const res = re.exec(context.payload.comment.body)
+              version = res && res[2]
             }
-            const body = context.payload.comment.body
-            const re = /\/(force-)?build:(\w+)\s*/;
-            if(re.test(body)) {
-              const res = re.exec(body)
-              return res[2]
+            if ( !version || !/^[A-Za-z0-9_-]+$/.test(version) ) {
+              throw new Error('No valid version found')
             }
-            throw new Error('No version found')
+            return version
 
-  build_doc:
-    name: |
-      ${{ format('{0}: Build Documentation version "{1}"', github.actor, needs.pre_build_checks.outputs.doc_version) }}
+      # Pin the commit now, so that the build does not pick up a later push
+      - name: Get the commit to build
+        if: fromJSON(env.trigger_build || false)
+        uses: actions/github-script@v9
+        id: get_sha
+        with:
+          result-encoding: string
+          script: |
+            if ( context.eventName === 'push' ) {
+              return context.sha
+            }
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: Number(process.env.pr_number),
+            })
+            return pr.head.sha
+
+  react:
+    name: React to the comment
     needs: pre_build_checks
+    if: ${{ github.event_name == 'issue_comment' && fromJSON(needs.pre_build_checks.outputs.trigger_build || false) }}
     permissions:
-      contents: read # to fetch code (actions/checkout)
-      pull-requests: write # to create comment
+      pull-requests: write # to react to the comment
     runs-on: ubuntu-latest
-    env:
-      force_build: ${{ needs.pre_build_checks.outputs.force_build }}
-      pr_number: ${{ needs.pre_build_checks.outputs.pr_number }}
-      doc_version: ${{ needs.pre_build_checks.outputs.doc_version }}
-    if: ${{ fromJSON(needs.pre_build_checks.outputs.trigger_build || false) }}
     steps:
-
-      - name: Display environment variables
-        run: |
-          echo "pr_number=${{ env.pr_number }}"
-          echo "doc_version=${{ env.doc_version }}"
-          echo "force_build=${{ env.force_build }}"
-
       - name: Emoji-comment
-        if: github.event_name == 'issue_comment'
         continue-on-error: true
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
-            github.rest.reactions.createForIssueComment({
-              comment_id: ${{ github.event.comment.id }},
+            await github.rest.reactions.createForIssueComment({
+              comment_id: context.payload.comment.id,
               owner: context.repo.owner,
               repo: context.repo.repo,
               content: 'rocket'
             })
 
+  build_doc:
+    name: Build Documentation
+    needs: pre_build_checks
+    permissions:
+      contents: read # to fetch code (actions/checkout)
+    runs-on: ubuntu-latest
+    if: ${{ fromJSON(needs.pre_build_checks.outputs.trigger_build || false) }}
+    outputs:
+      doxygen_error: ${{ steps.build.outputs.DoxygenError }}
+    steps:
       - uses: actions/checkout@v4
         name: "checkout branch"
         with:
-          repository: ${{ github.repository }}
-          ref: refs/pull/${{ env.pr_number }}/head
+          ref: ${{ needs.pre_build_checks.outputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install dependencies
         run: |
           set -x
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update && sudo apt-get install -y cmake graphviz bibtex2html python3-pyquery python3-lxml
 
-          # Install Github CLI `gh`
-          (type -p wget >/dev/null || (sudo apt update && sudo apt-get install wget -y))
-          sudo mkdir -p -m 755 /etc/apt/keyrings
-          wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null
-          sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
-
-          sudo apt-get update && sudo apt-get install -y gh cmake graphviz ssh bibtex2html
-          sudo pip install lxml
-          sudo pip install pyquery
-          wget --no-verbose -O doxygen_exe https://cgal.geometryfactory.com/~cgaltest/doxygen_1_9_6_patched/doxygen
-          sudo mv doxygen_exe /usr/bin/doxygen
-          sudo chmod +x /usr/bin/doxygen
-          git config --global user.email "cgal@geometryfactory.com"
-          git config --global user.name "cgaltest"
+      - name: Install Doxygen
+        run: |
+          set -ex
+          bash .github/install-doxygen.sh
 
       - name: CMake configuration of Documentation/doc
         run: |
           set -ex
-          mkdir -p build_doc && cd build_doc && cmake ../Documentation/doc
+          cmake -B build_doc -S Documentation/doc --log-level=VERBOSE
 
-      - name: Build and upload Doc
-        id: build_and_run
+      - name: Build Doc
+        id: build
         env:
-          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ env.pr_number }}
+          ROUND: ${{ needs.pre_build_checks.outputs.doc_version }}
+          FORCE_BUILD: ${{ env.force_build }}
+          IS_PUSH: ${{ env.is_a_push }}
         run: |
-          set -ex
-          PR_NUMBER=$pr_number
-          ROUND=$doc_version
-          force=$force_build
-          wget --no-verbose cgal.github.io -O index.html
-          if ! egrep -qF "/$PR_NUMBER/$ROUND" index.html || [ "$force" = "yes" ]; then
-            #list impacted packages
-            LIST_OF_PKGS=$(git diff --name-only origin/main...HEAD |cut -s -d/ -f1 |sort -u | xargs -I {} echo {} && ls -d {}/package_info 2>/dev/null  |cut -d/ -f1 |egrep -v Installation||true)
-            if [ "$LIST_OF_PKGS" = "" ]; then
-              echo "DoxygenError=No package affected." >> $GITHUB_OUTPUT
-              exit 1
-            fi
-            for p in $LIST_OF_PKGS; do
-              if [ -f $p/doc/$p/dependencies ]; then
-                LIST_OF_PKGS="$LIST_OF_PKGS $(cat $p/doc/$p/dependencies)"
-              fi
-            done
-            LIST_OF_PKGS=$(echo $LIST_OF_PKGS | tr ' ' '\n' | sort -u)
-            cd build_doc && make -j$(nproc) doc
-            make -j$(nproc) doc_with_postprocessing 2>build.log
-            if [ -s build.log ]; then
-              delimiter="$(openssl rand -hex 8)"
-              echo "DoxygenError<<${delimiter}" >> "${GITHUB_OUTPUT}"
-              cat build.log >> "${GITHUB_OUTPUT}"
-              echo "${delimiter}" >> "${GITHUB_OUTPUT}"
-              exit 1
-            fi
-            cd ..
-            git clone https://CGAL:${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}@github.com/CGAL/cgal.github.io.git
-            mkdir -p cgal.github.io/${PR_NUMBER}/$ROUND
-            rm cgal.github.io/${PR_NUMBER}/$ROUND/* -rf
-            for f in $LIST_OF_PKGS Manual
-            do
-              if [ -d ./build_doc/doc_output/$f ]; then
-                cp -r ./build_doc/doc_output/$f ./cgal.github.io/${PR_NUMBER}/$ROUND
-              fi
-            done
-            cd ./cgal.github.io
-            echo "<li><a href=https://cgal.github.io/${PR_NUMBER}/$ROUND/Manual/index.html>Manual for PR ${PR_NUMBER} ($ROUND).</a></li>" >> ./index.html
-            ./cleanup.bash
-            git add ${PR_NUMBER}/$ROUND index.html && git commit -q --amend -m "sole commit" && git push -q -f -u origin master
-          else
-            echo "DoxygenError=This round already exists. Overwrite it with /force-build." >> $GITHUB_OUTPUT
+          set -euxo pipefail
+
+          wget --no-verbose https://cgal.github.io -O index.html
+          if grep -qF "/${PR_NUMBER}/${ROUND}" index.html && [ "${FORCE_BUILD}" != "true" ]; then
+            echo "DoxygenError=This round already exists. Overwrite it with /force-build." >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+          # List impacted packages
+          LIST_OF_PKGS=$(git diff --name-only origin/main...HEAD | cut -s -d/ -f1 | sort -u)
+
+          if [ "${IS_PUSH}" != "true" ] && [ -z "${LIST_OF_PKGS}" ]; then
+            echo "DoxygenError=No package affected." >> "${GITHUB_OUTPUT}"
             exit 1
           fi
 
-      - name: Post address
-        uses: actions/github-script@v7
-        if: ${{ success() }}
-        with:
-          script: |
-            const round = "${{ env.doc_version }}"
-            const address = "The documentation is built. It will be available, after a few minutes, here: https://cgal.github.io/${{ env.pr_number }}/"+round+"/Manual/index.html"
-            github.rest.issues.createComment({
-              owner: "CGAL",
-              repo: "cgal",
-              issue_number: ${{ env.pr_number }},
-              body: address
-            });
+          # Collect dependencies
+          for p in ${LIST_OF_PKGS}; do
+            if [ -f "${p}/doc/${p}/dependencies" ]; then
+              LIST_OF_PKGS="${LIST_OF_PKGS} $(cat "${p}/doc/${p}/dependencies")"
+            fi
+          done
+          LIST_OF_PKGS=$(echo "${LIST_OF_PKGS}" | tr ' ' '\n' | sort -u)
 
-      - name: Post error
+          # Build documentation
+          cd build_doc
+          make -j"$(nproc)" doc
+          make -j"$(nproc)" doc_with_postprocessing 2>build.log || true
+          cat build.log
+
+          if [ -s build.log ]; then
+            delimiter="$(openssl rand -hex 8)"
+            {
+              echo "DoxygenError<<${delimiter}"
+              cat build.log
+              echo "${delimiter}"
+            } >> "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+
+          # Select the documentation to upload
+          cd ..
+          mkdir doc_upload
+          if [ "${IS_PUSH}" = "true" ]; then
+            cp -r ./build_doc/doc_output/. ./doc_upload/
+          else
+            for f in ${LIST_OF_PKGS} Manual; do
+              if [ -d "./build_doc/doc_output/${f}" ]; then
+                cp -r "./build_doc/doc_output/${f}" ./doc_upload/
+              fi
+            done
+          fi
+
+      - name: Upload the documentation as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: doc
+          path: doc_upload
+          retention-days: 1
+
+  publish_doc:
+    name: Publish Documentation
+    needs: [pre_build_checks, build_doc]
+    permissions:
+      contents: read # to check out the trusted publishing helper
+      pull-requests: read # for checking whether documentation previews are still needed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted publishing helper
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: cgal-repo
+          persist-credentials: false
+
+      # The artifact is only copied, never executed
+      - name: Download the documentation
+        uses: actions/download-artifact@v8
+        with:
+          name: doc
+          path: ${{ runner.temp }}/doc
+
+      - name: Upload Doc
         env:
-          ERRORMSG: ${{steps.build_and_run.outputs.DoxygenError}}
-        uses: actions/github-script@v7
-        if: ${{ failure() }}
+          PR_NUMBER: ${{ env.pr_number }}
+          ROUND: ${{ needs.pre_build_checks.outputs.doc_version }}
+          IS_PUSH: ${{ env.is_a_push }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global user.email "cgal@geometryfactory.com"
+          git config --global user.name "cgaltest"
+
+          cd "${RUNNER_TEMP}"
+          git clone https://github.com/CGAL/cgal.github.io.git
+          mkdir -p "cgal.github.io/${PR_NUMBER}/${ROUND}"
+          rm -rf "cgal.github.io/${PR_NUMBER}/${ROUND}"/*
+          cp -r ./doc/. "./cgal.github.io/${PR_NUMBER}/${ROUND}/"
+          if [ "${IS_PUSH}" != "true" ]; then
+            echo "<li><a href=https://cgal.github.io/${PR_NUMBER}/${ROUND}/Manual/index.html>Manual for PR ${PR_NUMBER} (${ROUND}).</a></li>" >> ./cgal.github.io/index.html
+          fi
+
+          cd ./cgal.github.io
+          bash "${GITHUB_WORKSPACE}/cgal-repo/Scripts/developer_scripts/cleanup_cgal_github_io.sh"
+          if [ -d "${PR_NUMBER}/${ROUND}" ]; then
+            git add -- "${PR_NUMBER}/${ROUND}"
+          fi
+          git add -- index.html
+          git commit -q --reset-author --amend -m "sole commit"
+
+      - name: Push documentation
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TO_CGAL_GITHUB_IO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PUSH_TOKEN}" ]; then
+            echo "No push token, the documentation is not published."
+            exit 0
+          fi
+
+          umask 077
+          trap 'rm -f "${HOME}/.netrc"' EXIT
+          printf 'machine github.com\nlogin x-access-token\npassword %s\n' "${PUSH_TOKEN}" > "${HOME}/.netrc"
+          cd "${RUNNER_TEMP}/cgal.github.io"
+          git push -q --force-with-lease -u origin master
+
+  report:
+    name: Report to the pull request
+    needs: [pre_build_checks, build_doc, publish_doc]
+    if: ${{ always() && github.event_name != 'push' && needs.pre_build_checks.result == 'success' && fromJSON(needs.pre_build_checks.outputs.trigger_build || false) }}
+    permissions:
+      pull-requests: write # to create comment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post address or error
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ env.pr_number }}
+          ROUND: ${{ needs.pre_build_checks.outputs.doc_version }}
+          ERRORMSG: ${{ needs.build_doc.outputs.doxygen_error }}
+          PUBLISH_RESULT: ${{ needs.publish_doc.result }}
         with:
           script: |
-            const error = process.env.ERRORMSG
-            const job_url = `${context.serverUrl}/CGAL/cgal/actions/runs/${context.runId}`
-            const msg = "There was an error while building the doc: \n```\n"+error + "\n```\n" + job_url
-            github.rest.issues.createComment({
-              owner: "CGAL",
-              repo: "cgal",
-              issue_number: ${{ env.pr_number }},
-              body: msg
-            });
+            const { PR_NUMBER, ROUND, ERRORMSG, PUBLISH_RESULT } = process.env
+            let body
+            if ( PUBLISH_RESULT === 'success' ) {
+              body = `The documentation is built. It will be available, after a few minutes, here: https://cgal.github.io/${PR_NUMBER}/${ROUND}/Manual/index.html`
+            } else {
+              const job_url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+              body = "There was an error while building the doc: \n```\n" + ERRORMSG + "\n```\n" + job_url
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(PR_NUMBER),
+              body
+            })

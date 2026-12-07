@@ -1,5 +1,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
+
 #include <CGAL/Polygon_mesh_processing/intersection.h>
+#include <CGAL/Polygon_mesh_processing/intersection_polylines.h>
 
 #include "Kernel_type.h"
 #include "Scene_surface_mesh_item.h"
@@ -76,7 +78,7 @@ public:
   void init(QMainWindow* mw, CGAL::Three::Scene_interface* scene_interface, Messages_interface* mi) {
     this->scene = scene_interface;
     this->mi = mi;
-    actionPolyhedronIntersection_3 = new QAction("Surface Intersection", mw);
+    actionPolyhedronIntersection_3 = new QAction("Intersection Polylines", mw);
     actionPolyhedronIntersection_3->setProperty("subMenuName", "Polygon Mesh Processing");
     connect(actionPolyhedronIntersection_3, SIGNAL(triggered()),
             this, SLOT(intersectionSurfaces()));
@@ -133,15 +135,15 @@ void CGAL_Lab_intersection_plugin::intersectionSurfaces()
       QElapsedTimer time;
       time.start();
 
-      try{
-        PMP::surface_intersection(*itemA->polyhedron(),
-                                  *itemB->polyhedron(),
-                                  std::back_inserter(new_item->polylines),
-                                  CGAL::parameters::throw_on_self_intersection(true));
+      try {
+        PMP::intersection_polylines(*itemA->polyhedron(),
+                                    *itemB->polyhedron(),
+                                    std::back_inserter(new_item->polylines),
+                                    CGAL::parameters::throw_on_self_intersection(true));
       }
       catch(const CGAL::Polygon_mesh_processing::Corefinement::Self_intersection_exception&)
       {
-        QMessageBox::warning((QWidget*)nullptr,
+        QMessageBox::warning(CGAL::Three::Three::mainWindow(),
           tr("Self-intersections Found"),
           tr("Some self-intersections were found amongst intersecting facets"));
         delete new_item;
@@ -206,7 +208,7 @@ void CGAL_Lab_intersection_plugin::intersectionPolylines()
       }
 
       std::vector<Poly_intersection> poly_intersections;
-      PMP::internal::compute_polylines_polylines_intersection(polyA, polyB,std::back_inserter(poly_intersections) , Kernel());
+      PMP::intersections(polyA, polyB, std::back_inserter(poly_intersections));
 
       for(const Poly_intersection& inter : poly_intersections)
       {
@@ -307,11 +309,10 @@ void CGAL_Lab_intersection_plugin::intersectionSurfacePolyline()
     polylines.push_back(pol);
   }
   std::vector<Poly_intersection> poly_intersections;
-  PMP::internal::compute_face_polylines_intersection(faces(*itemA->face_graph()),
-                                                     polylines,
-                                                     *itemA->face_graph(),
-                                                     std::back_inserter(poly_intersections),
-                                                     CGAL::parameters::default_values());
+  PMP::intersections(*itemA->face_graph(),
+                     polylines,
+                     std::back_inserter(poly_intersections),
+                     CGAL::parameters::default_values());
 
   for(const Poly_intersection& inter : poly_intersections)
   {

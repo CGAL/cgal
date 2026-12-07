@@ -1,7 +1,7 @@
 # Created by the script cgal_create_CMakeLists
 # This is the CMake script for compiling a set of CGAL applications.
 
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Convex_hull_3_Examples)
 
 # CGAL and its components
@@ -18,6 +18,7 @@ create_single_source_cgal_program("graph_hull_3.cpp")
 create_single_source_cgal_program("quickhull_any_dim_3.cpp")
 create_single_source_cgal_program("extreme_points_3_sm.cpp")
 create_single_source_cgal_program("extreme_indices_3.cpp")
+create_single_source_cgal_program("do_intersect_ch3.cpp")
 
 find_package(OpenMesh QUIET)
 if(OpenMesh_FOUND)

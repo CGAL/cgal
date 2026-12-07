@@ -472,12 +472,14 @@ sweep(Tree *tree)
 
 template <class Iterator, class PolygonTraits>
 bool is_simple_polygon(Iterator points_begin, Iterator points_end,
-                       const PolygonTraits& polygon_traits)
+                       PolygonTraits polygon_traits)
 {
     typedef Iterator ForwardIterator;
     typedef i_polygon::Vertex_data<ForwardIterator, PolygonTraits> Vertex_data;
     typedef std::set<i_polygon::Vertex_index,
                      i_polygon::Less_segments<Vertex_data> >       Tree;
+
+    typename PolygonTraits::Equal_2 equal_2 = polygon_traits.equal_2_object();
 
     // A temporary fix as the sweep in some cases doesn't discover vertices with degree > 2
     // Todo: fix the sweep code
@@ -487,7 +489,7 @@ bool is_simple_polygon(Iterator points_begin, Iterator points_end,
     typename std::vector<typename PolygonTraits::Point_2>::iterator
                                   succ(points.begin()) , it(succ++);
     for(;succ != points.end(); ++it,++succ){
-      if(*it == *succ){
+      if(equal_2(*it, *succ)){
         return false;
       }
     }

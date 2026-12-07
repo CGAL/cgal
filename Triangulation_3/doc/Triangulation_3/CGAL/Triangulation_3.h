@@ -694,10 +694,12 @@ facet, an edge or on a vertex, one of the cells having `query` on
 its boundary is returned.
 
 If the point `query` lies outside the convex hull of the points,
-an infinite cell with vertices \f$ \{ p, q, r, \infty\}\f$ is returned such that
+an infinite cell with vertices \f$ \{ p, q, r, \infty\}\f$
+(or any even permutation of this sequence) is returned such that
 the tetrahedron \f$ ( p, q, r, query )\f$ is positively oriented
 (the rest of the triangulation lies on the other side of facet
 \f$ ( p, q, r )\f$).
+
 
 Note that locate works even in degenerate dimensions: in dimension 2
 (resp. 1, 0) the `Cell_handle` returned is the one that represents
@@ -1593,7 +1595,7 @@ incident_cells(Vertex_handle v, OutputIterator cells) const;
 Try to lock and copy the `Cell_handle`s of all cells incident to `v` into
 `cells`.
 Returns `true` in case of success. Otherwise, `cells` is emptied and the function
-returns false. In any case, the locked cells are not unlocked by
+returns `false`. In any case, the locked cells are not unlocked by
 `try_lock_and_get_incident_cells()`, leaving this choice to the user.
 
 \pre `t.dimension() == 3`

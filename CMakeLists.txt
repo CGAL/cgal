@@ -1,7 +1,7 @@
 # Top level CMakeLists.txt for CGAL-branchbuild
 
 # Minimal version of CMake:
-cmake_minimum_required(VERSION 3.15...3.31) # CMake>=3.15 for message(VERBOSE...)
+cmake_minimum_required(VERSION 3.15...4.4) # CMake>=3.15 for message(VERBOSE...)
 
 project(CGAL CXX C)
 export(PACKAGE CGAL)
@@ -50,7 +50,7 @@ option(
 option(CGAL_ENABLE_TESTING "Build the testing tree." ${BUILD_TESTING})
 if(CGAL_ENABLE_TESTING AND NOT POLICY CMP0064)
   message(
-    FATAL_ERROR "CGAL support of CTest requires CMake version 3.4 or later.
+    FATAL_ERROR "CGAL support of CTest requires CMake version 3.4 (or greater).
 The variable CGAL_ENABLE_TESTING must be set of OFF.")
 endif()
 if(CGAL_ENABLE_TESTING)

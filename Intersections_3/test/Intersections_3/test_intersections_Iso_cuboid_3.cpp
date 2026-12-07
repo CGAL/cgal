@@ -135,6 +135,12 @@ public:
     check_no_intersection(L(p(0, 0, 0), p(1, 0, 3)), Cub(p(2, 1, 1), p(3, 5, 8)));
     check_no_intersection(L(p(4, 0, 0), p(4, 1, 3)), Cub(p(2, 1, 1), p(3, 5, 8)));
 
+    // line in the plane of a face, missing the cuboid
+    check_no_intersection(L(p(2, -2, -2), p(2, -1, -2)), Cub(p(-1, -2, 0), p(2, 0, 1)));
+    check_no_intersection(L(p(2, 1, -2), p(2, 2, 0)), Cub(p(0, -1, 1), p(2, 1, 2)));
+    check_no_intersection(L(p(0, -3, -3), p(0, -5, -4)), Cub(p(0, 0, 0), p(2, 2, 2)));
+    check_no_intersection(L(p(0, -3, 3), p(0, -5, 3)), Cub(p(0, 0, 0), p(2, 2, 2)));
+
     // through vertex
     check_intersection   (Cub(p(-7, -8, -9), p(-1, 2, -4)), L(p(-8,1,-9), p(-6, 3, -9)),
                           p(-7,2,-9));
@@ -391,10 +397,10 @@ public:
 
     // no intersection
     check_do_not_intersect(Cub(p(0,0,0), p(0,0,0)), Sph(p(1,0,0), 0));
+    check_do_not_intersect(Cub(p(0,0,0), p(0,0,0)), Sph(p(0,0,0), 1));
 
     // degenerate
     check_do_intersect(Cub(p(0,0,0), p(0,0,0)), Sph(p(0,0,0), 0));
-    check_do_intersect(Cub(p(0,0,0), p(0,0,0)), Sph(p(0,0,0), 1));
     check_do_intersect(Cub(p(0,0,0), p(1,1,1)), Sph(p(0,0,0), 0));
 
     // tangent
@@ -460,10 +466,19 @@ public:
       P mp = p(mx, my, mz), Mp = p(Mx, My, Mz);
       Cub cub(mp, Mp);
 
-      P c = p(this->r.get_int(mx, Mx), this->r.get_int(my, My), this->r.get_int(mz, Mz));
-      int ms = (std::min)((std::min)(Mx - mx, My - my), Mz - mz) + 1;
+      int x = this->r.get_int(mx, Mx);
+      int y = this->r.get_int(my, My);
+      int z = this->r.get_int(mz, Mz);
+      P c = p(x, y, z);
 
-      check_do_intersect(cub, Sph(c, CGAL::square(ms)));
+      int md = (std::min)(Mx - x, x - mx);
+      md = (std::min)((std::min)(My - y, y - my), md);
+      md = (std::min)((std::min)(Mz - z, z - mz), md);
+      int Md = (std::max)(Mx - x, x - mx);
+      Md = (std::max)((std::max)(My - y, y - my), Md);
+      Md = (std::max)((std::max)(Mz - z, z - mz), Md);
+
+      check_do_intersect(cub, Sph(c, CGAL::square((md + Md)>>1)));
     }
   }
 
