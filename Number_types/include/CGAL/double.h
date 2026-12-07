@@ -190,13 +190,14 @@ is_integer(double d)
   return CGAL::is_finite(d) && (std::ceil(d) == d);
 }
 
+namespace internal {
+
 // Returns a pair (m, e) such that d == m * 2^e, where m is a (possibly
 // negative) odd integer stored as a double (|m| < 2^53), and e is an
 // integer.  Returns (0.0, 0) for d == 0.
-// Works for all finite doubles including subnormal/denormal values.
-// Use this in preference to split_numerator_denominator() when the input
-// may be subnormal, because that function cannot represent the large
-// denominators required for subnormal doubles.
+// Works for all finite doubles, including subnormal values and normal
+// values close to the smallest normal double, for which
+// split_numerator_denominator() would need a denominator above 2^1023.
 inline
 std::pair<double, int>
 split_mantissa_exponent(double d)
@@ -217,7 +218,6 @@ split_mantissa_exponent(double d)
                             :  static_cast<double>(m), e);
 }
 
-namespace internal {
 // Decomposes a finite double d into big-integer num and den such that
 // d == num/den.  Works for all finite doubles including subnormals.
 // Requires Integer to support: construction from double (|mantissa| < 2^53
@@ -238,9 +238,11 @@ void split_double_as_integer_ratio(double d, Integer& num, Integer& den)
 } // namespace internal
 
 // Returns a pair of integers <num,den> such that d == num/den.
-// Requires d to be a normal (non-subnormal) finite floating-point number
-// or zero; for subnormal values use split_mantissa_exponent() instead,
-// since those require a denominator larger than any finite double.
+// Requires d to be finite, and the denominator, the smallest power of two
+// that makes num an integer, to be at most 2^1023. This fails for every
+// subnormal double, and also for some normal doubles below about 2^-971
+// (for example 1e-300). Use internal::split_double_as_integer_ratio()
+// with a big-integer type when the input may be that small.
 inline
 std::pair<double, double>
 split_numerator_denominator(double d)

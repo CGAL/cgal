@@ -1,20 +1,35 @@
 // Regression test for https://github.com/CGAL/cgal/issues/5982
 //
-// Building CGAL::Quotient<Integer> from a subnormal (denormal) double used to
-// abort: Split_double relied on split_numerator_denominator(), whose
-// denominator overflows to infinity for subnormals (denorm_min needs a
-// denominator of 2^1074), so CGAL_postcondition(d == num/den) failed. The fix
-// decomposes the double with split_mantissa_exponent() instead. This test
-// builds Quotient<Integer> from several subnormal doubles and checks the
-// result is exact, for every available big-integer backend.
+// Building CGAL::Quotient<Integer> from a very small double used to abort:
+// Split_double relied on split_numerator_denominator(), whose denominator,
+// stored as a double, overflows to infinity once it exceeds 2^1023. That is
+// the case for every subnormal double (denorm_min needs 2^1074), and also for
+// some normal doubles just above DBL_MIN (for example 1e-300), so
+// CGAL_postcondition(d == num/den) failed. The fix decomposes the double with
+// internal::split_mantissa_exponent() instead. This test builds
+// Quotient<Integer> from such doubles and checks the result is exact, for
+// every available big-integer backend.
 
 #include <CGAL/config.h>
 #include <CGAL/Quotient.h>
 
-#include <cassert>
 #include <cmath>
+#include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <limits>
+
+namespace {
+int failures = 0;
+
+void check(bool ok, const char* backend, const char* what, double d)
+{
+  if (ok) return;
+  ++failures;
+  std::cerr << "  FAILED [" << backend << "] " << what << " for d = "
+            << std::setprecision(17) << d << std::endl;
+}
+} // namespace
 
 #ifdef CGAL_USE_GMP
 #include <CGAL/Gmpz.h>
@@ -65,27 +80,42 @@ void test(const char* name)
     std::nextafter((lim::min)(), 0.0), // largest subnormal
     (lim::min)() / 2.0,                // a subnormal
     (lim::min)(),                      // smallest normal (boundary)
+    std::nextafter((lim::min)(), 1.0), // normal, but needs den = 2^1074
+    1e-300,                            // normal, but needs den > 2^1023
+    -1e-300,
+    std::ldexp(1.0, -1000),            // normal, den = 2^1000 (worked before)
     0.0, 1.0, -1.0, 0.5, -0.25, 42.0
   };
   for (double d : values)
   {
-    CGAL::Quotient<NT> q(d);           // aborted here for subnormals before the fix
-    assert(q == reference_quotient<NT>(d));
+    CGAL::Quotient<NT> q(d);           // aborted here before the fix
+    check(q == reference_quotient<NT>(d), name, "Quotient(d) == reference", d);
   }
 
-  // Independent anchor that does not go through frexp: denorm_min * 2^1074 == 1.
+  // Independent anchors that do not go through frexp:
+  // denorm_min * 2^1074 == 1, and (2^-1000 + 2^-1052) * 2^1052 == 2^52 + 1,
+  // the latter being a normal double that needs a denominator of 2^1052.
   {
     CGAL::Quotient<NT> q(lim::denorm_min());
     NT p(1); mul_pow2(p, 1074);
-    assert(q * p == CGAL::Quotient<NT>(NT(1)));
+    check(q * p == CGAL::Quotient<NT>(NT(1)), name,
+          "denorm_min * 2^1074 == 1", lim::denorm_min());
+  }
+  {
+    const double d = std::ldexp(1.0, -1000) + std::ldexp(1.0, -1052);
+    CGAL::Quotient<NT> q(d);
+    NT p(1); mul_pow2(p, 1052);
+    NT expected(1); mul_pow2(expected, 52); expected = expected + NT(1);
+    check(q * p == CGAL::Quotient<NT>(expected), name,
+          "(2^-1000 + 2^-1052) * 2^1052 == 2^52 + 1", d);
   }
 
-  std::cout << "  " << name << ": ok" << std::endl;
+  std::cout << "  " << name << ": done" << std::endl;
 }
 
 int main()
 {
-  std::cout << "Testing Split_double for subnormal doubles (issue #5982)..."
+  std::cout << "Testing Split_double for very small doubles (issue #5982)..."
             << std::endl;
 #ifdef CGAL_USE_GMP
   test<CGAL::Gmpz>("Gmpz");
@@ -99,6 +129,10 @@ int main()
 #ifdef CGAL_USE_BOOST_MP
   test<boost::multiprecision::cpp_int>("cpp_int");
 #endif
+  if (failures != 0) {
+    std::cerr << failures << " check(s) failed." << std::endl;
+    return EXIT_FAILURE;
+  }
   std::cout << "All tests passed." << std::endl;
-  return 0;
+  return EXIT_SUCCESS;
 }
