@@ -23,6 +23,13 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
 #include <CGAL/IO/PLY.h>
+#include <CGAL/IO/PLY/PLY_compound_properties.h>
+#include <CGAL/use.h>
+
+#include <set>
+#include <string>
+#include <type_traits>
+#include <vector>
 
 namespace CGAL {
 namespace IO {
@@ -69,12 +76,34 @@ private:
       element.assign(t, m_name.c_str());
       put(m_map, Simplex(index), t);
     }
-
-    std::string prefix(Vertex_index) const { return "v:"; }
-    std::string prefix(Face_index) const { return "f:"; }
-    std::string prefix(Edge_index) const { return "e:"; }
-    std::string prefix(Halfedge_index) const { return "h:"; }
   };
+
+  // reads the components of a compound property (see `CGAL/IO/PLY/PLY_compound_properties.h`)
+  template <typename Simplex, typename Components>
+  class PLY_compound_to_surface_mesh_property
+      : public Abstract_ply_property_to_surface_mesh_property
+  {
+    typedef typename Surface_mesh::template Property_map<Simplex, typename Components::type> Map;
+    Map m_map;
+    std::vector<std::string> m_names;
+
+  public:
+    PLY_compound_to_surface_mesh_property(Surface_mesh& sm, const std::string& name)
+      : m_names(PLY_compound_component_names<Components>(name))
+    {
+      m_map = sm.template add_property_map<Simplex, typename Components::type>(prefix(Simplex()) + name).first;
+    }
+
+    virtual void assign(PLY_element& element, size_type index)
+    {
+      put(m_map, Simplex(index), read_PLY_compound_value<Components>(element, m_names));
+    }
+  };
+
+  static std::string prefix(Vertex_index) { return "v:"; }
+  static std::string prefix(Face_index) { return "f:"; }
+  static std::string prefix(Edge_index) { return "e:"; }
+  static std::string prefix(Halfedge_index) { return "h:"; }
 
   Surface_mesh& m_mesh;
   std::vector<Vertex_index> m_map_v2v;
@@ -87,14 +116,16 @@ private:
   typename Surface_mesh::template Property_map<Face_index, CGAL::IO::Color> m_fcolor_map;
   bool m_use_int32_t;
   std::string m_index_tag;
+  bool m_compound_properties;
   std::vector<Abstract_ply_property_to_surface_mesh_property*> m_vertex_properties;
   std::vector<Abstract_ply_property_to_surface_mesh_property*> m_face_properties;
   std::vector<Abstract_ply_property_to_surface_mesh_property*> m_edge_properties;
   std::vector<Abstract_ply_property_to_surface_mesh_property*> m_halfedge_properties;
 
 public:
-  Surface_mesh_filler(Surface_mesh& mesh)
-    : m_mesh(mesh), m_use_floats(false), m_normals(0), m_vcolors(0), m_fcolors(0)
+  Surface_mesh_filler(Surface_mesh& mesh, bool compound_properties = false)
+    : m_mesh(mesh), m_use_floats(false), m_normals(0), m_vcolors(0), m_fcolors(0),
+      m_compound_properties(compound_properties)
   { }
 
   ~Surface_mesh_filler()
@@ -229,6 +260,26 @@ public:
                                    std::tuple<>)
   {}
 
+  // finds the groups of PLY properties of `element` forming compound properties, adds their readers,
+  // and stores the names of the combined PLY properties in `combined`
+  template <typename Simplex>
+  void instantiate_compound_properties(PLY_element& element,
+                                       std::vector<Abstract_ply_property_to_surface_mesh_property*>& properties,
+                                       std::set<std::string>& combined)
+  {
+    // names of the internal property maps of the surface mesh are not available
+    auto is_valid_name = [](const std::string& name)
+                         { return name != "point" && name != "normal" && name != "color" &&
+                                  name != "connectivity" && name != "removed"; };
+    for(const PLY_compound_group& g : find_PLY_compound_groups(element, is_valid_name, combined))
+      dispatch_PLY_compound_group<Vector>(g, [&](auto components_tag)
+      {
+        CGAL_USE(components_tag);
+        typedef typename decltype(components_tag)::type Components;
+        properties.push_back(new PLY_compound_to_surface_mesh_property<Simplex, Components>(m_mesh, g.name));
+      });
+  }
+
   template <typename Simplex>
   void instantiate_properties(PLY_element& element,
                               std::vector<Abstract_ply_property_to_surface_mesh_property*>& properties)
@@ -238,11 +289,18 @@ public:
                        std::int32_t , std::uint32_t,
                        float, double> Type_tuple;
 
+    std::set<std::string> combined; // PLY properties read into compound properties
+    if(m_compound_properties)
+      instantiate_compound_properties<Simplex>(element, properties, combined);
+
     for(std::size_t j = 0; j < element.number_of_properties(); ++ j)
     {
       internal::PLY_read_number* property = element.property(j);
 
       if(has_simplex_specific_property(property, Simplex()))
+        continue;
+
+      if(combined.count(property->name()) != 0)
         continue;
 
       instantiate_properties_impl<Simplex>(element, properties, property, Type_tuple());
@@ -464,32 +522,38 @@ bool fill_simplex_specific_header(std::ostream& os,
       printers.push_back(new Property_printer<VIndex, decltype(fvpm)>(fvpm));
     }
 
+    // normals provided via the named parameter are written once, right after the points
+    if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
+    {
+      auto vnm = get_parameter(np, internal_np::vertex_normal_map);
+      typedef decltype(vnm) Normal_map;
+      typedef typename Kernel_traits<typename boost::property_traits<Normal_map>::value_type>::Kernel::FT FloatDouble;
+      if constexpr (std::is_same<FloatDouble, float>::value)
+      {
+        os << "property float nx" << std::endl
+           << "property float ny" << std::endl
+           << "property float nz" << std::endl;
+        printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
+      }
+      else
+      {
+        os << "property double nx" << std::endl
+           << "property double ny" << std::endl
+           << "property double nz" << std::endl;
+        auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
+        printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
+      }
+    }
+
     return true;
   }
 
+  // the internal normal map is overridden by the named parameter
   if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
   {
-    auto vnm = get_parameter(np, internal_np::vertex_normal_map);
-    typedef decltype(vnm) Normal_map;
-    typedef typename Kernel_traits<typename Normal_map::value_type>::Kernel::FT FloatDouble;
-    if constexpr (std::is_same<FloatDouble, float>::value)
-    {
-      os << "property float nx" << std::endl
-         << "property float ny" << std::endl
-         << "property float nz" << std::endl;
-      printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
-    }
-    else
-    {
-      os << "property double nx" << std::endl
-         << "property double ny" << std::endl
-         << "property double nz" << std::endl;
-      auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
-      printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
-    }
-    return true;
+    if(prop == "v:normal")
+      return true;
   }
-
   else if(prop == "v:normal")
   {
     auto pmap = sm.template property_map<VIndex, Vector>(prop);
@@ -698,6 +762,36 @@ bool add_printer(std::size_t cid,
   return false;
 }
 
+// writes the property map `pname` of `sm` if it has one of the compound types
+// (see `CGAL/IO/PLY/PLY_compound_properties.h`)
+template <typename Point, typename Simplex>
+bool add_compound_printer(const Surface_mesh<Point>& sm,
+                          const std::string& pname,
+                          std::ostream& os,
+                          std::vector<Abstract_property_printer<Simplex>*>& printers)
+{
+  typedef typename Kernel_traits<Point>::Kernel                   Kernel;
+  typedef typename Kernel::Vector_3                               Vector;
+  // the components of vectors are written with the same type as the normals
+  typedef std::conditional_t<std::is_same<typename Kernel::FT, float>::value, float, double> Vector_scalar;
+
+  return for_each_PLY_compound_type<Vector, Vector_scalar>(
+    [&](auto components_tag, auto scalar_tag) -> bool
+    {
+      CGAL_USE(components_tag);
+      CGAL_USE(scalar_tag);
+      typedef typename decltype(components_tag)::type Components;
+      typedef typename decltype(scalar_tag)::type Scalar;
+      typedef typename Surface_mesh<Point>::template Property_map<Simplex, typename Components::type> Pmap;
+      auto pmap = sm.template property_map<Simplex, typename Components::type>(pname);
+      if(!pmap.has_value())
+        return false;
+      write_PLY_compound_property_header<Components, Scalar>(os, get_property_raw_name<Point>(pname, Simplex()));
+      printers.push_back(new Compound_property_printer<Simplex, Pmap, Components, Scalar>(*pmap));
+      return true;
+    });
+}
+
 struct PLY_supported_data_types
 {
   typedef std::tuple<std::int8_t, std::uint8_t,
@@ -753,6 +847,8 @@ void fill_header(std::ostream& os, const Surface_mesh<Point>& sm,
   FCM fcm = choose_parameter<FCM>(get_parameter(np, internal_np::face_color_map));
   bool has_fcolor = !is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value;
 
+  const bool compound_properties = choose_parameter(get_parameter(np, internal_np::compound_properties), false);
+
   std::vector<std::string> prop = sm.template properties<Simplex>();
 
   if (std::is_same<Simplex, FIndex>::value && has_fcolor) {
@@ -782,6 +878,9 @@ void fill_header(std::ostream& os, const Surface_mesh<Point>& sm,
       continue;
 
     if(fill_simplex_specific_header(os, sm, printers, prop[i], np))
+      continue;
+
+    if(compound_properties && add_compound_printer(sm, prop[i], os, printers))
       continue;
 
     add_printers_for_all_types(std::make_index_sequence<PLY_supported_data_types::data_types_n>{},
@@ -824,8 +923,11 @@ void add_printers_for_all_types(std::index_sequence<Is...>,
 /// - if three PLY properties `red`, `green` and `blue` with type
 ///   `uchar` are found for faces, a "f:color" face property map is
 ///   added;
+/// - if the named parameter `compound_properties` is `true`, groups of PLY
+///   properties with type `float` or `double` are combined into compound
+///   property maps "[s]:[name]" (see below);
 /// - if any other PLY property is found, a "[s]:[name]" property map is
-///   added, where `[s]` is `v` for vertex and `f` for face, and
+///   added, where `[s]` is `v` for vertex, `f` for face, `e` for edge and `h` for halfedge, and
 ///   `[name]` is the name of the PLY property.
 ///
 /// \tparam Point The type of the \em point property of a vertex. There is no requirement on `P`,
@@ -844,6 +946,21 @@ void add_printers_for_all_types(std::index_sequence<Is...>,
 ///     \cgalParamDescription{whether extra information is printed when an incident occurs during reading}
 ///     \cgalParamType{Boolean}
 ///     \cgalParamDefault{`false`}
+///   \cgalParamNEnd
+///
+///   \cgalParamNBegin{compound_properties}
+///     \cgalParamDescription{whether groups of PLY properties of a vertex, face, edge or halfedge element are combined into
+///                           compound property maps: `[name]_x`, `[name]_y`, `[name]_z` with type `float` or `double`
+///                           into a property map with type `Kernel::Vector_3`; `[name]_0`, ..., `[name]_{N-1}`, all with
+///                           type `float` or all with type `double`, into a property map with type `std::array<float, N>`
+///                           or `std::array<double, N>`; and `[name]_0_x`, `[name]_0_y`, `[name]_0_z`, ..., `[name]_{N-1}_z`
+///                           into a property map with type `std::array<Kernel::Vector_3, N>`, with `2 <= N <= 4`,
+///                           and `Kernel` being `Kernel_traits<P>::%Kernel`}
+///     \cgalParamType{Boolean}
+///     \cgalParamDefault{`false`}
+///     \cgalParamExtra{A group is only combined if it is complete, if no further element follows (e.g., `[name]_N`),
+///                     and if `[name]` is not the name of a PLY property itself. Otherwise, its PLY properties are read
+///                     as separate property maps. The "v:normal", "v:color" and "f:color" property maps are not affected.}
 ///   \cgalParamNEnd
 /// \cgalNamedParamsEnd
 ///
@@ -867,6 +984,8 @@ bool read_PLY(std::istream& is,
   // static_assert(CGAL::parameters::is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value);
 
   const bool verbose = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::verbose), true);
+  const bool compound_properties =
+    CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::compound_properties), false);
 
   if(!is.good())
   {
@@ -876,7 +995,7 @@ bool read_PLY(std::istream& is,
   }
 
   internal::PLY_reader reader(verbose);
-  internal::Surface_mesh_filler<P> filler(sm);
+  internal::Surface_mesh_filler<P> filler(sm, compound_properties);
 
   if(!(reader.init(is)))
   {
@@ -989,7 +1108,8 @@ namespace IO {
 ///
 /// If found, internal property maps with names "v:normal", "v:color" and "f:color" are inserted in the stream.
 ///
-/// All other vertex and face properties with simple types are inserted in the stream.
+/// All other vertex and face properties with simple types are inserted in the stream, as well as
+/// properties with compound types if the named parameter `compound_properties` is `true`.
 /// Edges are only inserted in the stream if they have at least one
 /// property with simple type: if they do, all edge properties with
 /// simple types are inserted in the stream. The halfedges follow
@@ -1019,6 +1139,18 @@ namespace IO {
 ///     \cgalParamType{int}
 ///     \cgalParamDefault{the precision of the stream `os`}
 ///     \cgalParamExtra{This parameter is only meaningful while using \ascii encoding.}
+///   \cgalParamNEnd
+///
+///   \cgalParamNBegin{compound_properties}
+///     \cgalParamDescription{whether property maps with compound types are inserted in the stream: a property map `[s]:[name]`
+///                           with type `Kernel::Vector_3` is written as the PLY properties `[name]_x`, `[name]_y`, `[name]_z`;
+///                           with type `std::array<float, N>` or `std::array<double, N>` as `[name]_0`, ..., `[name]_{N-1}`;
+///                           and with type `std::array<Kernel::Vector_3, N>` as `[name]_0_x`, `[name]_0_y`, `[name]_0_z`, ...,
+///                           `[name]_{N-1}_z`, with `2 <= N <= 4`, and `Kernel` being `Kernel_traits<P>::%Kernel`}
+///     \cgalParamType{Boolean}
+///     \cgalParamDefault{`false`}
+///     \cgalParamExtra{The components of vectors are written as `float` if `Kernel::FT` is `float`, and as `double` otherwise,
+///                     such that `read_PLY()` with `compound_properties(true)` restores them.}
 ///   \cgalParamNEnd
 /// \cgalNamedParamsEnd
 ///

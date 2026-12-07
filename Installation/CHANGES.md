@@ -1,5 +1,17 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
+### [3D Point Set](https://doc.cgal.org/6.4/Manual/packages.html#PkgPointSet3)
+
+- Added the named parameter `compound_properties` to `CGAL::IO::write_PLY()` and `CGAL::IO::read_PLY()` for `CGAL::Point_set_3`: property maps with type `Vector`, `std::array<float, N>`, `std::array<double, N>` and `std::array<Vector, N>` (with `2 <= N <= 4`) are written as several scalar PLY properties (`[name]_x`, `[name]_y`, `[name]_z` for a vector, `[name]_0`, ..., `[name]_{N-1}` for an array), and are combined again when reading. By default, the behavior is unchanged.
+
+### [Surface Mesh](https://doc.cgal.org/6.4/Manual/packages.html#PkgSurfaceMesh)
+
+- Added the named parameter `compound_properties` to `CGAL::IO::write_PLY()` and `CGAL::IO::read_PLY()` for `CGAL::Surface_mesh`, with the same behavior as for `CGAL::Point_set_3`, for vertex, face, edge and halfedge property maps. By default, the behavior is unchanged.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
