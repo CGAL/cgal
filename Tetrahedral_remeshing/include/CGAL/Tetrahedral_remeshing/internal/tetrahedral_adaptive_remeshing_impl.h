@@ -713,6 +713,9 @@ public:
       std::size_t ts = 0;
       for (auto it = container.begin(); it != container.end(); ++it)
         it->set_time_stamp(ts++);
+      // This assertion will fail because the internal data structure does
+      // not "agree" with the reindexing. However, this is not a problem because
+      // the TDS will no longer be modified and will be dropped after the copy.
       // CGAL_assertion(container.check_timestamps_are_valid());
     }
   }
