@@ -2286,6 +2286,34 @@ public:
     return collect_vanish_events(polyhedron->edges(), polyhedron, current_time, time_future_bound, queue);
   }
 
+  static void collect_generic_vertex_candidates(const VertexSPtr& vertex_1,
+                                                ID_set<VertexSPtr>& candidates)
+  {
+    std::array<FacetSPtr, 3> facets;
+    unsigned int n = 0;
+    for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
+      if (FacetSPtr facet = facet_wptr.lock()) {
+        facets[n++] = facet;
+      }
+    }
+    CGAL_assertion(n == 3);
+    CGAL_assertion(facets[0] != facets[1] && facets[0] != facets[2] && facets[1] != facets[2]);
+
+    for (unsigned int i = 0; i < 2; ++i) {
+      for (const EdgeSPtr& edge : facets[i]->edges()) {
+        const bool is_L = edge->has_facet_L(facets[i]);
+        for (unsigned int j = i + 1; j < 3; ++j) {
+          // the other facet of `edge` is `facets[j]`
+          if (is_L ? edge->has_facet_R(facets[j]) : edge->has_facet_L(facets[j])) {
+            candidates.insert(edge->source());
+            candidates.insert(edge->target());
+            break;
+          }
+        }
+      }
+    }
+  }
+
   /**
     * Two vertices crash into each other (vertex / flip vertex / split merge event).
     */
@@ -2315,11 +2343,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
-        }
-      }
+      collect_generic_vertex_candidates(vertex_1, vertices_2);
 
       for (const VertexSPtr& vertex_2 : vertices_2) {
         CGAL_SS3_DEBUG_SPTR(vertex_2);
@@ -2482,11 +2506,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
-        }
-      }
+      collect_generic_vertex_candidates(vertex_1, vertices_2);
 
       for (const VertexSPtr& vertex_2 : vertices_2) {
         CGAL_SS3_DEBUG_SPTR(vertex_2);
@@ -2676,11 +2696,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
-        }
-      }
+      collect_generic_vertex_candidates(vertex_1, vertices_2);
 
       for (const VertexSPtr& vertex_2 : vertices_2) {
         CGAL_SS3_DEBUG_SPTR(vertex_2);
@@ -3235,11 +3251,7 @@ public:
       }
 
       ID_set<VertexSPtr> vertices_2;
-      for (const FacetWPtr& facet_wptr : vertex_1->facets()) {
-        if (FacetSPtr facet = facet_wptr.lock()) {
-          vertices_2.insert(facet->vertices().begin(), facet->vertices().end());
-        }
-      }
+      collect_generic_vertex_candidates(vertex_1, vertices_2);
 
       for (const VertexSPtr& vertex_2 : vertices_2) {
         CGAL_SS3_DEBUG_SPTR(vertex_2);
