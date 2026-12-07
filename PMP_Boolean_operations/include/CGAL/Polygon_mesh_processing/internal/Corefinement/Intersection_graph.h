@@ -155,21 +155,26 @@ public:
   Node_id node_of_vertex(int i, vertex_descriptor v) const { return get(m_incidences[i].vertex_node, v); }
 
   // nodes in the interior of the edge e / face f of mesh i (unsorted)
-  Node_ids nodes_on_edge(int i, edge_descriptor e) const
+  const Node_ids& nodes_on_edge(int i, edge_descriptor e) const
   {
     const std::unique_ptr<Node_ids>& ids = get(m_incidences[i].edge_nodes, e);
-    if(!ids)
-      return Node_ids();
-    return *ids;
+    return ids ? *ids : no_nodes();
   }
 
-  Node_ids nodes_in_face(int i, face_descriptor f) const
+  const Node_ids& nodes_in_face(int i, face_descriptor f) const
   {
     const std::unique_ptr<Node_ids>& ids = get(m_incidences[i].face_nodes, f);
-    if(!ids)
-      return Node_ids();
-    return *ids;
+    return ids ? *ids : no_nodes();
   }
+
+private:
+  static const Node_ids& no_nodes()
+  {
+    static const Node_ids empty;
+    return empty;
+  }
+
+public:
 
   const Range<edge_descriptor>& edges_with_nodes(int i) const { return m_incidences[i].edges; }
   const Range<face_descriptor>& faces_with_nodes(int i) const { return m_incidences[i].faces; }
