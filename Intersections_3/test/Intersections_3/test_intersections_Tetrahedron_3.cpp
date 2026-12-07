@@ -120,6 +120,21 @@ public:
     // no intersection
     check_no_intersection(tet, Tr(p(2,0,0), p(2,1,0), p(2,0,1)));
 
+    // the triangle contains a vertex of a coplanar face: clipping goes through a polygon
+    // with more than four vertices, and the vertex of the tetrahedron must be kept
+    {
+      const Tr tr(p(-2,2,0), p(1,2,0), p(2,-1,0));
+      const Tet tet2(p(-1,0,0), p(1,1,2), p(1,0,0), p(-2,-2,0));
+      const auto res = CGAL::intersection(tet2, tr);
+      assert(res);
+      if(this->has_exact_c)
+      {
+        const Tr* t = std::get_if<Tr>(&*res);
+        assert(t != nullptr);
+        assert(t->vertex(0) == p(1,0,0) || t->vertex(1) == p(1,0,0) || t->vertex(2) == p(1,0,0));
+      }
+    }
+
     // tr share a vertex, triangle on face
     check_intersection(tet, Tr(p(0,1,0), P(0.1,0.1,0), P(0.5,0.1,0)),
                        Tr(p(0,1,0), P(0.1,0.1,0), P(0.5,0.1,0)));
