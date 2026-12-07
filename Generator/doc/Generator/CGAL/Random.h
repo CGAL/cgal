@@ -23,8 +23,8 @@ the same time, even if a fixed seed has been chosen.
 
 \cgalHeading{Implementation}
 
-We use the standard library function `std::mt19937()` to generate the random
-numbers.
+We use the Mersenne Twister engine `std::mt19937` of the standard library to
+generate the random numbers.
 
 \sa `CGAL::get_default_random()`
 
