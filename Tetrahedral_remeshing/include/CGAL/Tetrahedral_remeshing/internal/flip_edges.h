@@ -1276,11 +1276,32 @@ void collect_subdomains_on_boundary(const C3t3& c3t3,
   }
 }
 
+// collects internal edges, and boundary edges if `collect_boundary_edges` is true,
+// in a single traversal of the edges
 template<typename C3T3, typename CellSelector>
-void collectBoundaryEdgesAndComputeVerticesValences(
+void collect_internal_and_boundary_edges(
   const C3T3& c3t3,
   const CellSelector& cell_selector,
-  std::vector<typename C3T3::Edge>& boundary_edges,
+  const bool collect_boundary_edges,
+  std::vector<std::pair<typename C3T3::Vertex_handle,
+                        typename C3T3::Vertex_handle> >& internal_edges,
+  std::vector<typename C3T3::Edge>& boundary_edges)
+{
+  typedef typename C3T3::Edge Edge;
+
+  for (const Edge& e : c3t3.triangulation().finite_edges())
+  {
+    if (is_internal(e, c3t3, cell_selector))
+      internal_edges.push_back(make_vertex_pair(e));
+    else if (collect_boundary_edges && is_boundary(c3t3, e, cell_selector))
+      boundary_edges.push_back(e);
+  }
+}
+
+template<typename C3T3>
+void computeVerticesValences(
+  const C3T3& c3t3,
+  const std::vector<typename C3T3::Edge>& boundary_edges,
   boost::unordered_map<typename C3T3::Vertex_handle,
                        boost::unordered_map<typename C3T3::Surface_patch_index, unsigned int> >&
       boundary_vertices_valences,
@@ -1294,14 +1315,7 @@ void collectBoundaryEdgesAndComputeVerticesValences(
 
   const typename C3T3::Triangulation& tr = c3t3.triangulation();
 
-  boundary_edges.clear();
   boundary_vertices_valences.clear();
-
-  for (const Edge& e : tr.finite_edges())
-  {
-    if (is_boundary(c3t3, e, cell_selector))
-      boundary_edges.push_back(e);
-  }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
   CGAL::Tetrahedral_remeshing::debug::dump_edges(boundary_edges,
@@ -1783,7 +1797,8 @@ template<typename C3T3, typename SurfaceIndexMapMap,
          typename CellSelector, typename Visitor>
 std::size_t flipBoundaryEdges(
   C3T3& c3t3,
-  const std::vector<typename C3T3::Edge>& boundary_edges,
+  const std::vector<std::pair<typename C3T3::Vertex_handle,
+                              typename C3T3::Vertex_handle> >& candidate_edges_for_flip,
   SurfaceIndexMapMap& boundary_vertices_valences,
   IncidentCellsVectorMap& inc_cells,
   const Flip_Criterion& flip_criterion,
@@ -1796,18 +1811,10 @@ std::size_t flipBoundaryEdges(
   typedef typename C3T3::Edge          Edge;
   typedef typename C3T3::Surface_patch_index Surface_patch_index;
   typedef typename C3T3::Triangulation Tr;
-  typedef std::pair<Vertex_handle, Vertex_handle> Edge_vv;
 
   std::size_t nb_success = 0;
 
   Tr& tr = c3t3.triangulation();
-
-  std::vector<Edge_vv> candidate_edges_for_flip;
-  for (const Edge& e : boundary_edges)
-  {
-    if (!c3t3.is_in_complex(e))
-      candidate_edges_for_flip.push_back(make_vertex_pair(e));
-  }
 
   for (const auto& [vh0, vh1] : candidate_edges_for_flip)
   {
@@ -1973,9 +1980,31 @@ void flip_edges(C3T3& c3t3,
   //const Flip_Criterion criterion = VALENCE_MIN_DH_BASED;
 
   std::vector<Edge_vv> inside_edges;
-  get_internal_edges(c3t3,
-                     cell_selector,
-                     std::back_inserter(inside_edges));
+  std::vector<Edge> boundary_edges;
+  collect_internal_and_boundary_edges(c3t3, cell_selector, !protect_boundaries,
+                                      inside_edges, boundary_edges);
+
+  // Flips in volume modify neither the boundary edges, nor the valences
+  // and subdomains around boundary vertices. They are computed now,
+  // while `boundary_edges` is valid
+  typedef typename C3T3::Surface_patch_index Surface_patch_index;
+  typedef boost::unordered_map<Surface_patch_index, unsigned int> Spi_map;
+  boost::unordered_map<Vertex_handle, Spi_map> boundary_vertices_valences;
+  std::vector<Edge_vv> boundary_candidate_edges;
+  if (!protect_boundaries)
+  {
+    boost::unordered_map<Vertex_handle, std::unordered_set<Subdomain_index> > vertices_subdomain_indices;
+    computeVerticesValences(c3t3,
+                            boundary_edges,
+                            boundary_vertices_valences,
+                            vertices_subdomain_indices);
+
+    for (const Edge& e : boundary_edges)
+    {
+      if (!c3t3.is_in_complex(e))
+        boundary_candidate_edges.push_back(make_vertex_pair(e));
+    }
+  }
 
 //  //if (criterion == VALENCE_BASED)
 //  //  flip_inside_edges(inside_edges);
@@ -1996,19 +2025,7 @@ void flip_edges(C3T3& c3t3,
     flip_all_edges(inside_edges, c3t3, inc_cells, MIN_ANGLE_BASED, cell_selector, visitor);
   if (!protect_boundaries)
   {
-    typedef typename C3T3::Surface_patch_index Surface_patch_index;
-    typedef boost::unordered_map<Surface_patch_index, unsigned int> Spi_map;
-
     //Boundary flip
-    std::vector<Edge> boundary_edges;
-    boost::unordered_map<Vertex_handle, Spi_map> boundary_vertices_valences;
-    boost::unordered_map<Vertex_handle, std::unordered_set<Subdomain_index> > vertices_subdomain_indices;
-    collectBoundaryEdgesAndComputeVerticesValences(c3t3,
-                                                   cell_selector,
-                                                   boundary_edges,
-                                                   boundary_vertices_valences,
-                                                   vertices_subdomain_indices);
-
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
    if(!debug::are_cell_orientations_valid(c3t3.triangulation()))
       std::cerr << "ERROR in ORIENTATION" << std::endl;
@@ -2020,7 +2037,7 @@ void flip_edges(C3T3& c3t3,
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
    nb_flips_on_surface +=
 #endif
-      flipBoundaryEdges(c3t3, boundary_edges, boundary_vertices_valences,
+      flipBoundaryEdges(c3t3, boundary_candidate_edges, boundary_vertices_valences,
                         inc_cells,
                         MIN_ANGLE_BASED,
                         cell_selector, visitor);
