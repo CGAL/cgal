@@ -98,6 +98,10 @@
 
 // ----
 
+#define CGAL_SS3_DETECT_POLYHEDRON_EVENTS_AS_VANISH_EVENTS
+
+// ----
+
 #include <CGAL/Straight_skeleton_3/internal/debug.h>
 #include <CGAL/Straight_skeleton_3/internal/helpers.h>
 #include <CGAL/Straight_skeleton_3/internal/kernel/Kernel_wrapper.h>
@@ -1332,6 +1336,8 @@ public:
     // The fake "for (;;)"" infinite loops are only there as to be able to keep the 'break's
     // such that the code is exactly identical to that of the respective collectXYZEvent() functions
 
+    EdgeSPtr split_edge = nullptr;
+
     // Edge Event
     for (;;)
     {
@@ -1352,7 +1358,6 @@ public:
       // @fixme shouldn't this check also happen in other events?...
       std::list<EdgeSPtr> edges_2 = facet_src->find_edges(facet_tgt);
 
-      bool split_event = false;
       for (const EdgeSPtr& edge_2 : edges_2) {
         FacetSPtr facet_l2 = edge_2->get_facet_L();
         FacetSPtr facet_r2 = edge_2->get_facet_R();
@@ -1382,11 +1387,11 @@ public:
           continue;
         }
 
-        split_event = true;
+        split_edge = edge_2;
         break;
       }
 
-      if (split_event) {
+      if (split_edge) {
         CGAL_SS3_CORE_TRACE_V(8, "Not an Edge Event (Split)");
         break;
       }
@@ -1685,6 +1690,46 @@ public:
       tetrahedron_event->set_edge_begin(edge);
       return tetrahedron_event;
     }
+
+#ifdef CGAL_SS3_DETECT_POLYHEDRON_EVENTS_AS_VANISH_EVENTS
+    for (;;)
+    {
+      if (!split_edge) {
+        CGAL_SS3_CORE_TRACE_V(8, "Not a Polyhedron Split Event");
+        break;
+      }
+
+      CGAL_assertion((split_edge->get_facet_L() == edge->get_facet_src() &&
+                      split_edge->get_facet_R() == edge->get_facet_tgt()) ||
+                     (split_edge->get_facet_L() == edge->get_facet_tgt() &&
+                      split_edge->get_facet_R() == edge->get_facet_src()));
+
+      if (edge->source()->point() == split_edge->source()->point() ||
+          edge->source()->point() == split_edge->target()->point() ||
+          edge->target()->point() == split_edge->source()->point() ||
+          edge->target()->point() == split_edge->target()->point()) {
+        CGAL_SS3_CORE_TRACE_V(8, "Not a Polyhedron Split Event (shared vertex)");
+        break;
+      }
+
+      if (edge->source()->find_edge(split_edge->source()) ||
+          edge->source()->find_edge(split_edge->target()) ||
+          edge->target()->find_edge(split_edge->source()) ||
+          edge->target()->find_edge(split_edge->target())) {
+        // does not work when there is only one edge in between
+        CGAL_SS3_CORE_TRACE_V(8, "Not a Polyhedron Split Event (one edge in between)");
+        break;
+      }
+
+      // if here, it's a polyhedron split event
+      Polyhedron_split_event_sptr polyhedron_split_event = Polyhedron_split_event::create();
+      polyhedron_split_event->set_time(event_time);
+      polyhedron_split_event->set_point(point);
+      polyhedron_split_event->set_edge_1(edge);
+      polyhedron_split_event->set_edge_2(split_edge);
+      return polyhedron_split_event;
+    }
+#endif
 
     return Abstract_event_sptr();
   }
@@ -4004,6 +4049,7 @@ public:
 #endif
     }
 
+#ifndef CGAL_SS3_DETECT_POLYHEDRON_EVENTS_AS_VANISH_EVENTS
     // == POLYHEDRON SPLIT EVENTS ==
     {
 #if 1
@@ -4056,6 +4102,7 @@ public:
                                       current_time, time_future_bound, queue);
 #endif
     }
+#endif // CGAL_SS3_DETECT_POLYHEDRON_EVENTS_AS_VANISH_EVENTS
 
     // == PIERCE EVENTS ==
     {
@@ -4205,7 +4252,10 @@ public:
     collect_flip_vertex_events(polyhedron, current_time, time_future_bound, queue);
     collect_split_merge_events(polyhedron, current_time, time_future_bound, queue);
 #endif
+
+#ifndef CGAL_SS3_DETECT_POLYHEDRON_EVENTS_AS_VANISH_EVENTS
     collect_polyhedron_split_events(polyhedron, current_time, time_future_bound, queue);
+#endif
 
     // the next event types are particularly slow, so reduce the bound by doing them last
     // so other events lower the bound
