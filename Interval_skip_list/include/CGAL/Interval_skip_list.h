@@ -120,7 +120,7 @@ class Interval_for_container : public Interval_
   private:
     typedef Interval_ Interval;
     typedef typename Interval::Value Value;
-    std::mt19937 random;
+    std::minstd_rand random;
 
 #ifdef CGAL_ISL_USE_LIST
     std::list<Interval> container;

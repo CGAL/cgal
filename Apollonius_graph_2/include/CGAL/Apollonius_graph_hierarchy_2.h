@@ -207,7 +207,7 @@ private:
   // class variables
   // here is the stack of graphs which form the hierarchy
   Apollonius_graph_base*   hierarchy[ag_hierarchy_2__maxlevel];
-  std::mt19937  random; // random generator
+  std::minstd_rand  random; // random generator
 
 public:
   template<class OutputItFaces, class OutputItBoundaryEdges,

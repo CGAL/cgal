@@ -65,7 +65,7 @@ public:
 private:
   // here is the stack of triangulations which form the hierarchy
   PTr_Base*  hierarchy[maxlevel];
-  std::mt19937 random;
+  std::minstd_rand random;
   int level_mult_cover;
 
 public:

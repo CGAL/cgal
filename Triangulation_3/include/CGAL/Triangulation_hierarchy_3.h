@@ -99,7 +99,7 @@ private:
   // here is the stack of triangulations which form the hierarchy
   std::array<Tr_Base,maxlevel-1> hierarchy_triangulations;
   std::array<Tr_Base*,maxlevel> hierarchy;
-  std::mt19937  random;
+  std::minstd_rand  random;
 
   void set_up_down(Vertex_handle up, Vertex_handle down)
   {

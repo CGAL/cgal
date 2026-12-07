@@ -17,7 +17,6 @@
 #ifndef CGAL_RANDOM_CONVEX_HULL_DISC_H
 #define CGAL_RANDOM_CONVEX_HULL_DISC_H 1
 #include <random>
-//#include <boost/random.hpp>
 #include <CGAL/Polygon_2_algorithms.h>
 #include <CGAL/function_objects.h>
 #include <CGAL/copy_n.h>

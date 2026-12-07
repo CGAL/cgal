@@ -137,7 +137,7 @@ protected:
 
   // here is the stack of triangulations which form the hierarchy
   Base*   hierarchy[sdg_hierarchy_2__maxlevel];
-  std::mt19937  random; // random generator
+  std::minstd_rand  random; // random generator
 public:
   // CONSTRUCTORS
   //-------------
@@ -187,7 +187,7 @@ public:
     typedef std::iterator_traits<Input_iterator> Iterator_traits;
     typedef typename Iterator_traits::difference_type Diff_t;
 
-    boost::random_number_generator<std::mt19937, Diff_t> rng(random);
+    boost::random_number_generator<std::minstd_rand, Diff_t> rng(random);
     CGAL::cpp98::random_shuffle(site_vec.begin(), site_vec.end(),rng);
     return insert(site_vec.begin(), site_vec.end(), Tag_false());
   }

@@ -571,7 +571,7 @@ public:
     Link_to_iterator I(D, --L.end(), false);
     D.create(L.begin(),L.end(),I);
 
-    std::mt19937 rng;
+    std::minstd_rand rng;
     boost::uniform_real<> dist(0,1);
 
     Vertex_iterator v; Halfedge_iterator e; Face_iterator f;

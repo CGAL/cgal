@@ -58,7 +58,7 @@ namespace CGAL_MINIBALL_NAMESPACE {
     // ball has been respected in the miniball computation.
     bool is_up_to_date;
 
-    std::mt19937 rng;
+    std::minstd_rand rng;
 
   public: // iterators:
     typedef const Result *Cartesian_const_iterator; // coordinate iterator

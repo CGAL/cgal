@@ -198,7 +198,7 @@ MainWindow::on_actionInsertRandomPoints_triggered()
   QApplication::setOverrideCursor(Qt::WaitCursor);
   std::vector<Apollonius_site_2> points;
   points.reserve(number_of_points);
-  std::mt19937 rng;
+  std::minstd_rand rng;
   boost::uniform_real<> dist(0.005*width, 0.05*width);
 
   for(int i = 0; i < number_of_points; ++i){

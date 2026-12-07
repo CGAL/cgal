@@ -672,7 +672,7 @@ locate_in_tmc(const Bare_point &p0, TMC_Cell_handle start) const
 
   // For the remembering stochastic walk,
   // we need to start trying with a random index :
-  std::mt19937 rng;
+  std::minstd_rand rng;
   boost::uniform_smallint<> four(0, 3);
   int i = four(rng);
   // For the remembering visibility walk (Delaunay only), we don't :

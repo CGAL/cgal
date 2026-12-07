@@ -2355,7 +2355,7 @@ exact_periodic_locate
   // at the end to decide if p lies on a face/edge/vertex/interior.
   Orientation o[4];
 
-  std::mt19937 rng;
+  std::minstd_rand rng;
   boost::uniform_smallint<> four(0, 3);
 
   // Now treat the cell c.

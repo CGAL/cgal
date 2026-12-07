@@ -2861,7 +2861,7 @@ exact_locate(const Point& p, Locate_type& lt, int& li, int& lj,
       start = start->neighbor(ind_inf);
   }
 
-  std::mt19937 rng;
+  std::minstd_rand rng;
 
   switch(dimension())
   {

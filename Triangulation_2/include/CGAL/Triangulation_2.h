@@ -2821,7 +2821,7 @@ march_locate_2D(Face_handle c,
 {
   CGAL_assertion(! is_infinite(c));
 
-  std::mt19937 rng;
+  std::minstd_rand rng;
 
   boost::uniform_smallint<> two(0, 1);
 

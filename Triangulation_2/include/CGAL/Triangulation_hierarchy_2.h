@@ -89,7 +89,7 @@ public:
  // here is the stack of triangulations which form the hierarchy
   std::array<Tr_Base,maxlevel-1> hierarchy_triangulations;
   std::array<Tr_Base*,maxlevel> hierarchy;
-  std::mt19937  random;
+  std::minstd_rand  random;
 
 public:
   Triangulation_hierarchy_2(const Geom_traits& traits = Geom_traits());

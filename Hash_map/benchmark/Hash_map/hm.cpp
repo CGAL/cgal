@@ -44,8 +44,8 @@ run(const G& g)
     V2.push_back(vd);
   }
 
-  std::mt19937 random;
-  boost::random_number_generator<std::mt19937> rng(random);
+  std::minstd_rand random;
+  boost::random_number_generator<std::minstd_rand> rng(random);
   std::random_shuffle(V.begin(), V.end(), rng);
 
   Timer t;

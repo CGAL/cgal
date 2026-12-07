@@ -40,8 +40,8 @@ void spatial_sort_on_sphere (RandomAccessIterator begin, RandomAccessIterator en
   typedef std::iterator_traits<RandomAccessIterator> ITraits;
   typedef typename ITraits::difference_type Diff_t;
 
-  std::mt19937 random;
-  boost::random_number_generator<std::mt19937, Diff_t> rng(random);
+  std::minstd_rand random;
+  boost::random_number_generator<std::minstd_rand, Diff_t> rng(random);
   CGAL::cpp98::random_shuffle(begin, end, rng);
 
   if (threshold_hilbert==0) threshold_hilbert=4;

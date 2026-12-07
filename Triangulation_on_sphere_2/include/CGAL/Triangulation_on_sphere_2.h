@@ -745,7 +745,7 @@ march_locate_2D(Face_handle f,
   CGAL_precondition(dimension() == 2);
   CGAL_precondition(!is_ghost(f));
 
-  std::mt19937 rng;
+  std::minstd_rand rng;
   boost::uniform_smallint<> two(0, 1);
 
   Face_handle prev = Face_handle();

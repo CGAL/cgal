@@ -2881,7 +2881,7 @@ march_locate_2D(Face_handle f, const Point& query,
   Offset off_query = o_p;
 
   // Random generator
-  std::mt19937 rng;
+  std::minstd_rand rng;
   boost::uniform_smallint<> two(0, 1);
 
   // Give the point the best start-offset possible

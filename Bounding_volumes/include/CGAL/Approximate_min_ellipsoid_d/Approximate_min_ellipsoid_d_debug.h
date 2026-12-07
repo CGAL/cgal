@@ -271,7 +271,7 @@ namespace CGAL {
       bool adjust_bb;
       double zoom;
       std::string filename;
-      std::mt19937 rng;
+      std::minstd_rand rng;
 
     public: // construction and destruction:
 

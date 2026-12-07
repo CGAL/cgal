@@ -19,8 +19,6 @@
 #include <CGAL/basic.h>
 #include <CGAL/Box_intersection_d/box_limits.h>
 
-#include <boost/random/uniform_int.hpp>
-
 #include <algorithm>
 #include <iterator>
 #include <functional>
@@ -252,8 +250,9 @@ RandomAccessIter
 iterative_radon( RandomAccessIter begin, RandomAccessIter end,
                  Predicate_traits traits, int dim, int num_levels )
 {
-  std::mt19937 rng;
-  auto generator = std::bind( boost::uniform_int<std::ptrdiff_t>(0, (end-begin)-1), rng);
+  std::minstd_rand rng;
+  std::uniform_int_distribution<std::ptrdiff_t> dist(0, (end-begin)-1);
+  auto generator = [&rng, &dist]() { return dist(rng); };
   using Generator = decltype(generator);
   Iterative_radon<RandomAccessIter, Predicate_traits, Generator> IR(begin, traits, dim, generator);
   return IR(num_levels);

@@ -281,7 +281,7 @@ public:
     Overlayer D(&sphere_map());
     D.create_from_circles(first, beyond); D.simplify();
 
-    std::mt19937 rng;
+    std::minstd_rand rng;
     boost::uniform_real<> dist(0,1);
 
     SVertex_iterator v; SHalfedge_iterator e; SFace_iterator f;

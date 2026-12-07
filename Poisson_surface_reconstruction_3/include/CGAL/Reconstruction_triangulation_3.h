@@ -392,8 +392,8 @@ public:
 
     typedef std::iterator_traits<InputIterator> Iterator_traits;
     typedef typename Iterator_traits::difference_type Diff_t;
-    std::mt19937 random;
-    boost::random_number_generator<std::mt19937, Diff_t> rng(random);
+    std::minstd_rand random;
+    boost::random_number_generator<std::minstd_rand, Diff_t> rng(random);
     CGAL::cpp98::random_shuffle (points.begin(), points.end(), rng);
     fraction = 0;
 
