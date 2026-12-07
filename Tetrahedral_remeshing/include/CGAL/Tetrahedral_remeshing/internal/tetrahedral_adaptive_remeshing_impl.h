@@ -762,10 +762,6 @@ public:
     auto& tds1 = tr1.tds();
     tds1.clear();
     tds1.set_dimension(3);
-    // allocate all blocks upfront : reserve() puts them on the free list so that
-    // creation order is iteration order, so time stamps are still 0..n-1
-    tds1.vertices().reserve(tr0.number_of_vertices() + 1); // + infinite vertex
-    tds1.cells().reserve(tr0.tds().number_of_cells());
 
     const Vertex_handle inf1 = tds1.create_vertex();
     vmap[tr0.infinite_vertex()] = { inf1, 0 };
