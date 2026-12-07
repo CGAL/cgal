@@ -38,6 +38,7 @@
 #include <iostream>
 #include <optional>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -269,7 +270,7 @@ public:
   static constexpr Node_id NO_NODE = Graph::NO_NODE;
 
 private:
-  using Vertex_node_map = typename boost::property_map<TriangleMesh, CGAL::dynamic_vertex_property_t<Node_id> >::type; // n+1, 0 if none
+  using Vertex_node_map = typename boost::property_map<TriangleMesh, CGAL::dynamic_vertex_property_t<Node_id> >::type;
 
   UserVisitor& m_user_visitor;
   OutputBuilder& m_output_builder;
@@ -285,14 +286,42 @@ private:
   // node of the vertices created by split_edges() (the graph knows the input vertices)
   std::array<Vertex_node_map, 2> m_split_vertex_node;
 
-  // Elements created by `triangulate_faces()` before the triangulations, so that the faces can be
-  // triangulated in parallel without adding elements to the meshes.
-  std::array<std::vector<vertex_descriptor>, 2> m_new_vertices;
-  std::array<std::vector<edge_descriptor>, 2> m_new_edges;
-  std::array<std::vector<face_descriptor>, 2> m_new_faces;
+  // The new elements of a Surface_mesh have consecutive indices: only the first one is stored.
+  template <class Descriptor>
+  struct Consecutive_descriptors
+  {
+    std::size_t first = 0, nb = 0;
+    Descriptor operator[](std::size_t j) const
+    {
+      return Descriptor(static_cast<typename TriangleMesh::size_type>(first + j));
+    }
+    std::size_t size() const { return nb; }
+    void clear() {}
+  };
+  template <class Descriptor>
+  using New_descriptors = std::conditional_t<Is_base_of_surface_mesh<TriangleMesh>::value,
+                                             Consecutive_descriptors<Descriptor>,
+                                             std::vector<Descriptor> >;
+
+  // Elements created by `create_new_elements()` before the splits and the triangulations, so that the edges
+  // can be split and the faces triangulated in parallel without adding elements to the meshes.
+  std::array<New_descriptors<vertex_descriptor>, 2> m_new_vertices;
+  std::array<New_descriptors<edge_descriptor>, 2> m_new_edges;
+  std::array<New_descriptors<face_descriptor>, 2> m_new_faces;
   // the nodes of the new edges that are constrained, (NO_NODE, NO_NODE) for the others;
   // given to the output builder once all the faces are triangulated
   std::array<std::vector<std::pair<Node_id, Node_id> >, 2> m_new_edge_nodes;
+
+  // An edge to split and the first index of its new elements
+  // store halfedge pointing before the splits
+  struct Edge_to_split
+  {
+    int i;
+    edge_descriptor e;
+    std::size_t first;
+    halfedge_descriptor prev_h, next_h_opp;
+  };
+  std::vector<Edge_to_split> m_edges_to_split;
 
   // a face to triangulate and the first indices of its elements in m_new_*
   struct Face_to_triangulate
@@ -301,6 +330,7 @@ private:
     face_descriptor f;
     std::size_t first_vertex, first_edge, first_face;
   };
+  std::vector<Face_to_triangulate> m_faces_to_triangulate;
 
   void put_point(int i, vertex_descriptor v, Node_id n)
   {
@@ -365,6 +395,11 @@ public:
           m_node_to_vertex[i][n] = target(graph.support(n, i).h, *m_tm[i]);
     }
 
+    for (int i = 0; i < 2; ++i)
+      for (face_descriptor f : m_graph->all_faces_with_nodes_in_closure(i))
+        m_faces_to_triangulate.push_back(Face_to_triangulate{i, f, 0, 0, 0});
+
+    create_new_elements();
     split_edges();
     triangulate_faces();
 
@@ -385,39 +420,143 @@ public:
     m_user_visitor.end_building_output();
   }
 
-  void split_edges()
+  // Counts the elements created by the splits and the triangulations, and creates them.
+  void create_new_elements()
   {
+    // An edge split by k nodes gets k new vertices and k new edges
+    std::array<std::size_t, 2> nv{{0, 0}},
+                               ne{{0, 0}},
+                               nf{{0, 0}};
     for (int i = 0; i < 2; ++i)
-    {
-      TriangleMesh& tm = *m_tm[i];
-      std::vector<Node_id> ids;
       for (edge_descriptor e : m_graph->edges_with_nodes(i))
       {
-        // Sort the nodes along e
-        auto ids = m_graph->nodes_on_edge(i, e);
-        const EPoint_3& src_p = m_graph->exact_input_point(i, source(halfedge(e, tm), tm));
-        std::sort(ids.begin(), ids.end(), [&](Node_id a, Node_id b)
-        {
-          return compare_distance_to_point(src_p, m_graph->exact_point(a), m_graph->exact_point(b)) == SMALLER;
-        });
-
-        // split e by the nodes, the sub-edges of a constrained edge are constrained
-        const bool is_constrained = m_marks.is_constrained(tm, e);
-        m_user_visitor.before_edge_split(halfedge(e, tm), tm);
-        for (Node_id n : ids)
-        {
-          halfedge_descriptor hnew = Euler::split_edge(halfedge(e, tm), tm);
-          vertex_descriptor v = target(hnew, tm);
-          put_point(i, v, n);
-          put(m_split_vertex_node[i], v, n);
-          m_node_to_vertex[i][n] = v;
-          if (is_constrained)
-            m_marks.set_constrained(tm, edge(hnew, tm));
-          m_user_visitor.new_vertex_added(n, v, tm);
-          m_user_visitor.edge_split(hnew, tm);
-        }
-        m_user_visitor.after_edge_split();
+        const TriangleMesh& tm = *m_tm[i];
+        const std::size_t k = m_graph->nodes_on_edge(i, e).size();
+        const halfedge_descriptor h = halfedge(e, tm);
+        m_edges_to_split.push_back(Edge_to_split{i, e, nv[i], prev(h, tm), next(opposite(h, tm), tm)});
+        nv[i] += k;
+        ne[i] += k;
       }
+
+    // A face with b boundary vertices (after the splits) and k interior nodes gets k new vertices,
+    // b+3k-3 new edges, and b+2k-2 triangles (f is reused for one of them)
+    parallel_if_available_for<ConcurrencyTag>(m_faces_to_triangulate.size(), [&](std::size_t j)
+    {
+      Face_to_triangulate& ft = m_faces_to_triangulate[j];
+      const TriangleMesh& tm = *m_tm[ft.i];
+      std::size_t b = 0;
+      for (halfedge_descriptor h : halfedges_around_face(halfedge(ft.f, tm), tm))
+        b += 1 + m_graph->nodes_on_edge(ft.i, edge(h, tm)).size();
+      const std::size_t k = m_graph->nodes_in_face(ft.i, ft.f).size();
+      ft.first_vertex = k;
+      ft.first_edge = b + 3 * k - 3;
+      ft.first_face = b + 2 * k - 3;
+    });
+
+    // prefix sums: the counts become the first indices
+    for (Face_to_triangulate& ft : m_faces_to_triangulate)
+    {
+      ft.first_vertex = std::exchange(nv[ft.i], nv[ft.i] + ft.first_vertex);
+      ft.first_edge = std::exchange(ne[ft.i], ne[ft.i] + ft.first_edge);
+      ft.first_face = std::exchange(nf[ft.i], nf[ft.i] + ft.first_face);
+    }
+
+    // resize the meshes
+    parallel_if_available_for<ConcurrencyTag>(2, [&](std::size_t i)
+    {
+      resize_mesh(int(i), nv[i], ne[i], nf[i]);
+      m_new_edge_nodes[i].assign(ne[i], std::make_pair(NO_NODE, NO_NODE));
+    });
+  }
+
+  // Splits the edges with nodes, using the elements created by `create_new_elements()`.
+  void split_edges()
+  {
+    // Split the edges in parallel.
+    // The links with the neighboring edges are set in the sequential loop below.
+    parallel_if_available_for<ConcurrencyTag>(m_edges_to_split.size(), [&](std::size_t r)
+    {
+      const Edge_to_split& s = m_edges_to_split[r];
+      const int i = s.i;
+      TriangleMesh& tm = *m_tm[i];
+
+      const halfedge_descriptor h = halfedge(s.e, tm),
+                                h_opp = opposite(h, tm);
+      const face_descriptor f = face(h, tm),
+                            f_opp = face(h_opp, tm);
+
+      auto new_halfedge = [&](std::size_t j) { return halfedge(m_new_edges[i][s.first + j], tm); };
+
+      // Sort the nodes along e
+      std::vector<Node_id> ids = m_graph->nodes_on_edge(i, s.e);
+      const EPoint_3 src_p = m_graph->exact_input_point(i, target(h_opp, tm));
+      std::sort(ids.begin(), ids.end(), [&](Node_id a, Node_id b)
+      {
+        return compare_distance_to_point(src_p, m_graph->exact_point(a), m_graph->exact_point(b)) == SMALLER;
+      });
+
+      // Split the edge and write vertices connectivity
+      m_user_visitor.before_edge_split(h, tm);
+      vertex_descriptor prev_v = target(h_opp, tm);
+      for (std::size_t j = 0; j < ids.size(); ++j)
+      {
+        const Node_id n = ids[j];
+        const vertex_descriptor new_v = m_new_vertices[i][s.first + j];
+        const halfedge_descriptor new_h = new_halfedge(j),
+                                  new_h_opp = opposite(new_h, tm);
+
+        // Split edge
+        set_target(new_h, new_v, tm);
+        set_target(new_h_opp, prev_v, tm);
+        set_halfedge(new_v, new_h, tm);
+        set_face(new_h, f, tm);
+        set_face(new_h_opp, f_opp, tm);
+        set_next(new_h, j + 1 < ids.size() ? new_halfedge(j+1) : h, tm);
+        if (j > 0)
+          set_next(new_h_opp, opposite(new_halfedge(j-1), tm), tm);
+        put_point(i, new_v, n);
+        put(m_split_vertex_node[i], new_v, n);
+        m_node_to_vertex[i][n] = new_v;
+
+        m_user_visitor.new_vertex_added(n, new_v, tm);
+        m_user_visitor.edge_split(new_h, tm);
+        prev_v = new_v;
+      }
+      set_target(h_opp, prev_v, tm);
+      set_next(h_opp, opposite(new_halfedge(ids.size()-1), tm), tm);
+
+      // the sub-edges of a constrained edge are constrained
+      if (m_marks.is_constrained(tm, s.e))
+        for (std::size_t j = 0; j < ids.size(); ++j)
+          m_marks.set_constrained(tm, m_new_edges[i][s.first+j]);
+      m_user_visitor.after_edge_split();
+    });
+
+    // Sequentially: Write what is shared with the neighboring edges
+    for (const Edge_to_split& s : m_edges_to_split)
+    {
+      const int i = s.i;
+      TriangleMesh& tm = *m_tm[i];
+      const halfedge_descriptor h = halfedge(s.e, tm),
+                                h_opp = opposite(h, tm),
+                                h_0 = halfedge(m_new_edges[i][s.first], tm),
+                                h_0_opp = opposite(h_0, tm);
+      const vertex_descriptor src = target(h_0_opp, tm);
+
+      // h_opp does not end at the source vertex anymore
+      if (halfedge(src, tm) == h_opp)
+        set_halfedge(src, h_0_opp, tm);
+
+      // Get the new halfedge that ends at the source vertex of h_0_opp
+      // set h_0 as next of this halfedge
+      halfedge_descriptor prev = s.prev_h;
+      while (target(prev, tm) != src)
+        prev = next(prev, tm);
+      set_next(prev, h_0, tm);
+
+      // Set the next of h_0_opp to next_h_opp
+      if (source(s.next_h_opp, tm) == src)
+        set_next(h_0_opp, s.next_h_opp, tm);
     }
   }
 
@@ -452,12 +591,6 @@ private:
       ++ec;
     fh = ec->first->neighbor(ec->second);
     return vh;
-  }
-
-  // faces with a node inside or with a split edge
-  std::vector<face_descriptor> faces_to_triangulate(int i)
-  {
-    return m_graph->all_faces_with_nodes_in_closure(i);
   }
 
   void triangulate_face(const Face_to_triangulate& ft)
@@ -654,74 +787,40 @@ private:
     CGAL_assertion(next_face == ft.first_face + nb_boundary + 2 * interior.size() - 3);
   }
 
-  template <class TM>
-  static void resize_mesh(TM& tm, std::size_t nv, std::size_t ne, std::size_t nf,
-                          std::vector<vertex_descriptor>& vs, std::vector<edge_descriptor>& es,
-                          std::vector<face_descriptor>& fs)
+  // Adds nv vertices, ne edges, and nf faces to the mesh i
+  void resize_mesh(int i, std::size_t nv, std::size_t ne, std::size_t nf)
   {
-    reserve(tm, static_cast<typename GT::vertices_size_type>(num_vertices(tm) + nv),
-                static_cast<typename GT::edges_size_type>(num_edges(tm) + ne),
-                static_cast<typename GT::faces_size_type>(num_faces(tm) + nf));
-    vs.resize(nv);
-    es.resize(ne);
-    fs.resize(nf);
-    for (vertex_descriptor& v : vs) v = add_vertex(tm);
-    for (edge_descriptor& e : es) e = add_edge(tm);
-    for (face_descriptor& f : fs) f = add_face(tm);
-  }
-
-  // Surface_mesh: one resize of each property array instead of one push_back per element
-  // (the removed elements are not recycled)
-  template <class P>
-  static void resize_mesh(Surface_mesh<P>& tm, std::size_t nv, std::size_t ne, std::size_t nf,
-                          std::vector<vertex_descriptor>& vs, std::vector<edge_descriptor>& es,
-                          std::vector<face_descriptor>& fs)
-  {
-    using size_type = typename Surface_mesh<P>::size_type;
-    const size_type v0 = tm.num_vertices(), e0 = tm.num_edges(), f0 = tm.num_faces();
-    tm.uninitialized_resize(static_cast<size_type>(v0 + nv), static_cast<size_type>(e0 + ne), static_cast<size_type>(f0 + nf));
-    vs.resize(nv);
-    es.resize(ne);
-    fs.resize(nf);
-    for (std::size_t j = 0; j < nv; ++j) vs[j] = vertex_descriptor(static_cast<size_type>(v0 + j));
-    for (std::size_t j = 0; j < ne; ++j) es[j] = edge_descriptor(static_cast<size_type>(e0 + j));
-    for (std::size_t j = 0; j < nf; ++j) fs[j] = face_descriptor(static_cast<size_type>(f0 + j));
+    TriangleMesh& tm = *m_tm[i];
+    if constexpr (Is_base_of_surface_mesh<TriangleMesh>::value)
+    {
+      // one resize of each property array instead of one push_back per element
+      // (the removed elements are not recycled)
+      using size_type = typename TriangleMesh::size_type;
+      m_new_vertices[i] = {tm.num_vertices(), nv};
+      m_new_edges[i] = {tm.num_edges(), ne};
+      m_new_faces[i] = {tm.num_faces(), nf};
+      tm.uninitialized_resize(static_cast<size_type>(tm.num_vertices() + nv),
+                              static_cast<size_type>(tm.num_edges() + ne),
+                              static_cast<size_type>(tm.num_faces() + nf));
+    }
+    else
+    {
+      reserve(tm, static_cast<typename GT::vertices_size_type>(num_vertices(tm) + nv),
+                  static_cast<typename GT::edges_size_type>(num_edges(tm) + ne),
+                  static_cast<typename GT::faces_size_type>(num_faces(tm) + nf));
+      m_new_vertices[i].resize(nv);
+      m_new_edges[i].resize(ne);
+      m_new_faces[i].resize(nf);
+      for (vertex_descriptor& v : m_new_vertices[i]) v = add_vertex(tm);
+      for (edge_descriptor& e : m_new_edges[i]) e = add_edge(tm);
+      for (face_descriptor& f : m_new_faces[i]) f = add_face(tm);
+    }
   }
 
 public:
   void triangulate_faces()
   {
-    std::vector<Face_to_triangulate> faces;
-    for (int i = 0; i < 2; ++i)
-      for (face_descriptor f : faces_to_triangulate(i))
-        faces.push_back(Face_to_triangulate{i, f, 0, 0, 0});
-
-    // Count the elements created by each triangulation: a face with b boundary vertices and k interior nodes
-    // gets k new vertices, b+3k-3 new edges, and b+2k-2 triangles (f is reused for one of them)
-    parallel_if_available_for<ConcurrencyTag>(faces.size(), [&](std::size_t j)
-    {
-      Face_to_triangulate& ft = faces[j];
-      const std::size_t b = degree(ft.f, *m_tm[ft.i]), k = m_graph->nodes_in_face(ft.i, ft.f).size();
-      ft.first_vertex = k;
-      ft.first_edge = b + 3*k - 3;
-      ft.first_face = b + 2*k - 3;
-    });
-    // prefix sums: the counts become the first indices
-    std::array<std::size_t, 2> nv{{0, 0}}, ne{{0, 0}}, nf{{0, 0}};
-    for (Face_to_triangulate& ft : faces)
-    {
-      ft.first_vertex = std::exchange(nv[ft.i], nv[ft.i] + ft.first_vertex);
-      ft.first_edge = std::exchange(ne[ft.i], ne[ft.i] + ft.first_edge);
-      ft.first_face = std::exchange(nf[ft.i], nf[ft.i] + ft.first_face);
-    }
-
-    // resize the meshes
-    parallel_if_available_for<ConcurrencyTag>(2, [&](std::size_t i)
-    {
-      resize_mesh(*m_tm[i], nv[i], ne[i], nf[i], m_new_vertices[i], m_new_edges[i], m_new_faces[i]);
-      m_new_edge_nodes[i].assign(ne[i], std::make_pair(NO_NODE, NO_NODE));
-    });
-
+    const std::vector<Face_to_triangulate>& faces = m_faces_to_triangulate;
     m_user_visitor.start_triangulating_faces(faces.size());
     parallel_if_available_for<ConcurrencyTag>(faces.size(), [&](std::size_t k)
     {
@@ -746,6 +845,8 @@ public:
       m_new_faces[i].clear();
       m_new_edge_nodes[i].clear();
     }
+    m_edges_to_split.clear();
+    m_faces_to_triangulate.clear();
   }
 };
 
