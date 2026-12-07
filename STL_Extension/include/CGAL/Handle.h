@@ -51,7 +51,7 @@ class Handle
     {
       CGAL_precondition( x.PTR != static_cast<Rep*>(0) );
       PTR = x.PTR;
-      //CGAL_assume (PTR->count > 0);
+      CGAL_assume (PTR != static_cast<Rep*>(0));
       incref();
     }
 
