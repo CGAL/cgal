@@ -13,7 +13,7 @@
 #include <CGAL/convex_hull_3.h>
 #include <CGAL/Convex_hull_hierarchy_3.h>
 
-#include <boost/property_map/vector_property_map.hpp>
+#include <CGAL/boost/property_map/vector_property_map.h>
 #include <CGAL/point_generators_3.h>
 
 #include <vector>

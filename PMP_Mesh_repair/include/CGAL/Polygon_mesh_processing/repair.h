@@ -21,7 +21,7 @@
 #include <CGAL/Polygon_mesh_processing/repair_self_intersections.h>
 #include <CGAL/Polygon_mesh_processing/bbox.h>
 #include <CGAL/Polygon_mesh_processing/measure.h>
-
+#include <CGAL/Property_map.h>
 #include <CGAL/boost/graph/iterator.h>
 
 #include <vector>
@@ -245,7 +245,7 @@ std::size_t remove_connected_components_of_negligible_size(TriangleMesh& tmesh,
     return 0;
 
   // Compute the connected components only once
-  boost::vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(tmesh)), fim);
+  Vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(tmesh)), fim);
   std::size_t num = connected_components(tmesh, face_cc, np);
 
 #ifdef CGAL_PMP_DEBUG_SMALL_CC_REMOVAL
