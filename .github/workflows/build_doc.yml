@@ -131,7 +131,7 @@ jobs:
     outputs:
       doxygen_error: ${{ steps.build.outputs.DoxygenError }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         name: "checkout branch"
         with:
           ref: ${{ needs.pre_build_checks.outputs.sha }}
@@ -230,7 +230,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout trusted publishing helper
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: cgal-repo
