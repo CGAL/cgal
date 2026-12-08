@@ -50,21 +50,33 @@ struct LabelledImageToBinaryWrapper
 {
   typedef std::array<int, 3> Point;
   std::reference_wrapper<const Image> image;
+  std::size_t xdim;
+  std::size_t ydim;
+  std::size_t zdim;
   float label;
-  LabelledImageToBinaryWrapper(const Image& image, const float& label)
-    : image(std::cref(image)), label(label)
+  float value_outside;
+  std::size_t padding;
+  LabelledImageToBinaryWrapper(const Image& image, const float& label, const float& value_outside, const std::size_t& padding = 1)
+    : image(std::cref(image)), xdim(image.xdim()), ydim(image.ydim()), zdim(image.zdim()),
+      label(label), value_outside(value_outside), padding(padding)
   { }
   template <typename IntegerVector_3>
   bool operator()(const IntegerVector_3& coords) const
   {
-    return image.get().value(coords[0], coords[1], coords[2]) == label;
+    // Catch the added padding around the image
+    if (coords[0] < padding || coords[1] < padding || coords[2] < padding ||
+        coords[0] >= xdim + padding || coords[1] >= ydim + padding || coords[2] >= zdim + padding)
+      return value_outside == label;
+    return image.get().value(coords[0]-padding, coords[1]-padding, coords[2]-padding) == label;
   }
 };
 
 template <typename KSpace, typename Image>
-void make_DGtal_surface_from_image(const KSpace& kSpace, const Image& image,
+void make_DGtal_surfaces_from_image(const KSpace& kSpace, const Image& image,
   std::vector<DGtal::CountedPtr<typename DGtal::Shortcuts<KSpace>::DigitalSurface>>& surfaces,
-  std::vector<float>& surfaces_domain)
+  std::vector<float>& surfaces_domain,
+  const float& value_outside = 0.0,
+  const std::size_t& padding = 1)
 {
   typedef DGtal::Shortcuts<KSpace> SH;
   typedef DGtal::ShortcutsGeometry<KSpace> SHG;
@@ -81,7 +93,7 @@ void make_DGtal_surface_from_image(const KSpace& kSpace, const Image& image,
   for (const float& label : labels)
   {
     DGtal::CountedPtr<LabelledImageToBinaryWrapper<Image>> binary_image_ptr(
-      new LabelledImageToBinaryWrapper<Image>(image, label));
+      new LabelledImageToBinaryWrapper<Image>(image, label, value_outside, padding));
     surfaces.push_back(SH::makeDigitalSurface(binary_image_ptr, kSpace, params));
     surfaces_domain.push_back(label);
   }
@@ -164,6 +176,20 @@ void regularize_inversion_on_normals(
   }
 }
 
+template <typename IntegerPoint>
+IntegerPoint remove_padding_kpace(const IntegerPoint& k_point, const std::size_t padding)
+{
+  IntegerPoint result = k_point;
+  const std::size_t k_space_padding = 2*padding;
+  CGAL_assertion(result[0] >= k_space_padding);
+  CGAL_assertion(result[1] >= k_space_padding);
+  CGAL_assertion(result[2] >= k_space_padding);
+  result[0] -= k_space_padding;
+  result[1] -= k_space_padding;
+  result[2] -= k_space_padding;
+  return result;
+}
+
 // normals are for surfaces
 // values are for all elements
 template <typename KSpace,
@@ -183,7 +209,8 @@ void compute_AT_normals_and_values_from_surface(
   const double lambda = 0.02,
   const double width_start = 2.0,
   const double width_end = 0.25,
-  const double width_divide = 2.0)
+  const double width_divide = 2.0,
+  const std::size_t padding = 1)
 {
   typedef typename DGtal::Shortcuts<KSpace> SH;
 
@@ -202,16 +229,24 @@ void compute_AT_normals_and_values_from_surface(
   at_solver.getOutputVectorFieldU2(
     out_surfel_normals, signed_surfels.cbegin(), signed_surfels.cend());
 
-  int max_x = kSpace.max(0)*2+3;
-  int max_y = kSpace.max(1)*2+3;
+  // $max = dim - 1 + 2*padding$ and $k\_dim = dim * 2 + 1$
+  // => $k\_dim = (max + 1 - 2*padding) * 2 + 1$
+  // => $k\_dim = 2*max - 4*padding + 3$
+  int k_dim_x = 2*kSpace.max(0) - 4*padding + 3;
+  int k_dim_y = 2*kSpace.max(1) - 4*padding + 3;
 
   for (std::size_t surfel_id = 0, number_of_signed_surfels = signed_surfels.size();
     surfel_id < number_of_signed_surfels; surfel_id++)
   {
     const typename SH::SCell& surfel_cell = signed_surfels[surfel_id];
     const typename SH::RealVector& normal = out_surfel_normals[surfel_id];
+    // remove the padding to get the original KSpace coordinates
+    auto surfel_kspace_coords = remove_padding_kpace(kSpace.sKCoords(surfel_cell), padding);
+    CGAL_assertion(surfel_kspace_coords[0] < k_dim_x);
+    CGAL_assertion(surfel_kspace_coords[1] < k_dim_y);
+    CGAL_assertion(surfel_kspace_coords[2] < 2*kSpace.max(2) - 4*padding + 3);
     const std::size_t surfel_coordinate_index =
-      get_Khalimsky_index_from_Khalimsky_coordinates(max_x, max_y, kSpace.sKCoords(surfel_cell));
+      get_Khalimsky_index_from_Khalimsky_coordinates(k_dim_x, k_dim_y, surfel_kspace_coords);
     put(surfel_normal_property_map, surfel_coordinate_index,
       NormalType(normal[0], normal[1], normal[2]));
   }
@@ -227,8 +262,13 @@ void compute_AT_normals_and_values_from_surface(
     const typename SH::Cell& pointel_cell = pointels[pointel_id];
     // convert AT values (0 is sharp, 1 is smooth) to sharpness measure (1 is sharp, 0 is smooth)
     const double& value = 1.0 - out_pointel_values[pointel_id];
+    // remove the padding to get the original KSpace coordinates
+    auto pointel_kspace_coords = remove_padding_kpace(kSpace.uKCoords(pointel_cell), padding);
+    CGAL_assertion(pointel_kspace_coords[0] < k_dim_x);
+    CGAL_assertion(pointel_kspace_coords[1] < k_dim_y);
+    CGAL_assertion(pointel_kspace_coords[2] < 2*kSpace.max(2) - 4*padding + 3);
     const std::size_t pointel_coordinate_index =
-      get_Khalimsky_index_from_Khalimsky_coordinates(max_x, max_y, kSpace.uKCoords(pointel_cell));
+      get_Khalimsky_index_from_Khalimsky_coordinates(k_dim_x, k_dim_y, pointel_kspace_coords);
     put(sharpness_property_map, pointel_coordinate_index, Sharpness_type(value));
   }
 
@@ -243,8 +283,13 @@ void compute_AT_normals_and_values_from_surface(
     const typename SH::Cell& linel_cell = linels[linel_id];
     // convert AT values (0 is sharp, 1 is smooth) to sharpness measure (1 is sharp, 0 is smooth)
     const double& value = 1.0 - out_linel_values[linel_id];
+    // remove the padding to get the original KSpace coordinates
+    auto linel_kspace_coords = remove_padding_kpace(kSpace.uKCoords(linel_cell), padding);
+    CGAL_assertion(linel_kspace_coords[0] < k_dim_x);
+    CGAL_assertion(linel_kspace_coords[1] < k_dim_y);
+    CGAL_assertion(linel_kspace_coords[2] < 2*kSpace.max(2) - 4*padding + 3);
     const std::size_t linel_coordinate_index =
-      get_Khalimsky_index_from_Khalimsky_coordinates(max_x, max_y, kSpace.uKCoords(linel_cell));
+      get_Khalimsky_index_from_Khalimsky_coordinates(k_dim_x, k_dim_y, linel_kspace_coords);
     put(sharpness_property_map, linel_coordinate_index, Sharpness_type(value));
   }
 
@@ -259,13 +304,16 @@ void compute_AT_normals_and_values_from_surface(
     const typename SH::Cell& surfel_cell = surfels[surfel_id];
     // convert AT values (0 is sharp, 1 is smooth) to sharpness measure (1 is sharp, 0 is smooth)
     const double& value = 1.0 - out_surfel_values[surfel_id];
+    // remove the padding to get the original KSpace coordinates
+    auto surfel_kspace_coords = remove_padding_kpace(kSpace.uKCoords(surfel_cell), padding);
+    CGAL_assertion(surfel_kspace_coords[0] < k_dim_x);
+    CGAL_assertion(surfel_kspace_coords[1] < k_dim_y);
+    CGAL_assertion(surfel_kspace_coords[2] < 2*kSpace.max(2) - 4*padding + 3);
     const std::size_t surfel_coordinate_index =
-      get_Khalimsky_index_from_Khalimsky_coordinates(max_x, max_y, kSpace.uKCoords(surfel_cell));
+      get_Khalimsky_index_from_Khalimsky_coordinates(k_dim_x, k_dim_y, surfel_kspace_coords);
     put(sharpness_property_map, surfel_coordinate_index, Sharpness_type(value));
   }
 }
-
-} /* namespace internal */
 
 // SharpnessPropertyMap assigns a sharpness value for each element of the image
 //      It must define `put(SharpnessPropertyMap map, std::size_t element_index, SharpnesValue sharpness)`
@@ -281,7 +329,8 @@ void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
   const double lambda = 0.02,
   const double width_start = 2.0,
   const double width_end = 0.25,
-  const double width_divide = 2.0)
+  const double width_divide = 2.0,
+  const float value_outside = 0.0)
 {
   // make a DGtal surface for each volume of the labeled image
   typedef DGtal::Z3i::KSpace KSpace;
@@ -290,26 +339,28 @@ void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
   typedef typename SH::DigitalSurface DigitalSurface;
   typedef typename KSpace::Point Integer_point;
   DGtal::Parameters params = SH::defaultParameters() | SHG::defaultParameters();
+  // add voxel padding to kspace as DGtal surfaces do not include surface with outside voxels
+  const std::size_t padding = 1;
   Integer_point lastPoint;
-  lastPoint[0] = image.xdim() - 1;
-  lastPoint[1] = image.ydim() - 1;
-  lastPoint[2] = image.zdim() - 1;
+  lastPoint[0] = image.xdim() - 1 + 2*padding;
+  lastPoint[1] = image.ydim() - 1 + 2*padding;
+  lastPoint[2] = image.zdim() - 1 + 2*padding;
   KSpace kSpace = SH::getKSpace(Integer_point::zero, lastPoint, params);
   std::vector<DGtal::CountedPtr<DigitalSurface>> surfaces;
   std::vector<float> surfaces_domain;
-  internal::make_DGtal_surface_from_image<KSpace, Image>(kSpace, image, surfaces, surfaces_domain);
+  make_DGtal_surfaces_from_image<KSpace, Image>(kSpace, image, surfaces, surfaces_domain, value_outside);
   // compute sharpness and normals
   for (std::size_t surface_index = 0, number_of_surfaces = surfaces.size();
     surface_index < number_of_surfaces; surface_index++)
   {
     DGtal::CountedPtr<DigitalSurface> surface_pointer = surfaces[surface_index];
     const float& domain = surfaces_domain[surface_index];
-    internal::LabelledImageToBinaryWrapper binary_image(image, domain);
+    LabelledImageToBinaryWrapper binary_image(image, domain, value_outside, padding);
     // compute initial normals
     typename SH::SurfelRange signed_surfels = SH::getSurfelRange(surface_pointer, params);
     typename SH::RealVectors normals =
       SHG::getIINormalVectors(binary_image, kSpace, signed_surfels, params);
-    internal::regularize_inversion_on_normals<KSpace>(*surface_pointer, signed_surfels, normals);
+    regularize_inversion_on_normals<KSpace>(*surface_pointer, signed_surfels, normals);
     // compute AmbrosioTortorelli
     typename SH::CellRange pointels = SH::getCellRange(surface_pointer, 0);
     typename SH::CellRange linels = SH::getCellRange(surface_pointer, 1);
@@ -318,13 +369,16 @@ void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
     surfels.resize(signed_surfels.size());
     std::transform(signed_surfels.cbegin(), signed_surfels.cend(), surfels.begin(),
       [&] (const typename KSpace::SCell& c) { return kSpace.uCell( kSpace.sKCoords(c) ); } );
-    internal::compute_AT_normals_and_values_from_surface
+    compute_AT_normals_and_values_from_surface
       <KSpace, SharpnessPropertyMap, Sharpness_type, SurfelNormalPropertyMap, NormalVector>(
-      /*In */ kSpace, *surface_pointer,
-      /*Out*/ pointels, linels, surfels, signed_surfels, normals, sharpness_property_map, surfel_normal_property_map,
-      /*Optional In*/ alpha, lambda, width_start, width_end, width_divide);
+      /*In */ kSpace, *surface_pointer, pointels, linels, surfels, signed_surfels, normals,
+      /*Out*/ sharpness_property_map, surfel_normal_property_map,
+      /*Optional In*/ alpha, lambda, width_start, width_end, width_divide, padding);
     }
   }
+
+} /* namespace internal */
+
 } /* namespace Feature_graph */
 
 } /* namespace CGAL */

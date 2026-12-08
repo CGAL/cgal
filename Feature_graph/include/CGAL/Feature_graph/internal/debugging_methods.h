@@ -175,8 +175,11 @@ void output_feature_graph_properties(
   for (auto vertex : boost::make_iterator_range(vertices(graph)))
   {
     int dim = static_cast<float>(get(vertex_dimension_map, vertex)) * 255.0 / 3.0;
+    dim = (std::clamp)(dim, 0, 255);
     int sharpness = static_cast<float>(get(vertex_sharpness_map, vertex)) * 255.0;
+    sharpness = (std::clamp)(sharpness, 0, 255);
     int is_next_to_hole = static_cast<float>(get(vertex_is_next_to_hole_map, vertex)) * 255.0;
+    is_next_to_hole = (std::clamp)(is_next_to_hole, 0, 255);
     points_output << get(vertex_point_map, vertex) << " " <<
       dim << " " << sharpness << " " << is_next_to_hole << std::endl;
   }

@@ -34,6 +34,11 @@ namespace Feature_graph
 namespace internal
 {
 
+template <typename Vertex>
+using Line = std::list<Vertex>;
+template <typename Vertex>
+using Polyline = std::vector<Line<Vertex> >;
+
 // feature graph type returned by detect_sharp_features. Optimized for fast iterations.
 template <typename K>
 using Feature_graph =
@@ -46,20 +51,12 @@ using Construction_feature_graph =
   boost::adjacency_list<boost::listS, boost::listS, boost::undirectedS,
     boost::property<boost::vertex_index_t, std::size_t>>;
 
+// variable type that can hold either a vertex, halfedge, or face descriptor of the inpuit mesh
 template <typename FaceListGraph>
-class Face_list_graph_descriptor_holder : public std::variant<
+using Face_list_graph_descriptor_holder = std::variant<
   typename boost::graph_traits<FaceListGraph>::vertex_descriptor,
   typename boost::graph_traits<FaceListGraph>::halfedge_descriptor,
-  typename boost::graph_traits<FaceListGraph>::face_descriptor>
-{
-  typedef typename std::variant<
-    typename boost::graph_traits<FaceListGraph>::vertex_descriptor,
-    typename boost::graph_traits<FaceListGraph>::halfedge_descriptor,
-    typename boost::graph_traits<FaceListGraph>::face_descriptor> Base;
-  using Base::variant;
-};
-
-} /* namespace internal */
+  typename boost::graph_traits<FaceListGraph>::face_descriptor>;
 
 // returns a feature graph containing the selected elements
 //
@@ -92,7 +89,7 @@ void make_initial_feature_graph(
   const PolygonMesh& pmesh, const MeshPointPropertyMap& points,
   const SharpnessEstimator& sharpness_estimator,
   const ElementAndDomainTranslator& element_and_domain_translator,
-  internal::Construction_feature_graph& feature_graph,
+  Construction_feature_graph& feature_graph,
   VertexPointMap& vertex_point_map,
   VertexDimensionPropertyMap& vertex_dimension_map,
   VertexToMeshElementPropertyMap& vertex_to_mesh_element_map,
@@ -102,12 +99,12 @@ void make_initial_feature_graph(
 {
   typedef typename K::Point_3 Point_3;
   typedef typename K::Vector_3 Vector_3;
-  typedef internal::Construction_feature_graph Feature_graph;
+  typedef Construction_feature_graph Feature_graph;
   typedef typename boost::graph_traits<PolygonMesh>::vertex_descriptor vertex_descriptor;
   typedef typename boost::graph_traits<PolygonMesh>::halfedge_descriptor halfedge_descriptor;
   typedef typename boost::graph_traits<PolygonMesh>::edge_descriptor edge_descriptor;
   typedef typename boost::graph_traits<PolygonMesh>::face_descriptor face_descriptor;
-  typedef typename internal::Face_list_graph_descriptor_holder<PolygonMesh> Face_list_graph_descriptor_holder;
+  typedef Face_list_graph_descriptor_holder<PolygonMesh> Face_list_graph_descriptor_holder;
 
   typedef typename boost::graph_traits<Feature_graph>::vertex_descriptor Feature_graph_element;
 
@@ -153,6 +150,7 @@ void make_initial_feature_graph(
     halfedge_descriptor current_face_edge = face_edge;
     do
     {
+      bool is_edge_border = CGAL::is_border_edge(current_face_edge, pmesh);
       // get or create source vertex
       vertex_descriptor source_vertex = source(current_face_edge, pmesh);
       Feature_graph_element feature_graph_source_vertex;
@@ -172,7 +170,7 @@ void make_initial_feature_graph(
             sharpness_estimator_domain);
         put(vertex_sharpness_map, feature_graph_source_vertex, source_vertex_sharpness);
         put(vertex_is_next_to_hole_map, feature_graph_source_vertex, false);
-        put(vertex_is_border_map, feature_graph_source_vertex, false);
+        put(vertex_is_border_map, feature_graph_source_vertex, is_edge_border);
       }
       else
         feature_graph_source_vertex = source_vertex_element_it->second;
@@ -202,15 +200,10 @@ void make_initial_feature_graph(
             sharpness_estimator_domain);
         put(vertex_sharpness_map, feature_graph_edge, edge_sharpness);
         put(vertex_is_next_to_hole_map, feature_graph_edge, false);
-        put(vertex_is_border_map, feature_graph_edge, false);
+        put(vertex_is_border_map, feature_graph_edge, is_edge_border);
       }
       else
         feature_graph_edge = current_edge_element_it->second;
-      if (CGAL::is_border_edge(current_face_edge, pmesh))
-      {
-        put(vertex_is_border_map, feature_graph_source_vertex, true);
-        put(vertex_is_border_map, feature_graph_edge, true);
-      }
       // make links
       add_edge(face_element, feature_graph_edge, feature_graph);
       add_edge(face_element, feature_graph_source_vertex, feature_graph);
@@ -253,6 +246,8 @@ void make_initial_feature_graph(
     } while (current_face_edge != face_edge);
   }
 }
+
+} /* namespace internal */
 
 } /* namespace Feature_graph */
 

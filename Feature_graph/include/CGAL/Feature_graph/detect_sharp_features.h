@@ -34,10 +34,15 @@
 #include <CGAL/assertions.h>
 #include <CGAL/number_utils.h>
 
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  #include <CGAL/boost/graph/IO/OFF.h>
+#endif
+
 #include <CGAL/Feature_graph/internal/image_Khalimsky_coordinates.h>
-#include <CGAL/Feature_graph/internal/graph_operation.h>
+#include <CGAL/Feature_graph/internal/graph_thinning.h>
 #include <CGAL/Feature_graph/internal/feature_graph_operation.h>
 #include <CGAL/Feature_graph/internal/polyline_regularizer.h>
+#include <CGAL/Feature_graph/internal/polyline_optimizer.h>
 #ifdef CGAL_DGTAL_ENABLED
 #include <CGAL/Feature_graph/Image_AmbrosioTortorelli.h>
 #endif
@@ -52,8 +57,10 @@ namespace Feature_graph
 namespace internal
 {
 
+// translates mesh elements to image indices on the Khalimsky grid
+// used to obtain information computed on images, such as sharpness or normals, from mesh elements
 template <typename K, typename PolygonMesh, typename Image>
-struct Sharpness_estimator_on_image_translator
+struct Mesh_element_to_image_Khalimsky_index_translator
 {
   typedef typename K::Point_3 Point_3;
   typedef typename K::Vector_3 Vector_3;
@@ -65,7 +72,7 @@ struct Sharpness_estimator_on_image_translator
   const Point_3 image_origin;
   const Point_3 voxel_size;
 
-  Sharpness_estimator_on_image_translator(const Image& image)
+  Mesh_element_to_image_Khalimsky_index_translator(const Image& image)
     : image(image), image_origin(image.tx(), image.ty(), image.tz()),
       voxel_size(image.vx(), image.vy(), image.vz())
   { }
@@ -130,10 +137,47 @@ struct Line_regularization_parameters
   static constexpr bool simple_threshold_specified = SimpleThresholdSpecified;
   static constexpr bool corner_threshold_specified = CornerThresholdSpecified;
 
-  BaselineThreshold line_distance_threshold;
-  IsthmusThreshold isthmus_line_distance_threshold;
-  SimpleThreshold simple_line_distance_threshold;
-  CornerThreshold corner_line_distance_threshold;
+  const BaselineThreshold& line_distance_threshold;
+  const IsthmusThreshold& isthmus_line_distance_threshold;
+  const SimpleThreshold& simple_line_distance_threshold;
+  const CornerThreshold& corner_line_distance_threshold;
+
+  Line_regularization_parameters(
+    const BaselineThreshold& line_distance_threshold,
+    const IsthmusThreshold& isthmus_line_distance_threshold,
+    const SimpleThreshold& simple_line_distance_threshold,
+    const CornerThreshold& corner_line_distance_threshold)
+    : line_distance_threshold(line_distance_threshold),
+      isthmus_line_distance_threshold(isthmus_line_distance_threshold),
+      simple_line_distance_threshold(simple_line_distance_threshold),
+      corner_line_distance_threshold(corner_line_distance_threshold)
+    { }
+};
+
+struct Line_optimization_parameters
+{
+  bool do_optimize;
+  std::size_t maximum_iteration;
+  double min_energy_delta;
+  double start_step_size;
+  double end_step_size;
+  double collapse_distance;
+  double smooth_factor;
+  double normal_refinement_distance;
+  double plane_detection_distance;
+
+  Line_optimization_parameters(
+    bool do_optimize,
+    std::size_t maximum_iteration,
+    double min_energy_delta, double start_step_size, double end_step_size,
+    double collapse_distance, double smooth_factor,
+    double normal_refinement_distance, double plane_detection_distance)
+    : do_optimize(do_optimize), maximum_iteration(maximum_iteration), min_energy_delta(min_energy_delta),
+      start_step_size(start_step_size), end_step_size(end_step_size),
+      collapse_distance(collapse_distance), smooth_factor(smooth_factor),
+      normal_refinement_distance(normal_refinement_distance),
+      plane_detection_distance(plane_detection_distance)
+  { }
 };
 
 template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
@@ -252,8 +296,6 @@ public:
   }
 };
 
-} /* namespace internal */
-
 // returns a feature graph extracted from the surface
 // PolygonMesh is a model of FaceListGraph
 // MeshPointPropertyMap holds the points of the mesh
@@ -261,23 +303,24 @@ public:
 //   - translate an element descriptor of the mesh to an element descriptor of the sharpness estimator
 //   - translate the mesh to the domain of the sharpness estimator
 template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
-  typename SharpnessEstimator, typename ElementAndDomainTranslator, typename NormalEstimator,
-  typename RegularizationParameters>
-internal::Feature_graph<K> detect_sharp_features(
+  typename SharpnessEstimator, typename MeshElementToSharpnessIndexTranslator, typename NormalEstimator,
+  typename RegularizationParameters, typename OptimizationParameters>
+Feature_graph<K> detect_sharp_features(
   const PolygonMesh& pmesh, const MeshPointPropertyMap& points,
   const SharpnessEstimator& sharpness_estimator,
-  const ElementAndDomainTranslator& element_and_domain_translator,
+  const MeshElementToSharpnessIndexTranslator& element_to_index_translator,
   const NormalEstimator& normal_estimator,
-  const RegularizationParameters& regularization_parameters)
+  const RegularizationParameters& regularization_parameters,
+  const OptimizationParameters& optimization_parameters)
 {
-  typedef typename K::Point_3 Point_3;
-  typedef typename internal::Feature_graph<K> Feature_graph;
-  typedef typename internal::Construction_feature_graph Construction_feature_graph;
+  using Point_3 = typename K::Point_3;
+  using Feature_graph = Feature_graph<K>;
+  using Mesh_face = typename boost::graph_traits<PolygonMesh>::face_descriptor;
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-    internal::debug::output_sharpness_on_surface_elements<K>(
+    debug::output_sharpness_on_surface_elements<K>(
       "surface_sharpness.ply", pmesh, points, sharpness_estimator,
-      element_and_domain_translator, normal_estimator);
+      element_to_index_translator, normal_estimator);
 #endif
 
   // make initial feature graph containing all sharp elements,
@@ -287,21 +330,24 @@ internal::Feature_graph<K> detect_sharp_features(
   auto vertex_point_map = boost::make_vector_property_map<Point_3>(index_map);
   auto vertex_dimension_map = boost::make_vector_property_map<char>(index_map);
   auto vertex_to_mesh_element_map =
-    boost::make_vector_property_map<internal::Face_list_graph_descriptor_holder<PolygonMesh>>(
+    boost::make_vector_property_map<Face_list_graph_descriptor_holder<PolygonMesh>>(
       index_map);
   auto vertex_sharpness_map =
     boost::make_vector_property_map<typename SharpnessEstimator::Sharpness_number_type>(index_map);
   auto vertex_is_next_to_hole_map = boost::make_vector_property_map<bool>(index_map);
   auto vertex_is_border_map = boost::make_vector_property_map<bool>(index_map);
-  make_initial_feature_graph<K>(pmesh, points, sharpness_estimator, element_and_domain_translator,
+  make_initial_feature_graph<K>(pmesh, points, sharpness_estimator, element_to_index_translator,
     construction_feature_graph, vertex_point_map, vertex_dimension_map, vertex_to_mesh_element_map,
     vertex_sharpness_map, vertex_is_next_to_hole_map, vertex_is_border_map);
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
-    internal::debug::output_feature_graph_properties(
+    debug::output_feature_graph_properties(
       "initial_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
       vertex_sharpness_map, vertex_is_next_to_hole_map);
+    debug::output_feature_graph_properties(
+      "initial_graph_border", construction_feature_graph, vertex_point_map, vertex_dimension_map,
+      vertex_sharpness_map, vertex_is_border_map);
   }
 #endif
 
@@ -316,46 +362,71 @@ internal::Feature_graph<K> detect_sharp_features(
     vertex_sharpness_map, vertex_is_isthmus_protected_map, vertex_is_border_map,
     construction_feature_graph, vertex_is_next_to_hole_map);
 
-  #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-  {
-    internal::debug::output_feature_graph_properties(
-      "thinned_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_next_to_hole_map);
-  }
-  #endif
+  // [TODO] remove itshmus protection for vertices on lines with one single edge and retry.
 
-  // regularize: remove small or duplicated lines
-  const auto regularization_domain = element_and_domain_translator.translate_domain(pmesh);
-  internal::Line_distance_threshold_provider<K, PolygonMesh, MeshPointPropertyMap,
-    ElementAndDomainTranslator, decltype(vertex_point_map), decltype(vertex_dimension_map),
-    decltype(vertex_to_mesh_element_map), decltype(regularization_domain),
-    RegularizationParameters> threshold_provider(
-      pmesh, points, element_and_domain_translator, vertex_point_map, vertex_dimension_map,
-      vertex_to_mesh_element_map, regularization_domain, regularization_parameters);
-  internal::Double_line_selector<K, decltype(threshold_provider)> line_selector(threshold_provider);
-  regularize_lines(construction_feature_graph, vertex_point_map, line_selector);
+  // [TODO] compact the feature graph properties since vertices have been removed
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
-    internal::debug::output_feature_graph_properties(
-      "regularized_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
+    debug::output_feature_graph_properties(
+      "thinned_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
       vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
 #endif
 
   // [TODO] cut border elements and paste to another graph. Later, they will be merged with other patches
 
-  // optimize [TODO]
+  // regularize: remove small or duplicated lines
+  const auto regularization_domain = element_to_index_translator.translate_domain(pmesh);
+  Line_distance_threshold_provider<K, PolygonMesh, MeshPointPropertyMap,
+    MeshElementToSharpnessIndexTranslator, decltype(vertex_point_map), decltype(vertex_dimension_map),
+    decltype(vertex_to_mesh_element_map), decltype(regularization_domain),
+    RegularizationParameters> threshold_provider(
+      pmesh, points, element_to_index_translator, vertex_point_map, vertex_dimension_map,
+      vertex_to_mesh_element_map, regularization_domain, regularization_parameters);
+  Double_line_selector<K, decltype(threshold_provider)> line_selector(threshold_provider);
+  regularize_lines<K>(construction_feature_graph, vertex_point_map, line_selector);
+
+  // [TODO] compact the feature graph properties since vertices have been removed
+
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  {
+    debug::output_feature_graph_properties(
+      "regularized_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
+      vertex_sharpness_map, vertex_is_next_to_hole_map);
+  }
+#endif
+
+  // optimize: move feature graph vertices toward the intersection of adjacent planes.
+  if (optimization_parameters.do_optimize)
+  {
+    auto optimized_vertex_faces = make_vector_property_map<Mesh_face>(
+      num_vertices(construction_feature_graph), get(boost::vertex_index, construction_feature_graph));
+    optimize_feature_graph_on_plane_intersection<K>(
+      construction_feature_graph, vertex_point_map, optimized_vertex_faces,
+      pmesh, points,
+      vertex_dimension_map, vertex_to_mesh_element_map,
+      optimization_parameters.maximum_iteration,
+      optimization_parameters.min_energy_delta, optimization_parameters.start_step_size, optimization_parameters.end_step_size,
+      optimization_parameters.collapse_distance, optimization_parameters.smooth_factor,
+      optimization_parameters.normal_refinement_distance, optimization_parameters.plane_detection_distance,
+      element_to_index_translator,
+      normal_estimator);
+  }
+
+  // [TODO] compact the feature graph properties since vertices have been removed
+
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  {
+    debug::output_feature_graph_properties(
+      "optimized_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
+      vertex_sharpness_map, vertex_is_next_to_hole_map);
+  }
+#endif
+
   // make output feature_graph [TODO]
 
-  // helper::bBlock("Optimize positions");
-  // Polylines<Point> sharp_features_optimized = placement_optimizer(sharp_features_regularized, surface_graph);
-  // helper::eBlock();
-  // if (!out_filepath.empty())
-  // {
-  //     Polylines_process::write_polylines<Point, Vector>(sharp_features_optimized,
-  //                                                           boost::filesystem::path(out_folder).append("sharp_features_optimized").string());
-  // }
+
 
   // helper::bBlock("Place polylines in world space");
   // Polylines<Point> sharp_features_world_space = Polylines_process::make_world_polyline<Vector>(sharp_features_optimized, image);
@@ -370,6 +441,8 @@ internal::Feature_graph<K> detect_sharp_features(
   // do nothing for now
   return internal::Feature_graph<K>();
 }
+
+} /* namespace internal */
 
 // returns a feature graph extracted from the surface
 // Surface_graph is a model of FaceListGraph
@@ -459,6 +532,22 @@ struct Detect_sharp_features_on_labeled_image
       simple_line_distance_threshold, corner_line_distance_threshold
     };
 
+    // optimization parameters
+    bool do_optimize = static_cast<bool>(choose_parameter(get_parameter(np, internal_np::do_optimize), true));
+    std::size_t maximum_iteration = static_cast<std::size_t>(choose_parameter(get_parameter(np, internal_np::maximum_number_of_iterations), 20));
+    double min_energy_delta = static_cast<double>(choose_parameter(get_parameter(np, internal_np::minimum_energy_delta), 1.e-3));
+    double start_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::start_step_size), 1.0));
+    double end_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::end_step_size), .125));
+    double collapse_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::collapse_distance), 0.5));
+    double smooth_factor = static_cast<double>(choose_parameter(get_parameter(np, internal_np::smoothing_factor), 1.0));
+    double normal_refinement_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::normal_refinement_distance), 4.0));
+    double plane_detection_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::plane_detection_distance), 4.0));
+    using Optimization_parameters = internal::Line_optimization_parameters;
+    const Optimization_parameters optimization_parameters(
+      do_optimize, maximum_iteration, min_energy_delta, start_step_size, end_step_size,
+      collapse_distance, smooth_factor, normal_refinement_distance, plane_detection_distance
+    );
+
     // make a surface graph for each surface of the labeled image
     std::vector<Mesh> meshes;
     std::vector<std::array<float,2>> mesh_domains;
@@ -470,7 +559,7 @@ struct Detect_sharp_features_on_labeled_image
         value_outside);
 
     // call detect_sharp_features for each mesh
-    internal::Sharpness_estimator_on_image_translator<K, Mesh, Image> sharpness_translator(image);
+    internal::Mesh_element_to_image_Khalimsky_index_translator<K, Mesh, Image> image_translator(image);
     std::vector<Feature_graph> sharp_features_for_meshes;
     sharp_features_for_meshes.resize(meshes.size());
     for (std::size_t mesh_index = 0, number_of_mesh = meshes.size();
@@ -479,8 +568,15 @@ struct Detect_sharp_features_on_labeled_image
       const Mesh& mesh = meshes[mesh_index];
       sharp_features_for_meshes[mesh_index] =
         detect_sharp_features<K>(mesh, mesh.points(),
-          sharpness_estimator, sharpness_translator, normal_estimator,
-          regularization_parameters);
+          sharpness_estimator, image_translator, normal_estimator,
+          regularization_parameters, optimization_parameters);
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+      {
+        // write mesh as off for debugging
+        std::ofstream mesh_file("mesh_" + std::to_string(mesh_index) + ".off");
+        CGAL::IO::write_OFF(mesh_file, mesh);
+      }
+#endif
     }
 
     // merge the border lines [TODO]

@@ -83,7 +83,8 @@ int main(int argc, char* argv[])
 
   /// [Loads image]
   CGAL::Image_3 image;
-  if(!image.read(filename.string())){
+  if(!image.read(filename.string()))
+  {
     std::cerr << "Error: Cannot read file " <<  filename << std::endl;
     return EXIT_FAILURE;
   }

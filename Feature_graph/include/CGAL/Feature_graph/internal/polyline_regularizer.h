@@ -36,7 +36,7 @@
 #include <CGAL/squared_distance_3.h>
 #include <CGAL/number_utils.h>
 
-#include <CGAL/Feature_graph/internal/graph_operation.h>
+#include <CGAL/Feature_graph/internal/graph_thinning.h>
 #include <CGAL/Feature_graph/internal/feature_graph_operation.h>
 
 namespace CGAL
@@ -47,11 +47,10 @@ namespace internal
 {
 
 template <typename Vertex>
-using Corner_to_lines = std::map<Vertex, std::vector<std::size_t> >;
-template <typename Vertex>
-using Line = std::vector<Vertex>;
-template <typename Vertex>
-using Polyline = std::vector<Line<Vertex> >;
+using Corner_to_lines = std::map<Vertex, std::set<std::size_t> >;
+
+using Line_adjacency_graph =
+  boost::adjacency_list<boost::setS, boost::vecS, boost::undirectedS>;
 
 enum class Line_status
 {
@@ -61,11 +60,12 @@ enum class Line_status
   other
 };
 
+template <typename FT>
 struct Constant_line_distance_threshold
 {
-  double distance;
+  FT distance;
 
-  explicit Constant_line_distance_threshold(double distance)
+  explicit Constant_line_distance_threshold(FT distance)
     : distance(distance)
   {
     CGAL_assertion(distance > 0);
@@ -73,17 +73,40 @@ struct Constant_line_distance_threshold
   }
 
   template <typename Vertex>
-  double operator()(const Vertex&, Line_status) const
+  FT operator()(const Vertex&, Line_status) const
   {
     return distance;
   }
 
   template <typename Vertex>
-  double maximum_threshold(const Vertex&) const
+  FT maximum_threshold(const Vertex&) const
   {
     return distance;
   }
 };
+
+// Returns the vertex of the line closest to the given 3D point.
+template <typename K, typename PointMap, typename Vertex>
+Vertex closest_vertex_to_point(const Line<Vertex>& line,
+                              const PointMap& points,
+                              const typename K::Point_3& query)
+{
+  CGAL_precondition(!line.empty());
+  if (line.size() == 1)
+    return line.front();
+  auto closest_it = line.begin();
+  typename K::FT min_distance = CGAL::squared_distance(query, get(points, *closest_it));
+  for (auto it = std::next(line.begin()); it != line.end(); ++it)
+  {
+    typename K::FT distance = CGAL::squared_distance(query, get(points, *it));
+    if (distance < min_distance)
+    {
+      min_distance = distance;
+      closest_it = it;
+    }
+  }
+  return *closest_it;
+}
 
 /*!
 \brief Selects short or geometrically duplicated polylines.
@@ -98,13 +121,14 @@ selection result could have changed to the supplied output iterator; it need not
 write the changed line's own index. `should_delete_line()` receives the
 topological status of the line.
 */
-template <typename K, typename ThresholdProvider = Constant_line_distance_threshold>
+template <typename K, typename ThresholdProvider = Constant_line_distance_threshold<typename K::FT>>
 class Double_line_selector
 {
+  using FT = typename K::FT;
   ThresholdProvider threshold_provider_;
 
   template <typename Vertex>
-  double threshold(const Vertex& vertex, Line_status status) const
+  FT threshold(const Vertex& vertex, Line_status status) const
   {
     return threshold_provider_(vertex, status);
   }
@@ -112,46 +136,44 @@ class Double_line_selector
   // The relaxed threshold avoids missing candidates near the selection boundary.
   // TODO: Replace this fixed tolerance with a scale-aware comparison.
   template <typename Vertex>
-  double update_threshold_squared(const Vertex& vertex) const
+  FT update_threshold_squared(const Vertex& vertex) const
   {
-    const double value = threshold_provider_.maximum_threshold(vertex);
-    return value * value + 1.e-3 * value;
+    const FT value = threshold_provider_.maximum_threshold(vertex);
+    return value * value * FT(1 + 1.e-3);
   }
 
-  template <typename Vertex, typename PointMap>
-  double squared_distance(const Vertex& a, const Vertex& b, const PointMap& points) const
+  template <typename FT, typename PointMap, typename Vertex>
+  FT line_length(const Line<Vertex>& line, const PointMap& points, FT stop_after = std::numeric_limits<FT>::max()) const
   {
-    return CGAL::to_double(CGAL::squared_distance(get(points, a), get(points, b)));
-  }
-
-  template <typename PointMap, typename Vertex>
-  double line_length(const Line<Vertex>& line, const PointMap& points, double stop_after) const
-  {
-    double length = 0.;
-    for (std::size_t i = 1; i < line.size(); ++i)
+    FT length = 0.;
+    auto prev_it = line.begin();
+    for (auto it = std::next(line.begin()); it != line.end(); ++it)
     {
-      length += std::sqrt(squared_distance(line[i - 1], line[i], points));
+      length += CGAL::sqrt(CGAL::squared_distance(get(points, *prev_it), get(points, *it)));
       if (length > stop_after)
         return length;
+      prev_it = it;
     }
     return length;
   }
 
   template <typename PointMap, typename Vertex>
-  double point_to_line_squared_distance(const Vertex& point,
+  FT point_to_line_squared_distance(const Vertex& point,
                                         const Line<Vertex>& line,
                                         const PointMap& points) const
   {
     const auto& query = get(points, point);
     if (line.size() == 1)
-      return CGAL::to_double(CGAL::squared_distance(query, get(points, line.front())));
+      return CGAL::squared_distance(query, get(points, line.front()));
 
-    double min_distance = (std::numeric_limits<double>::max)();
-    for (std::size_t i = 1; i < line.size(); ++i)
+    FT min_distance = (std::numeric_limits<FT>::max)();
+    auto prev_it = line.begin();
+    for (auto it = std::next(line.begin()); it != line.end(); ++it)
     {
-      typename K::Segment_3 segment(get(points, line[i - 1]), get(points, line[i]));
+      typename K::Segment_3 segment(get(points, *prev_it), get(points, *it));
       min_distance = (std::min)(min_distance,
-        CGAL::to_double(CGAL::squared_distance(query, segment)));
+        CGAL::squared_distance(query, segment));
+      prev_it = it;
     }
     return min_distance;
   }
@@ -168,7 +190,7 @@ class Double_line_selector
       return false;
     for (const Vertex& point : line)
     {
-      const double distance_threshold = threshold(point, status);
+      const FT distance_threshold = threshold(point, status);
       CGAL_precondition(distance_threshold >= 0);
       if (point_to_line_squared_distance(point, other_line, points) >
           distance_threshold * distance_threshold)
@@ -193,10 +215,10 @@ public:
     if (line.empty())
       return false;
 
-    double minimum_threshold = (std::numeric_limits<double>::max)();
+    FT minimum_threshold = (std::numeric_limits<FT>::max)();
     for (const Vertex& vertex : line)
     {
-      const double distance_threshold = threshold(vertex, status);
+      const FT distance_threshold = threshold(vertex, status);
       CGAL_precondition(distance_threshold >= 0);
       minimum_threshold = (std::min)(minimum_threshold, distance_threshold);
     }
@@ -240,9 +262,6 @@ public:
   }
 };
 
-using Line_adjacency_graph =
-  boost::adjacency_list<boost::setS, boost::vecS, boost::undirectedS>;
-
 template <typename Graph>
 struct Polyline_vertex_collector
 {
@@ -264,12 +283,7 @@ struct Polyline_vertex_collector
     lines.back().push_back(vertex);
   }
 
-  void end_polyline()
-  {
-    // Isolated vertices are not regularizable lines.
-    if (lines.back().size() < 2)
-      lines.pop_back();
-  }
+  void end_polyline() {}
 };
 
 template <typename Graph>
@@ -283,24 +297,9 @@ extract_polylines(const Graph& graph)
   return lines;
 }
 
-template <typename Graph>
-auto get_neighbors(typename boost::graph_traits<Graph>::vertex_descriptor vertex, const Graph& graph)
-{
-  using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
-  std::set<Vertex> neighbors;
-  for (auto edge : boost::make_iterator_range(out_edges(vertex, graph)))
-  {
-    const Vertex source_vertex = source(edge, graph);
-    const Vertex target_vertex = target(edge, graph);
-    neighbors.insert(source_vertex == vertex ? target_vertex : source_vertex);
-  }
-  return neighbors;
-}
-
 // returns a map that associates a vector of adjacent lines (index of line in `lines`) for each corner
 template <typename Vertex>
-Corner_to_lines<Vertex> make_corner_to_lines(
-  const Polyline<Vertex>& lines)
+Corner_to_lines<Vertex> make_corner_to_lines(const Polyline<Vertex>& lines)
 {
   Corner_to_lines<Vertex> corner_to_lines;
   for (std::size_t line_index = 0; line_index < lines.size(); ++line_index)
@@ -308,24 +307,14 @@ Corner_to_lines<Vertex> make_corner_to_lines(
     const Line<Vertex>& line = lines[line_index];
     if (line.empty())
       continue;
-    corner_to_lines[line.front()].push_back(line_index);
+    corner_to_lines[line.front()].insert(line_index);
     if (line.size() > 1 && line.front() != line.back())
-      corner_to_lines[line.back()].push_back(line_index);
+      corner_to_lines[line.back()].insert(line_index);
   }
   return corner_to_lines;
 }
 
-template <typename Vertex>
-void remove_line_from_corner_lines(std::size_t line_index,
-                                   const Vertex& corner,
-                                   Corner_to_lines<Vertex>& corner_to_lines)
-{
-  std::vector<std::size_t>& lines_at_corner = corner_to_lines[corner];
-  const auto it = std::find(lines_at_corner.begin(), lines_at_corner.end(), line_index);
-  if (it != lines_at_corner.end())
-    lines_at_corner.erase(it);
-}
-
+// Constructs the line adjacency graph where each line is a vertex and edges exist between lines sharing a corner.
 template <typename Vertex>
 Line_adjacency_graph make_line_adjacency(
   const Corner_to_lines<Vertex>& corner_to_lines,
@@ -334,10 +323,10 @@ Line_adjacency_graph make_line_adjacency(
   Line_adjacency_graph line_adjacency(number_of_lines);
   for (const auto& entry : corner_to_lines)
   {
-    for (std::size_t line_index_a : entry.second)
-      for (std::size_t line_index_b : entry.second)
-        if (line_index_a < line_index_b)
-          add_edge(line_index_a, line_index_b, line_adjacency);
+    const std::set<std::size_t>& lines_at_corner = entry.second;
+    for (auto it = lines_at_corner.begin(); it != lines_at_corner.end(); ++it)
+      for (auto jt = std::next(it); jt != lines_at_corner.end(); ++jt)
+        add_edge(*it, *jt, line_adjacency);
   }
   return line_adjacency;
 }
@@ -430,9 +419,10 @@ void merge_lines_following_order(
   // move vertices and delete line.
   corner_to_lines[common_corner].clear();
   const Vertex other_corner = line_to_push.back();
-  remove_line_from_corner_lines(line_to_push_index, other_corner, corner_to_lines);
+  std::set<std::size_t>& lines_at_other_corner = corner_to_lines[other_corner];
+  lines_at_other_corner.erase(line_to_push_index);
   if (other_corner != line_container.front())
-    corner_to_lines[other_corner].push_back(line_container_index);
+    lines_at_other_corner.insert(line_container_index);
   line_container.insert(line_container.end(), std::next(line_to_push.begin()), line_to_push.end());
   line_to_push.clear();
 
@@ -522,22 +512,36 @@ void erase_vertex(Graph& graph, const Vertex& vertex)
   remove_vertex(vertex, graph);
 }
 
+// loop lines return one endpoint only
+template <typename Vertex>
+std::vector<Vertex> extract_endpoints(const Line<Vertex>& line)
+{
+  std::vector<Vertex> endpoints_to_check;
+  endpoints_to_check.reserve(2);
+  endpoints_to_check.push_back(line.front());
+  if (line.front() != line.back())
+    endpoints_to_check.push_back(line.back());
+  return endpoints_to_check;
+}
+
 template <typename Graph, typename Vertex>
 void remove_graph_path(Graph& graph, const Line<Vertex>& line)
 {
   if (line.empty())
     return;
 
-  for (std::size_t i = 1; i < line.size(); ++i)
-    remove_edge(line[i - 1], line[i], graph);
+  if (line.size() > 2)
+  {
+    auto last_it = std::prev(line.end());
+    for (auto it = std::next(line.begin()); it != last_it; ++it)
+      erase_vertex(graph, *it);
+  }
+  else if (line.size() == 2)
+  {
+    remove_edge(line.front(), line.back(), graph);
+  }
 
-  for (std::size_t i = 1; i + 1 < line.size(); ++i)
-    erase_vertex(graph, line[i]);
-
-  std::set<Vertex> endpoints;
-  endpoints.insert(line.front());
-  endpoints.insert(line.back());
-  for (const Vertex& endpoint : endpoints)
+  for (const Vertex& endpoint : extract_endpoints(line))
     if (degree(endpoint, graph) == 0)
       erase_vertex(graph, endpoint);
 }
@@ -549,20 +553,49 @@ void collapse_graph_path_to_middle(Graph& graph, const Line<Vertex>& line, const
   if (line.empty())
     return;
 
-  std::set<Vertex> line_vertices(line.begin(), line.end());
-  CGAL_assertion(line_vertices.count(middle) > 0);
+  if (line.size() > 2)
+  {
+    // erase all vertices except the first, last, and middle
+    for (auto it = std::next(line.begin()); it != std::prev(line.end()); ++it)
+    {
+      const Vertex& vertex = *it;
+      if (vertex != middle)
+        erase_vertex(graph, vertex);
+    }
+  }
 
-  for (std::size_t i = 1; i < line.size(); ++i)
-    remove_edge(line[i - 1], line[i], graph);
+  std::set<Vertex> endpoints; // loop lines have one endpoint
+  endpoints.insert(line.front());
+  endpoints.insert(line.back());
 
-  for (const Vertex& endpoint : { line.front(), line.back() })
-    for (const Vertex& neighbor : get_neighbors<Graph>(endpoint, graph))
-      if (line_vertices.count(neighbor) == 0 && !edge(middle, neighbor, graph).second)
+  std::set<Vertex> middle_neighbors;
+  for (const Vertex& endpoint : endpoints)
+    for (auto edge : boost::make_iterator_range(out_edges(endpoint, graph)))
+    {
+      const Vertex neighbor = target(edge, graph);
+      if (neighbor != middle)
+        middle_neighbors.insert(neighbor);
+    }
+
+  // connect middle to the neighbors of endpoints (if middle is not an endpoint, the edge cannot already exist)
+  if (endpoints.count(middle) != 0)
+  {
+    for (const Vertex& neighbor : middle_neighbors)
+      if (!edge(middle, neighbor, graph).second)
         add_edge(middle, neighbor, graph);
+  }
+  else
+  {
+    for (const Vertex& neighbor : middle_neighbors)
+    {
+      CGAL_assertion(!edge(middle, neighbor, graph).second);
+      add_edge(middle, neighbor, graph);
+    }
+  }
 
-  for (const Vertex& vertex : line_vertices)
-    if (vertex != middle)
-      erase_vertex(graph, vertex);
+  for (const Vertex& endpoint : endpoints)
+    if (endpoint != middle)
+      erase_vertex(graph, endpoint);
 }
 
 // remove from graph, clears `lines[line_index]`,
@@ -588,17 +621,17 @@ void remove_line(
 
   const Vertex front_corner = line.front();
   const Vertex back_corner = line.back();
-  remove_line_from_corner_lines(line_index, front_corner, corner_to_lines);
-  remove_line_from_corner_lines(line_index, back_corner, corner_to_lines);
+  std::set<std::size_t>& front_neighbors = corner_to_lines[front_corner];
+  front_neighbors.erase(line_index);
+  std::set<std::size_t>& back_neighbors = corner_to_lines[back_corner];
+  back_neighbors.erase(line_index);
 
-  const std::vector<std::size_t> front_neighbors = corner_to_lines[front_corner];
   if (front_neighbors.size() == 2)
-    merge_lines_on_corner(front_neighbors.front(), front_neighbors.back(), front_corner,
+    merge_lines_on_corner(*(front_neighbors.begin()), *(std::next(front_neighbors.begin())), front_corner,
       lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
-  const std::vector<std::size_t> back_neighbors = corner_to_lines[back_corner];
   if (back_neighbors.size() == 2)
-    merge_lines_on_corner(back_neighbors.front(), back_neighbors.back(), back_corner,
+    merge_lines_on_corner(*(back_neighbors.begin()), *(std::next(back_neighbors.begin())), back_corner,
       lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
   remove_graph_path(graph, line);
@@ -608,39 +641,40 @@ void remove_line(
   lines_status[line_index] = Line_status::not_selected;
 }
 
-template <typename Graph, typename Vertex>
+template <typename K, typename Graph, typename Vertex, typename PointMap>
 void collapse_line_to_middle(
   Graph& graph,
   std::size_t line_index,
   Polyline<Vertex>& lines,
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
-  std::vector<Line_status>& lines_status)
+  std::vector<Line_status>& lines_status,
+  const PointMap& point_map)
 {
   Line<Vertex>& line = lines[line_index];
   if (line.size() < 2)
     return;
 
-  const Vertex middle = line[line.size() / 2];
   const Vertex front_corner = line.front();
   const Vertex back_corner = line.back();
-  if (line.size() > 2)
-    corner_to_lines[middle].clear();
-  remove_line_from_corner_lines(line_index, front_corner, corner_to_lines);
-  remove_line_from_corner_lines(line_index, back_corner, corner_to_lines);
+  const Vertex middle = closest_vertex_to_point<K>(
+    line, point_map, CGAL::midpoint(get(point_map, front_corner), get(point_map, back_corner))
+  );
+  std::set<std::size_t>& middle_neighbors = corner_to_lines[middle];
+  std::set<std::size_t>& front_neighbors = corner_to_lines[front_corner];
+  std::set<std::size_t>& back_neighbors = corner_to_lines[back_corner];
+  if (!(middle == front_corner || middle == back_corner))
+    middle_neighbors.clear();
 
-  const std::set<std::size_t> adjacent_lines =
-    get_line_adjacent_lines(line_index, lines, corner_to_lines);
-  std::vector<std::size_t>& middle_adjacent_lines = corner_to_lines[middle];
-  middle_adjacent_lines.clear();
-  middle_adjacent_lines.insert(
-    middle_adjacent_lines.begin(), adjacent_lines.begin(), adjacent_lines.end());
+  middle_neighbors.insert(front_neighbors.begin(), front_neighbors.end());
+  middle_neighbors.insert(back_neighbors.begin(), back_neighbors.end());
+  middle_neighbors.erase(line_index);
   if (middle != front_corner)
-    corner_to_lines[front_corner].clear();
+    front_neighbors.clear();
   if (middle != back_corner)
-    corner_to_lines[back_corner].clear();
+    back_neighbors.clear();
 
-  for (std::size_t adjacent_line_index : middle_adjacent_lines)
+  for (std::size_t adjacent_line_index : middle_neighbors)
   {
     Line<Vertex>& adjacent_line = lines[adjacent_line_index];
     if (adjacent_line.empty())
@@ -672,8 +706,6 @@ void collapse_line_to_middle(
   line.clear();
 }
 
-} // namespace internal
-
 /*!
 \brief Regularizes the polylines of a thinned feature graph using a line selector.
 
@@ -685,12 +717,12 @@ lines, then simple lines, then other selected lines.
 \code
 template <typename Graph, typename PointMap, typename Vertex>
 bool should_delete_line(const Graph&, std::size_t,
-                        const internal::Polyline<Vertex>&,
-                        internal::Line_status, const PointMap&) const;
+                        const Polyline<Vertex>&,
+                        Line_status, const PointMap&) const;
 
 template <typename PointMap, typename Vertex, typename OutputIterator>
 void collect_potentially_updated_lines(std::size_t,
-                                      const internal::Polyline<Vertex>&,
+                                      const Polyline<Vertex>&,
                                       const PointMap&, OutputIterator) const;
 \endcode
 The second method must output every line index whose selection result may
@@ -704,31 +736,31 @@ change after the specified line is changed or removed.
 \pre `Graph` must preserve the descriptors and vertex iterators of remaining
 vertices when `remove_vertex()` is called.
 */
-template <typename LineSelector, typename PointMap>
-void regularize_lines(internal::Construction_feature_graph& graph,
+template <typename K, typename LineSelector, typename PointMap>
+void regularize_lines(Construction_feature_graph& graph,
                       const PointMap& point_map,
                       const LineSelector& line_selector)
 {
-  using Graph = internal::Construction_feature_graph;
+  using Graph = Construction_feature_graph;
   using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
 
   // extract lines from graph for faster search and deletion
   //    also assigns an index for each line that is kept:
   //      line deletion empties the line or
   //      line merging moves line elements
-  internal::Polyline<Vertex> lines = internal::extract_polylines(graph);
+  Polyline<Vertex> lines = extract_polylines(graph);
   // map that associates a vector of adjacent lines (index of line in `lines`) for each corner.
   // Updated when `lines` updates
-  internal::Corner_to_lines<Vertex> corner_to_lines =
-    internal::make_corner_to_lines(lines);
+  Corner_to_lines<Vertex> corner_to_lines =
+    make_corner_to_lines(lines);
   // dual graph of lines to check the simple property on lines. Updated when `lines` updates
-  internal::Line_adjacency_graph line_adjacency =
-    internal::make_line_adjacency(corner_to_lines, lines.size());
+  Line_adjacency_graph line_adjacency =
+    make_line_adjacency(corner_to_lines, lines.size());
   // cache the status of lines (not selected, isthmus, simple, or other), which changes when an
   // adjacent or close line is removed
-  std::vector<internal::Line_status> line_status(lines.size(), internal::Line_status::not_selected);
+  std::vector<Line_status> line_status(lines.size(), Line_status::not_selected);
   for (std::size_t i = 0; i < lines.size(); ++i)
-    line_status[i] = internal::compute_line_status(
+    line_status[i] = compute_line_status(
       i, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map);
 
   // containers defined outside of the loop to reuse allocated memory.
@@ -749,28 +781,28 @@ void regularize_lines(internal::Construction_feature_graph& graph,
     other_lines.clear();
     for (std::size_t line_index = 0; line_index < line_status.size(); ++line_index)
     {
-      const internal::Line_status& current_status = line_status[line_index];
-      if (current_status == internal::Line_status::isthmus)
+      const Line_status& current_status = line_status[line_index];
+      if (current_status == Line_status::isthmus)
         isthmus_lines.push_back(line_index);
-      else if (isthmus_lines.empty() && current_status == internal::Line_status::simple)
+      else if (isthmus_lines.empty() && current_status == Line_status::simple)
         simple_lines.push_back(line_index);
       else if (isthmus_lines.empty() && simple_lines.empty() &&
-               current_status == internal::Line_status::other)
+               current_status == Line_status::other)
         other_lines.push_back(line_index);
     }
 
     // select the lines to remove this iteration by their status.
     //    select in order: isthmus (all lines), simple (longest line), or any other line
     lines_to_delete.clear();
-    internal::Line_status deletion_status;
+    Line_status deletion_status;
     if (!isthmus_lines.empty())
     {
-      deletion_status = internal::Line_status::isthmus;
+      deletion_status = Line_status::isthmus;
       lines_to_delete.insert(isthmus_lines.begin(), isthmus_lines.end());
     }
     else if (!simple_lines.empty())
     {
-      deletion_status = internal::Line_status::simple;
+      deletion_status = Line_status::simple;
       std::size_t longest_line = simple_lines.front();
       for (std::size_t line_index : simple_lines)
         if (lines[line_index].size() > lines[longest_line].size())
@@ -779,7 +811,7 @@ void regularize_lines(internal::Construction_feature_graph& graph,
     }
     else if (!other_lines.empty())
     {
-      deletion_status = internal::Line_status::other;
+      deletion_status = Line_status::other;
       lines_to_delete.insert(other_lines.front());
     }
     else
@@ -793,29 +825,40 @@ void regularize_lines(internal::Construction_feature_graph& graph,
     for (std::size_t line_index : lines_to_delete)
     {
       const std::set<std::size_t> adjacent =
-        internal::get_line_adjacent_lines(line_index, lines, corner_to_lines);
+        get_line_adjacent_lines(line_index, lines, corner_to_lines);
       adjacent_lines.insert(adjacent.begin(), adjacent.end());
       lines_to_update_status.insert(adjacent.begin(), adjacent.end());
       line_selector.collect_potentially_updated_lines(
         line_index, lines, point_map,
         std::inserter(lines_to_update_status, lines_to_update_status.end()));
     }
+    if (deletion_status == Line_status::other)
+    {
+      // since other lines are collapsed, another other line may become simple
+      // we need to check the second order adjacent lines to update their status accordingly
+      for (std::size_t line_index : adjacent_lines)
+      {
+        const std::set<std::size_t> adjacent =
+          get_line_adjacent_lines(line_index, lines, corner_to_lines);
+        lines_to_update_status.insert(adjacent.begin(), adjacent.end());
+      }
+    }
     // apply line collapses depending of the status.
     // Updates `lines`, `corner_to_lines`, `line_adjacency`, and `lines_status`.
     //  also marks the lines updated or deleted by the merge operation
-    if (deletion_status == internal::Line_status::isthmus)
+    if (deletion_status == Line_status::isthmus)
     {
       for (std::size_t line_index : lines_to_delete)
         if (lines_updated_by_merge.count(line_index) == 0)
-          internal::remove_line(graph, line_index, lines, corner_to_lines,
+          remove_line(graph, line_index, lines, corner_to_lines,
             line_adjacency, lines_updated_by_merge, line_status);
     }
-    else if (deletion_status == internal::Line_status::simple)
-      internal::remove_line(graph, *lines_to_delete.begin(), lines, corner_to_lines,
+    else if (deletion_status == Line_status::simple)
+      remove_line(graph, *lines_to_delete.begin(), lines, corner_to_lines,
         line_adjacency, lines_updated_by_merge, line_status);
     else
-      internal::collapse_line_to_middle(graph, *lines_to_delete.begin(), lines,
-        corner_to_lines, line_adjacency, line_status);
+      collapse_line_to_middle<K>(graph, *lines_to_delete.begin(), lines,
+        corner_to_lines, line_adjacency, line_status, point_map);
 
     // update line status for:
     //   - lines adjacent to a deleted line (already collected)
@@ -835,20 +878,19 @@ void regularize_lines(internal::Construction_feature_graph& graph,
     {
       if (lines[line_index].empty() || lines_to_delete.count(line_index) != 0)
         continue;
-      line_status[line_index] = internal::compute_line_status(
+      line_status[line_index] = compute_line_status(
         line_index, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map);
     }
 
   }
 
   // finally, remove isolated vertices
-  //  (only this part assumes that `remove_vertex` does not invalidate other vertex iterators)
   for (auto [vertex_iterator, vertex_end] = vertices(graph);
       vertex_iterator != vertex_end;)
   {
     const Vertex vertex = *vertex_iterator++; // increment iterator before erasing
     if (degree(vertex, graph) == 0)
-      internal::erase_vertex(graph, vertex);
+      erase_vertex(graph, vertex);
   }
 }
 
@@ -856,7 +898,7 @@ void regularize_lines(internal::Construction_feature_graph& graph,
 \brief Regularizes short and geometrically duplicated lines.
 
 This convenience overload invokes `regularize_lines()` with a
-\ref CGAL::Feature_graph::internal::Double_line_selector.
+\ref CGAL::Feature_graph::Double_line_selector.
 
 \param graph the feature graph, modified in place
 \param point_map a readable property map assigning a point to each graph vertex
@@ -864,15 +906,16 @@ This convenience overload invokes `regularize_lines()` with a
        vertex-to-polyline distance used by the selector; must be positive
 */
 template <typename K, typename PointMap>
-void regularize_double_lines(internal::Construction_feature_graph& graph,
+void regularize_double_lines(Construction_feature_graph& graph,
                              const PointMap& point_map,
-                             double collapse_double_lines_distance)
+                             typename K::FT collapse_double_lines_distance)
 {
-  regularize_lines(
-    graph, point_map, internal::Double_line_selector<K>(
-      internal::Constant_line_distance_threshold(collapse_double_lines_distance)));
+  regularize_lines<K>(
+    graph, point_map, Double_line_selector<K>(
+      Constant_line_distance_threshold<typename K::FT>(collapse_double_lines_distance)));
 }
 
+} // namespace internal
 } // namespace Feature_graph
 } // namespace CGAL
 

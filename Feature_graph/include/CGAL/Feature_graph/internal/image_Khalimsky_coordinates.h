@@ -28,23 +28,23 @@ namespace internal
 
 template <typename Integer, typename IntegerPoint>
 Integer get_Khalimsky_index_from_Khalimsky_coordinates(
-  const Integer& k_max_x, const Integer& k_max_y,
+  const Integer& k_dim_x, const Integer& k_dim_y,
   const IntegerPoint& k_coordinates)
 {
-  CGAL_precondition(k_max_x > 0 && k_max_y > 0);
-  CGAL_precondition(k_coordinates[0] >= 0 && k_coordinates[0] < k_max_x);
-  CGAL_precondition(k_coordinates[1] >= 0 && k_coordinates[1] < k_max_y);
+  CGAL_precondition(k_dim_x > 0 && k_dim_y > 0);
+  CGAL_precondition(k_coordinates[0] >= 0 && k_coordinates[0] < k_dim_x);
+  CGAL_precondition(k_coordinates[1] >= 0 && k_coordinates[1] < k_dim_y);
   CGAL_precondition(k_coordinates[2] >= 0);
   return
-    k_coordinates[2]*k_max_x*k_max_y + k_coordinates[1]*k_max_x + k_coordinates[0];
+    k_coordinates[2]*k_dim_x*k_dim_y + k_coordinates[1]*k_dim_x + k_coordinates[0];
 }
 
 template<typename Integer, typename Point>
 Integer get_Khalimsky_index_from_image_coordinates(
-  const Point& origin, const Point& voxel_size, const Integer& max_x, const Integer& max_y,
+  const Point& origin, const Point& voxel_size, const Integer& dim_x, const Integer& dim_y,
   const Point& point)
 {
-  CGAL_precondition(max_x > 0 && max_y > 0);
+  CGAL_precondition(dim_x > 0 && dim_y > 0);
   CGAL_precondition(voxel_size[0] > 0);
   CGAL_precondition(voxel_size[1] > 0);
   CGAL_precondition(voxel_size[2] > 0);
@@ -64,7 +64,7 @@ Integer get_Khalimsky_index_from_image_coordinates(
     static_cast<Integer>(2*image_space_z +.5)
   };
   // get index
-  return get_Khalimsky_index_from_Khalimsky_coordinates(max_x*2+1, max_y*2+1, khalimsky_coordinates);
+  return get_Khalimsky_index_from_Khalimsky_coordinates(dim_x*2+1, dim_y*2+1, khalimsky_coordinates);
 }
 
 } /* namespace internal */
