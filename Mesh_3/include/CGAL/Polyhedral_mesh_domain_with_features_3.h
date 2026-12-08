@@ -581,8 +581,37 @@ add_featured_edges_to_graph(const Polyhedron& p,
 
   typedef typename boost::property_map<Polyhedron,vertex_point_t>::const_type Vpm;
   Vpm vpm = get(vertex_point, p);
+  typedef typename P2vmap::key_type Point;
 
-  auto get_vertex = [&](auto point) {
+  // Feature edges that are numerically degenerate (shorter than 1e-12 times
+  // the bounding box diagonal, e.g. from needles in the input surface) cannot
+  // be protected, see issue #9102: collapse them, by mapping all their
+  // endpoints to a single representative point (the smallest one).
+  const Bbox_3 bb = this->bbox();
+  const FT sq_tol = (CGAL::square(bb.xmax() - bb.xmin()) +
+                     CGAL::square(bb.ymax() - bb.ymin()) +
+                     CGAL::square(bb.zmax() - bb.zmin())) * FT(1e-24);
+  auto is_degenerate = [&](Graph_edge_descriptor e) {
+    return CGAL::squared_distance(get(vpm, source(e, graph)),
+                                  get(vpm, target(e, graph))) < sq_tol;
+  };
+  std::map<Point, Point> representative;
+  auto find_representative = [&](Point point) {
+    for(auto it = representative.find(point); it != representative.end();
+        it = representative.find(point))
+      point = it->second;
+    return point;
+  };
+  for(Graph_edge_descriptor e : make_range(edges(graph))) {
+    if(!is_degenerate(e)) continue;
+    Point rs = find_representative(get(vpm, source(e, graph)));
+    Point rt = find_representative(get(vpm, target(e, graph)));
+    if(rt < rs) std::swap(rs, rt);
+    if(rs < rt) representative[rt] = rs;
+  }
+
+  auto get_vertex = [&](const Point& input_point) {
+    const Point point = find_representative(input_point);
     typename P2vmap::iterator it = p2vmap.find(point);
     vertex_descriptor v;
     if(it == p2vmap.end()) {
@@ -599,6 +628,7 @@ add_featured_edges_to_graph(const Polyhedron& p,
   Face_patch_id_pmap fpm = get(face_patch_id_t<Tag_>(),p);
 
   for(Graph_edge_descriptor e : make_range(edges(graph))){
+    if(is_degenerate(e)) continue;
     vertex_descriptor vs = get_vertex(get(vpm,source(e,graph)));
     vertex_descriptor vt = get_vertex(get(vpm,target(e,graph)));
     CGAL_warning_msg(vs != vt, "ignore self loop");
