@@ -47,6 +47,12 @@ CGAL, including code, tests, documentation, and analysis.
 - Commit messages, issue text, and pull request messages MUST be written and
   submitted by a human. AI tools MUST NOT write or submit them on a contributor’s
   behalf.
+- The only exception is a report of benchmark or test results, which an AI tool
+  MAY write for inclusion in an issue or in a pull request message. Such a
+  report MUST be limited to the results, the conditions in which they were
+  obtained (hardware, compiler, options, input data), and the conclusions drawn
+  from them. The human contributor MUST check it against the actual results,
+  mark it clearly as AI-generated, and submit it themselves.
 - AI assistance MUST be disclosed in the commit message using this trailer:
 
   ```text
