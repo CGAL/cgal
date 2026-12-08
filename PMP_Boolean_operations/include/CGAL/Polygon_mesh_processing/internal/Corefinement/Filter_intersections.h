@@ -383,6 +383,11 @@ struct Filter_intersections
       h = next(h, tm2);
     }
   }
+
+  void operator()(const std::pair<face_descriptor, face_descriptor>& fp)
+  {
+    operator()(fp.first, fp.second);
+  }
 };
 
 } } } // CGAL::Polygon_mesh_processing::Corefinement

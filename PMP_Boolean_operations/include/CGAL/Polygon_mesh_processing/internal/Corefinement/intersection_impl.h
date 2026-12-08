@@ -25,6 +25,7 @@
 #include <CGAL/tags.h>
 
 #include <boost/graph/graph_traits.hpp>
+#include <boost/iterator/function_output_iterator.hpp>
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/parallel_for.h>
@@ -183,22 +184,10 @@ public:
       helper_2.build(bb12, tree2, m_tm2, m_vpm2);
     }
 
-#ifdef CGAL_LINKED_WITH_TBB
-    using Face_pair_range = std::conditional_t<ConcurrencyTag::is_parallel,
-                                               tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor> >,
-                                               std::vector<std::pair<face_descriptor, face_descriptor> > >;
-#else
-    using Face_pair_range = std::vector<std::pair<face_descriptor, face_descriptor> >;
-#endif
-    Face_pair_range pairs;
-    AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2, std::back_inserter(pairs),
+    // Traverse the trees and filter the overlapping face pairs
+    AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2,
+                                                              boost::make_function_output_iterator(std::ref(m_filter)),
                                                               parameters::concurrency_tag(ConcurrencyTag()));
-
-    parallel_if_available_for<ConcurrencyTag>(pairs.size(), [&](std::size_t k)
-    {
-      const auto& [f1, f2] = pairs[k];
-      m_filter(f1, f2);
-    });
   }
 
   void compute_all_nodes()
