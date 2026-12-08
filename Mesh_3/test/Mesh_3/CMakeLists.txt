@@ -52,6 +52,7 @@ create_single_source_cgal_program( "test_meshing_determinism.cpp" )
 create_single_source_cgal_program( "test_meshing_without_features_determinism.cpp" )
 create_single_source_cgal_program( "test_mesh_3_issue_1554.cpp" )
 create_single_source_cgal_program( "test_mesh_3_issue_8773.cpp" )
+create_single_source_cgal_program( "test_mesh_3_issue_9102.cpp" )
 create_single_source_cgal_program( "test_meshing_with_one_step.cpp" )
 create_single_source_cgal_program( "test_meshing_with_one_step_with_features.cpp" )
 create_single_source_cgal_program( "test_mesh_cell_base_3.cpp")
@@ -84,6 +85,7 @@ foreach(target
     test_meshing_without_features_determinism
     test_mesh_3_issue_1554
     test_mesh_3_issue_8773
+    test_mesh_3_issue_9102
     test_mesh_cell_base_3
     test_meshing_with_one_step
     test_meshing_with_one_step_with_features
