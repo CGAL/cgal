@@ -62,7 +62,7 @@ struct Default_surface_intersection_visitor
 // Computes the intersection graph of two triangle meshes:
 //  1. `filter_intersections()`:   AABB trees, pairs of faces with overlapping bounding boxes,
 //                                 classification of each pair by `Filter_intersections`;
-//  2. `compute_all_nodes()`:      one node per element of the ranges of `Filter_intersections`;
+//  2. `compute_all_nodes()`:      one node per record of `Filter_intersections`;
 //  3. `compute_all_constraints()`: the intersection segments;
 //  4. `compute_polylines()`:      the segments chained into polylines.
 
@@ -192,97 +192,35 @@ public:
 
   void compute_all_nodes()
   {
-    const Filter& f = m_filter;
-
-    // Count the number of nodes and the offsets
-    std::size_t nb_nodes = f.common_vertices.size();
-    std::vector<std::size_t> tm1_edge_offset;
-    std::vector<std::size_t> tm2_edge_offset;
-    tm1_edge_offset.reserve(f.tm1_intersecting_edges.size());
-    tm2_edge_offset.reserve(f.tm2_intersecting_edges.size());
-    for(std::size_t k = 0; k < f.tm1_intersecting_edges.size(); ++k)
+    // Get the numbers of nodes and compute offsets
+    std::vector<std::size_t> offsets;
+    std::size_t nb_nodes = 0;
+    for (typename Filter::Records& r : m_filter.records)
     {
-      edge_descriptor e = f.tm1_intersecting_edges[k];
-      tm1_edge_offset.push_back(nb_nodes);
-      nb_nodes += get(f.tm1_edge_to_tm2_vertices, e)->size() + get(f.tm1_edge_to_tm2_faces, e)->size();
-    }
-    for(std::size_t k = 0; k < f.tm2_intersecting_edges.size(); ++k)
-    {
-      edge_descriptor e = f.tm2_intersecting_edges[k];
-      tm2_edge_offset.push_back(nb_nodes);
-      nb_nodes += get(f.tm2_edge_to_tm1_vertices, e)->size() + get(f.tm2_edge_to_tm1_faces, e)->size();
-    }
-    std::vector<std::size_t> tm1_face_offset;
-    std::vector<std::size_t> tm2_face_offset;
-    tm1_face_offset.reserve(f.tm1_faces_with_vertices.size());
-    tm2_face_offset.reserve(f.tm2_faces_with_vertices.size());
-    for (std::size_t k = 0; k < f.tm1_faces_with_vertices.size(); ++k)
-    {
-      face_descriptor face = f.tm1_faces_with_vertices[k];
-      tm1_face_offset.push_back(nb_nodes);
-      nb_nodes += get(f.tm1_face_to_tm2_vertices, face)->size();
-    }
-    for (std::size_t k = 0; k < f.tm2_faces_with_vertices.size(); ++k)
-    {
-      face_descriptor face = f.tm2_faces_with_vertices[k];
-      tm2_face_offset.push_back(nb_nodes);
-      nb_nodes += get(f.tm2_face_to_tm1_vertices, face)->size();
+      offsets.push_back(nb_nodes);
+      nb_nodes += r.size();
     }
 
-    // EE nodes
-    const std::size_t ee_offset = nb_nodes;
-    nb_nodes += f.pairs_of_intersecting_edges.size();
-
+    // create all the nodes
     m_graph.resize(nb_nodes);
     m_visitor.start_handling_edge_face_intersections(nb_nodes);
 
-    parallel_if_available_for<ConcurrencyTag>(f.common_vertices.size(), [&](std::size_t k)
+    // set the nodes
+    parallel_if_available_for<ConcurrencyTag>(m_filter.records.size(), [&](std::size_t k)
     {
-      m_graph.set_vertex_vertex_node(k, f.common_vertices[k].first, f.common_vertices[k].second);
-    });
-
-    parallel_if_available_for<ConcurrencyTag>(f.tm1_intersecting_edges.size(), [&](std::size_t k)
-    {
-      edge_descriptor e = f.tm1_intersecting_edges[k];
-      Node_id n = tm1_edge_offset[k];
-      for (vertex_descriptor v : *get(f.tm1_edge_to_tm2_vertices, e))
-        m_graph.set_vertex_edge_node(n++, 1, v, e);
-      for (face_descriptor f : *get(f.tm1_edge_to_tm2_faces, e))
-        m_graph.set_edge_face_node(n++, 0, e, f);
-      CGAL_assertion(k==tm1_edge_offset.size()-1 || n == tm1_edge_offset[k + 1]);
-    });
-
-    parallel_if_available_for<ConcurrencyTag>(f.tm2_intersecting_edges.size(), [&](std::size_t k)
-    {
-      edge_descriptor e = f.tm2_intersecting_edges[k];
-      Node_id n = tm2_edge_offset[k];
-      for (vertex_descriptor v : *get(f.tm2_edge_to_tm1_vertices, e))
-        m_graph.set_vertex_edge_node(n++, 0, v, e);
-      for (face_descriptor f : *get(f.tm2_edge_to_tm1_faces, e))
-        m_graph.set_edge_face_node(n++, 1, e, f);
-      CGAL_assertion(k==tm2_edge_offset.size()-1 || n == tm2_edge_offset[k + 1]);
-    });
-
-    parallel_if_available_for<ConcurrencyTag>(f.tm1_faces_with_vertices.size(), [&](std::size_t k)
-    {
-      face_descriptor fd = f.tm1_faces_with_vertices[k];
-      Node_id n = tm1_face_offset[k];
-      for (vertex_descriptor v : *get(f.tm1_face_to_tm2_vertices, fd))
-        m_graph.set_vertex_face_node(n++, 1, v, fd);
-    });
-
-    parallel_if_available_for<ConcurrencyTag>(f.tm2_faces_with_vertices.size(), [&](std::size_t k)
-    {
-      face_descriptor fd = f.tm2_faces_with_vertices[k];
-      Node_id n = tm2_face_offset[k];
-      for (vertex_descriptor v : *get(f.tm2_face_to_tm1_vertices, fd))
-        m_graph.set_vertex_face_node(n++, 0, v, fd);
-    });
-
-    parallel_if_available_for<ConcurrencyTag>(f.pairs_of_intersecting_edges.size(), [&](std::size_t k)
-    {
-      const auto& [e1, e2] = f.pairs_of_intersecting_edges[k];
-      m_graph.set_edge_edge_node(ee_offset + k, e1, e2);
+      const typename Filter::Records& r = m_filter.records.begin()[k];
+      Node_id n = offsets[k];
+      for (const auto& [v1, v2] : r.vertex_vertex)
+        m_graph.set_vertex_vertex_node(n++, v1, v2);
+      for (const auto& [iv, v, e] : r.vertex_edge)
+        m_graph.set_vertex_edge_node(n++, iv, v, e);
+      for (const auto& [iv, v, f] : r.vertex_face)
+        m_graph.set_vertex_face_node(n++, iv, v, f);
+      for (const auto& [e1, e2] : r.edge_edge)
+        m_graph.set_edge_edge_node(n++, e1, e2);
+      for (const auto& [ie, e, f] : r.edge_face)
+        m_graph.set_edge_face_node(n++, ie, e, f);
+      CGAL_assertion(n == offsets[k] + r.size());
     });
     m_visitor.end_handling_edge_face_intersections();
   }
