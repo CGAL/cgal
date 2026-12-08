@@ -4360,6 +4360,12 @@ namespace HomogeneousKernelFunctors {
     typedef typename K::Sphere_3       Sphere_3;
 
   public:
+    std::array<Orientation,3>
+    operator()( const Point_3& p, const Point_3& q, const Point_3& r,
+                const Point_3& s, const Point_3& t, const Point_3& u) const
+    {
+      return { (*this)(p, q, r, s), (*this)(p, q, r, t), (*this)(p, q, r, u) };
+    }
 
     std::array<Orientation,2>
     operator()( const Point_3& p, const Point_3& q,
@@ -4374,9 +4380,9 @@ namespace HomogeneousKernelFunctors {
     {
       // Two rows are switched, because of the homogeneous column.
       return sign_of_determinant( p.hx(), p.hy(), p.hz(), p.hw(),
-                                     r.hx(), r.hy(), r.hz(), r.hw(),
-                                     q.hx(), q.hy(), q.hz(), q.hw(),
-                                     s.hx(), s.hy(), s.hz(), s.hw());
+                                  r.hx(), r.hy(), r.hz(), r.hw(),
+                                  q.hx(), q.hy(), q.hz(), q.hw(),
+                                  s.hx(), s.hy(), s.hz(), s.hw());
     }
 
     Orientation
@@ -4397,6 +4403,24 @@ namespace HomogeneousKernelFunctors {
     operator()(const Sphere_3& s) const
     {
       return s.rep().orientation();
+    }
+  };
+
+  template <typename K>
+  class Orientations_with_common_edge_3
+  {
+    typedef typename K::Orientation    Orientation;
+    typedef typename K::Point_3        Point_3;
+    typedef typename K::Vector_3       Vector_3;
+    typedef typename K::Tetrahedron_3  Tetrahedron_3;
+    typedef typename K::Sphere_3       Sphere_3;
+
+  public:
+    std::array<Orientation,3>
+    operator()( const Point_3& p, const Point_3& q,
+                const Point_3& r, const Point_3& s, const Point_3& t) const
+    {
+      return { (*this)(p, q, r, s), (*this)(p, q, s, t), (*this)(p, q, t, r) };
     }
   };
 
