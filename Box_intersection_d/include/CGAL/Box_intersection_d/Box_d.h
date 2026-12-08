@@ -98,8 +98,8 @@ public:
         }
     }
     static int dimension() { return N; }
-    NT min_coord(int dim) const { return lo[dim]; }
-    NT max_coord(int dim) const { return hi[dim]; }
+    NT min_coord(int dim) const { CGAL_assume(0 <= dim && dim < N); return lo[dim]; }
+    NT max_coord(int dim) const { CGAL_assume(0 <= dim && dim < N); return hi[dim]; }
 };
 
 // Specialization for Bbox_2, i.e. double and dim 2.
