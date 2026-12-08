@@ -21,7 +21,7 @@
 #include <CGAL/Polygon_mesh_processing/repair_self_intersections.h>
 #include <CGAL/Polygon_mesh_processing/bbox.h>
 #include <CGAL/Polygon_mesh_processing/measure.h>
-#include <CGAL/Property_map.h>
+#include <CGAL/Vector_property_map.h>
 #include <CGAL/boost/graph/iterator.h>
 
 #include <vector>
