@@ -1249,7 +1249,7 @@ public:
 
   CGAL_CKvA_2_GRAB_BASE_FUNCTOR_TYPES
 
-  using Multiplicity = std::size_t;
+  using Multiplicity = typename Curved_kernel_via_analysis_2::Multiplicity;
   using Intersection_point = std::pair<Point_2, Multiplicity>;
   using Intersection_result = std::variant<Intersection_point, Arc_2>;
 
@@ -1352,7 +1352,7 @@ public:
 
   CGAL_CKvA_2_GRAB_BASE_FUNCTOR_TYPES
 
-  using Multiplicity = std::size_t;
+  using Multiplicity = typename Curved_kernel_via_analysis_2::Multiplicity;
   using Intersection_point = std::pair<Point_2, Multiplicity>;
   using Intersection_result = std::variant<Intersection_point, Arc_2>;
 
