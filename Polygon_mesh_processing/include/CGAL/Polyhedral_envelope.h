@@ -149,6 +149,32 @@ private:
     return v / approximate_sqrt(v*v);
   }
 
+  static bool is_normalizable(const Vector_3& v)
+  {
+    const auto sq_len = v * v;
+    if (!CGAL::is_finite(CGAL::to_double(sq_len)))
+      return false;
+    const auto len = approximate_sqrt(sq_len);
+    return CGAL::is_finite(len) && len > 0;
+  }
+
+  static bool is_degenerate_triangle(const Point_3& p,
+                                     const Point_3& q,
+                                     const Point_3& r,
+                                     const GeomTraits& gt)
+  {
+    if (gt.collinear_3_object()(p, q, r))
+      return true;
+
+    const Vector_3 ab = q - p;
+    const Vector_3 ac = r - p;
+    const Vector_3 bc = r - q;
+    return !is_normalizable(ab)
+        || !is_normalizable(ac)
+        || !is_normalizable(bc)
+        || !is_normalizable(cross_product(ab, ac));
+  }
+
 
   // The class Triangle represents a query triangle
   struct Triangle {
@@ -392,12 +418,11 @@ public:
     GeomTraits gt;
     std::unordered_set<face_descriptor> deg_faces;
     for(face_descriptor f : faces(tmesh)){
-      if(! Polygon_mesh_processing::is_degenerate_triangle_face(f, tmesh, parameters::geom_traits(gt).vertex_point_map(vpm))){
-        typename Graph_traits::halfedge_descriptor h = halfedge(f, tmesh);
-        int i = get(vim, source(h, tmesh));
-        int j = get(vim, target(h, tmesh));
-        int k = get(vim, target(next(h, tmesh), tmesh));
-
+      typename Graph_traits::halfedge_descriptor h = halfedge(f, tmesh);
+      int i = get(vim, source(h, tmesh));
+      int j = get(vim, target(h, tmesh));
+      int k = get(vim, target(next(h, tmesh), tmesh));
+      if(!is_degenerate_triangle(env_vertices[i], env_vertices[j], env_vertices[k], gt)){
         Vector3i face = { i, j, k };
         env_faces.push_back(face);
       }
@@ -500,8 +525,11 @@ public:
 
     std::unordered_set<face_descriptor> deg_faces;
     for(face_descriptor f : face_range){
-      if(! Polygon_mesh_processing::is_degenerate_triangle_face(f, tmesh, parameters::geom_traits(gt).vertex_point_map(vpm))){
-        typename boost::graph_traits<TriangleMesh>::halfedge_descriptor h = halfedge(f, tmesh);
+      typename boost::graph_traits<TriangleMesh>::halfedge_descriptor h = halfedge(f, tmesh);
+      const Point_3& p = get(vpm, source(h, tmesh));
+      const Point_3& q = get(vpm, target(h, tmesh));
+      const Point_3& r = get(vpm, target(next(h, tmesh), tmesh));
+      if(!is_degenerate_triangle(p, q, r, gt)){
         int i = get_vid(source(h, tmesh));
         int j = get_vid(target(h, tmesh));
         int k = get_vid(target(next(h, tmesh), tmesh));
@@ -590,14 +618,28 @@ public:
     for (const Point_key& p : points)
       env_vertices.emplace_back(get(pm,p));
 
+    GeomTraits gt;
+    const bool has_epsilon_map =
+      !is_default_parameter<NamedParameters, internal_np::face_epsilon_map_t>::value;
+    std::vector<std::size_t> valid_face_indices;
+    if (has_epsilon_map)
+      valid_face_indices.reserve(triangles.size());
+
     typedef typename boost::range_value<TriangleRange>::type  Triangle;
+    std::size_t idx = 0;
     for (const Triangle& t : triangles)
     {
-      Vector3i face = { int(t[0]), int(t[1]), int(t[2]) };
-      env_faces.emplace_back(face);
+      if (!is_degenerate_triangle(env_vertices[t[0]], env_vertices[t[1]], env_vertices[t[2]], gt))
+      {
+        Vector3i face = { int(t[0]), int(t[1]), int(t[2]) };
+        env_faces.emplace_back(face);
+        if (has_epsilon_map)
+          valid_face_indices.push_back(idx);
+      }
+      ++idx;
     }
 
-    if (is_default_parameter<NamedParameters, internal_np::face_epsilon_map_t>::value)
+    if (!has_epsilon_map)
     {
       init(epsilon);
     }
@@ -615,7 +657,7 @@ public:
       Epsilon_map epsilon_map = choose_parameter(get_parameter(np, internal_np::face_epsilon_map),
                                                  Constant_property_map<std::size_t, double>(epsilon));
 
-      for(std::size_t i=0; i<triangles.size(); ++i)
+      for (std::size_t i : valid_face_indices)
         epsilon_values.push_back( get(epsilon_map, i) );
       init(epsilon_values);
     }

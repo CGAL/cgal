@@ -18,6 +18,7 @@
 #include <CGAL/Polygon_mesh_processing/bbox.h>
 
 #include <iostream>
+#include <sstream>
 
 
 namespace SMS = CGAL::Surface_mesh_simplification;
@@ -158,6 +159,22 @@ int main(int argc, char** argv)
   assert(vertices(input_mesh).size() > vertices(small_envelope_mesh).size());
   assert(vertices(small_envelope_mesh).size() > vertices(big_envelope_mesh).size());
   assert(vertices(big_envelope_mesh).size() > vertices(huge_envelope_mesh).size());
+
+  // Regression test: input mesh containing a zero-area (collinear) face
+  {
+    Surface deg_mesh;
+    std::istringstream deg_in(
+      "OFF\n5 6 0\n"
+      "0 0 0\n1 0 0\n0 1 0\n0 0 1\n0.5 0 0\n"
+      "3 0 4 1\n3 0 1 3\n3 1 2 3\n3 2 0 3\n3 0 2 4\n3 4 2 1\n");
+    deg_in >> deg_mesh;
+    assert(num_faces(deg_mesh) == 6);
+    Placement placement;
+    Filter filter(0.05);
+    SMS::edge_collapse(deg_mesh, stop,
+                       CGAL::parameters::get_cost(Cost()).filter(filter).get_placement(placement));
+    assert(num_vertices(deg_mesh) <= 5);
+  }
 
   return EXIT_SUCCESS;
 }
