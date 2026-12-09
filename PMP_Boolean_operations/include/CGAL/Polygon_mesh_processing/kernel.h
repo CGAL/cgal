@@ -218,11 +218,10 @@ void make_starting_shape(const Bbox_3& bb, PolygonMesh& pm, VertexPointMap vpm)
   using BGT = boost::graph_traits<PolygonMesh>;
   using vertex_descriptor = typename BGT::vertex_descriptor;
 
-  std::array<int, 3> non_degen_axes;
   int dim = 0;
   for(int i = 0; i < 3; ++i)
     if((bb.min_coord)(i) != (bb.max_coord)(i))
-      non_degen_axes[dim++] = i;
+      dim++;
 
   if(dim == 3) {
     make_hexahedron(bb, pm, parameters::vertex_point_map(vpm));
@@ -231,10 +230,12 @@ void make_starting_shape(const Bbox_3& bb, PolygonMesh& pm, VertexPointMap vpm)
 
   auto point = GT().construct_point_3_object();
   if(dim == 2) {
+    // We exploit that min=max for degenerate axes to minimize the number of cases
+    bool x_degen = bb.xmin() == bb.xmax();
     CGAL::make_quad(point(bb.xmin(), bb.ymin(), bb.zmin()),
-                    point(bb.xmax(), non_degen_axes[0] == 0 ? bb.ymin() : bb.ymax(), bb.zmin()),
+                    point(bb.xmax(), x_degen ? bb.ymax() : bb.ymin(), bb.zmin()),
                     point(bb.xmax(), bb.ymax(), bb.zmax()),
-                    point(bb.xmin(), non_degen_axes[0] == 0 ? bb.ymax() : bb.ymin(), bb.zmax()),
+                    point(bb.xmin(), x_degen ? bb.ymin() : bb.ymax(), bb.zmax()),
                     pm);
   } else {
     vertex_descriptor v0 = add_vertex(pm);
