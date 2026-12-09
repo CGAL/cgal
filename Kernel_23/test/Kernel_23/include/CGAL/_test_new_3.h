@@ -720,6 +720,22 @@ typename R::Compare_projection_along_direction_3 compare_sp
   tmp31 = orientation(v3,v4,v5);
   (void) tmp31;
 
+  typename R::Orientations_with_common_triangle_3 orientations_with_common_triangle
+        = rep.orientations_with_common_triangle_3_object();
+  std::array<Orientation,1> tmp31a = orientations_with_common_triangle(p2,p3,p4,p5);
+  assert(tmp31a[0] == orientation(p2,p3,p4,p5));
+  std::array<Orientation,3> tmp31b = orientations_with_common_triangle(p2,p3,p4,p5,p6,p2);
+  assert(tmp31b[0] == orientation(p2,p3,p4,p5));
+  assert(tmp31b[1] == orientation(p2,p3,p4,p6));
+  assert(tmp31b[2] == COPLANAR);
+
+  typename R::Orientations_with_common_edge_3 orientations_with_common_edge
+        = rep.orientations_with_common_edge_3_object();
+  std::array<Orientation,3> tmp31c = orientations_with_common_edge(p2,p3,p4,p5,p6);
+  assert(tmp31c[0] == orientation(p2,p3,p4,p5));
+  assert(tmp31c[1] == orientation(p2,p3,p5,p6));
+  assert(tmp31c[2] == orientation(p2,p3,p6,p4));
+
 
   typename R::Is_degenerate_3 is_degenerate
         = rep.is_degenerate_3_object();

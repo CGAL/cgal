@@ -20,6 +20,7 @@
 
 #include <CGAL/kernel_config.h>
 #include <array>
+#include <type_traits>
 
 namespace CGAL {
 
@@ -75,43 +76,28 @@ determinants_with_common_edge(
   return {mabc, macd, madb};
 }
 
-template <class RT>
+// Computes the determinants of the 3x3 matrices with columns (a, b, c_i),
+// for each column `c_i` given as a `std::array<RT,3>`.
+// The 2x2 minors of the common columns `a` and `b` are computed only once.
+// The arithmetic for each determinant is the same as in `determinant()`.
+template <class RT, class ... Col>
 CGAL_KERNEL_MEDIUM_INLINE
-std::array<RT,2>
-determinants(
- const RT& a00,  const RT& a01,  const RT& a02, const RT& b02,
- const RT& a10,  const RT& a11,  const RT& a12, const RT& b12,
- const RT& a20,  const RT& a21,  const RT& a22, const RT& b22)
+std::array<RT, sizeof...(Col)>
+determinants_with_common_columns(
+ const RT& a0,  const RT& b0,
+ const RT& a1,  const RT& b1,
+ const RT& a2,  const RT& b2,
+ const Col&... c)
 {
+  static_assert(sizeof...(Col) > 0);
+  static_assert((std::is_same_v<Col, std::array<RT,3> > && ...));
 // First compute the det2x2
-  const RT m01 = a00*a11 - a10*a01;
-  const RT m02 = a00*a21 - a20*a01;
-  const RT m12 = a10*a21 - a20*a11;
+  const RT m01 = a0*b1 - a1*b0;
+  const RT m02 = a0*b2 - a2*b0;
+  const RT m12 = a1*b2 - a2*b1;
 // Now compute the minors of rank 3
-  const RT m012a = m01*a22 - m02*a12 + m12*a02;
-  const RT m012b = m01*b22 - m02*b12 + m12*b02;
-  return {m012a, m012b};
+  return { RT(m01*c[2] - m02*c[1] + m12*c[0])... };
 }
-
-template <class RT>
-CGAL_KERNEL_MEDIUM_INLINE
-std::array<RT,3>
-determinants(
- const RT& a00,  const RT& a01,  const RT& a02, const RT& b02, const RT& c02,
- const RT& a10,  const RT& a11,  const RT& a12, const RT& b12, const RT& c12,
- const RT& a20,  const RT& a21,  const RT& a22, const RT& b22, const RT& c22)
-{
-// First compute the det2x2
-  const RT m01 = a00*a11 - a10*a01;
-  const RT m02 = a00*a21 - a20*a01;
-  const RT m12 = a10*a21 - a20*a11;
-// Now compute the minors of rank 3
-  const RT m012a = m01*a22 - m02*a12 + m12*a02;
-  const RT m012b = m01*b22 - m02*b12 + m12*b02;
-  const RT m012c = m01*c22 - m02*c12 + m12*c02;
-  return {m012a, m012b, m012c};
-}
-
 
 template <class RT>
 CGAL_KERNEL_LARGE_INLINE

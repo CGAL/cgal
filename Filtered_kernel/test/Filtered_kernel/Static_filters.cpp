@@ -167,6 +167,76 @@ test_orientation_3()
   CGAL::internal::orientation(s, p, q, r, K3());
 }
 
+// Checks the fused orientation predicates against Orientation_3 on the
+// statically filtered kernel (K2) and the non statically filtered kernel (K4)
+void check_orientations(const Point_3& p, const Point_3& q, const Point_3& r,
+                        const Point_3& s, const Point_3& t, const Point_3& u)
+{
+  K2 k2;
+  K4 k4;
+  K2::Orientation_3 o2 = k2.orientation_3_object();
+  K4::Orientation_3 o4 = k4.orientation_3_object();
+
+  // Kernel_checker asserts that K2 and K4 give the same results
+  auto triangle = K3().orientations_with_common_triangle_3_object();
+  auto edge     = K3().orientations_with_common_edge_3_object();
+
+  std::array<CGAL::Orientation,1> r1 = triangle(p, q, r, s).first;
+  std::array<CGAL::Orientation,2> r2 = triangle(p, q, r, s, t).first;
+  std::array<CGAL::Orientation,3> r3 = triangle(p, q, r, s, t, u).first;
+  std::array<CGAL::Orientation,4> r4 = triangle(p, q, r, s, t, u, p).first;
+
+  assert(r1[0] == o4(p.second, q.second, r.second, s.second));
+  assert(r2[0] == r1[0]);
+  assert(r2[1] == o4(p.second, q.second, r.second, t.second));
+  assert(r3[0] == r1[0] && r3[1] == r2[1]);
+  assert(r3[2] == o2(p.first, q.first, r.first, u.first));
+  assert(r4[0] == r1[0] && r4[1] == r2[1] && r4[2] == r3[2]);
+  assert(r4[3] == CGAL::ZERO);
+
+  std::array<CGAL::Orientation,3> e = edge(p, q, r, s, t).first;
+  assert(e[0] == o4(p.second, q.second, r.second, s.second));
+  assert(e[1] == o2(p.first, q.first, s.first, t.first));
+  assert(e[2] == o4(p.second, q.second, t.second, r.second));
+}
+
+void
+test_orientations_3()
+{
+  // First test with random points.
+  Point_3 p = my_rand_p3();
+  Point_3 q = my_rand_p3();
+  Point_3 r = my_rand_p3();
+  Point_3 s = my_rand_p3();
+  Point_3 t = my_rand_p3();
+  Point_3 u = my_rand_p3();
+
+  check_orientations(p, q, r, s, t, u);
+  check_orientations(q, r, s, t, u, p);
+
+  // Then with coplanar points (up to roundoff errors).
+  s = pick_coplanar(p, q, r);
+  u = pick_coplanar(p, q, r);
+  check_orientations(p, q, r, s, t, u);
+  check_orientations(s, p, q, r, u, t);
+
+  // Then with some perturbation.
+  perturb(s, 1.0/(1<<20)/(1<<20)); // 2^-40
+  check_orientations(p, q, r, s, t, u);
+  check_orientations(p, q, t, s, r, u);
+
+  // Exactly coplanar and identical points.
+  check_orientations(p, p, r, s, t, u);
+  Point_3 o(K2::Point_3(0,0,0), K4::Point_3(0,0,0));
+  Point_3 a(K2::Point_3(1,0,0), K4::Point_3(1,0,0));
+  Point_3 b(K2::Point_3(0,1,0), K4::Point_3(0,1,0));
+  Point_3 c(K2::Point_3(1,1,0), K4::Point_3(1,1,0));
+  Point_3 d(K2::Point_3(0,0,1), K4::Point_3(0,0,1));
+  Point_3 e(K2::Point_3(0,0,-1), K4::Point_3(0,0,-1));
+  check_orientations(o, a, b, c, d, e);
+  check_orientations(o, a, c, b, d, e);
+}
+
 void
 test_side_of_oriented_circle_2()
 {
@@ -282,6 +352,8 @@ void compute_epsilons()
 {
   K2::Orientation_2::compute_epsilon();
   K2::Orientation_3::compute_epsilon();
+  K2::Orientations_with_common_triangle_3::compute_epsilon();
+  K2::Orientations_with_common_edge_3::compute_epsilon();
   K2::Side_of_oriented_circle_2::compute_epsilon();
   K2::Side_of_oriented_sphere_3::compute_epsilon();
 }
@@ -323,6 +395,10 @@ int main(int argc, char **argv)
   std::cout << "Testing Orientation_3" << std::endl;
   for(int i=0; i<loops; ++i)
     test_orientation_3();
+
+  std::cout << "Testing Orientations_with_common_triangle_3 and Orientations_with_common_edge_3" << std::endl;
+  for(int i=0; i<loops; ++i)
+    test_orientations_3();
 
   std::cout << "Testing Side_of_oriented_circle_2" << std::endl;
   for(int i=0; i<loops; ++i)

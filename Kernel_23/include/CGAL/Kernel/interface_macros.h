@@ -596,6 +596,8 @@ CGAL_Kernel_pred(Orientation_3,
                  orientation_3_object)
 CGAL_Kernel_pred(Orientations_with_common_edge_3,
                  orientations_with_common_edge_3_object)
+CGAL_Kernel_pred(Orientations_with_common_triangle_3,
+                 orientations_with_common_triangle_3_object)
 CGAL_Kernel_pred(Oriented_side_2,
                  oriented_side_2_object)
 CGAL_Kernel_pred(Oriented_side_3,

@@ -9334,6 +9334,7 @@ public:
 
   /*!
     performs the same test as the previous operator simultaneously for `(p,q,r,s)` and `(p,q,r,t)`.
+    \deprecated This operator is deprecated, `Kernel::OrientationsWithCommonTriangle_3` should be used instead.
   */
   std::array<Orientation,2> operator()(const Kernel::Point_3&p,
                                        const Kernel::Point_3&q,

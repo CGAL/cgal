@@ -4360,6 +4360,7 @@ namespace HomogeneousKernelFunctors {
     typedef typename K::Sphere_3       Sphere_3;
 
   public:
+    CGAL_DEPRECATED_MSG("Use Orientations_with_common_triangle_3 instead")
     std::array<Orientation,3>
     operator()( const Point_3& p, const Point_3& q, const Point_3& r,
                 const Point_3& s, const Point_3& t, const Point_3& u) const
@@ -4367,6 +4368,7 @@ namespace HomogeneousKernelFunctors {
       return { (*this)(p, q, r, s), (*this)(p, q, r, t), (*this)(p, q, r, u) };
     }
 
+    CGAL_DEPRECATED_MSG("Use Orientations_with_common_triangle_3 instead")
     std::array<Orientation,2>
     operator()( const Point_3& p, const Point_3& q,
                 const Point_3& r, const Point_3& s, const Point_3& t) const
@@ -4407,20 +4409,39 @@ namespace HomogeneousKernelFunctors {
   };
 
   template <typename K>
+  class Orientations_with_common_triangle_3
+  {
+    typedef typename K::Orientation    Orientation;
+    typedef typename K::Point_3        Point_3;
+
+  public:
+    // returns the orientations of (p, q, r, s_i) for each s_i in s
+    template <class ... P,
+              typename = std::enable_if_t<(sizeof...(P) > 0) &&
+                                          (std::is_same_v<P, Point_3> && ...)> >
+    std::array<Orientation, sizeof...(P)>
+    operator()( const Point_3& p, const Point_3& q, const Point_3& r,
+                const P&... s) const
+    {
+      Orientation_3<K> orientation;
+      return { orientation(p, q, r, s)... };
+    }
+  };
+
+  template <typename K>
   class Orientations_with_common_edge_3
   {
     typedef typename K::Orientation    Orientation;
     typedef typename K::Point_3        Point_3;
-    typedef typename K::Vector_3       Vector_3;
-    typedef typename K::Tetrahedron_3  Tetrahedron_3;
-    typedef typename K::Sphere_3       Sphere_3;
 
   public:
+    // returns the orientations of (p, q, r, s), (p, q, s, t), and (p, q, t, r)
     std::array<Orientation,3>
     operator()( const Point_3& p, const Point_3& q,
                 const Point_3& r, const Point_3& s, const Point_3& t) const
     {
-      return { (*this)(p, q, r, s), (*this)(p, q, s, t), (*this)(p, q, t, r) };
+      Orientation_3<K> orientation;
+      return { orientation(p, q, r, s), orientation(p, q, s, t), orientation(p, q, t, r) };
     }
   };
 

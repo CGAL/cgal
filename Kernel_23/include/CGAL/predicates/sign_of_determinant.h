@@ -19,6 +19,7 @@
 #define CGAL_PREDICATES_SIGN_OF_DETERMINANT_H
 
 #include <array>
+#include <tuple>
 #include <CGAL/determinant.h>
 #include <CGAL/number_utils_classes.h>
 #include <CGAL/number_type_basic.h>
@@ -60,35 +61,21 @@ sign_of_determinants_with_common_edge(const RT& a0, const RT& b0, const RT& c0, 
  return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]), CGAL_NTS sign(det[2]) };
 }
 
-template <class RT>
+// Signs of the determinants of the 3x3 matrices with columns (a, b, c_i),
+// see `determinants_with_common_columns()`.
+template <class RT, class ... Col>
 inline
-std::array<typename Sgn<RT>::result_type,2>
-sign_of_determinants(const RT& a00, const RT& a01, const RT& a02, const RT& b02,
-                     const RT& a10, const RT& a11, const RT& a12, const RT& b12,
-                     const RT& a20, const RT& a21, const RT& a22, const RT& b22)
+std::array<typename Sgn<RT>::result_type, sizeof...(Col)>
+sign_of_determinants_with_common_columns(const RT& a0, const RT& b0,
+                                         const RT& a1, const RT& b1,
+                                         const RT& a2, const RT& b2,
+                                         const Col&... c)
 {
-  std::array<RT,2> det = determinants(a00, a01, a02, b02,
-                                      a10, a11, a12, b12,
-                                      a20, a21, a22, b22);
-
- return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]) };
+  typedef std::array<typename Sgn<RT>::result_type, sizeof...(Col)> Result;
+  const std::array<RT, sizeof...(Col)> det =
+    determinants_with_common_columns(a0, b0, a1, b1, a2, b2, c...);
+  return std::apply([](const auto&... d) { return Result{ CGAL_NTS sign(d)... }; }, det);
 }
-
-template <class RT>
-inline
-std::array<typename Sgn<RT>::result_type,3>
-sign_of_determinants(const RT& a00, const RT& a01, const RT& a02, const RT& b02, const RT& c02,
-                     const RT& a10, const RT& a11, const RT& a12, const RT& b12, const RT& c12,
-                     const RT& a20, const RT& a21, const RT& a22, const RT& b22, const RT& c22)
-{
-  std::array<RT,3> det = determinants(a00, a01, a02, b02, c02,
-                                      a10, a11, a12, b12, c12,
-                                      a20, a21, a22, b22, c22);
-
- return { CGAL_NTS sign(det[0]), CGAL_NTS sign(det[1]), CGAL_NTS sign(det[2]) };
-}
-
-
 
 template <class RT>
 inline

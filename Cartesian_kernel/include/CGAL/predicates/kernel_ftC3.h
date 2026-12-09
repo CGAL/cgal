@@ -19,6 +19,7 @@
 #define CGAL_PREDICATES_KERNEL_FTC3_H
 
 #include <array>
+#include <tuple>
 #include <CGAL/predicates/sign_of_determinant.h>
 #include <CGAL/predicates/kernel_ftC2.h>
 #include <CGAL/constructions/kernel_ftC3.h>
@@ -127,33 +128,23 @@ orientations_with_common_edge_C3(const FT &px, const FT &py, const FT &pz,
                                                    qz-pz,rz-pz,sz-pz,tz-pz);
 }
 
-template < class FT >
+// Returns the orientations of (p, q, r, s_i) for each `s_i`, given as
+// a tuple of (references to) its three coordinates.
+template < class FT, class ... S >
 CGAL_KERNEL_MEDIUM_INLINE
-typename Same_uncertainty_nt<std::array<Orientation,3>, FT>::type
-orientationsC3(const FT &px, const FT &py, const FT &pz,
-               const FT &qx, const FT &qy, const FT &qz,
-               const FT &rx, const FT &ry, const FT &rz,
-               const FT &sx, const FT &sy, const FT &sz,
-               const FT &tx, const FT &ty, const FT &tz,
-               const FT &ux, const FT &uy, const FT &uz)
+typename Same_uncertainty_nt<std::array<Orientation, sizeof...(S)>, FT>::type
+orientations_with_common_triangleC3(const FT &px, const FT &py, const FT &pz,
+                                    const FT &qx, const FT &qy, const FT &qz,
+                                    const FT &rx, const FT &ry, const FT &rz,
+                                    const S&... s)
 {
-  return sign_of_determinants<FT>(qx-px,rx-px,sx-px,tx-px,ux-px,
-                                  qy-py,ry-py,sy-py,ty-py,uy-py,
-                                  qz-pz,rz-pz,sz-pz,tz-pz,uz-pz);
-}
-
-template < class FT >
-CGAL_KERNEL_MEDIUM_INLINE
-typename Same_uncertainty_nt<std::array<Orientation,2>, FT>::type
-orientationsC3(const FT &px, const FT &py, const FT &pz,
-               const FT &qx, const FT &qy, const FT &qz,
-               const FT &rx, const FT &ry, const FT &rz,
-               const FT &sx, const FT &sy, const FT &sz,
-               const FT &tx, const FT &ty, const FT &tz)
-{
-  return sign_of_determinants<FT>(qx-px,rx-px,sx-px,tx-px,
-                                  qy-py,ry-py,sy-py,ty-py,
-                                  qz-pz,rz-pz,sz-pz,tz-pz);
+  return sign_of_determinants_with_common_columns<FT>(
+           qx-px, rx-px,
+           qy-py, ry-py,
+           qz-pz, rz-pz,
+           std::array<FT,3>{ FT(std::get<0>(s)-px),
+                             FT(std::get<1>(s)-py),
+                             FT(std::get<2>(s)-pz) }...);
 }
 
 template < class FT >
