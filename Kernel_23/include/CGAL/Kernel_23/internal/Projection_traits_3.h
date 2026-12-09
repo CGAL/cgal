@@ -529,21 +529,21 @@ public:
   {
     Segment_2 psa(project(sa.source()), project(sa.target()));
     Segment_2 psb(project(sb.source()), project(sb.target()));
-    return CGAL::do_intersect(psa, psb);
+    return R().do_intersect_2_object()(psa, psb);
   }
 
   typename R::Boolean operator()(const Segment_3& s, const Ray_3& r) const
   {
     Segment_2 ps(project(s.source()), project(s.target()));
     Ray_2 pr(project(r.source()), project(r.point(1)));
-    return CGAL::do_intersect(ps, pr);
+    return R().do_intersect_2_object()(ps, pr);
   }
 
   typename R::Boolean operator()(const Ray_3& ra, const Ray_3& rb) const
   {
     Ray_2 pra(project(ra.source()), project(ra.point(1)));
     Ray_2 prb(project(rb.source()), project(rb.point(1)));
-    return CGAL::do_intersect(pra, prb);
+    return R().do_intersect_2_object()(pra, prb);
   }
 
   template <typename T> bool operator()(const Bbox_2& bbox, const T& obj) const {
