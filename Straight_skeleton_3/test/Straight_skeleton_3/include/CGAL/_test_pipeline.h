@@ -82,9 +82,8 @@ bool clamp_weights(const PolygonMesh& pmesh, FaceWeightMap fwm)
     }
   }
 
-  for(face_descriptor f : faces(pmesh)) {
-    CGAL_postcondition(has_positive_weights ? get(fwm, f) > 0 : get(fwm, f) < 0);
-  }
+  CGAL_postcondition_code(for(face_descriptor f : faces(pmesh)))
+  CGAL_postcondition(has_positive_weights ? get(fwm, f) > 0 : get(fwm, f) < 0);
 
   return true;
 }
@@ -201,7 +200,7 @@ bool parse_args(int argc, char** argv,
 template <typename Mesh, typename SaveTimesRange>
 bool preprocess_input(const std::filesystem::path& mesh_filename,
                       Mesh& sm,
-                      const SaveTimesRange& save_times)
+                      const SaveTimesRange& /*save_times*/)
 {
   namespace PMP = CGAL::Polygon_mesh_processing;
 

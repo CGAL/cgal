@@ -596,6 +596,7 @@ public:
 
     for (const FacetSPtr& f : polyhedron->facets()) {
       CGAL::unordered_flat_map<VertexSPtr, int> deg;
+      CGAL_USE(f); CGAL_USE(deg);
       CGAL_postcondition_code(  for (const EdgeSPtr& e : f->edges()) {)
       CGAL_postcondition_code(    ++deg[e->source()];)
       CGAL_postcondition_code(    ++deg[e->target()];)

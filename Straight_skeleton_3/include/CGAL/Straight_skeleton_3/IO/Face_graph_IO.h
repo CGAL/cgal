@@ -374,11 +374,9 @@ public:
     polyhedron->initialize_all_IDs();
 
     // all vertices should be within the max distance of the chosen supporting plane
-    for (const FacetSPtr& f : polyhedron->facets()) {
-      for (const VertexSPtr& v : f->vertices()) {
-        CGAL_postcondition(CGAL::squared_distance(f->supporting_plane(), v->point()) < CGAL::square(max_distance));
-      }
-    }
+    CGAL_postcondition_code(for (const FacetSPtr& f : polyhedron->facets()) )
+    CGAL_postcondition_code(for (const VertexSPtr& v : f->vertices()))
+    CGAL_postcondition(CGAL::squared_distance(f->supporting_plane(), v->point()) < CGAL::square(max_distance));
 
 #endif // CGAL_SS3_DETECT_COPLANARITIES_WITH_NORMAL_CHANGE
 

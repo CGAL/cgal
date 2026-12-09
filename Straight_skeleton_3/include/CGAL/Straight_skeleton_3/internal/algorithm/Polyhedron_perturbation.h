@@ -894,12 +894,16 @@ public:
       // (a1,b1,c1) reproduces the UNIT vector tj, so the plane is already
       // normalized to ~1 ulp: no rescaling (and no extra 53-bit factor) needed.
       // The new normal is within theta + phi of the old one.
-      const double nd[3] = { CGAL::to_double(a1),
-                             CGAL::to_double(b1),
-                             CGAL::to_double(c1) };
-      const double ndn = norm3(nd);
-      const double nu[3] = { nd[0]/ndn, nd[1]/ndn, nd[2]/ndn };
-      const double cosang = dot3(nu, t);
+      CGAL_assertion_code(double nd[3];)
+      CGAL_assertion_code(nd[0] = CGAL::to_double(a1);)
+      CGAL_assertion_code(nd[1] = CGAL::to_double(b1);)
+      CGAL_assertion_code(nd[2] = CGAL::to_double(c1);)
+      CGAL_assertion_code(const double ndn = norm3(nd);)
+      CGAL_assertion_code(double nu[3];)
+      CGAL_assertion_code(nu[0] = nd[0]/ndn;)
+      CGAL_assertion_code(nu[1] = nd[1]/ndn;)
+      CGAL_assertion_code(nu[2] = nd[2]/ndn;)
+      CGAL_assertion_code(const double cosang = dot3(nu, t);)
       CGAL_assertion(ndn > 0.);
       CGAL_assertion(std::abs(ndn - 1.0) < 1e-9);
       CGAL_assertion(degenerate || cosang >= std::cos(std::abs(theta) + phi) - 1e-9);
@@ -2463,8 +2467,8 @@ public:
 
         CGAL_assertion(face_volume_IDs[i][0] != VID(-1));
         CGAL_assertion(face_volume_IDs[i][1] != VID(-1));
-        VID bot_vid = face_volume_IDs[i][0];
-        VID top_vid = face_volume_IDs[i][1];
+        CGAL_assertion_code(VID bot_vid = face_volume_IDs[i][0];)
+        CGAL_assertion_code(VID top_vid = face_volume_IDs[i][1];)
         CGAL_assertion(!(in_out_flags[top_vid] == CC_in_out_flag::INSIDE && in_out_flags[bot_vid] == CC_in_out_flag::OUTSIDE));
       }
 
@@ -3506,6 +3510,7 @@ public:
         return true;
       };
 
+      CGAL_USE(is_valid_partition);
       CGAL_postcondition(is_valid_partition(volume_CCs, face_volume_IDs, solution, polygons, points));
 
       // Now, extract the connectivity from the arrangement and plug it back into the polyhedron itself

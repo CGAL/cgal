@@ -400,7 +400,7 @@ bool write_OBJ(const std::filesystem::path& filename,
       }
 
       CGAL_SS3_IO_TRACE_V(64, " Add point from node " << node->id() << " " << node->point() << " @ " << node->time());
-      auto res = unique_points.insert(node->point());
+      CGAL_warning_code(auto res = unique_points.insert(node->point());)
       CGAL_warning_msg(res.second, "Node should not be found twice in the sheet's nodes");
     }
 
