@@ -84,7 +84,8 @@ void test_epeck_2()
   CGAL::hilbert_sort(v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
   CGAL::hilbert_sort(w.begin(), w.end(), CGAL::Hilbert_sort_middle_policy());
   for(std::size_t i=0; i<w.size(); ++i)
-    assert(CGAL::to_double(v[i].x()) == w[i].x() && CGAL::to_double(v[i].y()) == w[i].y());
+    assert(CGAL_IA_FORCE_TO_DOUBLE(CGAL::to_double(v[i].x())) == CGAL_IA_FORCE_TO_DOUBLE(w[i].x()) &&
+           CGAL_IA_FORCE_TO_DOUBLE(CGAL::to_double(v[i].y())) == CGAL_IA_FORCE_TO_DOUBLE(w[i].y()));
   std::cout << "OK." << std::endl;
 }
 
@@ -111,9 +112,9 @@ void test_epeck_3()
   CGAL::hilbert_sort(v.begin(), v.end(), CGAL::Hilbert_sort_middle_policy());
   CGAL::hilbert_sort(w.begin(), w.end(), CGAL::Hilbert_sort_middle_policy());
   for(std::size_t i=0; i<w.size(); ++i)
-    assert(CGAL::to_double(v[i].x()) == w[i].x() &&
-           CGAL::to_double(v[i].y()) == w[i].y() &&
-           CGAL::to_double(v[i].z()) == w[i].z());
+    assert(CGAL_IA_FORCE_TO_DOUBLE(CGAL::to_double(v[i].x())) == CGAL_IA_FORCE_TO_DOUBLE(w[i].x()) &&
+           CGAL_IA_FORCE_TO_DOUBLE(CGAL::to_double(v[i].y())) == CGAL_IA_FORCE_TO_DOUBLE(w[i].y()) &&
+           CGAL_IA_FORCE_TO_DOUBLE(CGAL::to_double(v[i].z())) == CGAL_IA_FORCE_TO_DOUBLE(w[i].z()));
   std::cout << "OK." << std::endl;
 }
 
