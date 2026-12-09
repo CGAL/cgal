@@ -1,3 +1,6 @@
+// First include so that warning gets suppressed on gcc
+#include <CGAL/boost/property_map/vector_property_map.h>
+
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Simple_cartesian.h>
@@ -13,7 +16,6 @@
 #include <CGAL/convex_hull_3.h>
 #include <CGAL/Convex_hull_hierarchy_3.h>
 
-#include <CGAL/boost/property_map/vector_property_map.h>
 #include <CGAL/point_generators_3.h>
 
 #include <vector>
