@@ -173,7 +173,21 @@ int main(int argc, char** argv)
     Filter filter(0.05);
     SMS::edge_collapse(deg_mesh, stop,
                        CGAL::parameters::get_cost(Cost()).filter(filter).get_placement(placement));
-    assert(num_vertices(deg_mesh) <= 5);
+    assert(vertices(deg_mesh).size() <= 5);
+  }
+
+  // Regression test: zero-length edge collapsed during collect() before filter
+  // initialization leaves non-contiguous vertex indices in Surface_mesh
+  {
+    Surface zero_edge_mesh = input_mesh;
+    auto h0 = halfedge(*edges(zero_edge_mesh).begin(), zero_edge_mesh);
+    zero_edge_mesh.point(target(h0, zero_edge_mesh)) =
+      zero_edge_mesh.point(source(h0, zero_edge_mesh));
+    Placement placement;
+    Filter filter(0.01 * diag);
+    SMS::edge_collapse(zero_edge_mesh, stop,
+                       CGAL::parameters::get_cost(Cost()).filter(filter).get_placement(placement));
+    assert(vertices(zero_edge_mesh).size() < vertices(input_mesh).size());
   }
 
   return EXIT_SUCCESS;
