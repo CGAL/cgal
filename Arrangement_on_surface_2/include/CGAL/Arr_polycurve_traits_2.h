@@ -397,10 +397,6 @@ public:
       if (k + 1 == n) res = SMALLER;
       const std::size_t i = index(k);
 
-      // Clear the output curves.
-      xcv1.clear();
-      xcv2.clear();
-
       // The subcurves xcv[0], ..., xcv[i-1] form the beginning of the
       // resulting polycurve that contains xcv[0], namely `head`; the
       // subcurves xcv[i+1], ..., xcv[n-1] form the end of the other resulting
@@ -409,11 +405,11 @@ public:
       X_monotone_curve_2& head = (dir == SMALLER) ? xcv1 : xcv2;
       X_monotone_curve_2& tail = (dir == SMALLER) ? xcv2 : xcv1;
 
-      // Reserve storage for the output curves; the reservation is idle when
-      // the capacity suffices, and as the curves are empty, it moves nothing
-      // otherwise.
-      head.reserve(i + 1);
-      tail.reserve(n - i);
+      // Clear the output curves and reserve storage for them. The storage of
+      // an output curve is reused when its capacity suffices and is not much
+      // larger than needed; see Polycurve_2::clear_and_reserve().
+      head.clear_and_reserve(i + 1);
+      tail.clear_and_reserve(n - i);
 
       for (std::size_t j = 0; j < i; ++j) head.push_back(xcv[j]);
       if (res == EQUAL) {
