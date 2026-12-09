@@ -325,10 +325,57 @@ int _test_periodic_3_static_filters()
   for(int i=0; i<loops; ++i)
     test_orientation_3(eorient,forient);
 
+  // Regression tests for issue #9946 (cancellation between q - p and periodic offset).
+  {
+    const double u = 0x1p-53;
+    const Offset zero(0, 0, 0), shift(1, 0, 0);
+
+    // Exact #9946 reproducer
+    Point fp1(1 - u, 0, 0), fq1(u / 2, 0, 7. / 32), fr1(1 - u, 1. / 8, 0), fs1(0, 0, 1. / 8);
+    assert(forient(fp1, fq1, fr1, fs1, zero, shift, zero, shift)
+        == eorient(ept(fp1), ept(fq1), ept(fr1), ept(fs1), zero, shift, zero, shift));
+    assert(forient(fp1, fq1, fr1, fs1, zero, shift, zero, shift) == CGAL::NEGATIVE);
+
+    // Cancel-to-zero case: u/4 - 1.0 rounds to -1.0 so pqx == 0.0 in double,
+    // which must not trigger a false ZERO via maxx == 0.
+    Point fp2(1.0, 0, 0), fq2(u / 4, 0, 0), fr2(1.0, 1. / 8, 0), fs2(1.0, 0, 1. / 8);
+    assert(forient(fp2, fq2, fr2, fs2, zero, shift, zero, zero)
+        == eorient(ept(fp2), ept(fq2), ept(fr2), ept(fs2), zero, shift, zero, zero));
+    assert(forient(fp2, fq2, fr2, fs2, zero, shift, zero, zero) != CGAL::ZERO);
+
+    // Near-degenerate randomized cases with nonzero offsets and cancellation
+    for(int i = 0; i < loops; ++i)
+    {
+      Point rp(1 - u * my_rand_int(1, 8), my_rand_dbl(), my_rand_dbl());
+      Point rq(u * my_rand_int(0, 8) / 4., rp.y() + u * my_rand_int(-4, 4), my_rand_dbl());
+      Point rr(1 - u * my_rand_int(1, 8), my_rand_dbl(), my_rand_dbl());
+      Point rs(u * my_rand_int(0, 8) / 4., my_rand_dbl(), my_rand_dbl());
+      Offset rop(0, 0, 0), roq(1, 0, 0), ror(0, 0, 0), ros(1, 0, 0);
+      assert(forient(rp, rq, rr, rs, rop, roq, ror, ros)
+          == eorient(ept(rp), ept(rq), ept(rr), ept(rs), rop, roq, ror, ros));
+    }
+  }
+
   std::cout << "Testing statically filtered Side_of_oriented_sphere_3"
             << std::endl;
   for(int i=0; i<loops; ++i)
     test_side_of_oriented_sphere_3(esoos,fsoos);
+
+  // Near-degenerate randomized sphere tests with offset cancellation
+  {
+    const double u = 0x1p-53;
+    for(int i = 0; i < loops; ++i)
+    {
+      Point rp(1 - u * my_rand_int(1, 8), my_rand_dbl(), my_rand_dbl());
+      Point rq(u * my_rand_int(0, 8) / 4., my_rand_dbl(), my_rand_dbl());
+      Point rr(1 - u * my_rand_int(1, 8), my_rand_dbl(), my_rand_dbl());
+      Point rs(u * my_rand_int(0, 8) / 4., my_rand_dbl(), my_rand_dbl());
+      Point rt(1 - u * my_rand_int(1, 8), my_rand_dbl(), my_rand_dbl());
+      Offset rop(0, 0, 0), roq(1, 0, 0), ror(0, 0, 0), ros(1, 0, 0), rot(0, 0, 0);
+      assert(fsoos(rp, rq, rr, rs, rt, rop, roq, ror, ros, rot)
+          == esoos(ept(rp), ept(rq), ept(rr), ept(rs), ept(rt), rop, roq, ror, ros, rot));
+    }
+  }
 
   return 0;
 }
