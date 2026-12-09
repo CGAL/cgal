@@ -170,10 +170,10 @@ int main(int argc, char** argv)
     deg_in >> deg_mesh;
     assert(num_faces(deg_mesh) == 6);
     Placement placement;
-    Filter filter(0.05);
+    SMS::Polyhedral_envelope_filter<Kernel> env_filter(0.05);
     SMS::edge_collapse(deg_mesh, stop,
-                       CGAL::parameters::get_cost(Cost()).filter(filter).get_placement(placement));
-    assert(vertices(deg_mesh).size() <= 5);
+                       CGAL::parameters::get_cost(Cost()).filter(env_filter).get_placement(placement));
+    assert(vertices(deg_mesh).size() == 4);
   }
 
   // Regression test: zero-length edge collapsed during collect() before filter
@@ -183,11 +183,26 @@ int main(int argc, char** argv)
     auto h0 = halfedge(*edges(zero_edge_mesh).begin(), zero_edge_mesh);
     zero_edge_mesh.point(target(h0, zero_edge_mesh)) =
       zero_edge_mesh.point(source(h0, zero_edge_mesh));
+
+    // Reference: collapse the zero-length edge first and compact vertex indices
+    Surface ref_mesh = zero_edge_mesh;
+    auto stop_immediately = [](const auto&, const auto&, std::size_t, std::size_t) { return true; };
+    SMS::edge_collapse(ref_mesh, stop_immediately);
+    ref_mesh.collect_garbage();
+    assert(vertices(ref_mesh).size() == vertices(input_mesh).size() - 1);
+
     Placement placement;
-    Filter filter(0.01 * diag);
+    Filter filter_dirty(0.01 * diag);
     SMS::edge_collapse(zero_edge_mesh, stop,
-                       CGAL::parameters::get_cost(Cost()).filter(filter).get_placement(placement));
-    assert(vertices(zero_edge_mesh).size() < vertices(input_mesh).size());
+                       CGAL::parameters::get_cost(Cost()).filter(filter_dirty).get_placement(placement));
+
+    Filter filter_clean(0.01 * diag);
+    SMS::edge_collapse(ref_mesh, stop,
+                       CGAL::parameters::get_cost(Cost()).filter(filter_clean).get_placement(placement));
+
+    assert(vertices(zero_edge_mesh).size() == vertices(ref_mesh).size());
+    assert(edges(zero_edge_mesh).size() == edges(ref_mesh).size());
+    assert(faces(zero_edge_mesh).size() == faces(ref_mesh).size());
   }
 
   return EXIT_SUCCESS;
