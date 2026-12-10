@@ -244,7 +244,7 @@ bool do_intersect_OBB(const Bbox_2& b1,
     const Vector& axis = A[i];
     const FT dist = CGAL::abs(dir * axis);
 
-    const FT ra = axis.squared_length() + CGAL::abs(A[1-i]*axis);
+    const FT ra = CGAL::abs(A[0]*axis) + CGAL::abs(A[1]*axis);
     const FT rb = CGAL::abs(B[0]*axis) + CGAL::abs(B[1]*axis);
     if(dist > ra + rb) return false;
   }
