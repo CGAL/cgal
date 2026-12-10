@@ -27,6 +27,7 @@
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Self_intersection_exception.h>
 #include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
 #include <CGAL/Kernel_traits.h>
+#include <CGAL/parallel_if_available_invoke.h>
 #include <CGAL/iterator.h>
 
 
@@ -506,8 +507,10 @@ corefine_and_compute_boolean_operations(
   using Tree_helper_2 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM2, NPIn2, ConcurrencyTag>;
   const Bbox_3 bb1 = bbox(tm1, parameters::vertex_point_map(vpm1));
   const Bbox_3 bb2 = bbox(tm2, parameters::vertex_point_map(vpm2));
-  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get(bb2, tm1, vpm1, np1);
-  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get(bb1, tm2, vpm2, np2);
+  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get_without_built(np1);
+  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get_without_built(np2);
+  parallel_if_available_invoke<ConcurrencyTag>([&]{ Tree_helper_1::build_if_default(tree1, bb2, tm1, vpm1); },
+                                               [&]{ Tree_helper_2::build_if_default(tree2, bb1, tm2, vpm2); });
 
   Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag,
                                                 typename Tree_helper_1::AABB_tree, typename Tree_helper_2::AABB_tree>
@@ -909,8 +912,10 @@ corefine(      TriangleMesh& tm1,
   using Tree_helper_2 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM2, NamedParameters2, ConcurrencyTag>;
   const Bbox_3 bb1 = bbox(tm1, parameters::vertex_point_map(vpm1));
   const Bbox_3 bb2 = bbox(tm2, parameters::vertex_point_map(vpm2));
-  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get(bb2, tm1, vpm1, np1);
-  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get(bb1, tm2, vpm2, np2);
+  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get_without_built(np1);
+  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get_without_built(np2);
+  parallel_if_available_invoke<ConcurrencyTag>([&]{ Tree_helper_1::build_if_default(tree1, bb2, tm1, vpm1); },
+                                               [&]{ Tree_helper_2::build_if_default(tree2, bb1, tm2, vpm2); });
 
   Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag,
                                                 typename Tree_helper_1::AABB_tree, typename Tree_helper_2::AABB_tree>

@@ -25,7 +25,14 @@
 
 #include <CGAL/Polygon_mesh_processing/bbox.h>
 #include <CGAL/property_map.h>
+#include <CGAL/Named_function_parameters.h>
+#include <CGAL/tags.h>
+
 #include <type_traits>
+
+#ifdef CGAL_LINKED_WITH_TBB
+#include <tbb/parallel_for.h>
+#endif
 
 namespace CGAL {
 namespace Polygon_mesh_processing {
@@ -124,7 +131,24 @@ struct AABB_tree_graph_helper
           break;
       }
 
-      CGAL_assertion(res - first > 3 && beyond - res < 3);
+      // CGAL_assertion(res - first > 3 && beyond - res > 3);
+      if(res - first <= 2 || beyond - res <= 2)
+      {
+        PrimitiveIterator middle = first + n / 2;
+        switch(crd)
+        {
+          case 0:
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_x, p1.id()) < get(rpm_x, p2.id()); });
+            break;
+          case 1:
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_y, p1.id()) < get(rpm_y, p2.id()); });
+            break;
+          default: // case 2
+            std::nth_element(first, middle, beyond, [this, crd](const Primitive& p1, const Primitive& p2){ return get(rpm_z, p1.id()) < get(rpm_z, p2.id()); });
+            break;
+        }
+        return middle;
+      }
       return res;
     }
     const RPM &rpm_x;
@@ -249,7 +273,7 @@ struct AABB_tree_graph_helper
           for(std::size_t i = range.begin(); i != range.end(); ++i)
           {
             face_descriptor f = all_faces[i];
-            const Bbox_3 bb = face_bbox(f, tm);
+            const Bbox_3 bb = face_bbox(f, tm, parameters::vertex_point_map(vpm));
             if( do_overlap(tm_bb, bb))
             {
               local_patch.push_back(f);
@@ -268,7 +292,7 @@ struct AABB_tree_graph_helper
 #endif
     {
       for(face_descriptor f : faces(tm)){
-        const Bbox_3 bb = face_bbox(f, tm);
+        const Bbox_3 bb = face_bbox(f, tm, parameters::vertex_point_map(vpm));
         if( do_overlap(tm_bb, bb) )
         {
           faces_intersecting_bb.push_back(f);
@@ -291,6 +315,65 @@ struct AABB_tree_graph_helper
   template<class ConcurrencyTag=Sequential_tag, class VertexPointMap>
   void build(Tree& tree, const TriangleMesh& tm, VertexPointMap& vpm){
     build<ConcurrencyTag>(faces(tm), tree, tm, vpm);
+  }
+};
+
+// Get the AABB tree from named parameters or build one if not provided
+template <class TriangleMesh, class GT, class VPM, class NP, class ConcurrencyTag>
+struct Get_AABB_tree_helper
+{
+  static constexpr bool is_default = parameters::is_default_parameter<NP, internal_np::aabb_tree_t>::value;
+
+  // `reference` and not `type`: an AABB tree is not copyable, so `type` would be a `std::reference_wrapper`
+  using AABB_tree = std::remove_cv_t<std::remove_reference_t<
+    typename internal_np::Lookup_named_param_def<internal_np::aabb_tree_t, NP,
+                                                 typename AABB_tree_graph_helper<TriangleMesh, GT, VPM>::Tree>::reference> >;
+  using Tree = std::conditional_t<is_default, AABB_tree, const AABB_tree&>;
+
+  static Tree get_without_built(const NP& np)
+  {
+    if constexpr (!is_default)
+      return parameters::get_parameter_reference(np, internal_np::aabb_tree);
+    else
+    {
+      CGAL_USE(np);
+      return AABB_tree();
+    }
+  }
+
+  static void build_if_default(Tree& tree, const TriangleMesh& tm, const VPM& vpm)
+  {
+    if constexpr (is_default)
+      AABB_tree_graph_helper<TriangleMesh, GT, VPM>().template build<ConcurrencyTag>(tree, tm, vpm);
+    else
+    {
+      CGAL_USE(tree); CGAL_USE(tm); CGAL_USE(vpm);
+    }
+  }
+
+  // Fills only with the faces overlapping `bb`
+  static void build_if_default(Tree& tree, const Bbox_3& bb, const TriangleMesh& tm, const VPM& vpm)
+  {
+    if constexpr (is_default)
+      AABB_tree_graph_helper<TriangleMesh, GT, VPM>().template build<ConcurrencyTag>(bb, tree, tm, vpm);
+    else
+    {
+      CGAL_USE(tree); CGAL_USE(bb); CGAL_USE(tm); CGAL_USE(vpm);
+    }
+  }
+
+  static Tree get(const TriangleMesh& tm, const VPM& vpm, const NP& np)
+  {
+    Tree tree = get_without_built(np);
+    build_if_default(tree, tm, vpm);
+    return tree;
+  }
+
+  static Tree get(const Bbox_3& bb, const TriangleMesh& tm, const VPM& vpm, const NP& np)
+  {
+    Tree tree = get_without_built(np);
+    build_if_default(tree, bb, tm, vpm);
+    return tree;
   }
 };
 
