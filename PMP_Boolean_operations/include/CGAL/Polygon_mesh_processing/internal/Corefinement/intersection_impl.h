@@ -18,9 +18,9 @@
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Filter_intersections.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Intersection_graph.h>
 #include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
-#include <CGAL/Polygon_mesh_processing/bbox.h>
 #include <CGAL/AABB_trees/intersection.h>
 #include <CGAL/parallel_if_available_for.h>
+#include <CGAL/Default.h>
 #include <CGAL/Kernel_traits.h>
 #include <CGAL/tags.h>
 
@@ -29,7 +29,6 @@
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/parallel_for.h>
-#include <tbb/task_group.h>
 #include <tbb/concurrent_vector.h>
 #endif
 
@@ -38,6 +37,7 @@
 #include <algorithm>
 #include <iterator>
 #include <boost/container/small_vector.hpp>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -55,12 +55,13 @@ struct Default_surface_intersection_visitor
   void end_handling_edge_face_intersections() const {}
   void start_new_polyline(std::size_t, std::size_t) {}
   void add_node_to_polyline(std::size_t) {}
-  template <class Graph, class VPM1, class VPM2>
-  void finalize(const Graph&, const TriangleMesh&, const TriangleMesh&, const VPM1&, const VPM2&) {}
+  template <class Graph, class VPM1, class VPM2, class AABBTree1, class AABBTree2>
+  void finalize(const Graph&, const TriangleMesh&, const TriangleMesh&, const VPM1&, const VPM2&,
+                const AABBTree1&, const AABBTree2&) {}
 };
 
 // Computes the intersection graph of two triangle meshes:
-//  1. `filter_intersections()`:   AABB trees, pairs of faces with overlapping bounding boxes,
+//  1. `filter_intersections()`:   pairs of faces with overlapping bounding boxes in the AABB trees,
 //                                 classification of each pair by `Filter_intersections`;
 //  2. `compute_all_nodes()`:      one node per record of `Filter_intersections`;
 //  3. `compute_all_constraints()`: the intersection segments;
@@ -71,7 +72,9 @@ template <class TriangleMesh,
           class VertexPointMap1,
           class VertexPointMap2,
           class Visitor = Default_surface_intersection_visitor<TriangleMesh>,
-          class ConcurrencyTag = Sequential_tag>
+          class ConcurrencyTag = Sequential_tag,
+          class AABBTree1 = Default,
+          class AABBTree2 = Default>
 class Intersection_of_triangle_meshes
 {
 public:
@@ -88,6 +91,13 @@ public:
   using Graph = Intersection_graph<TriangleMesh, VertexPointMap1, VertexPointMap2, Exact_predicates_inexact_constructions_kernel, ConcurrencyTag>;
   using Node_id = typename Graph::Node_id;
 
+  using Tree_1 = typename Default::Get<AABBTree1, typename internal::AABB_tree_graph_helper<TriangleMesh, IK, VertexPointMap1>::Tree>::type;
+  using Tree_2 = typename Default::Get<AABBTree2, typename internal::AABB_tree_graph_helper<TriangleMesh, IK, VertexPointMap2>::Tree>::type;
+
+  static_assert(std::is_same_v<typename Tree_1::Primitive::Id, face_descriptor> &&
+                std::is_same_v<typename Tree_2::Primitive::Id, face_descriptor>,
+                "the primitive ids of the AABB trees must be faces");
+
 private:
   const TriangleMesh& m_tm1;
   const TriangleMesh& m_tm2;
@@ -96,16 +106,22 @@ private:
   Filter m_filter;
   Graph m_graph;
   Visitor m_visitor;
+  const Tree_1& m_tree1;
+  const Tree_2& m_tree2;
 
 public:
+  // `tree1` (`tree2`) contains the faces of `tm1` (`tm2`) that may intersect `tm2` (`tm1`),
+  // for example obtained with `internal::Get_AABB_tree_helper`, and must outlive this object
   Intersection_of_triangle_meshes(const TriangleMesh& tm1, const TriangleMesh& tm2,
                                   const VertexPointMap1& vpm1, const VertexPointMap2& vpm2,
+                                  const Tree_1& tree1, const Tree_2& tree2,
                                   const Visitor& v = Visitor(),
                                   TriangleMesh* const_mesh_ptr = nullptr)
     : m_tm1(tm1), m_tm2(tm2), m_vpm1(vpm1), m_vpm2(vpm2)
     , m_filter(tm1, tm2, m_vpm1, m_vpm2)
     , m_graph(tm1, tm2, vpm1, vpm2)
     , m_visitor(v)
+    , m_tree1(tree1), m_tree2(tree2)
   {
     CGAL_USE(const_mesh_ptr);
   }
@@ -147,45 +163,16 @@ public:
       }
     }
 
-    m_visitor.finalize(m_graph, m_tm1, m_tm2, m_vpm1, m_vpm2);
+    m_visitor.finalize(m_graph, m_tm1, m_tm2, m_vpm1, m_vpm2, m_tree1, m_tree2);
     return output;
   }
 
+  // Traverses the trees and filters the overlapping face pairs
   void filter_intersections()
   {
-    using AABB_tree_helper_1 = internal::AABB_tree_graph_helper<TriangleMesh, IK, VertexPointMap1>;
-    using AABB_tree_helper_2 = internal::AABB_tree_graph_helper<TriangleMesh, IK, VertexPointMap2>;
-
-    const Bbox_3 tm1_bb = bbox(m_tm1, parameters::vertex_point_map(m_vpm1)),
-                 tm2_bb = bbox(m_tm2, parameters::vertex_point_map(m_vpm2));
-    if (!do_overlap(tm1_bb, tm2_bb))
+    if (m_tree1.empty() || m_tree2.empty())
       return;
-
-    // only faces in the intersection of the two bounding boxes are put in the trees
-    const Bbox_3 bb12((std::max)(tm1_bb.xmin(), tm2_bb.xmin()), (std::max)(tm1_bb.ymin(), tm2_bb.ymin()), (std::max)(tm1_bb.zmin(), tm2_bb.zmin()),
-                      (std::min)(tm1_bb.xmax(), tm2_bb.xmax()), (std::min)(tm1_bb.ymax(), tm2_bb.ymax()), (std::min)(tm1_bb.zmax(), tm2_bb.zmax()));
-
-    AABB_tree_helper_1 helper_1;
-    AABB_tree_helper_2 helper_2;
-    typename AABB_tree_helper_1::Tree tree1;
-    typename AABB_tree_helper_2::Tree tree2;
-#ifdef CGAL_LINKED_WITH_TBB
-    if constexpr (ConcurrencyTag::is_parallel)
-    {
-      tbb::task_group tg;
-      tg.run([&]{ helper_1.template build<ConcurrencyTag>(bb12, tree1, m_tm1, m_vpm1); });
-                  helper_2.template build<ConcurrencyTag>(bb12, tree2, m_tm2, m_vpm2);
-      tg.wait();
-    }
-    else
-#endif
-    {
-      helper_1.build(bb12, tree1, m_tm1, m_vpm1);
-      helper_2.build(bb12, tree2, m_tm2, m_vpm2);
-    }
-
-    // Traverse the trees and filter the overlapping face pairs
-    AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(tree1, tree2,
+    AABB_trees::all_pairs_of_primitives_with_overlapping_bbox(m_tree1, m_tree2,
                                                               boost::make_function_output_iterator(std::ref(m_filter)),
                                                               parameters::concurrency_tag(ConcurrencyTag()));
   }

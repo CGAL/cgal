@@ -235,13 +235,17 @@ struct No_extra_output_from_corefinement
   template <class vertex_descriptor, class Node_id>
   void set_vertex_id(vertex_descriptor, Node_id, const G&){}
   template <class Node_vector,
-            class Mesh_to_map_node>
+            class Mesh_to_map_node,
+            class AABBTree1,
+            class AABBTree2>
   void operator()(
     const Node_vector& /*nodes*/,
     bool /*input_have_coplanar_faces*/,
     const boost::dynamic_bitset<>& /* is_node_of_degree_one */,
     const Mesh_to_map_node& /*mesh_to_node_id_to_vertex*/,
-    const std::vector<std::pair<halfedge_descriptor,halfedge_descriptor>>& /*identical_patches*/) const
+    const std::vector<std::pair<halfedge_descriptor,halfedge_descriptor>>& /*identical_patches*/,
+    const AABBTree1& /*tree1*/,
+    const AABBTree2& /*tree2*/) const
   {}
 };
 
@@ -377,9 +381,11 @@ public:
   // vertex of the node n in mesh i (valid after `split_edges()` and `triangulate_faces()`)
   vertex_descriptor vertex_of_node(int i, Node_id n) const { return m_node_to_vertex[i][n]; }
 
+  template <class AABBTree1, class AABBTree2>
   void finalize(const Graph& graph,
                 const TriangleMesh& tm1, const TriangleMesh& tm2,
-                const VertexPointMap1& vpm1, const VertexPointMap2& vpm2)
+                const VertexPointMap1& vpm1, const VertexPointMap2& vpm2,
+                const AABBTree1& tree1, const AABBTree2& tree2)
   {
     CGAL_precondition(&tm1 == &graph.mesh(0) && &tm2 == &graph.mesh(1));
     m_graph = &graph;
@@ -416,7 +422,7 @@ public:
         is_node_of_degree_one.set(n);
     m_user_visitor.start_building_output();
     m_output_builder(graph, false /* input_have_coplanar_faces */, is_node_of_degree_one, 0 /* unused */,
-                     std::vector<std::pair<halfedge_descriptor, halfedge_descriptor> >());
+                     std::vector<std::pair<halfedge_descriptor, halfedge_descriptor> >(), tree1, tree2);
     m_user_visitor.end_building_output();
   }
 

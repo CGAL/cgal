@@ -838,14 +838,19 @@ public:
     }
   }
 
-  template <class Nodes_vector, class Mesh_to_map_node>
+  template <class Nodes_vector, class Mesh_to_map_node, class AABBTree1, class AABBTree2>
   void operator()(
     const Nodes_vector& nodes,
     bool input_have_coplanar_faces,
     const boost::dynamic_bitset<>& is_node_of_degree_one,
     const Mesh_to_map_node&,
-    const std::vector<std::pair<halfedge_descriptor, halfedge_descriptor>>& identical_patches)
+    const std::vector<std::pair<halfedge_descriptor, halfedge_descriptor>>& identical_patches,
+    const AABBTree1& tree1,
+    const AABBTree2& tree2)
   {
+    CGAL_USE(tree1); // not used yet
+    CGAL_USE(tree2);
+
     const bool used_to_classify_patches =  requested_output[UNION]==std::nullopt &&
                                            requested_output[TM1_MINUS_TM2]==std::nullopt &&
                                            requested_output[TM2_MINUS_TM1]==std::nullopt &&

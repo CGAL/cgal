@@ -17,6 +17,8 @@
 #include <CGAL/license/Polygon_mesh_processing/corefinement.h>
 
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/intersection_impl.h>
+#include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
+#include <CGAL/Kernel_traits.h>
 
 #include <CGAL/boost/graph/named_params_helper.h>
 
@@ -108,8 +110,19 @@ intersection_polylines(const TriangleMesh& tm1,
     return polyline_output;
   }
 
-  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2>
-    functor(tm1, tm2, vpm1, vpm2);
+  // AABB trees: the ones given in `np1` and `np2`, or built with the faces overlapping the bounding box of the other mesh
+  using IK = typename Kernel_traits<typename boost::property_traits<VPM1>::value_type>::Kernel;
+  using Tree_helper_1 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM1, NamedParameters1, Sequential_tag>;
+  using Tree_helper_2 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM2, NamedParameters2, Sequential_tag>;
+  const Bbox_3 bb1 = bbox(tm1, parameters::vertex_point_map(vpm1));
+  const Bbox_3 bb2 = bbox(tm2, parameters::vertex_point_map(vpm2));
+  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get(bb2, tm1, vpm1, np1);
+  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get(bb1, tm2, vpm2, np2);
+
+  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2,
+                                                Corefinement::Default_surface_intersection_visitor<TriangleMesh>, Sequential_tag,
+                                                typename Tree_helper_1::AABB_tree, typename Tree_helper_2::AABB_tree>
+    functor(tm1, tm2, vpm1, vpm2, tree1, tree2);
 
   // Fill non-manifold feature maps if provided
   functor.set_non_manifold_feature_map_1(parameters::get_parameter(np1, internal_np::non_manifold_feature_map));

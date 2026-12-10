@@ -25,6 +25,8 @@
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Face_graph_output_builder.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Output_builder_for_autorefinement.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Self_intersection_exception.h>
+#include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
+#include <CGAL/Kernel_traits.h>
 #include <CGAL/iterator.h>
 
 
@@ -186,6 +188,14 @@ enum Boolean_operation_type {UNION = 0, INTERSECTION=1,
   *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
   *     \cgalParamDefault{`CGAL::Sequential_tag`}
   *     \cgalParamExtra{`np1` only}
+  *   \cgalParamNEnd
+  *
+  *   \cgalParamNBegin{aabb_tree}
+  *     \cgalParamDescription{an AABB tree of the faces of `tm1` (`tm2`)}
+  *     \cgalParamType{a class model of `CGAL::AABB_tree` whose primitive `Id` type is `boost::graph_traits<TriangleMesh>::%face_descriptor`,
+  *                    such as `CGAL::AABB_tree<CGAL::AABB_traits_3<K, CGAL::AABB_face_graph_triangle_primitive<TriangleMesh> > >`.}
+  *     \cgalParamDefault{an AABB tree built internally}
+  *     \cgalParamExtra{The tree is no longer valid after the call since `tm1` (`tm2`) is modified.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{vertex_point_map}
@@ -491,8 +501,17 @@ corefine_and_compute_boolean_operations(
     ob.setup_for_clipping_a_surface(use_compact_clipper);
   }
 
-  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag >
-    functor(tm1, tm2, vpm1, vpm2, Algo_visitor(uv,ob,em_in));
+  using IK = typename Kernel_traits<typename boost::property_traits<VPM1>::value_type>::Kernel;
+  using Tree_helper_1 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM1, NPIn1, ConcurrencyTag>;
+  using Tree_helper_2 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM2, NPIn2, ConcurrencyTag>;
+  const Bbox_3 bb1 = bbox(tm1, parameters::vertex_point_map(vpm1));
+  const Bbox_3 bb2 = bbox(tm2, parameters::vertex_point_map(vpm2));
+  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get(bb2, tm1, vpm1, np1);
+  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get(bb1, tm2, vpm2, np2);
+
+  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag,
+                                                typename Tree_helper_1::AABB_tree, typename Tree_helper_2::AABB_tree>
+    functor(tm1, tm2, vpm1, vpm2, tree1, tree2, Algo_visitor(uv,ob,em_in));
   functor(CGAL::Emptyset_iterator(), throw_on_self_intersection, true);
 
 
@@ -537,6 +556,14 @@ corefine_and_compute_boolean_operations(
   *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
   *     \cgalParamDefault{`CGAL::Sequential_tag`}
   *     \cgalParamExtra{`np1` only}
+  *   \cgalParamNEnd
+  *
+  *   \cgalParamNBegin{aabb_tree}
+  *     \cgalParamDescription{an AABB tree of the faces of `tm1` (`tm2`)}
+  *     \cgalParamType{a class model of `CGAL::AABB_tree` whose primitive `Id` type is `boost::graph_traits<TriangleMesh>::%face_descriptor`,
+  *                    such as `CGAL::AABB_tree<CGAL::AABB_traits_3<K, CGAL::AABB_face_graph_triangle_primitive<TriangleMesh> > >`.}
+  *     \cgalParamDefault{an AABB tree built internally}
+  *     \cgalParamExtra{The tree is no longer valid after the call since `tm1` (`tm2`) is modified.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{vertex_point_map}
@@ -740,6 +767,14 @@ corefine_and_compute_difference(      TriangleMesh& tm1,
  *     \cgalParamExtra{`np1` only}
  *   \cgalParamNEnd
  *
+ *   \cgalParamNBegin{aabb_tree}
+ *     \cgalParamDescription{an AABB tree of the faces of `tm1` (`tm2`), already built, used instead of building one internally}
+ *     \cgalParamType{a class model of `CGAL::AABB_tree` whose primitive `Id` type is `boost::graph_traits<TriangleMesh>::%face_descriptor`,
+ *                    such as `CGAL::AABB_tree<CGAL::AABB_traits_3<K, CGAL::AABB_face_graph_triangle_primitive<TriangleMesh> > >`.}
+ *     \cgalParamDefault{an AABB tree built internally}
+ *     \cgalParamExtra{The tree is no longer valid after the call since `tm1` (`tm2`) is modified.}
+ *   \cgalParamNEnd
+ *
  *   \cgalParamNBegin{vertex_point_map}
  *     \cgalParamDescription{a property map associating points to the vertices of `tm1` (`tm2`)}
  *     \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -868,12 +903,18 @@ corefine(      TriangleMesh& tm1,
   CGAL_USE(handle_non_manifold_features); // not handled yet
 
   Ob ob;
-  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag>
-    functor(tm1, tm2, vpm1, vpm2, Algo_visitor(uv,ob,em,const_mesh_ptr), const_mesh_ptr);
 
-  // Fill non-manifold feature maps if provided
-  functor.set_non_manifold_feature_map_1(parameters::get_parameter(np1, internal_np::non_manifold_feature_map));
-  functor.set_non_manifold_feature_map_2(parameters::get_parameter(np2, internal_np::non_manifold_feature_map));
+  using IK = typename Kernel_traits<typename boost::property_traits<VPM1>::value_type>::Kernel;
+  using Tree_helper_1 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM1, NamedParameters1, ConcurrencyTag>;
+  using Tree_helper_2 = internal::Get_AABB_tree_helper<TriangleMesh, IK, VPM2, NamedParameters2, ConcurrencyTag>;
+  const Bbox_3 bb1 = bbox(tm1, parameters::vertex_point_map(vpm1));
+  const Bbox_3 bb2 = bbox(tm2, parameters::vertex_point_map(vpm2));
+  typename Tree_helper_1::Tree tree1 = Tree_helper_1::get(bb2, tm1, vpm1, np1);
+  typename Tree_helper_2::Tree tree2 = Tree_helper_2::get(bb1, tm2, vpm2, np2);
+
+  Corefinement::Intersection_of_triangle_meshes<TriangleMesh, VPM1, VPM2, Algo_visitor, ConcurrencyTag,
+                                                typename Tree_helper_1::AABB_tree, typename Tree_helper_2::AABB_tree>
+    functor(tm1, tm2, vpm1, vpm2, tree1, tree2, Algo_visitor(uv,ob,em,const_mesh_ptr), const_mesh_ptr);
 
   functor(CGAL::Emptyset_iterator(), throw_on_self_intersection, true);
 }
@@ -973,8 +1014,8 @@ autorefine(      TriangleMesh& tm,
 
 // surface intersection algorithm call
   typedef Corefinement::No_extra_output_from_corefinement<TriangleMesh> Ob;
-  typedef Corefinement::Surface_intersection_visitor_for_corefinement<
-    TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
+  // typedef Corefinement::Surface_intersection_visitor_for_corefinement<
+  //   TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
   // TODO: autorefinement is not ported to the new intersection pipeline yet
   CGAL_USE(tm); CGAL_USE(vpm); CGAL_USE(uv); CGAL_USE(em);
   CGAL_error_msg("autorefinement is not ported to the new corefinement yet");
@@ -1084,8 +1125,8 @@ autorefine_and_remove_self_intersections(      TriangleMesh& tm,
                                                           Edge_properties,
                                                           Default > Ob;
 
-  typedef Corefinement::Surface_intersection_visitor_for_corefinement<
-    TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
+  // typedef Corefinement::Surface_intersection_visitor_for_corefinement<
+  //   TriangleMesh, VPM, VPM, Ob, Edge_properties, User_visitor,true> Algo_visitor;
   // TODO: autorefinement is not ported to the new intersection pipeline yet
   CGAL_USE(tm); CGAL_USE(vpm); CGAL_USE(uv); CGAL_USE(em);
   CGAL_error_msg("autorefinement is not ported to the new corefinement yet");
