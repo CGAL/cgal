@@ -11,75 +11,99 @@
 // Author(s)     : Jane Tournois
 //
 //******************************************************************************
-// File Description :
+// File Description : checks that, after meshing, the subdomain index of each
+// cell and the restricted facets are consistent with the oracle
 //******************************************************************************
 
-#include "test_meshing_utilities.h"
+#include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
+
 #include <CGAL/Polyhedral_mesh_domain_3.h>
 #include <CGAL/IO/Polyhedron_iostream.h>
 
 #include <CGAL/disable_warnings.h>
 
-int main()
+#include "test_meshing_utilities.h"
+
+#include <string>
+#include <vector>
+
+using GT = CGAL::Exact_predicates_inexact_constructions_kernel;
+using Polyhedron  = CGAL::Polyhedron_3<GT>;
+using Mesh_domain = CGAL::Polyhedral_mesh_domain_3<Polyhedron, GT>;
+
+using Tr            = CGAL::Mesh_triangulation_3<Mesh_domain>::type;
+using C3t3          = CGAL::Mesh_complex_3_in_triangulation_3<Tr>;
+using Mesh_criteria = CGAL::Mesh_criteria_3<Tr>;
+
+// returns {nb cell errors, nb facet errors}
+std::pair<int, int> check(const C3t3& c3t3, const Mesh_domain& domain)
 {
-  // Note : with this seed, the test fails when
-  // the macro CGAL_MESH_3_USE_OLD_SURFACE_RESTRICTED_DELAUNAY_UPDATE
-  // is not defined
-  CGAL::get_default_random() = CGAL::Random(1790837676);
-
-  typedef K_e_i GT; //Epick
-  typedef CGAL::Polyhedron_3<GT> Polyhedron;
-  typedef CGAL::Polyhedral_mesh_domain_3<Polyhedron, GT> Mesh_domain;
-
-  typedef typename CGAL::Mesh_triangulation_3<Mesh_domain>::type Tr;
-  typedef CGAL::Mesh_complex_3_in_triangulation_3<Tr> C3t3;
-  typedef CGAL::Mesh_criteria_3<Tr> Mesh_criteria;
-
-  Polyhedron polyhedron;
-  std::ifstream input("data/cube-minus-sphere.off");
-  input >> polyhedron;
-  input.close();
-
-  std::cout << "\tSeed is\t" << CGAL::get_default_random().get_seed() << std::endl;
-  Mesh_domain domain(polyhedron, &CGAL::get_default_random());
-
-  Mesh_criteria criteria(CGAL::parameters::facet_distance(0.1).cell_size(1.));
-
-  C3t3 c3t3 = CGAL::make_mesh_3<C3t3>(domain, criteria,
-                    CGAL::parameters::no_exude().no_perturb());
-
   auto in_domain = domain.is_in_domain_object();
-  const auto& tr = c3t3.triangulation();
+  auto do_intersect = domain.do_intersect_surface_object();
+  const Tr& tr = c3t3.triangulation();
 
-  int nb_errors = 0;
-  int nb_success = 0;
-
-  for (auto c : tr.finite_cell_handles())
+  int cell_errors = 0;
+  for(auto c : tr.finite_cell_handles())
   {
-    const auto subdomain_in_cell = c->subdomain_index();
-    const auto subdomain_from_oracle = in_domain(tr.dual(c));
-    if(subdomain_from_oracle == std::nullopt)
-    {
-      if (subdomain_in_cell != 0)
-        nb_errors++;
-      else
-        nb_success++;
-    }
-    else
-    {
-      if(subdomain_in_cell != subdomain_from_oracle)
-        nb_errors++;
-      else
-        nb_success++;
-    }
+    const auto si = in_domain(tr.dual(c));
+    const int expected = (si == std::nullopt) ? 0 : *si;
+    if(c->subdomain_index() != expected)
+      ++cell_errors;
   }
 
-//  if(nb_errors > 0)
-//    CGAL::dump_c3t3(c3t3, "c3t3");
+  int facet_errors = 0;
+  for(auto f : tr.finite_facets())
+  {
+    const Tr::Facet mf = tr.mirror_facet(f);
+    if(tr.is_infinite(f.first) || tr.is_infinite(mf.first))
+      continue;
+    const auto p = tr.dual(f.first);
+    const auto q = tr.dual(mf.first);
+    const bool inter = (p != q) &&
+      (std::nullopt != do_intersect(GT::Segment_3(p, q)));
+    if(inter != c3t3.is_in_complex(f))
+      ++facet_errors;
+  }
+  return {cell_errors, facet_errors};
+}
 
-  std::cout << "nb_errors = " << nb_errors << std::endl;
-  std::cout << "nb_success = " << nb_success << std::endl;
-  assert(nb_errors == 0);
+void run(const std::string& fname,
+         const double facet_distance,
+         const double cell_size,
+         const std::vector<unsigned>& seeds)
+{
+  Polyhedron polyhedron;
+  std::ifstream input(fname);
+  input >> polyhedron;
+  assert(!input.fail());
+  input.close();
+
+  const Mesh_criteria criteria(CGAL::parameters::facet_distance(facet_distance)
+                                                .cell_size(cell_size));
+
+  for(unsigned seed : seeds)
+  {
+    CGAL::get_default_random() = CGAL::Random(seed);
+    Mesh_domain domain(polyhedron, &CGAL::get_default_random());
+    C3t3 c3t3 = CGAL::make_mesh_3<C3t3>(domain, criteria,
+                  CGAL::parameters::no_exude().no_perturb());
+
+    const auto [cell_errors, facet_errors] = check(c3t3, domain);
+    std::cout << fname << " seed " << seed
+              << " | vertices " << c3t3.triangulation().number_of_vertices()
+              << " | cell errors " << cell_errors
+              << " | facet errors " << facet_errors << std::endl;
+    assert(cell_errors == 0);
+    assert(facet_errors == 0);
+  }
+}
+
+int main()
+{
+  // Both cases fail with the update of CGAL 6.2
+  // (CGAL_MESH_3_USE_UNSAFE_ADJACENCY_RESTRICTED_DELAUNAY_UPDATE)
+  run("data/cube-minus-sphere.off", 0.1, 1., {1790837676});
+  run("data/thepart-simplified.off", 0.057131, 0.0114262, {1790837676, 12, 23});
 
   return EXIT_SUCCESS;
 }
