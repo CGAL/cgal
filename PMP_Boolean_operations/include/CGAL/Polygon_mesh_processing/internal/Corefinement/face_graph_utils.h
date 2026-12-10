@@ -1066,7 +1066,6 @@ void process_borders_after_appending_patches(
 
   using GT = boost::graph_traits<TriangleMesh>;
   using halfedge_descriptor = typename GT::halfedge_descriptor;
-  using vertex_descriptor = typename GT::vertex_descriptor;
 
   const TriangleMesh& tm = patches.pm;
   Triangle_mesh_extension_helper<TriangleMesh, EdgetoEdgeMap, VertextoVertexMap, reverse_patch_orientation> helper(tm_to_output_edges, tm_to_output_vertices, tm, output);
@@ -1133,38 +1132,6 @@ void process_borders_after_appending_patches(
     while (!is_border(candidate, output))
       candidate = opposite(next(candidate, output), output);
     set_next(candidate, h_out, output);
-  }
-
-  for (std::size_t i : ids_of_patches_to_append)
-  {
-    Patch_description<TriangleMesh>& patch = patches[i];
-    // For all patch boundary vertices, update the vertex pointer
-    // of all but the vertex halfedge
-    for(halfedge_descriptor h : patch.shared_edges)
-    {
-      //check for a halfedge pointing inside an already imported patch
-      halfedge_descriptor h_out = helper.get_hedge(h);
-      CGAL_assertion( next(h_out, output)!=GT::null_halfedge() );
-      // update the pointers on the target
-      halfedge_descriptor next_around_target=h_out;
-      vertex_descriptor v=target(h_out, output);
-      do{
-        next_around_target = opposite(next(next_around_target, output), output);
-        set_target(next_around_target, v, output);
-      }while(next(next_around_target, output)!=GT::null_halfedge() &&
-             next_around_target!=h_out &&
-             !is_border(next_around_target, output));
-      // update the pointers on the source
-      halfedge_descriptor next_around_source=prev(h_out, output);
-      CGAL_assertion(next_around_source!=GT::null_halfedge());
-      v = source(h_out, output);
-      do{
-        set_target(next_around_source, v, output);
-        next_around_source = prev(opposite(next_around_source, output), output);
-      }while( next_around_source!=GT::null_halfedge() &&
-              next_around_source!=opposite(h_out, output) &&
-              !is_border(next_around_source, output));
-    }
   }
 }
 

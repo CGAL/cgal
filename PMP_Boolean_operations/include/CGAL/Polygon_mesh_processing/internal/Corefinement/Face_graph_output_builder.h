@@ -1111,7 +1111,7 @@ public:
     };
 
 #ifdef CGAL_LINKED_WITH_TBB
-    if constexpr(std::is_same_v<ConcurrencyTag, Parallel_tag>)
+    if constexpr(ConcurrencyTag::is_parallel)
     {
       tbb::task_group tasks;
       tasks.run(connected_components_1);
