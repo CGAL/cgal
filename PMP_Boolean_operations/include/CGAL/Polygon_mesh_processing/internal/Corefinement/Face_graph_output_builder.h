@@ -2615,7 +2615,7 @@ public:
             }
             if (!to_rm.empty())
             {
-              // We will suppress from the last to the first so that the erase of one does not invalidate another
+              // We will erase from the last to the first so that the erase of one does not invalidate another
               std::reverse(to_rm.begin(), to_rm.end());
               // Move edges to rm from shared edges to interiors and borders
               std::vector<halfedge_descriptor> new_borders;
