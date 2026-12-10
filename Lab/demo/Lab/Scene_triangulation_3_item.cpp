@@ -21,6 +21,7 @@
 #include <vector>
 #include <unordered_map>
 #include <bitset>
+#include <cmath>
 
 #include <CGAL/Three/Scene_item.h>
 #include <CGAL/Three/Scene_interface.h>
@@ -356,6 +357,7 @@ struct Scene_triangulation_3_item_priv {
       delete tet_Slider;
     }
   }
+  std::size_t nb_inverted_cells = 0;
 
   void init_default_values() {
     positions_lines.resize(0);
@@ -712,9 +714,19 @@ Scene_triangulation_3_item::triangulation_changed()
 
   int max = 0;
   int compact = 0;
+  d->nb_inverted_cells = 0;
+  auto wp2p = triangulation().geom_traits().construct_point_3_object();
+  auto orientation = triangulation().geom_traits().orientation_3_object();
   for (Tr::Finite_cells_iterator cit = triangulation().finite_cells_begin(),
        end = triangulation().finite_cells_end(); cit != end; ++cit)
   {
+    if (orientation(wp2p(cit->vertex(0)->point()),
+                    wp2p(cit->vertex(1)->point()),
+                    wp2p(cit->vertex(2)->point()),
+                    wp2p(cit->vertex(3)->point())) != CGAL::POSITIVE)
+    {
+      ++d->nb_inverted_cells;
+    }
     max = (std::max)(max, cit->subdomain_index());
     if(d->subdomain_indices_.insert(cit->subdomain_index()).second)
         {
@@ -773,11 +785,26 @@ create_histogram(const T3& triangulation, double& min_value, double& max_value)
     = triangulation.geom_traits().compute_approximate_dihedral_angle_3_object();
   Geom_traits::Construct_point_3 wp2p
     = triangulation.geom_traits().construct_point_3_object();
+  Geom_traits::Orientation_3 orientation
+    = triangulation.geom_traits().orientation_3_object();
 
   std::vector<int> histo(181, 0);
 
   min_value = 180.;
   max_value = 0.;
+
+  auto record_angle = [&](const Tr::Bare_point& a_p, const Tr::Bare_point& b_p,
+                          const Tr::Bare_point& c_p, const Tr::Bare_point& d_p)
+  {
+    const double a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(a_p, b_p, c_p, d_p)));
+    if (!std::isfinite(a))
+      return;
+    const int bin = (std::max)(0, (std::min)(180, static_cast<int>(std::floor(a))));
+    histo[bin] += 1;
+    min_value = (std::min)(min_value, a);
+    max_value = (std::max)(max_value, a);
+  };
+
   for (T3::Finite_cells_iterator cit = triangulation.finite_cells_begin();
     cit != triangulation.finite_cells_end();
     ++cit)
@@ -798,35 +825,15 @@ create_histogram(const T3& triangulation, double& min_value, double& max_value)
     const Tr::Bare_point& p2 = wp2p(cit->vertex(2)->point());
     const Tr::Bare_point& p3 = wp2p(cit->vertex(3)->point());
 
-    double a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p0, p1, p2, p3)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
+    if (orientation(p0, p1, p2, p3) != CGAL::POSITIVE)
+      continue;
 
-    a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p0, p2, p1, p3)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
-
-    a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p0, p3, p1, p2)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
-
-    a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p1, p2, p0, p3)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
-
-    a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p1, p3, p0, p2)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
-
-    a = CGAL::to_double(CGAL::abs(approx_dihedral_angle(p2, p3, p0, p1)));
-    histo[static_cast<int>(std::floor(a))] += 1;
-    min_value = (std::min)(min_value, a);
-    max_value = (std::max)(max_value, a);
+    record_angle(p0, p1, p2, p3);
+    record_angle(p0, p2, p1, p3);
+    record_angle(p0, p3, p1, p2);
+    record_angle(p1, p2, p0, p3);
+    record_angle(p1, p3, p0, p2);
+    record_angle(p2, p3, p0, p1);
 
   }
   return histo;
@@ -1022,14 +1029,31 @@ void Scene_triangulation_3_item::compute_bbox() const {
 }
 
 QString Scene_triangulation_3_item::toolTip() const {
+  QString inv_warning;
+  if (has_inverted_cells())
+  {
+    inv_warning = tr("<p><b>Warning:</b> %1 inverted or degenerate cell(s) detected.</p>")
+      .arg(number_of_inverted_cells());
+  }
   return tr("<p><b>3D triangulation</b></p>"
     "<p>Number of vertices: %1<br />"
     "Number of finite facets: %2<br />"
-    "Number of finite cells: %3</p>%4")
+    "Number of finite cells: %3</p>%4%5")
     .arg(triangulation().number_of_vertices())
     .arg(triangulation().number_of_finite_facets())
     .arg(triangulation().number_of_finite_cells())
+    .arg(inv_warning)
     .arg(property("toolTip").toString());
+}
+
+bool Scene_triangulation_3_item::has_inverted_cells() const
+{
+  return d->nb_inverted_cells > 0;
+}
+
+std::size_t Scene_triangulation_3_item::number_of_inverted_cells() const
+{
+  return d->nb_inverted_cells;
 }
 
 void Scene_triangulation_3_item::draw(CGAL::Three::Viewer_interface* viewer) const {

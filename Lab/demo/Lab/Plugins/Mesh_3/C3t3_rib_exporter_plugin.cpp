@@ -50,7 +50,7 @@ public:
   }
   bool applicable(QAction*)const{
     Scene_c3t3_item* item = qobject_cast<Scene_c3t3_item*>(scene->item(scene->mainSelectionIndex()));
-    return item && item->is_valid();}
+    return item && item->is_valid() && !item->has_inverted_cells();}
 
 public Q_SLOTS:
   void create_rib();

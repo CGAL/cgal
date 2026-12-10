@@ -214,13 +214,20 @@ bool Scene_c3t3_item::is_facet_oriented(const T3::Facet& f)const
 }
 
 QString Scene_c3t3_item::toolTip() const {
+  QString inv_warning;
+  if (has_inverted_cells())
+  {
+    inv_warning = tr("<p><b>Warning:</b> %1 inverted or degenerate cell(s) detected.</p>")
+      .arg(number_of_inverted_cells());
+  }
   return tr("<p><b>3D complex in a 3D triangulation</b></p>"
     "<p>Number of vertices: %1<br />"
     "Number of surface facets: %2<br />"
-    "Number of volume tetrahedra: %3</p>%4")
+    "Number of volume tetrahedra: %3</p>%4%5")
     .arg(c3t3().triangulation().number_of_vertices())
     .arg(c3t3().number_of_facets_in_complex())
     .arg(c3t3().number_of_cells_in_complex())
+    .arg(inv_warning)
     .arg(property("toolTip").toString());
 }
 QMenu* Scene_c3t3_item::contextMenu()
@@ -483,7 +490,23 @@ bool Scene_c3t3_item::get_detect_borders() { return d->detect_borders; }
 
 Scene_c3t3_item* Scene_c3t3_item::clone() const
 {
-  return new Scene_c3t3_item(d->c3t3, d->is_surface);
+  if (is_valid() && !has_inverted_cells()) {
+    Scene_c3t3_item* item = new Scene_c3t3_item(d->c3t3, d->is_surface);
+    item->set_valid(is_valid());
+    return item;
+  }
+
+  Scene_c3t3_item* item = new Scene_c3t3_item(d->is_surface);
+  auto& dst_tr = item->c3t3().triangulation();
+  const auto& src_tr = d->c3t3.triangulation();
+  dst_tr.set_infinite_vertex(
+    dst_tr.tds().copy_tds(src_tr.tds(), src_tr.infinite_vertex()));
+  item->c3t3().rescan_after_load_of_triangulation();
+  item->set_valid(is_valid());
+  item->resetCutPlane();
+  item->c3t3_changed();
+  item->changed();
+  return item;
 }
 
 void Scene_c3t3_item::copyProperties(Scene_item *item)

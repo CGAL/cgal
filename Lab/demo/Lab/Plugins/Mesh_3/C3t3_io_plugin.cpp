@@ -39,6 +39,15 @@ private:
   bool try_load_other_binary_format(std::istream& in, C3t3& c3t3);
   bool try_load_a_cdt_3(std::istream& in, C3t3& c3t3);
   void update_c3t3(C3t3& c3t3);
+  void warn_if_inverted(const Scene_c3t3_item* item) const 
+  { 
+    if (item && item->has_inverted_cells()) 
+    { 
+      CGAL::Three::Three::warning( tr("The loaded mesh \"%1\" contains %2 inverted or degenerate cell(s). " "Operations requiring positively oriented cells are disabled.") 
+        .arg(item->name()) 
+        .arg(item->number_of_inverted_cells())); 
+    }
+  }
 };
 
 
@@ -99,6 +108,7 @@ CGAL_Lab_c3t3_binary_io_plugin::load(
         item->setName(fileinfo.completeBaseName());
 
         if(item->load_binary(in)) {
+          warn_if_inverted(item);
           if(add_to_scene){
             item->resetCutPlane();
             CGAL::Three::Three::scene()->addItem(item);
@@ -112,6 +122,7 @@ CGAL_Lab_c3t3_binary_io_plugin::load(
           item->resetCutPlane();
           item->c3t3_changed();
           item->changed();
+          warn_if_inverted(item);
           if(add_to_scene)
             CGAL::Three::Three::scene()->addItem(item);
           return QList<Scene_item*>()<< item;
@@ -123,6 +134,7 @@ CGAL_Lab_c3t3_binary_io_plugin::load(
           item->resetCutPlane();
           item->c3t3_changed();
           item->changed();
+          warn_if_inverted(item);
           if(add_to_scene)
             CGAL::Three::Three::scene()->addItem(item);
           return QList<Scene_item*>()<<item;
@@ -140,10 +152,12 @@ CGAL_Lab_c3t3_binary_io_plugin::load(
       if(CGAL::IO::read_MEDIT(in, item->c3t3(),
         CGAL::parameters::verbose(false)
         .allow_non_manifold(true)
+        .allow_negative_orientation(true)
         .rebind_labels(false)))
       {
         item->resetCutPlane();
         item->c3t3_changed();
+        warn_if_inverted(item);
         if(add_to_scene)
           CGAL::Three::Three::scene()->addItem(item);
         return QList<Scene_item*>()<<item;
@@ -173,6 +187,7 @@ CGAL_Lab_c3t3_binary_io_plugin::load(
 
         item->resetCutPlane();
         item->c3t3_changed();
+        warn_if_inverted(item);
         if (add_to_scene)
           CGAL::Three::Three::scene()->addItem(item);
         return QList<Scene_item*>() << item;
