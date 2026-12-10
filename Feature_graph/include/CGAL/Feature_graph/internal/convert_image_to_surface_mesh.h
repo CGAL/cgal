@@ -19,12 +19,14 @@
 #include <cstddef>
 #include <iterator>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include <boost/graph/graph_traits.hpp>
 
 #include <CGAL/boost/graph/Euler_operations.h>
 #include <CGAL/boost/graph/helpers.h>
+#include <CGAL/assertions.h>
 #include <CGAL/Surface_mesh.h>
 
 namespace CGAL
@@ -51,10 +53,10 @@ float image_value_with_check(
 template <typename Point_3>
 struct Get_points_property_from_surface_mesh
 {
-  typedef Surface_mesh<Point_3> Mesh;
-  typedef typename boost::graph_traits<Mesh>::vertex_descriptor vertex_descriptor;
-  typename Mesh::Property_map<vertex_descriptor, Point_3>&
-  operator()(const std::size_t mesh_index, Mesh& mesh) const
+  using Mesh = Surface_mesh<Point_3>;
+  using vertex_descriptor = typename boost::graph_traits<Mesh>::vertex_descriptor;
+  using Points_property = typename Mesh::Property_map<vertex_descriptor, Point_3>;
+  Points_property& operator()(const std::size_t mesh_index, Mesh& mesh) const
   {
     return mesh.points();
   }
@@ -126,10 +128,10 @@ void convert_labelled_image_to_face_graphs(
   /*Optional input*/
   const float& value_outside = 0)
 {
-  typedef typename K::Point_3 Point_3;
-  typedef PolygonMesh Mesh;
-  typedef typename boost::graph_traits<Mesh>::vertex_descriptor vertex_descriptor;
-  typedef typename boost::graph_traits<Mesh>::face_descriptor face_descriptor;
+  using Point_3 = typename K::Point_3;
+  using Mesh = PolygonMesh;
+  using vertex_descriptor = typename boost::graph_traits<Mesh>::vertex_descriptor;
+  using face_descriptor = typename boost::graph_traits<Mesh>::face_descriptor;
 
   meshes.clear();
   mesh_domains.clear();

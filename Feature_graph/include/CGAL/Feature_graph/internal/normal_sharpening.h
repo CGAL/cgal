@@ -36,29 +36,14 @@
 #include <boost/property_map/property_map.hpp>
 #include <boost/range/iterator_range.hpp>
 
+#include <CGAL/Feature_graph/internal/boost_utils.h>
+
 namespace CGAL
 {
 namespace Feature_graph
 {
 namespace internal
 {
-
-template <typename FaceGraph>
-bool sharpening_graph_has_unique_edges(const FaceGraph& graph)
-{
-  using Vertex = typename boost::graph_traits<FaceGraph>::vertex_descriptor;
-  std::set<std::pair<Vertex, Vertex>> vertex_pairs;
-  for (const auto& edge : boost::make_iterator_range(edges(graph)))
-  {
-    Vertex a = source(edge, graph);
-    Vertex b = target(edge, graph);
-    if (std::less<Vertex>()(b, a))
-      std::swap(a, b);
-    if (!vertex_pairs.emplace(a, b).second)
-      return false;
-  }
-  return true;
-}
 
 // Selects edge for normal sharpening.
 // An edge is selected if both its vertices are non-frontier, or if it connects
@@ -164,7 +149,7 @@ sharpen_face_normals(
   using FT = typename CGAL::Kernel_traits<Vector>::Kernel::FT;
   using Edge_predicate = Sharpening_edge_predicate<FaceGraph>;
   CGAL_precondition(std::isfinite(minimum_value_change) && minimum_value_change >= 0.);
-  CGAL_expensive_precondition_msg(sharpening_graph_has_unique_edges(face_graph),
+  CGAL_expensive_precondition_msg(graph_has_unique_edges(face_graph),
                                   "The face graph must not contain duplicate edges");
 
   // To determine the patch of frontier faces, the most similar neighbor is selected.

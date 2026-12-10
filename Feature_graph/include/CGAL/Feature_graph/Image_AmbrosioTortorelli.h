@@ -93,8 +93,8 @@ public:
     const float value_outside = 0.0)
     : selection_threshold(selection_threshold)
   {
-    typedef boost::associative_property_map<std::unordered_map<std::size_t, Sharpness_type>> SharpnessPropertyMap;
-    typedef boost::associative_property_map<std::unordered_map<std::size_t, Normal_type>> NormalPropertyMap;
+    using SharpnessPropertyMap = boost::associative_property_map<std::unordered_map<std::size_t, Sharpness_type>>;
+    using NormalPropertyMap = boost::associative_property_map<std::unordered_map<std::size_t, Normal_type>>;
     internal::compute_AmbrosioTortorelli_on_labelled_image<K, Image, SharpnessPropertyMap, Sharpness_type, NormalPropertyMap, Normal_type>(
         image, SharpnessPropertyMap(sharpness_values), NormalPropertyMap(normals),
         alpha, lambda, width_start, width_end, width_divide, value_outside);

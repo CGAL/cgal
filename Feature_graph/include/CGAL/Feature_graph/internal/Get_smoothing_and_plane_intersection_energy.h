@@ -56,7 +56,7 @@ public:
     const double plane_energy =
       plane_intersection_energy_(point, is_corner_, line_index_);
     const double smoothing_energy =
-      CGAL::to_double(CGAL::squared_distance(point, goal_point_));
+      std::sqrt(CGAL::to_double(CGAL::squared_distance(point, goal_point_)));
     return plane_energy + smooth_factor_ * smoothing_energy;
   }
 };

@@ -16,7 +16,8 @@
 
 #include <CGAL/Feature_graph/internal/feature_line_patches.h>
 
-#include <CGAL/Dimension.h>
+#include <CGAL/Intersections_3/Plane_3_Plane_3.h>
+#include <CGAL/Intersections_3/Plane_3_Plane_3_Plane_3.h>
 #include <CGAL/Orthogonal_k_neighbor_search.h>
 #include <CGAL/Search_traits_3.h>
 #include <CGAL/Search_traits_adapter.h>
@@ -26,13 +27,10 @@
 
 #include <cmath>
 #include <cstddef>
-#include <map>
 #include <memory>
-#include <type_traits>
-#include <utility>
+#include <variant>
 #include <vector>
 
-#include <boost/graph/graph_traits.hpp>
 #include <boost/tuple/tuple.hpp>
 
 namespace CGAL
@@ -86,12 +84,13 @@ public:
     const FaceGraph& face_graph,
     const Centroids& centroids,
     const Normals& normals,
-    FT plane_detection_distance, FT normal_refinement_distance)
+    FT plane_detection_distance, FT normal_refinement_distance,
+    const std::vector<typename boost::graph_traits<FaceGraph>::vertex_descriptor>& border_faces)
     : nearby_plane_distance_limit_(plane_detection_distance)
   {
     make_plane_patches<K>(
       /*In */ lines, feature_vertex_face, plane_detection_distance, normal_refinement_distance,
-              face_graph, centroids, normals,
+              face_graph, centroids, normals, border_faces,
       /*Out*/ planes_, corners_kd_tree_, lines_kd_trees_
     );
   }

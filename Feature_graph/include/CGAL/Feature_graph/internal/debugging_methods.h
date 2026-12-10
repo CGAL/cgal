@@ -15,17 +15,18 @@
 
 #include <CGAL/license/Feature_graph.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <set>
 #include <string>
 #include <vector>
-#include <algorithm>
 
 #include <boost/graph/graph_traits.hpp>
 #include <boost/range/iterator_range.hpp>
 
-#include <CGAL/Feature_graph/internal/feature_graph_operation.h>
+#include <CGAL/Dimension.h>
+#include <CGAL/Kernel/global_functions_3.h>
 
 namespace CGAL
 {
@@ -50,12 +51,12 @@ void output_sharpness_on_surface_elements(
   const ElementAndDomainTranslator& element_and_domain_translator,
   const NormalEstimator& normal_estimator)
 {
-  typedef typename K::Point_3 Point_3;
-  typedef typename K::Vector_3 Vector_3;
-  typedef typename boost::graph_traits<PolygonMesh>::vertex_descriptor vertex_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::halfedge_descriptor halfedge_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::edge_descriptor edge_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::face_descriptor face_descriptor;
+  using Point_3 = typename K::Point_3;
+  using Vector_3 = typename K::Vector_3;
+  using vertex_descriptor = typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
+  using halfedge_descriptor = typename boost::graph_traits<PolygonMesh>::halfedge_descriptor;
+  using edge_descriptor = typename boost::graph_traits<PolygonMesh>::edge_descriptor;
+  using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
   auto sharpness_estimator_domain = element_and_domain_translator.translate_domain(pmesh);
   std::vector<Point_3> out_points;
   std::vector<double> out_sharpness;
@@ -151,20 +152,20 @@ void output_sharpness_on_surface_elements(
   points_output.close();
 }
 
-template <typename FeatureGraph,
-  typename VertexPointMap, typename VertexDimensionMap,
-  typename VertexSharpnessMap, typename VertexNextToHoleMap>
+// Outputs the feature graph as a point set, with properties red, green, and blue color values (from 0 to 1)
+template <typename FeatureGraph, typename VertexPointMap,
+          typename VertexRedMap, typename VertexGreenMap, typename VertexBlueMap>
 void output_feature_graph_properties(
   const std::string& filename,
   const FeatureGraph& graph,
   const VertexPointMap& vertex_point_map,
-  const VertexDimensionMap& vertex_dimension_map,
-  const VertexSharpnessMap& vertex_sharpness_map,
-  const VertexNextToHoleMap& vertex_is_next_to_hole_map
+  const VertexRedMap& vertex_red_map,
+  const VertexGreenMap& vertex_green_map,
+  const VertexBlueMap& vertex_blue_map
 )
 {
   // [TODO] create single ply with points and edges (when CGAL-Lab can display them)
-  typedef typename boost::graph_traits<FeatureGraph>::vertex_descriptor vertex_descriptor;
+  using vertex_descriptor = typename boost::graph_traits<FeatureGraph>::vertex_descriptor;
   std::ofstream points_output(filename+"_points.ply");
   std::ofstream edges_output(filename+"_edges.polylines.txt");
   points_output << "ply\nformat ascii 1.0\n"
@@ -174,14 +175,14 @@ void output_feature_graph_properties(
                    << "end_header\n";
   for (auto vertex : boost::make_iterator_range(vertices(graph)))
   {
-    int dim = static_cast<float>(get(vertex_dimension_map, vertex)) * 255.0 / 3.0;
-    dim = (std::clamp)(dim, 0, 255);
-    int sharpness = static_cast<float>(get(vertex_sharpness_map, vertex)) * 255.0;
-    sharpness = (std::clamp)(sharpness, 0, 255);
-    int is_next_to_hole = static_cast<float>(get(vertex_is_next_to_hole_map, vertex)) * 255.0;
-    is_next_to_hole = (std::clamp)(is_next_to_hole, 0, 255);
+    int red = static_cast<float>(get(vertex_red_map, vertex)) * 255.0;
+    red = (std::clamp)(red, 0, 255);
+    int green = static_cast<float>(get(vertex_green_map, vertex)) * 255.0;
+    green = (std::clamp)(green, 0, 255);
+    int blue = static_cast<float>(get(vertex_blue_map, vertex)) * 255.0;
+    blue = (std::clamp)(blue, 0, 255);
     points_output << get(vertex_point_map, vertex) << " " <<
-      dim << " " << sharpness << " " << is_next_to_hole << std::endl;
+      red << " " << green << " " << blue << std::endl;
   }
   for (auto edge : boost::make_iterator_range(edges(graph)))
     edges_output << "2 " << get(vertex_point_map, source(edge, graph)) << " " <<

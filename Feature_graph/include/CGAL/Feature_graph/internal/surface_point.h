@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <queue>
 #include <set>
 #include <utility>
@@ -42,7 +43,7 @@ namespace internal
 {
 
 // The mesh normal map contains geometric (not estimated) face normals.
-// The point is always stored on a nondegenerate face.
+// Unconstrained points are stored on a nondegenerate face.
 template <typename K, typename PolygonMesh, typename MeshPointMap, typename MeshNormalMap>
 class Surface_point
 {
@@ -108,13 +109,23 @@ private:
     }
   };
 
+protected:
   const PolygonMesh& pmesh_;
   const MeshPointMap& mesh_points_;
   const MeshNormalMap& mesh_normals_;
   Point_3 point_;
   Mesh_face face_;
-  Point_2 coordinates_;
+  Point_2 coordinates_; // For border points, x is the border halfedge parameter.
 
+  Surface_point(const PolygonMesh& pmesh, const MeshPointMap& mesh_points,
+                const MeshNormalMap& mesh_normals, const Mesh_face& face, const Point_3& point)
+    : pmesh_(pmesh), mesh_points_(mesh_points), mesh_normals_(mesh_normals),
+      point_(point), face_(face), coordinates_()
+  {
+    CGAL_precondition(face_ != boost::graph_traits<PolygonMesh>::null_face());
+  }
+
+private:
   bool make_face_frame(const Mesh_face& face, Face_frame& frame) const
   {
     const Mesh_halfedge start = halfedge(face, pmesh_);
@@ -208,17 +219,47 @@ private:
     return projected;
   }
 
+protected:
+  FT squared_distance_to_face(const Mesh_face& face, const Point_3& point) const
+  {
+    Face_frame frame;
+    if (make_face_frame(face, frame))
+      return CGAL::squared_distance(point, project_onto_face(face, frame, point));
+
+    const Mesh_halfedge start = halfedge(face, pmesh_);
+    Mesh_halfedge current = start;
+    FT best_distance;
+    bool found = false;
+    do
+    {
+      const Point_3 edge_source = get(mesh_points_, source(current, pmesh_));
+      const Point_3 edge_target = get(mesh_points_, target(current, pmesh_));
+      const FT distance = CGAL::squared_distance(point, typename K::Segment_3(edge_source, edge_target));
+      if (!found || distance < best_distance)
+      {
+        found = true;
+        best_distance = distance;
+      }
+      current = next(current, pmesh_);
+    } while (current != start);
+    CGAL_assertion(found);
+    return best_distance;
+  }
+
+private:
   // find the nearest reachable nondegenerate face and make a frame on it
+  // uses point_ and face_, updates point_ and face_
   template <typename FaceGraph, typename FaceToVertexMap, typename FaceByVertexMap>
-  void make_frame_on_nondegenerate_face(const FaceGraph& face_graph,
-                                        const FaceToVertexMap& face_to_vertex,
-                                        const FaceByVertexMap& face_by_vertex,
-                                        Face_frame& frame)
+  void move_on_nondegenerate_face(const FaceGraph& face_graph,
+                                  const FaceToVertexMap& face_to_vertex,
+                                  const FaceByVertexMap& face_by_vertex)
   {
     // Only cross degenerate faces; choose the nearest reachable valid face.
     using Face_vertex = typename boost::graph_traits<FaceGraph>::vertex_descriptor;
     bool found = false;
     FT best_distance = FT(0);
+    Mesh_face best_face = face_;
+    Face_frame best_frame;
     const auto is_degenerate_or_collect_closest = [&](Face_vertex vertex)
     {
       const Mesh_face candidate = get(face_by_vertex, vertex);
@@ -231,17 +272,22 @@ private:
       {
         found = true;
         best_distance = distance;
-        face_ = candidate;
-        frame = candidate_frame;
+        best_face = candidate;
+        best_frame = candidate_frame;
         return false;
       }
       return true; // stop the search for vertices that are not closer
     };
-    breadth_first_visit_faces(
-      face_graph, get(face_to_vertex, face_), is_degenerate_or_collect_closest,
-      boost::make_function_output_iterator([](Face_vertex) {}));
+    const Face_vertex start = get(face_to_vertex, face_);
+    if (is_degenerate_or_collect_closest(start))
+      breadth_first_visit_faces(
+        face_graph, start, is_degenerate_or_collect_closest,
+        boost::make_function_output_iterator([](Face_vertex) {}));
     if (!found)
       CGAL_error_msg("Surface point has no reachable nondegenerate face");
+    face_ = best_face;
+    point_ = project_onto_face(face_, best_frame, point_);
+    coordinates_ = best_frame.to_2d(point_);
   }
 
   static FT cross_2d(const FT& ax, const FT& ay, const FT& bx, const FT& by)
@@ -638,15 +684,16 @@ public:
     const MeshNormalMap& mesh_normals, const Mesh_face& face, const Point_3& point,
     const FaceGraph& face_graph, const FaceToVertexMap& face_to_vertex,
     const FaceByVertexMap& face_by_vertex)
-    : pmesh_(pmesh), mesh_points_(mesh_points), mesh_normals_(mesh_normals), point_(point),
-      face_(face), coordinates_()
+    : Surface_point(pmesh, mesh_points, mesh_normals, face, point)
   {
-    CGAL_precondition(face_ != boost::graph_traits<PolygonMesh>::null_face());
-    Face_frame frame;
-    if (!make_face_frame(face_, frame))
-      make_frame_on_nondegenerate_face(face_graph, face_to_vertex, face_by_vertex, frame);
-    point_ = project_onto_face(face_, frame, point_);
-    coordinates_ = frame.to_2d(point_);
+    move_on_nondegenerate_face(face_graph, face_to_vertex, face_by_vertex);
+  }
+
+  virtual ~Surface_point() = default;
+
+  virtual std::unique_ptr<Surface_point> clone() const
+  {
+    return std::make_unique<Surface_point>(*this);
   }
 
   Mesh_face mesh_face() const
@@ -656,7 +703,7 @@ public:
 
   // Initial directions for surface walks; the walks fold them across mesh edges.
   // Returns an orthonormal tangent basis at the surface point.
-  std::pair<Vector_3, Vector_3> tangent_basis() const
+  virtual std::pair<Vector_3, Vector_3> tangent_basis() const
   {
     Face_frame frame;
     if (!make_face_frame(face_, frame))
@@ -672,6 +719,12 @@ public:
   const Point_3& point() const { return point_; }
 
   Point_3 move(const Vector_3& movement, double maximum_length)
+  {
+    return walk(movement, maximum_length);
+  }
+
+protected:
+  virtual Point_3 walk(const Vector_3& movement, double maximum_length)
   {
     Face_frame frame;
     if (!make_face_frame(face_, frame))
@@ -689,6 +742,213 @@ public:
         FT(maximum_length / std::sqrt(squared_length));
 
     return walk(frame.to_2d(projected_movement), frame);
+  }
+};
+
+// A surface point constrained to lie on the border of the mesh.
+template <typename K, typename PolygonMesh, typename MeshPointMap, typename MeshNormalMap>
+class Border_surface_point : public Surface_point<K, PolygonMesh, MeshPointMap, MeshNormalMap>
+{
+  using Base = Surface_point<K, PolygonMesh, MeshPointMap, MeshNormalMap>;
+  using typename Base::FT;
+  using typename Base::Point_2;
+  using typename Base::Point_3;
+  using typename Base::Vector_3;
+  using typename Base::Mesh_face;
+  using typename Base::Mesh_halfedge;
+
+  // Is on the border side of the mesh (meaning that `next` or `prev` edges are also on the border).
+  Mesh_halfedge border_halfedge_;
+
+  // uses point_, face_
+  // updates point_, face_, border_halfedge_, coordinates_
+  template <typename FaceGraph, typename FaceToVertexMap, typename FaceByVertexMap>
+  void move_to_nearest_local_border(const FaceGraph& face_graph,
+                                    const FaceToVertexMap& face_to_vertex,
+                                    const FaceByVertexMap& face_by_vertex)
+  {
+    using Face_vertex = typename boost::graph_traits<FaceGraph>::vertex_descriptor;
+    bool found = false;
+    FT best_squared_distance = FT(0);
+    FT best_parameter = FT(0);
+    Point_3 closest = this->point_;
+    const auto collect_border_edges = [&](Face_vertex vertex)
+    {
+      const Mesh_face candidate = get(face_by_vertex, vertex);
+      // No edge of a face can be closer than the face itself.
+      if (found && this->squared_distance_to_face(candidate, this->point_) > best_squared_distance)
+        return false;
+      const Mesh_halfedge start = halfedge(candidate, this->pmesh_);
+      Mesh_halfedge current = start;
+      do
+      {
+        const Mesh_halfedge boundary = opposite(current, this->pmesh_);
+        if (CGAL::is_border(boundary, this->pmesh_))
+        {
+          const Point_3 edge_source = get(this->mesh_points_, source(boundary, this->pmesh_));
+          const Point_3 edge_target = get(this->mesh_points_, target(boundary, this->pmesh_));
+          const Vector_3 edge(edge_source, edge_target);
+          const FT length = edge.squared_length();
+          if (length != FT(0))
+          {
+            const FT parameter = (std::clamp)((Vector_3(edge_source, this->point_) * edge) / length,
+                                              FT(0), FT(1));
+            const Point_3 projected = parameter == FT(0) ? edge_source :
+                                     (parameter == FT(1) ? edge_target : edge_source + edge * parameter);
+            const FT distance = CGAL::squared_distance(this->point_, projected);
+            if (!found || distance < best_squared_distance)
+            {
+              found = true;
+              best_squared_distance = distance;
+              best_parameter = parameter;
+              closest = projected;
+              border_halfedge_ = boundary;
+            }
+          }
+        }
+        current = next(current, this->pmesh_);
+      } while (current != start);
+      return true;
+    };
+    const Face_vertex start = get(face_to_vertex, this->face_);
+    collect_border_edges(start);
+    breadth_first_visit_faces(
+      face_graph, start, collect_border_edges,
+      boost::make_function_output_iterator([](Face_vertex) {}));
+    if (!found)
+      CGAL_error_msg("Border surface point has no reachable nonzero border edge");
+    this->point_ = closest;
+    this->coordinates_ = Point_2(best_parameter, FT(0));
+    this->face_ = face(opposite(border_halfedge_, this->pmesh_), this->pmesh_);
+  }
+
+public:
+  template <typename FaceGraph, typename FaceToVertexMap, typename FaceByVertexMap>
+  Border_surface_point(const PolygonMesh& pmesh, const MeshPointMap& mesh_points,
+                       const MeshNormalMap& mesh_normals, const Mesh_face& face,
+                       const Point_3& point, const FaceGraph& face_graph,
+                       const FaceToVertexMap& face_to_vertex, const FaceByVertexMap& face_by_vertex)
+    : Base(pmesh, mesh_points, mesh_normals, face, point),
+      border_halfedge_(boost::graph_traits<PolygonMesh>::null_halfedge())
+  {
+    move_to_nearest_local_border(face_graph, face_to_vertex, face_by_vertex);
+  }
+
+  std::unique_ptr<Base> clone() const override
+  {
+    return std::make_unique<Border_surface_point>(*this);
+  }
+
+  // On border, the tangent basis is aligned with the border edge.
+  std::pair<Vector_3, Vector_3> tangent_basis() const override
+  {
+    const Point_3 edge_source = get(this->mesh_points_, source(border_halfedge_, this->pmesh_));
+    const Point_3 edge_target = get(this->mesh_points_, target(border_halfedge_, this->pmesh_));
+    const Vector_3 edge(edge_source, edge_target);
+    const Vector_3 u = edge / FT(std::sqrt(CGAL::to_double(edge.squared_length())));
+    Vector_3 v = CGAL::cross_product(get(this->mesh_normals_, this->face_), u);
+    const FT position = this->coordinates_.x();
+    // Consistent orientation on a vertex: align v with its outgoing edge.
+    if (position == FT(0) || position == FT(1))
+    {
+      const bool at_source = position == FT(0);
+      const Mesh_halfedge adjacent = at_source ? prev(border_halfedge_, this->pmesh_)
+                                                : next(border_halfedge_, this->pmesh_);
+      const Point_3 other = get(this->mesh_points_, at_source ? source(adjacent, this->pmesh_)
+                                                               : target(adjacent, this->pmesh_));
+      const Vector_3 outgoing(this->point_, other);
+      const Vector_3 orthogonal = outgoing - u * (outgoing * u);
+      if (orthogonal.squared_length() != FT(0))
+        v = orthogonal;
+    }
+    if (v.squared_length() == FT(0))
+    {
+      const Vector_3 axis = u.x() == FT(0) && u.y() == FT(0)
+                              ? Vector_3(1, 0, 0) : Vector_3(0, 0, 1);
+      v = CGAL::cross_product(axis, u);
+    }
+    return std::make_pair(u, v / FT(std::sqrt(CGAL::to_double(v.squared_length()))));
+  }
+
+protected:
+  Point_3 walk(const Vector_3& displacement, double maximum_length) override
+  {
+    Vector_3 movement = displacement;
+    const double length = std::sqrt(CGAL::to_double(movement.squared_length()));
+    if (length == 0.)
+      return this->point_;
+    if (length > maximum_length)
+      movement = movement * FT(maximum_length / length);
+    std::set<Mesh_halfedge> zero_progress;
+    bool forward = true;
+    for (;;)
+    {
+      const Point_3 edge_source = get(this->mesh_points_, source(border_halfedge_, this->pmesh_));
+      const Point_3 edge_target = get(this->mesh_points_, target(border_halfedge_, this->pmesh_));
+      const Vector_3 edge(edge_source, edge_target);
+      const FT squared_length = edge.squared_length();
+      if (squared_length == FT(0))
+      {
+        if (!zero_progress.insert(border_halfedge_).second)
+          CGAL_error_msg("Surface walk cannot traverse zero-length border edges");
+        border_halfedge_ = forward ? next(border_halfedge_, this->pmesh_)
+                                   : prev(border_halfedge_, this->pmesh_);
+        this->coordinates_ = Point_2(forward ? FT(0) : FT(1), FT(0));
+        this->face_ = face(opposite(border_halfedge_, this->pmesh_), this->pmesh_);
+        continue;
+      }
+      const FT position = this->coordinates_.x();
+      const FT step = (movement * edge) / squared_length;
+      // If the point is exactly at the boundary vertex, we may need to consider the adjacent edge.
+      if (position == FT(0) || position == FT(1))
+      {
+        const bool at_source = position == FT(0);
+        const Mesh_halfedge adjacent = at_source ? prev(border_halfedge_, this->pmesh_)
+                                                  : next(border_halfedge_, this->pmesh_);
+        const Point_3 other = get(this->mesh_points_, at_source ? source(adjacent, this->pmesh_)
+                                                                 : target(adjacent, this->pmesh_));
+        const Vector_3 outgoing(this->point_, other);
+        const FT outgoing_length = outgoing.squared_length();
+        const FT outgoing_dot = movement * outgoing;
+        const FT current_dot = at_source ? movement * edge : -(movement * edge);
+        const bool use_adjacent =
+          outgoing_length == FT(0) ? current_dot <= FT(0) :
+          outgoing_dot > FT(0) &&
+          (current_dot <= FT(0) ||
+           outgoing_dot * outgoing_dot * squared_length >
+             current_dot * current_dot * outgoing_length);
+        if (use_adjacent)
+        {
+          if (!zero_progress.insert(border_halfedge_).second)
+            CGAL_error_msg("Surface walk cannot resolve a border vertex");
+          forward = !at_source;
+          border_halfedge_ = adjacent;
+          this->coordinates_ = Point_2(forward ? FT(0) : FT(1), FT(0));
+          this->face_ = face(opposite(border_halfedge_, this->pmesh_), this->pmesh_);
+          continue;
+        }
+        // Reached a boundary vertex and movement is directed away from its incident edges
+        if (current_dot <= FT(0))
+          return this->point_;
+      }
+      if (step == FT(0))
+        return this->point_;
+      const FT destination = position + step;
+      // If the destination is within the edge, move the point along the edge.
+      if (destination >= FT(0) && destination <= FT(1))
+      {
+        this->coordinates_ = Point_2(destination, FT(0));
+        this->point_ = destination == FT(0) ? edge_source : destination == FT(1) ? edge_target : edge_source + edge * destination;
+        return this->point_;
+      }
+      // Else, snap to the next vertex, the next iteration will continue the movement from there.
+      const FT end = step > FT(0) ? FT(1) : FT(0);
+      const FT fraction = (end - position) / step;
+      this->coordinates_ = Point_2(end, FT(0));
+      this->point_ = end == FT(0) ? edge_source : edge_target;
+      movement = movement * (FT(1) - fraction);
+      zero_progress.clear();
+    }
   }
 };
 

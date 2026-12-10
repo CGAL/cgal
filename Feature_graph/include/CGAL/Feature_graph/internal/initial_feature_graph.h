@@ -10,8 +10,8 @@
 //
 // Author(s)     : Ange Clement
 
-#ifndef CGAL_FEATURE_GRAPH_INTERNAL_FEATURE_GRAPH_OPERATION_H
-#define CGAL_FEATURE_GRAPH_INTERNAL_FEATURE_GRAPH_OPERATION_H
+#ifndef CGAL_FEATURE_GRAPH_INTERNAL_INITIAL_FEATURE_GRAPH_H
+#define CGAL_FEATURE_GRAPH_INTERNAL_INITIAL_FEATURE_GRAPH_H
 
 #include <CGAL/license/Feature_graph.h>
 
@@ -23,6 +23,9 @@
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/graph_traits.hpp>
 
+#include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
+#include <CGAL/Dimension.h>
+#include <CGAL/Kernel/global_functions_3.h>
 #include <CGAL/boost/graph/helpers.h>
 
 namespace CGAL
@@ -34,30 +37,6 @@ namespace Feature_graph
 namespace internal
 {
 
-template <typename Vertex>
-using Line = std::list<Vertex>;
-template <typename Vertex>
-using Polyline = std::vector<Line<Vertex> >;
-
-// feature graph type returned by detect_sharp_features. Optimized for fast iterations.
-template <typename K>
-using Feature_graph =
-  boost::adjacency_list<boost::listS, boost::vecS, boost::undirectedS, typename K::Point_3>;
-
-// feature graph type used for at the creation.
-// Optimized for fast addition and removal of elements, but do not store points.
-// Preserve vertex and edge iterators on addition and removal
-using Construction_feature_graph =
-  boost::adjacency_list<boost::listS, boost::listS, boost::undirectedS,
-    boost::property<boost::vertex_index_t, std::size_t>>;
-
-// variable type that can hold either a vertex, halfedge, or face descriptor of the inpuit mesh
-template <typename FaceListGraph>
-using Face_list_graph_descriptor_holder = std::variant<
-  typename boost::graph_traits<FaceListGraph>::vertex_descriptor,
-  typename boost::graph_traits<FaceListGraph>::halfedge_descriptor,
-  typename boost::graph_traits<FaceListGraph>::face_descriptor>;
-
 // returns a feature graph containing the selected elements
 //
 //  Selected PolygonMesh facet     Feature_graph equivalent
@@ -65,7 +44,7 @@ using Face_list_graph_descriptor_holder = std::variant<
 //          |       ^                     | \ | / |
 //         ...      |         -->        ...- X - X
 //          V       |                     | / | \ |
-//          X -fe-> X                     X - X - X
+//          X -he-> X                     X - X - X
 //
 // PolygonMesh is model of FaceListGraph
 // ElementAndDomainTranslator is used to:
@@ -97,16 +76,16 @@ void make_initial_feature_graph(
   VertexNextToHolePropertyMap& vertex_is_next_to_hole_map,
   VertexBorderPropertyMap& vertex_is_border_map)
 {
-  typedef typename K::Point_3 Point_3;
-  typedef typename K::Vector_3 Vector_3;
-  typedef Construction_feature_graph Feature_graph;
-  typedef typename boost::graph_traits<PolygonMesh>::vertex_descriptor vertex_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::halfedge_descriptor halfedge_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::edge_descriptor edge_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::face_descriptor face_descriptor;
-  typedef Face_list_graph_descriptor_holder<PolygonMesh> Face_list_graph_descriptor_holder;
+  using Point_3 = typename K::Point_3;
+  using Vector_3 = typename K::Vector_3;
+  using Feature_graph = Construction_feature_graph;
+  using vertex_descriptor = typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
+  using halfedge_descriptor = typename boost::graph_traits<PolygonMesh>::halfedge_descriptor;
+  using edge_descriptor = typename boost::graph_traits<PolygonMesh>::edge_descriptor;
+  using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
+  using Face_list_graph_descriptor_holder = Face_list_graph_descriptor_holder<PolygonMesh>;
 
-  typedef typename boost::graph_traits<Feature_graph>::vertex_descriptor Feature_graph_element;
+  using Feature_graph_element = typename boost::graph_traits<Feature_graph>::vertex_descriptor;
 
   auto sharpness_estimator_domain = element_and_domain_translator.translate_domain(pmesh);
 
@@ -170,7 +149,7 @@ void make_initial_feature_graph(
             sharpness_estimator_domain);
         put(vertex_sharpness_map, feature_graph_source_vertex, source_vertex_sharpness);
         put(vertex_is_next_to_hole_map, feature_graph_source_vertex, false);
-        put(vertex_is_border_map, feature_graph_source_vertex, is_edge_border);
+        put(vertex_is_border_map, feature_graph_source_vertex, false);
       }
       else
         feature_graph_source_vertex = source_vertex_element_it->second;
@@ -200,10 +179,15 @@ void make_initial_feature_graph(
             sharpness_estimator_domain);
         put(vertex_sharpness_map, feature_graph_edge, edge_sharpness);
         put(vertex_is_next_to_hole_map, feature_graph_edge, false);
-        put(vertex_is_border_map, feature_graph_edge, is_edge_border);
+        put(vertex_is_border_map, feature_graph_edge, false);
       }
       else
         feature_graph_edge = current_edge_element_it->second;
+      if (is_edge_border) // Set border map here to check every incident edges (logical OR)
+      {
+        put(vertex_is_border_map, feature_graph_source_vertex, true);
+        put(vertex_is_border_map, feature_graph_edge, true);
+      }
       // make links
       add_edge(face_element, feature_graph_edge, feature_graph);
       add_edge(face_element, feature_graph_source_vertex, feature_graph);
@@ -222,6 +206,7 @@ void make_initial_feature_graph(
     if (number_of_edges != 0)
       barycenter /= number_of_edges;
     put(vertex_point_map, face_element, CGAL::ORIGIN + barycenter);
+    // connect the first and last edge of the face, only if they were newly created
     if (number_of_edges > 0 &&
       (!first_source_vertex_already_created || !previous_graph_edge_already_created))
       add_edge(first_feature_graph_source_vertex, previous_graph_edge, feature_graph);
@@ -245,6 +230,8 @@ void make_initial_feature_graph(
       current_face_edge = next(current_face_edge, pmesh);
     } while (current_face_edge != face_edge);
   }
+  CGAL_expensive_assertion_msg(graph_has_unique_edges(feature_graph),
+                                "Error constructing border graph: duplicate edges detected");
 }
 
 } /* namespace internal */
@@ -253,4 +240,4 @@ void make_initial_feature_graph(
 
 } /* namespace CGAL */
 
-#endif // CGAL_FEATURE_GRAPH_INTERNAL_FEATURE_GRAPH_OPERATION_H
+#endif // CGAL_FEATURE_GRAPH_INTERNAL_INITIAL_FEATURE_GRAPH_H

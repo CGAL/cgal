@@ -14,11 +14,17 @@
 
 #include <CGAL/license/Feature_graph.h>
 
+#include <cstddef>
+#include <functional>
 #include <map>
+#include <set>
+#include <utility>
 #include <boost/graph/breadth_first_search.hpp>
 #include <boost/graph/graph_traits.hpp>
 #include <boost/pending/queue.hpp>
 #include <boost/property_map/property_map.hpp>
+#include <boost/property_map/vector_property_map.hpp>
+#include <boost/range/iterator_range.hpp>
 
 namespace CGAL
 {
@@ -76,6 +82,23 @@ boost::vector_property_map<T, IndexMap>
 make_vector_property_map(std::size_t initial_size, IndexMap index)
 {
     return boost::vector_property_map<T, IndexMap>(initial_size, index);
+}
+
+template <typename Graph>
+bool graph_has_unique_edges(const Graph& graph)
+{
+  using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
+  std::set<std::pair<Vertex, Vertex>> vertex_pairs;
+  for (const auto& edge : boost::make_iterator_range(edges(graph)))
+  {
+    Vertex a = source(edge, graph);
+    Vertex b = target(edge, graph);
+    if (std::less<Vertex>()(b, a))
+      std::swap(a, b);
+    if (!vertex_pairs.emplace(a, b).second)
+      return false;
+  }
+  return true;
 }
 
 } // namespace internal

@@ -160,7 +160,7 @@ struct Detect_sharp_features_on_labeled_image
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{minimum_energy_delta}
   *     \cgalParamDescription{the minimum energy change to stop the gradient descent iterations during the optimization step.}
-  *     \cgalParamDefault{`FT(1.e-3)`}
+  *     \cgalParamDefault{`FT(1.e-4)`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{collapse_distance}
   *     \cgalParamDescription{the distance to collapse adjacent points in a line during the gradient descent of the optimization step,

@@ -15,6 +15,7 @@
 #include <CGAL/license/Feature_graph.h>
 
 #include <CGAL/Feature_graph/internal/boost_utils.h>
+#include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
 #include <CGAL/Feature_graph/internal/normal_sharpening.h>
 #include <CGAL/Dimension.h>
 #include <CGAL/Kernel/global_functions_3.h>
@@ -23,11 +24,14 @@
 #include <CGAL/squared_distance_3.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <limits>
-#include <unordered_map>
+#include <map>
+#include <memory>
 #include <set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -38,9 +42,6 @@
 #include <boost/property_map/property_map.hpp>
 #include <boost/range/iterator_range.hpp>
 #include <boost/tuple/tuple.hpp>
-
-#include <CGAL/Feature_graph/internal/feature_graph_operation.h>
-#include <CGAL/Feature_graph/internal/polyline_regularizer.h>
 
 namespace CGAL
 {
@@ -60,15 +61,6 @@ using Patch_group = std::vector<Patch<FaceGraph>>;
 
 template <typename K>
 using Plane_group = std::vector<typename K::Plane_3>;
-
-struct Frontier_distance_combine
-{
-  template <typename FT>
-  FT operator()(FT first, FT second) const
-  {
-    return first + second;
-  }
-};
 
 struct Frontier_goal_reached {};
 
@@ -137,6 +129,8 @@ make_feature_line_frontiers(
   std::unordered_map<Face_vertex, Face_vertex> predecessor;
   std::unordered_map<Face_vertex, boost::default_color_type> colors;
 
+  auto frontier_distance_combine = [](FT a, FT b) { return a + b; };
+
   for (std::size_t line_index = 0; line_index < lines.size(); ++line_index)
   {
     const Line<FeatureVertex>& line = lines[line_index];
@@ -178,7 +172,7 @@ make_feature_line_frontiers(
             .rank_map(boost::make_assoc_property_map(costs))
             .distance_map(make_default_assoc_property_map(distances, (std::numeric_limits<FT>::max)()))
             .color_map(make_default_assoc_property_map(colors, boost::white_color))
-            .distance_combine(Frontier_distance_combine()));
+            .distance_combine(frontier_distance_combine));
       }
       catch (const Frontier_goal_reached&)
       {
@@ -440,6 +434,7 @@ void make_plane_patches(
   const FaceGraph& face_graph,
   const CentroidMap& centroids,
   const NormalMap& normals,
+  const std::vector<typename boost::graph_traits<FaceGraph>::vertex_descriptor>& border_faces,
   std::vector<Plane_group<K>>& planes,
   KD_tree& corners_kd_tree,
   std::vector<std::unique_ptr<KD_tree>>& lines_kd_trees)
@@ -475,12 +470,16 @@ void make_plane_patches(
       corner_frontier_faces.insert(get(feature_vertex_face, corner));
   }
 
-  // Sharpen normals around frontier faces
+  // Sharpen normals around frontier faces and border faces
   std::set<Face_vertex> faces_to_sharpen;
   const FT refinement_distance_squared = normal_refinement_distance * normal_refinement_distance;
   for (Face_vertex frontier_face : all_frontier_faces)
     get_faces_within_distance(
       frontier_face, refinement_distance_squared, face_graph, centroids,
+      std::inserter(faces_to_sharpen, faces_to_sharpen.end()));
+  for (Face_vertex border_face : border_faces)
+    get_faces_within_distance(
+      border_face, refinement_distance_squared, face_graph, centroids,
       std::inserter(faces_to_sharpen, faces_to_sharpen.end()));
   const std::map<Face_vertex, Vector_3> sharpened_normals =
     sharpen_face_normals<Vector_3>(faces_to_sharpen, all_frontier_faces, face_graph, normals);

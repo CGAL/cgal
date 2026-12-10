@@ -15,31 +15,32 @@
 #include <CGAL/license/Feature_graph.h>
 
 #include <CGAL/Feature_graph/internal/Get_smoothing_and_plane_intersection_energy.h>
+#include <CGAL/Feature_graph/internal/boost_utils.h>
+#include <CGAL/Feature_graph/internal/polyline_collapse_short_edges.h>
+#include <CGAL/Feature_graph/internal/polyline_regularizer.h>
 #include <CGAL/Feature_graph/internal/surface_point.h>
 
+#include <CGAL/Dimension.h>
+#include <CGAL/Kernel/global_functions_3.h>
 #include <CGAL/assertions.h>
 #include <CGAL/boost/graph/helpers.h>
 #include <CGAL/number_utils.h>
+#include <CGAL/squared_distance_3.h>
 
 #include <cmath>
 #include <cstddef>
-#include <fstream>
+#include <iostream>
 #include <iterator>
 #include <limits>
-#include <map>
 #include <memory>
 #include <set>
-#include <string>
 #include <variant>
-#include <vector>
 
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/graph_traits.hpp>
 #include <boost/property_map/property_map.hpp>
+#include <boost/property_map/vector_property_map.hpp>
 #include <boost/range/iterator_range.hpp>
-
-#include <CGAL/Feature_graph/internal/polyline_regularizer.h>
-#include <CGAL/Feature_graph/internal/boost_utils.h>
 
 namespace CGAL
 {
@@ -134,237 +135,18 @@ void build_face_graph(
   }
 }
 
-template <typename FT, typename FeatureGraph, typename PointMap, typename Lines>
-class Polyline_edge_collapser
-{
-  using Feature_vertex = typename boost::graph_traits<FeatureGraph>::vertex_descriptor;
-  using Vertex_line = Line<Feature_vertex>;
-  using Corner_map = Corner_to_lines<Feature_vertex>;
-
-  FeatureGraph& graph_;
-  const PointMap& points_;
-  Lines& lines_;
-  Corner_map& corners_;
-  FT squared_distance_limit_;
-
-  bool is_short(Feature_vertex a, Feature_vertex b) const
-  {
-    return CGAL::squared_distance(get(points_, a), get(points_, b)) < squared_distance_limit_;
-  }
-
-  void remove_line_corners(std::size_t line_index)
-  {
-    const Vertex_line& line = lines_[line_index];
-    corners_.at(line.front()).erase(line_index);
-    if (line.front() != line.back())
-      corners_.at(line.back()).erase(line_index);
-  }
-
-  void add_line_corners(std::size_t line_index)
-  {
-    const Vertex_line& line = lines_[line_index];
-    corners_[line.front()].insert(line_index);
-    if (line.front() != line.back())
-      corners_[line.back()].insert(line_index);
-  }
-
-  void remove_isolated_vertex(Feature_vertex vertex)
-  {
-    if (out_degree(vertex, graph_) == 0)
-    {
-      CGAL_assertion(corners_.at(vertex).empty());
-      // corners_.erase(vertex);
-      remove_vertex(vertex, graph_);
-    }
-  }
-
-  // Turn a two-edge loop into its single surviving edge.
-  void normalize_line(std::size_t line_index)
-  {
-    Vertex_line& line = lines_[line_index];
-    if (line.empty())
-      return;
-    // remove single-vertex
-    if (line.size() == 1 || (line.size() == 2 && line.front() == line.back()))
-    {
-      const Feature_vertex vertex = line.front();
-      if (line.size() == 2)
-        remove_edge(vertex, vertex, graph_);
-      remove_line_corners(line_index);
-      line.clear();
-      remove_isolated_vertex(vertex);
-      return;
-    }
-    // remove two-edge loop [A,B,A]
-    if (line.size() == 3 && line.front() == line.back())
-    {
-      line.pop_back();
-      corners_[line.back()].insert(line_index);
-    }
-    // remove other lines duplicates
-    if (line.size() == 2)
-    {
-      for (std::size_t other_index : corners_.at(line.front()))
-      {
-        const Vertex_line& other = lines_[other_index];
-        if (other_index != line_index && other.size() == 2 &&
-            ((other.front() == line.front() && other.back() == line.back()) ||
-             (other.front() == line.back() && other.back() == line.front())))
-        {
-          remove_line_corners(line_index);
-          line.clear();
-          break;
-        }
-      }
-    }
-  }
-
-  void remove_interior_vertex(Vertex_line& line, typename Vertex_line::iterator it)
-  {
-    const Feature_vertex previous = *std::prev(it);
-    const Feature_vertex vertex = *it;
-    const Feature_vertex next = *std::next(it);
-    clear_vertex(vertex, graph_);
-    remove_vertex(vertex, graph_);
-    line.erase(it);
-    if (previous != next && !edge(previous, next, graph_).second)
-      add_edge(previous, next, graph_);
-  }
-
-  void collapse_line_interior(std::size_t line_index)
-  {
-    Vertex_line& line = lines_[line_index];
-    auto current = line.begin();
-    while (line.size() > 2 && std::next(current) != std::prev(line.end()))
-    {
-      auto next = std::next(current);
-      if (is_short(*current, *next))
-      {
-        remove_interior_vertex(line, next);
-        normalize_line(line_index);
-        if (line.size() <= 2)
-          return;
-      }
-      else
-        current = next;
-    }
-    // remove short edge at the end of the line
-    while (line.size() > 2 &&
-           is_short(*std::prev(line.end(), 2), line.back()))
-    {
-      remove_interior_vertex(line, std::prev(line.end(), 2));
-      normalize_line(line_index);
-    }
-  }
-
-  // collapses line.back() into line.front()
-  void collapse_endpoints(std::size_t line_index)
-  {
-    Vertex_line& line = lines_[line_index];
-    const Feature_vertex front = line.front();
-    const Feature_vertex back = line.back();
-    std::set<std::size_t> adjacent = corners_.at(front);
-    adjacent.insert(corners_.at(back).begin(), corners_.at(back).end());
-    adjacent.erase(line_index);
-    remove_line_corners(line_index);
-    line.clear();
-
-    std::vector<Feature_vertex> neighbors;
-    for (auto e : boost::make_iterator_range(out_edges(back, graph_)))
-    {
-      const Feature_vertex neighbor = target(e, graph_);
-      if (neighbor != front)
-        neighbors.push_back(neighbor);
-    }
-    for (Feature_vertex neighbor : neighbors)
-      if (!edge(front, neighbor, graph_).second)
-        add_edge(front, neighbor, graph_);
-
-    std::set<Feature_vertex> two_vertex_neighbors;
-    for (std::size_t adjacent_index : adjacent)
-    {
-      Vertex_line& adjacent_line = lines_[adjacent_index];
-      remove_line_corners(adjacent_index);
-      if (adjacent_line.front() == back)
-        adjacent_line.front() = front;
-      if (adjacent_line.back() == back)
-        adjacent_line.back() = front;
-      // remove single-vertex line [A,A]
-      if (adjacent_line.size() == 2 && adjacent_line.front() == adjacent_line.back())
-      {
-        adjacent_line.clear();
-        continue;
-      }
-      // transform three-vertex loop [A,B,A] into two-vertex line [A,B]
-      if (adjacent_line.size() == 3 && adjacent_line.front() == adjacent_line.back())
-        adjacent_line.pop_back();
-      // remove duplicates
-      if (adjacent_line.size() == 2)
-      {
-        const Feature_vertex neighbor =
-          adjacent_line.front() == front ? adjacent_line.back() : adjacent_line.front();
-        if (!two_vertex_neighbors.insert(neighbor).second)
-        {
-          adjacent_line.clear();
-          continue;
-        }
-      }
-      add_line_corners(adjacent_index);
-    }
-
-    clear_vertex(back, graph_);
-    CGAL_assertion(corners_.at(back).empty());
-    // corners_.erase(back);
-    remove_vertex(back, graph_);
-    remove_isolated_vertex(front);
-  }
-
-public:
-  Polyline_edge_collapser(FT distance, FeatureGraph& graph, const PointMap& points,
-                          Lines& lines, Corner_map& corners)
-    : graph_(graph), points_(points), lines_(lines), corners_(corners),
-      squared_distance_limit_(distance * distance)
-  {}
-
-  void run()
-  {
-    for (std::size_t line_index = 0; line_index < lines_.size(); ++line_index)
-    {
-      normalize_line(line_index);
-      Vertex_line& line = lines_[line_index];
-      if (line.size() > 2)
-        collapse_line_interior(line_index);
-      if (line.size() == 2 && is_short(line.front(), line.back()))
-        collapse_endpoints(line_index);
-    }
-  }
-};
-
-// Collapse short edges and isolated vertices, updating the lines and corner map.
-// At zero distance, only isolated vertices are removed and degenerate lines normalized.
-// Erasing a line element and removing a vertex must preserve other iterators and descriptors.
-template <typename FT, typename FeatureGraph, typename PointMap, typename Lines>
-void collapse_short_edges(
-  FT distance, FeatureGraph& feature_graph, const PointMap& points,
-  Lines& lines,
-  Corner_to_lines<typename boost::graph_traits<FeatureGraph>::vertex_descriptor>& corner_to_lines)
-{
-  Polyline_edge_collapser<FT, FeatureGraph, PointMap, Lines>(
-    distance, feature_graph, points, lines, corner_to_lines).run();
-}
-
 template <typename K, typename SurfacePoint, typename Energy>
 typename K::Vector_3 minimizing_surface_gradient(
   const SurfacePoint& surface_point, typename K::FT step_size, const Energy& energy)
 {
   using Vector_3 = typename K::Vector_3;
   CGAL_precondition(step_size > 0);
-  // Sample with world-length steps in an orthonormal frame on the current face.
+  // Sample with world-length steps in an orthonormal local frame.
   const auto basis = surface_point.tangent_basis();
   auto evaluate = [&](const Vector_3& direction)
   {
-    SurfacePoint sample(surface_point);
-    return energy(sample.move(direction * step_size, step_size));
+    auto sample = surface_point.clone();
+    return energy(sample->move(direction * step_size, step_size));
   };
   const double du = (evaluate(-basis.first) - evaluate(basis.first)) / (2 * step_size);
   const double dv = (evaluate(-basis.second) - evaluate(basis.second)) / (2 * step_size);
@@ -410,7 +192,8 @@ incident_mesh_face(const PolygonMesh& mesh, const Element& element, char dimensi
 template <typename K, typename FeatureGraph, typename FeaturePointMap, typename FeatureMeshFaceMap,
           typename PolygonMesh, typename MeshPointMap,
           typename DimensionMap, typename MeshElementMap,
-          typename ElementAndDomainTranslator, typename NormalEstimator>
+          typename ElementAndDomainTranslator, typename NormalEstimator,
+          typename BorderPropertyMap>
 void optimize_feature_graph_on_plane_intersection(
   // in/out
   FeatureGraph& feature_graph, FeaturePointMap& feature_points,
@@ -424,7 +207,8 @@ void optimize_feature_graph_on_plane_intersection(
   const typename K::FT& collapse_distance, const double& smooth_factor,
   const typename K::FT& normal_refinement_distance, const typename K::FT& plane_detection_distance,
   const ElementAndDomainTranslator& translator,
-  const NormalEstimator& normal_estimator)
+  const NormalEstimator& normal_estimator,
+  const BorderPropertyMap& border_property_map)
 {
   using FT = typename K::FT;
   using Point_3 = typename K::Point_3;
@@ -459,8 +243,23 @@ void optimize_feature_graph_on_plane_intersection(
     pmesh, mesh_points, normal_estimator, translator,
     face_graph, face_to_dual_vertex, face_by_vertex, centroids, estimated_normals, mesh_normals
   );
-  using Surface_point = Surface_point<K, PolygonMesh, MeshPointMap, decltype(mesh_normals)>;
+  // initialize border faces. Normal refinement will update normals of close faces
+  std::vector<Face_vertex> border_faces;
+  for (const auto& mesh_face : boost::make_iterator_range(faces(pmesh)))
+  {
+    auto start = halfedge(mesh_face, pmesh);
+    auto next_edge = start;
+    do {
+      if (CGAL::is_border(opposite(next_edge, pmesh), pmesh)) {
+        border_faces.push_back(get(face_to_dual_vertex, mesh_face));
+        break;
+      }
+      next_edge = next(next_edge, pmesh);
+    } while (next_edge != start);
+  }
   // initialize surface points
+  using Surface_point = Surface_point<K, PolygonMesh, MeshPointMap, decltype(mesh_normals)>;
+  using Border_surface_point = Border_surface_point<K, PolygonMesh, MeshPointMap, decltype(mesh_normals)>;
   // vector_property_map requires default-constructible, assignable values.
   auto surface_points_map = make_vector_property_map<std::shared_ptr<Surface_point> >(
     num_vertices(feature_graph), get(boost::vertex_index, feature_graph)
@@ -469,14 +268,19 @@ void optimize_feature_graph_on_plane_intersection(
   {
     const auto& element = get(mesh_elements, vertex); // any variant of MeshVertex, MeshEdge, or MeshFace
     const Mesh_face mesh_face = incident_mesh_face(pmesh, element, get(dimensions, vertex));
-    put(surface_points_map, vertex,
-        std::make_shared<Surface_point>(pmesh, mesh_points, mesh_normals, mesh_face,
-                                        get(feature_points, vertex), face_graph,
-                                        face_to_dual_vertex, face_by_vertex));
+    if (get(border_property_map, vertex))
+      put(surface_points_map, vertex,
+          std::make_shared<Border_surface_point>(pmesh, mesh_points, mesh_normals, mesh_face,
+                                                get(feature_points, vertex), face_graph,
+                                                face_to_dual_vertex, face_by_vertex));
+    else
+      put(surface_points_map, vertex,
+          std::make_shared<Surface_point>(pmesh, mesh_points, mesh_normals, mesh_face,
+                                          get(feature_points, vertex), face_graph,
+                                          face_to_dual_vertex, face_by_vertex));
     const Surface_point& surface_point = *get(surface_points_map, vertex);
     put(feature_face_map, vertex, surface_point.mesh_face());
-    if (surface_point.mesh_face() != mesh_face)
-      put(feature_points, vertex, surface_point.point());
+    put(feature_points, vertex, surface_point.point());
   }
   if (maximum_iteration == 0)
     return;
@@ -505,18 +309,17 @@ void optimize_feature_graph_on_plane_intersection(
   // after the maximum_iteration, allow a few extra iterations to stabilize the system energy
   // on each extra iteration, the step_size is divided by two
   std::size_t total_iterations = maximum_iteration + 4;
-
   for (std::size_t iteration = 0;
         iteration < total_iterations && std::abs(system_energy_delta) > min_energy_delta;
         ++iteration)
   {
     double system_energy = 0.;
-    const FT step_size_squared = step_size * step_size;
+    std::size_t energy_contribution_count = 0;
     std::set<Feature_vertex> processed_corners;
     // initialize distance-to-plane-intersection energy, performs normal sharpening
     const Plane_energy plane_energy(
       lines, feature_vertex_to_face, face_graph, centroids, estimated_normals,
-      plane_detection_distance, normal_refinement_distance
+      plane_detection_distance, normal_refinement_distance, border_faces
     );
 
     // for each graph vertex in the lines
@@ -557,10 +360,16 @@ void optimize_feature_graph_on_plane_intersection(
         put(feature_vertex_to_face, vertex, get(face_to_dual_vertex, surface_point.mesh_face()));
         put(feature_points, vertex, updated_point);
         system_energy += energy(updated_point);
+        ++energy_contribution_count;
       }
     }
 
-    collapse_short_edges(collapse_distance, feature_graph, feature_points, lines, corner_to_lines);
+    collapse_short_edges(collapse_distance, feature_graph, feature_points, lines, corner_to_lines,
+                         border_property_map);
+
+    // normalize system energy as the number of vertices is updated at each iteration
+    if (energy_contribution_count != 0)
+      system_energy /= energy_contribution_count;
     system_energy_delta = system_energy - previous_system_energy;
     previous_system_energy = system_energy;
     if (iteration >= maximum_iteration)

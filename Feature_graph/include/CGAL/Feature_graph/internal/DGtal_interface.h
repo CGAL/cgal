@@ -27,15 +27,16 @@
 #include <boost/math/constants/constants.hpp>
 
 #include <DGtal/base/Common.h>
+#include <DGtal/graph/BreadthFirstVisitor.h>
 #include <DGtal/helpers/Shortcuts.h>
 #include <DGtal/helpers/ShortcutsGeometry.h>
 #include <DGtal/helpers/StdDefs.h>
-// This file must be included before CGAL files that uses Eigen. ??
+// This file must be included before CGAL files that uses Eigen.
 #include <DGtal/dec/ATSolver2D.h>
 #include <DGtal/dec/DiscreteExteriorCalculusFactory.h>
 
-#include <CGAL/Feature_graph/internal/convert_image_to_surface_mesh.h>
 #include <CGAL/Feature_graph/internal/image_Khalimsky_coordinates.h>
+#include <CGAL/assertions.h>
 
 namespace CGAL
 {
@@ -49,6 +50,7 @@ template <typename Image>
 struct LabelledImageToBinaryWrapper
 {
   typedef std::array<int, 3> Point;
+
   std::reference_wrapper<const Image> image;
   std::size_t xdim;
   std::size_t ydim;
@@ -56,6 +58,7 @@ struct LabelledImageToBinaryWrapper
   float label;
   float value_outside;
   std::size_t padding;
+
   LabelledImageToBinaryWrapper(const Image& image, const float& label, const float& value_outside, const std::size_t& padding = 1)
     : image(std::cref(image)), xdim(image.xdim()), ydim(image.ydim()), zdim(image.zdim()),
       label(label), value_outside(value_outside), padding(padding)
@@ -78,8 +81,8 @@ void make_DGtal_surfaces_from_image(const KSpace& kSpace, const Image& image,
   const float& value_outside = 0.0,
   const std::size_t& padding = 1)
 {
-  typedef DGtal::Shortcuts<KSpace> SH;
-  typedef DGtal::ShortcutsGeometry<KSpace> SHG;
+  using SH = DGtal::Shortcuts<KSpace>;
+  using SHG = DGtal::ShortcutsGeometry<KSpace>;
   DGtal::Parameters params = SH::defaultParameters() | SHG::defaultParameters();
   // find all image labels
   std::set<float> labels;
@@ -102,11 +105,11 @@ void make_DGtal_surfaces_from_image(const KSpace& kSpace, const Image& image,
 template <typename KSpace>
 struct Similar_normal_predicate
 {
-  typedef DGtal::Shortcuts<KSpace> SH;
-  typedef typename SH::RealVector RealVector;
-  typedef typename SH::RealVectors RealVectors;
+  using SH = DGtal::Shortcuts<KSpace>;
+  using RealVector = typename SH::RealVector;
+  using RealVectors = typename SH::RealVectors;
 
-  typedef typename SH::SCell Vertex;
+  using Vertex = typename SH::SCell;
 
   RealVector base_normal;
   RealVectors normals;
@@ -142,10 +145,10 @@ void regularize_inversion_on_normals(
   const double angle_threshold = boost::math::constants::pi<double>()*.25,
   const std::size_t number_of_surfel_threshold = 8)
 {
-  typedef DGtal::Shortcuts<KSpace> SH;
-  typedef typename SH::SCell SCell;
-  typedef typename SH::RealVector RealVector;
-  typedef typename SH::RealVectors RealVectors;
+  using SH = DGtal::Shortcuts<KSpace>;
+  using SCell = typename SH::SCell;
+  using RealVector = typename SH::RealVector;
+  using RealVectors = typename SH::RealVectors;
   const double &cos_angle_threshold = std::cos(angle_threshold);
 
   std::map<SCell, std::size_t> surfel_scell_index;
@@ -212,10 +215,10 @@ void compute_AT_normals_and_values_from_surface(
   const double width_divide = 2.0,
   const std::size_t padding = 1)
 {
-  typedef typename DGtal::Shortcuts<KSpace> SH;
+  using SH = DGtal::Shortcuts<KSpace>;
 
   // create solver
-  typedef DGtal::DiscreteExteriorCalculusFactory<DGtal::EigenLinearAlgebraBackend> CalculusFactory;
+  using CalculusFactory = DGtal::DiscreteExteriorCalculusFactory<DGtal::EigenLinearAlgebraBackend>;
   const auto calculus =
     CalculusFactory::createFromNSCells<2>(signed_surfels.begin(), signed_surfels.end());
   DGtal::ATSolver2D<KSpace> at_solver(calculus, 1);
@@ -333,11 +336,11 @@ void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
   const float value_outside = 0.0)
 {
   // make a DGtal surface for each volume of the labeled image
-  typedef DGtal::Z3i::KSpace KSpace;
-  typedef typename DGtal::Shortcuts<KSpace> SH;
-  typedef typename DGtal::ShortcutsGeometry<KSpace> SHG;
-  typedef typename SH::DigitalSurface DigitalSurface;
-  typedef typename KSpace::Point Integer_point;
+  using KSpace = DGtal::Z3i::KSpace;
+  using SH = DGtal::Shortcuts<KSpace>;
+  using SHG = DGtal::ShortcutsGeometry<KSpace>;
+  using DigitalSurface = typename SH::DigitalSurface;
+  using Integer_point = typename KSpace::Point;
   DGtal::Parameters params = SH::defaultParameters() | SHG::defaultParameters();
   // add voxel padding to kspace as DGtal surfaces do not include surface with outside voxels
   const std::size_t padding = 1;

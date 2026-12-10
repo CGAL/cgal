@@ -19,7 +19,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <iostream>
 #include <map>
+#include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -30,22 +32,26 @@
 #include <boost/range/iterator_range.hpp>
 
 #include <CGAL/Named_function_parameters.h>
+#include <CGAL/Dimension.h>
 #include <CGAL/Surface_mesh/Surface_mesh.h>
 #include <CGAL/assertions.h>
 #include <CGAL/number_utils.h>
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  #include <fstream>
   #include <CGAL/boost/graph/IO/OFF.h>
 #endif
 
-#include <CGAL/Feature_graph/internal/image_Khalimsky_coordinates.h>
+#include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
+#include <CGAL/Feature_graph/internal/initial_feature_graph.h>
 #include <CGAL/Feature_graph/internal/graph_thinning.h>
-#include <CGAL/Feature_graph/internal/feature_graph_operation.h>
+#include <CGAL/Feature_graph/internal/remove_border_elements.h>
 #include <CGAL/Feature_graph/internal/polyline_regularizer.h>
 #include <CGAL/Feature_graph/internal/polyline_optimizer.h>
 #ifdef CGAL_DGTAL_ENABLED
 #include <CGAL/Feature_graph/Image_AmbrosioTortorelli.h>
 #endif
+#include <CGAL/Feature_graph/internal/image_Khalimsky_coordinates.h>
 #include <CGAL/Feature_graph/internal/convert_image_to_surface_mesh.h>
 
 #include <CGAL/Feature_graph/internal/debugging_methods.h>
@@ -62,11 +68,11 @@ namespace internal
 template <typename K, typename PolygonMesh, typename Image>
 struct Mesh_element_to_image_Khalimsky_index_translator
 {
-  typedef typename K::Point_3 Point_3;
-  typedef typename K::Vector_3 Vector_3;
-  typedef typename boost::graph_traits<PolygonMesh>::vertex_descriptor vertex_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::halfedge_descriptor halfedge_descriptor;
-  typedef typename boost::graph_traits<PolygonMesh>::face_descriptor face_descriptor;
+  using Point_3 = typename K::Point_3;
+  using Vector_3 = typename K::Vector_3;
+  using vertex_descriptor = typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
+  using halfedge_descriptor = typename boost::graph_traits<PolygonMesh>::halfedge_descriptor;
+  using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
 
   const Image& image;
   const Point_3 image_origin;
@@ -133,6 +139,10 @@ template <bool IsthmusThresholdSpecified, bool SimpleThresholdSpecified,
           typename IsthmusThreshold, typename SimpleThreshold, typename CornerThreshold>
 struct Line_regularization_parameters
 {
+  typedef BaselineThreshold Baseline_threshold_type;
+  typedef IsthmusThreshold Isthmus_threshold_type;
+  typedef SimpleThreshold Simple_threshold_type;
+  typedef CornerThreshold Corner_threshold_type;
   static constexpr bool isthmus_threshold_specified = IsthmusThresholdSpecified;
   static constexpr bool simple_threshold_specified = SimpleThresholdSpecified;
   static constexpr bool corner_threshold_specified = CornerThresholdSpecified;
@@ -180,6 +190,127 @@ struct Line_optimization_parameters
   { }
 };
 
+template <typename PolygonMesh, typename MeshPointPropertyMap, typename ElementAndDomainTranslator,
+          typename VertexPointMap, typename VertexDimensionMap, typename VertexToMeshElementMap,
+          typename Domain, typename FT, typename Field>
+struct Field_evaluator
+{
+  using Descriptor_variant = Face_list_graph_descriptor_holder<PolygonMesh>;
+
+  const Field& field;
+  const PolygonMesh& pmesh;
+  const MeshPointPropertyMap& mesh_points;
+  const ElementAndDomainTranslator& translator;
+  const VertexPointMap& vertex_points;
+  const VertexDimensionMap& vertex_dimensions;
+  const VertexToMeshElementMap& vertex_to_mesh_element;
+  const Domain& domain;
+
+  Field_evaluator(const Field_evaluator& other)
+    : field(other.field), pmesh(other.pmesh), mesh_points(other.mesh_points),
+      translator(other.translator), vertex_points(other.vertex_points),
+      vertex_dimensions(other.vertex_dimensions),
+      vertex_to_mesh_element(other.vertex_to_mesh_element), domain(other.domain)
+  { }
+
+  Field_evaluator(const Field& field, const PolygonMesh& pmesh,
+                  const MeshPointPropertyMap& mesh_points,
+                  const ElementAndDomainTranslator& translator, const VertexPointMap& vertex_points,
+                  const VertexDimensionMap& vertex_dimensions,
+                  const VertexToMeshElementMap& vertex_to_mesh_element, const Domain& domain)
+    : field(field), pmesh(pmesh), mesh_points(mesh_points), translator(translator),
+      vertex_points(vertex_points), vertex_dimensions(vertex_dimensions),
+      vertex_to_mesh_element(vertex_to_mesh_element), domain(domain)
+  { }
+
+  template <typename Vertex>
+  FT operator()(const Vertex& vertex) const
+  {
+    const auto& element_holder = get(vertex_to_mesh_element, vertex);
+    const Descriptor_variant& descriptor =
+      static_cast<const Descriptor_variant&>(element_holder);
+    const char dimension = get(vertex_dimensions, vertex);
+    const auto& point = get(vertex_points, vertex);
+    if (dimension == 0)
+      return field.template operator()<CGAL::Dimension_tag<0>>(
+        point,
+        translator.translate_vertex_element(std::get<0>(descriptor), pmesh, mesh_points),
+        domain);
+    if (dimension == 1)
+      return field.template operator()<CGAL::Dimension_tag<1>>(
+        point,
+        translator.translate_halfedge_element(std::get<1>(descriptor), pmesh, mesh_points),
+        domain);
+    CGAL_assertion(dimension == 2);
+    return field.template operator()<CGAL::Dimension_tag<2>>(
+      point,
+      translator.translate_face_element(std::get<2>(descriptor), pmesh, mesh_points),
+      domain);
+  }
+};
+
+template <typename FT>
+struct Constant_field_evaluator
+{
+  const FT value;
+
+  Constant_field_evaluator(const Constant_field_evaluator& other)
+    : value(other.value)
+  { }
+
+  Constant_field_evaluator(const FT& value)
+    : value(value)
+  {}
+  template <typename Vertex>
+  FT operator()(const Vertex& vertex) const
+  {
+    return value;
+  }
+};
+
+template <typename PolygonMesh, typename MeshPointPropertyMap, typename ElementAndDomainTranslator,
+          typename VertexPointMap, typename VertexDimensionMap, typename VertexToMeshElementMap,
+          typename Domain, typename FT, typename Field>
+struct Get_field_evaluator
+{
+  typedef Field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+                          VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+                          Domain, FT, Field> type;
+  static type operator()( const Field& field, const PolygonMesh& pmesh,
+    const MeshPointPropertyMap& mesh_points, const ElementAndDomainTranslator& translator,
+    const VertexPointMap& vertex_points, const VertexDimensionMap& vertex_dimensions,
+    const VertexToMeshElementMap& vertex_to_mesh_element, const Domain& domain)
+  {
+    return type(
+      field, pmesh, mesh_points, translator,
+      vertex_points, vertex_dimensions, vertex_to_mesh_element,
+      domain
+    );
+  }
+};
+
+template <typename PolygonMesh, typename MeshPointPropertyMap, typename ElementAndDomainTranslator,
+          typename VertexPointMap, typename VertexDimensionMap, typename VertexToMeshElementMap,
+          typename Domain, typename FT>
+struct Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+                          VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+                          Domain, FT, FT>
+{
+  typedef Constant_field_evaluator<FT> type;
+  static type operator()(
+    const FT& value,
+    const PolygonMesh& /*pmesh*/,
+    const MeshPointPropertyMap& /*mesh_points*/,
+    const ElementAndDomainTranslator& /*translator*/,
+    const VertexPointMap& /*vertex_points*/,
+    const VertexDimensionMap& /*vertex_dimensions*/,
+    const VertexToMeshElementMap& /*vertex_to_mesh_element*/,
+    const Domain& /*domain*/)
+  {
+    return type(value);
+  }
+};
+
 template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
           typename ElementAndDomainTranslator, typename VertexPointMap,
           typename VertexDimensionMap, typename VertexToMeshElementMap, typename Domain,
@@ -187,57 +318,33 @@ template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
 class Line_distance_threshold_provider
 {
   using FT = typename K::FT;
-  using Vertex_descriptor =
-    typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
-  using Halfedge_descriptor =
-    typename boost::graph_traits<PolygonMesh>::halfedge_descriptor;
-  using Face_descriptor =
-    typename boost::graph_traits<PolygonMesh>::face_descriptor;
-  using Descriptor_variant =
-    std::variant<Vertex_descriptor, Halfedge_descriptor, Face_descriptor>;
+  using Baseline_get_field_evaluator =
+    Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+      VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+      Domain, FT, typename RegularizationParameters::Baseline_threshold_type>;
+  using Isthmus_get_field_evaluator =
+    Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+      VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+      Domain, FT, typename RegularizationParameters::Isthmus_threshold_type>;
+  using Simple_get_field_evaluator =
+    Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+      VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+      Domain, FT, typename RegularizationParameters::Simple_threshold_type>;
+  using Corner_get_field_evaluator =
+    Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
+      VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
+      Domain, FT, typename RegularizationParameters::Corner_threshold_type>;
 
-  const PolygonMesh& pmesh_;
-  const MeshPointPropertyMap& mesh_points_;
-  const ElementAndDomainTranslator& translator_;
-  const VertexPointMap& vertex_points_;
-  const VertexDimensionMap& vertex_dimensions_;
-  const VertexToMeshElementMap& vertex_to_mesh_element_;
-  const Domain& domain_;
-  const RegularizationParameters& regularization_parameters_;
+  using Baseline_field_evaluator = typename Baseline_get_field_evaluator::type;
+  using Isthmus_field_evaluator = typename Isthmus_get_field_evaluator::type;
+  using Simple_field_evaluator = typename Simple_get_field_evaluator::type;
+  using Corner_field_evaluator = typename Corner_get_field_evaluator::type;
 
-  template <typename Field, typename Vertex>
-  FT evaluate_field(const Field& field, const Vertex& vertex) const
-  {
-    const auto& element_holder = get(vertex_to_mesh_element_, vertex);
-    const Descriptor_variant& descriptor =
-      static_cast<const Descriptor_variant&>(element_holder);
-    const char dimension = get(vertex_dimensions_, vertex);
-    const auto& point = get(vertex_points_, vertex);
-    if (dimension == 0)
-      return field.template operator()<CGAL::Dimension_tag<0>>(
-        point,
-        translator_.translate_vertex_element(std::get<0>(descriptor), pmesh_, mesh_points_),
-        domain_);
-    if (dimension == 1)
-      return field.template operator()<CGAL::Dimension_tag<1>>(
-        point,
-        translator_.translate_halfedge_element(std::get<1>(descriptor), pmesh_, mesh_points_),
-        domain_);
-    CGAL_assertion(dimension == 2);
-    return field.template operator()<CGAL::Dimension_tag<2>>(
-      point,
-      translator_.translate_face_element(std::get<2>(descriptor), pmesh_, mesh_points_),
-      domain_);
-  }
+  const Baseline_field_evaluator baseline_field_evaluator_;
+  const Isthmus_field_evaluator isthmus_field_evaluator_;
+  const Simple_field_evaluator simple_field_evaluator_;
+  const Corner_field_evaluator corner_field_evaluator_;
 
-  template <typename Threshold, typename Vertex>
-  double evaluate(const Threshold& threshold, const Vertex& vertex) const
-  {
-    if constexpr (std::is_convertible<Threshold, FT>::value)
-      return CGAL::to_double(static_cast<FT>(threshold));
-    else
-      return CGAL::to_double(evaluate_field(threshold, vertex));
-  }
 
   template <bool ThresholdSpecified, typename Threshold, typename Vertex>
   double effective_threshold(const Threshold& threshold, const Vertex& vertex) const
@@ -245,13 +352,13 @@ class Line_distance_threshold_provider
     double value;
     if constexpr (ThresholdSpecified)
     {
-      const double override_value = evaluate(threshold, vertex);
+      const double override_value = threshold.operator()(vertex);
       value = override_value < 0
-        ? evaluate(regularization_parameters_.line_distance_threshold, vertex)
+        ? baseline_field_evaluator_.operator()(vertex)
         : override_value;
     }
     else
-      value = evaluate(regularization_parameters_.line_distance_threshold, vertex);
+      value = baseline_field_evaluator_.operator()(vertex);
     CGAL_precondition(value >= 0 && std::isfinite(value));
     return value;
   }
@@ -263,11 +370,11 @@ public:
     const VertexPointMap& vertex_points, const VertexDimensionMap& vertex_dimensions,
     const VertexToMeshElementMap& vertex_to_mesh_element, const Domain& domain,
     const RegularizationParameters& regularization_parameters)
-    : pmesh_(pmesh), mesh_points_(mesh_points), translator_(translator),
-      vertex_points_(vertex_points), vertex_dimensions_(vertex_dimensions),
-      vertex_to_mesh_element_(vertex_to_mesh_element), domain_(domain),
-      regularization_parameters_(regularization_parameters)
-  {}
+    : baseline_field_evaluator_(Baseline_get_field_evaluator::operator()(regularization_parameters.line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      isthmus_field_evaluator_(Isthmus_get_field_evaluator::operator()(regularization_parameters.isthmus_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      simple_field_evaluator_(Simple_get_field_evaluator::operator()(regularization_parameters.simple_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      corner_field_evaluator_(Corner_get_field_evaluator::operator()(regularization_parameters.corner_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain))
+  { }
 
   template <typename Vertex>
   double operator()(const Vertex& vertex, Line_status status) const
@@ -275,14 +382,15 @@ public:
     if (status == Line_status::isthmus)
       return effective_threshold<
         RegularizationParameters::isthmus_threshold_specified>(
-          regularization_parameters_.isthmus_line_distance_threshold, vertex);
+          isthmus_field_evaluator_, vertex);
     if (status == Line_status::simple)
       return effective_threshold<
         RegularizationParameters::simple_threshold_specified>(
-          regularization_parameters_.simple_line_distance_threshold, vertex);
+          simple_field_evaluator_, vertex);
+    CGAL_assertion(status == Line_status::other);
     return effective_threshold<
       RegularizationParameters::corner_threshold_specified>(
-        regularization_parameters_.corner_line_distance_threshold, vertex);
+        corner_field_evaluator_, vertex);
   }
 
   template <typename Vertex>
@@ -304,14 +412,17 @@ public:
 //   - translate the mesh to the domain of the sharpness estimator
 template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
   typename SharpnessEstimator, typename MeshElementToSharpnessIndexTranslator, typename NormalEstimator,
-  typename RegularizationParameters, typename OptimizationParameters>
+  typename RegularizationParameters, typename OptimizationParameters,
+  typename BorderVertexPointMap>
 Feature_graph<K> detect_sharp_features(
   const PolygonMesh& pmesh, const MeshPointPropertyMap& points,
   const SharpnessEstimator& sharpness_estimator,
   const MeshElementToSharpnessIndexTranslator& element_to_index_translator,
   const NormalEstimator& normal_estimator,
   const RegularizationParameters& regularization_parameters,
-  const OptimizationParameters& optimization_parameters)
+  const OptimizationParameters& optimization_parameters,
+  Construction_feature_graph& border_feature_graph,
+  const BorderVertexPointMap& border_vertex_point_map)
 {
   using Point_3 = typename K::Point_3;
   using Feature_graph = Feature_graph<K>;
@@ -343,11 +454,11 @@ Feature_graph<K> detect_sharp_features(
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     debug::output_feature_graph_properties(
-      "initial_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_next_to_hole_map);
+      "initial_graph", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
     debug::output_feature_graph_properties(
-      "initial_graph_border", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_border_map);
+      "initial_graph_border", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_border_map);
   }
 #endif
 
@@ -358,25 +469,23 @@ Feature_graph<K> detect_sharp_features(
       get(boost::vertex_index, construction_feature_graph));
   for (auto vertex : boost::make_iterator_range(vertices(construction_feature_graph)))
     put(vertex_is_isthmus_protected_map, vertex, get(vertex_dimension_map, vertex) == 0);
-  thin_list_graph_with_priority(
+  thin_feature_graph_with_priority(
     vertex_sharpness_map, vertex_is_isthmus_protected_map, vertex_is_border_map,
     construction_feature_graph, vertex_is_next_to_hole_map);
-
-  // [TODO] remove itshmus protection for vertices on lines with one single edge and retry.
-
-  // [TODO] compact the feature graph properties since vertices have been removed
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     debug::output_feature_graph_properties(
-      "thinned_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_next_to_hole_map);
+      "thinned_graph", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
 #endif
 
-  // [TODO] cut border elements and paste to another graph. Later, they will be merged with other patches
+  // [TODO] remove itshmus protection for vertices on lines with one single edge and retry thinning.
 
-  // regularize: remove small or duplicated lines
+  // [TODO] compact the feature graph properties since vertices have been removed
+
+  // regularize: remove small or duplicated lines, protect border elements
   const auto regularization_domain = element_to_index_translator.translate_domain(pmesh);
   Line_distance_threshold_provider<K, PolygonMesh, MeshPointPropertyMap,
     MeshElementToSharpnessIndexTranslator, decltype(vertex_point_map), decltype(vertex_dimension_map),
@@ -385,15 +494,33 @@ Feature_graph<K> detect_sharp_features(
       pmesh, points, element_to_index_translator, vertex_point_map, vertex_dimension_map,
       vertex_to_mesh_element_map, regularization_domain, regularization_parameters);
   Double_line_selector<K, decltype(threshold_provider)> line_selector(threshold_provider);
-  regularize_lines<K>(construction_feature_graph, vertex_point_map, line_selector);
+  regularize_lines<K>(construction_feature_graph, vertex_point_map, line_selector, vertex_is_border_map);
 
   // [TODO] compact the feature graph properties since vertices have been removed
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     debug::output_feature_graph_properties(
-      "regularized_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_next_to_hole_map);
+      "regularized_graph", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+  }
+#endif
+
+  // remove border elements and paste to another graph. Later, they will be merged with other patches
+  // Optimization keeps remaining border elements constrained on the border edges
+  remove_border_elements(
+    construction_feature_graph, vertex_point_map, vertex_is_border_map,
+    border_feature_graph, border_vertex_point_map); // TODO: possibly copy more property maps
+
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  {
+    auto empty_property_map = boost::make_static_property_map<int>(0);
+    debug::output_feature_graph_properties(
+      "border_graph", border_feature_graph, border_vertex_point_map,
+      empty_property_map, empty_property_map, empty_property_map);
+    debug::output_feature_graph_properties(
+      "optimization_init_graph", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
 #endif
 
@@ -410,8 +537,7 @@ Feature_graph<K> detect_sharp_features(
       optimization_parameters.min_energy_delta, optimization_parameters.start_step_size, optimization_parameters.end_step_size,
       optimization_parameters.collapse_distance, optimization_parameters.smooth_factor,
       optimization_parameters.normal_refinement_distance, optimization_parameters.plane_detection_distance,
-      element_to_index_translator,
-      normal_estimator);
+      element_to_index_translator, normal_estimator, vertex_is_border_map);
   }
 
   // [TODO] compact the feature graph properties since vertices have been removed
@@ -419,8 +545,8 @@ Feature_graph<K> detect_sharp_features(
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     debug::output_feature_graph_properties(
-      "optimized_graph", construction_feature_graph, vertex_point_map, vertex_dimension_map,
-      vertex_sharpness_map, vertex_is_next_to_hole_map);
+      "optimized_graph", construction_feature_graph, vertex_point_map,
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
 #endif
 
@@ -469,8 +595,8 @@ struct Detect_sharp_features_on_labeled_image
   Feature_graph operator()(
     const Image& image, const CGAL_NP_CLASS& np = parameters::default_values()) const
   {
-    typedef Surface_mesh<Point_3> Mesh;
-    typedef typename boost::graph_traits<Mesh>::vertex_descriptor vertex_descriptor;
+    using Mesh = Surface_mesh<Point_3>;
+    using vertex_descriptor = typename boost::graph_traits<Mesh>::vertex_descriptor;
 
     using parameters::get_parameter;
     using parameters::get_parameter_reference;
@@ -535,7 +661,7 @@ struct Detect_sharp_features_on_labeled_image
     // optimization parameters
     bool do_optimize = static_cast<bool>(choose_parameter(get_parameter(np, internal_np::do_optimize), true));
     std::size_t maximum_iteration = static_cast<std::size_t>(choose_parameter(get_parameter(np, internal_np::maximum_number_of_iterations), 20));
-    double min_energy_delta = static_cast<double>(choose_parameter(get_parameter(np, internal_np::minimum_energy_delta), 1.e-3));
+    double min_energy_delta = static_cast<double>(choose_parameter(get_parameter(np, internal_np::minimum_energy_delta), 1.e-4));
     double start_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::start_step_size), 1.0));
     double end_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::end_step_size), .125));
     double collapse_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::collapse_distance), 0.5));
@@ -558,6 +684,15 @@ struct Detect_sharp_features_on_labeled_image
         internal::Get_surface_mesh_domains_and_orientations(),
         value_outside);
 
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+      for (std::size_t mesh_index = 0; mesh_index < meshes.size(); mesh_index++)
+      {
+        const Mesh& mesh = meshes[mesh_index];
+        std::ofstream mesh_file("mesh_" + std::to_string(mesh_index) + ".off");
+        CGAL::IO::write_OFF(mesh_file, mesh);
+      }
+#endif
+
     // call detect_sharp_features for each mesh
     internal::Mesh_element_to_image_Khalimsky_index_translator<K, Mesh, Image> image_translator(image);
     std::vector<Feature_graph> sharp_features_for_meshes;
@@ -566,17 +701,14 @@ struct Detect_sharp_features_on_labeled_image
       mesh_index < number_of_mesh; mesh_index++)
     {
       const Mesh& mesh = meshes[mesh_index];
+      internal::Construction_feature_graph border_feature_graph;
+      auto border_vertex_point_map =
+        boost::make_vector_property_map<Point_3>(get(boost::vertex_index, border_feature_graph));
       sharp_features_for_meshes[mesh_index] =
         detect_sharp_features<K>(mesh, mesh.points(),
           sharpness_estimator, image_translator, normal_estimator,
-          regularization_parameters, optimization_parameters);
-#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-      {
-        // write mesh as off for debugging
-        std::ofstream mesh_file("mesh_" + std::to_string(mesh_index) + ".off");
-        CGAL::IO::write_OFF(mesh_file, mesh);
-      }
-#endif
+          regularization_parameters, optimization_parameters,
+          border_feature_graph, border_vertex_point_map);
     }
 
     // merge the border lines [TODO]

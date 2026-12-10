@@ -30,7 +30,7 @@
 #include <boost/property_map/vector_property_map.hpp>
 #include <boost/range/iterator_range.hpp>
 
-#include <CGAL/Feature_graph/internal/feature_graph_operation.h>
+#include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
 
 
 namespace CGAL
@@ -247,14 +247,14 @@ template <typename PriorityValuePropertyMap,
           typename IsthmusProtectedPropertyMap,
           typename ProtectedPropertyMap,
           typename NextToHolePropertyMap>
-void thin_list_graph_with_priority(
+void thin_feature_graph_with_priority(
   const PriorityValuePropertyMap& priority_value_property_map,
   const IsthmusProtectedPropertyMap& isthmus_protected_property_map,
   const ProtectedPropertyMap& protected_vertices,
   Construction_feature_graph& graph,
   NextToHolePropertyMap& next_to_hole_property_map)
 {
-  typedef Construction_feature_graph Graph;
+  using Graph = Construction_feature_graph;
   Graph_thinner<Graph,
                 PriorityValuePropertyMap, IsthmusProtectedPropertyMap, ProtectedPropertyMap,
                 NextToHolePropertyMap>

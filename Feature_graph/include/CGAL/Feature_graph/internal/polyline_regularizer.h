@@ -17,12 +17,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
 #include <set>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -33,11 +31,12 @@
 
 #include <CGAL/assertions.h>
 #include <CGAL/boost/graph/split_graph_into_polylines.h>
+#include <CGAL/Kernel/global_functions_3.h>
 #include <CGAL/squared_distance_3.h>
 #include <CGAL/number_utils.h>
 
+#include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
 #include <CGAL/Feature_graph/internal/graph_thinning.h>
-#include <CGAL/Feature_graph/internal/feature_graph_operation.h>
 
 namespace CGAL
 {
@@ -106,6 +105,34 @@ Vertex closest_vertex_to_point(const Line<Vertex>& line,
     }
   }
   return *closest_it;
+}
+
+// loop lines return one endpoint only
+template <typename Vertex>
+std::vector<Vertex> extract_endpoints(const Line<Vertex>& line)
+{
+  CGAL_precondition(!line.empty());
+  std::vector<Vertex> endpoints_to_check;
+  endpoints_to_check.reserve(2);
+  endpoints_to_check.push_back(line.front());
+  if (line.size() > 1 && line.front() != line.back())
+    endpoints_to_check.push_back(line.back());
+  return endpoints_to_check;
+}
+
+// Select a protected corner if one exists,
+// otherwise select the closest vertex to the midpoint of the line's endpoints
+template <typename K, typename PointMap, typename Vertex, typename ProtectedPropertyMap>
+Vertex select_collapse_point(const Line<Vertex>& line,
+                              const PointMap& points,
+                              const ProtectedPropertyMap& protected_property_map)
+{
+  CGAL_precondition(!line.empty());
+  auto corners = extract_endpoints(line);
+  for (auto vertex : corners)
+    if (get(protected_property_map, vertex))
+      return vertex;
+  return closest_vertex_to_point<K>(line, points, CGAL::midpoint(get(points, corners.front()), get(points, corners.back())));
 }
 
 /*!
@@ -297,6 +324,60 @@ extract_polylines(const Graph& graph)
   return lines;
 }
 
+// Create lines with only protected elements, split lines on isolated protected vertices,
+// and shift floating loops (loops with degree 2 corner) into its protected vertex
+template <typename Graph, typename ProtectedPropertyMap>
+Polyline<typename boost::graph_traits<Graph>::vertex_descriptor>
+extract_polylines_with_protection(const Graph& graph,
+                                  const ProtectedPropertyMap& protected_property_map)
+{
+  using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
+  Polyline<Vertex> lines = extract_polylines(graph);
+  // for each line, search for a protected vertex that is not a corner
+  for (std::size_t line_index = 0; line_index < lines.size(); ++line_index)
+  {
+    Line<Vertex>& line = lines[line_index];
+    CGAL_assertion(!line.empty());
+    if (line.size() <= 2)
+      continue;
+    // on floating loops, shift the line endpoint on the protected vertex
+    if (line.front() == line.back() && out_degree(line.front(), graph) == 2)
+    {
+      auto it = std::find_if(line.begin(), line.end(), [&](Vertex v) {
+        return get(protected_property_map, v);
+      });
+      // transforms (front, A*, it, B*, back) into (it, B*, front, A*, it)
+      if (it != line.end() && it != line.begin())
+      {
+        CGAL_assertion(it != std::prev(line.end()));
+        line.pop_back();
+        std::rotate(line.begin(), it, line.end());
+        line.push_back(line.front());
+      }
+    }
+    // split the line when the protection status of vertices changes along the line
+    bool should_be_fully_protected =
+      get(protected_property_map, line.front()) &&
+      get(protected_property_map, *std::next(line.begin()));
+    auto last_it = std::prev(line.end());
+    for (auto it = std::next(line.begin()); it != last_it; ++it)
+    {
+      Vertex vertex = *it;
+      if (should_be_fully_protected != get(protected_property_map, vertex))
+      {
+        // split the line at this protected vertex
+        auto new_corner_it = should_be_fully_protected ? std::prev(it) : it;
+        Line<Vertex> new_line(new_corner_it, line.end());
+        line.erase(std::next(new_corner_it), line.end());
+        // push the new line, it will be handled in subsequent iterations.
+        lines.push_back(std::move(new_line)); // may invalidates iterators to `line`
+        break;
+      }
+    }
+  }
+  return lines;
+}
+
 // returns a map that associates a vector of adjacent lines (index of line in `lines`) for each corner
 template <typename Vertex>
 Corner_to_lines<Vertex> make_corner_to_lines(const Polyline<Vertex>& lines)
@@ -351,7 +432,45 @@ inline bool is_line_simple(std::size_t line_index,
   return is_vertex_locally_connected(static_cast<Vertex>(line_index), line_adjacency);
 }
 
-template <typename LineSelector, typename Graph, typename PointMap, typename Vertex>
+// returns true for
+//  - simple lines with protected non-corner vertices
+//  - non-simple lines that have two protected corners
+//  - isthmus lines with a protected isthmus corner (degree 1)
+//    - includes floating loop (same corner of degree 2) with one protected endpoint
+// assumes lines are either fully protected, or may contain protected endpoints only
+template <typename Vertex, typename ProtectedPropertyMap>
+bool is_line_protected(
+  std::size_t line_index,
+  const Polyline<Vertex>& lines,
+  const Corner_to_lines<Vertex>& corner_to_lines,
+  const Line_status& status,
+  const ProtectedPropertyMap& protected_property_map)
+{
+  const Line<Vertex>& line = lines[line_index];
+  if (line.empty())
+    return false;
+  if (status == Line_status::simple)
+  {
+    if (line.size() <= 2)
+      return false;
+    return get(protected_property_map, *std::next(line.begin())); // lines are either fully protected or not
+  }
+  auto endpoints = extract_endpoints(line);
+  std::size_t num_protected_endpoints = 0;
+  std::size_t num_protected_isthmus_endpoints = 0;
+  for (const auto& extremities : endpoints)
+  {
+    if (!get(protected_property_map, extremities))
+      continue;
+    ++num_protected_endpoints;
+    if (corner_to_lines.at(extremities).size() == 1)
+      ++num_protected_isthmus_endpoints;
+  }
+  return num_protected_endpoints == 2 || num_protected_isthmus_endpoints > 0;
+}
+
+template <typename LineSelector, typename Graph, typename PointMap, typename Vertex,
+          typename ProtectedPropertyMap>
 Line_status compute_line_status(
   std::size_t line_index,
   const Polyline<Vertex>& lines,
@@ -359,7 +478,8 @@ Line_status compute_line_status(
   const Line_adjacency_graph& line_adjacency,
   const LineSelector& line_selector,
   const Graph& graph,
-  const PointMap& point_map)
+  const PointMap& point_map,
+  const ProtectedPropertyMap& protected_property_map)
 {
   Line_status status;
   if (is_line_isthmus(line_index, lines, corner_to_lines))
@@ -368,8 +488,12 @@ Line_status compute_line_status(
     status = Line_status::simple;
   else
     status = Line_status::other;
-  return line_selector.should_delete_line(graph, line_index, lines, status, point_map)
-    ? status : Line_status::not_selected;
+
+  if (is_line_protected(line_index, lines, corner_to_lines, status, protected_property_map))
+    return Line_status::not_selected;
+  if (!line_selector.should_delete_line(graph, line_index, lines, status, point_map))
+    return Line_status::not_selected;
+  return status;
 }
 
 // returns indices of adjacent lines
@@ -512,20 +636,8 @@ void erase_vertex(Graph& graph, const Vertex& vertex)
   remove_vertex(vertex, graph);
 }
 
-// loop lines return one endpoint only
-template <typename Vertex>
-std::vector<Vertex> extract_endpoints(const Line<Vertex>& line)
-{
-  std::vector<Vertex> endpoints_to_check;
-  endpoints_to_check.reserve(2);
-  endpoints_to_check.push_back(line.front());
-  if (line.front() != line.back())
-    endpoints_to_check.push_back(line.back());
-  return endpoints_to_check;
-}
-
-template <typename Graph, typename Vertex>
-void remove_graph_path(Graph& graph, const Line<Vertex>& line)
+template <typename Graph, typename Vertex, typename ProtectedPropertyMap>
+void remove_graph_path(Graph& graph, const Line<Vertex>& line, const ProtectedPropertyMap& protected_property_map)
 {
   if (line.empty())
     return;
@@ -542,7 +654,7 @@ void remove_graph_path(Graph& graph, const Line<Vertex>& line)
   }
 
   for (const Vertex& endpoint : extract_endpoints(line))
-    if (degree(endpoint, graph) == 0)
+    if (degree(endpoint, graph) == 0 && !get(protected_property_map, endpoint))
       erase_vertex(graph, endpoint);
 }
 
@@ -600,7 +712,7 @@ void collapse_graph_path_to_middle(Graph& graph, const Line<Vertex>& line, const
 
 // remove from graph, clears `lines[line_index]`,
 // also merges adjacent lines if necessary
-template <typename Graph, typename Vertex>
+template <typename Graph, typename Vertex, typename ProtectedPropertyMap>
 void remove_line(
   Graph& graph,
   std::size_t line_index,
@@ -608,12 +720,13 @@ void remove_line(
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
   std::set<std::size_t>& lines_updated_by_merge,
-  std::vector<Line_status>& lines_status)
+  std::vector<Line_status>& lines_status,
+  const ProtectedPropertyMap& protected_property_map)
 {
   Line<Vertex>& line = lines[line_index];
   if (line.size() < 2)
   {
-    remove_graph_path(graph, line);
+    remove_graph_path(graph, line, protected_property_map);
     line.clear();
     lines_status[line_index] = Line_status::not_selected;
     return;
@@ -626,22 +739,23 @@ void remove_line(
   std::set<std::size_t>& back_neighbors = corner_to_lines[back_corner];
   back_neighbors.erase(line_index);
 
-  if (front_neighbors.size() == 2)
+  // Merging occurs only if the corner disappears (2 neighboring lines and the corner is not protected)
+  if (front_neighbors.size() == 2 && !get(protected_property_map, front_corner))
     merge_lines_on_corner(*(front_neighbors.begin()), *(std::next(front_neighbors.begin())), front_corner,
       lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
-  if (back_neighbors.size() == 2)
+  if (back_neighbors.size() == 2 && !get(protected_property_map, back_corner))
     merge_lines_on_corner(*(back_neighbors.begin()), *(std::next(back_neighbors.begin())), back_corner,
       lines, corner_to_lines, line_adjacency, lines_updated_by_merge, lines_status);
 
-  remove_graph_path(graph, line);
+  remove_graph_path(graph, line, protected_property_map);
   line.clear();
   using Dual_vertex = typename boost::graph_traits<Line_adjacency_graph>::vertex_descriptor;
   clear_vertex(static_cast<Dual_vertex>(line_index), line_adjacency);
   lines_status[line_index] = Line_status::not_selected;
 }
 
-template <typename K, typename Graph, typename Vertex, typename PointMap>
+template <typename K, typename Graph, typename Vertex, typename PointMap, typename ProtectedPropertyMap>
 void collapse_line_to_middle(
   Graph& graph,
   std::size_t line_index,
@@ -649,17 +763,17 @@ void collapse_line_to_middle(
   Corner_to_lines<Vertex>& corner_to_lines,
   Line_adjacency_graph& line_adjacency,
   std::vector<Line_status>& lines_status,
-  const PointMap& point_map)
+  const PointMap& point_map,
+  const ProtectedPropertyMap& protected_property_map)
 {
   Line<Vertex>& line = lines[line_index];
   if (line.size() < 2)
     return;
+  CGAL_precondition(!get(protected_property_map, line.front()) || !get(protected_property_map, line.back()));
 
   const Vertex front_corner = line.front();
   const Vertex back_corner = line.back();
-  const Vertex middle = closest_vertex_to_point<K>(
-    line, point_map, CGAL::midpoint(get(point_map, front_corner), get(point_map, back_corner))
-  );
+  const Vertex middle = select_collapse_point<K>(line, point_map, protected_property_map);
   std::set<std::size_t>& middle_neighbors = corner_to_lines[middle];
   std::set<std::size_t>& front_neighbors = corner_to_lines[front_corner];
   std::set<std::size_t>& back_neighbors = corner_to_lines[back_corner];
@@ -732,14 +846,17 @@ change after the specified line is changed or removed.
 \param point_map a readable property map assigning a point to each graph vertex;
                  it must remain valid while the graph is modified
 \param line_selector the policy that selects lines for removal
+\param protected_property_map a readable property map indicating which vertices are protected;
+                              it must remain valid while the graph is modified
 
 \pre `Graph` must preserve the descriptors and vertex iterators of remaining
 vertices when `remove_vertex()` is called.
 */
-template <typename K, typename LineSelector, typename PointMap>
+template <typename K, typename LineSelector, typename PointMap, typename ProtectedPropertyMap>
 void regularize_lines(Construction_feature_graph& graph,
                       const PointMap& point_map,
-                      const LineSelector& line_selector)
+                      const LineSelector& line_selector,
+                      const ProtectedPropertyMap& protected_property_map)
 {
   using Graph = Construction_feature_graph;
   using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
@@ -748,7 +865,8 @@ void regularize_lines(Construction_feature_graph& graph,
   //    also assigns an index for each line that is kept:
   //      line deletion empties the line or
   //      line merging moves line elements
-  Polyline<Vertex> lines = extract_polylines(graph);
+  // With protection, lines can be splited on vertices of degree 2
+  Polyline<Vertex> lines = extract_polylines_with_protection(graph, protected_property_map);
   // map that associates a vector of adjacent lines (index of line in `lines`) for each corner.
   // Updated when `lines` updates
   Corner_to_lines<Vertex> corner_to_lines =
@@ -761,7 +879,7 @@ void regularize_lines(Construction_feature_graph& graph,
   std::vector<Line_status> line_status(lines.size(), Line_status::not_selected);
   for (std::size_t i = 0; i < lines.size(); ++i)
     line_status[i] = compute_line_status(
-      i, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map);
+      i, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map, protected_property_map);
 
   // containers defined outside of the loop to reuse allocated memory.
   std::vector<std::size_t> isthmus_lines;
@@ -851,14 +969,14 @@ void regularize_lines(Construction_feature_graph& graph,
       for (std::size_t line_index : lines_to_delete)
         if (lines_updated_by_merge.count(line_index) == 0)
           remove_line(graph, line_index, lines, corner_to_lines,
-            line_adjacency, lines_updated_by_merge, line_status);
+            line_adjacency, lines_updated_by_merge, line_status, protected_property_map);
     }
     else if (deletion_status == Line_status::simple)
       remove_line(graph, *lines_to_delete.begin(), lines, corner_to_lines,
-        line_adjacency, lines_updated_by_merge, line_status);
+        line_adjacency, lines_updated_by_merge, line_status, protected_property_map);
     else
       collapse_line_to_middle<K>(graph, *lines_to_delete.begin(), lines,
-        corner_to_lines, line_adjacency, line_status, point_map);
+        corner_to_lines, line_adjacency, line_status, point_map, protected_property_map);
 
     // update line status for:
     //   - lines adjacent to a deleted line (already collected)
@@ -879,7 +997,8 @@ void regularize_lines(Construction_feature_graph& graph,
       if (lines[line_index].empty() || lines_to_delete.count(line_index) != 0)
         continue;
       line_status[line_index] = compute_line_status(
-        line_index, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map);
+        line_index, lines, corner_to_lines, line_adjacency, line_selector, graph, point_map,
+        protected_property_map);
     }
 
   }
@@ -889,7 +1008,7 @@ void regularize_lines(Construction_feature_graph& graph,
       vertex_iterator != vertex_end;)
   {
     const Vertex vertex = *vertex_iterator++; // increment iterator before erasing
-    if (degree(vertex, graph) == 0)
+    if (degree(vertex, graph) == 0 && !get(protected_property_map, vertex))
       erase_vertex(graph, vertex);
   }
 }
@@ -905,14 +1024,16 @@ This convenience overload invokes `regularize_lines()` with a
 \param collapse_double_lines_distance the maximum line length and directed
        vertex-to-polyline distance used by the selector; must be positive
 */
-template <typename K, typename PointMap>
+template <typename K, typename PointMap, typename ProtectedPropertyMap>
 void regularize_double_lines(Construction_feature_graph& graph,
                              const PointMap& point_map,
-                             typename K::FT collapse_double_lines_distance)
+                             typename K::FT collapse_double_lines_distance,
+                             const ProtectedPropertyMap& protected_property_map)
 {
   regularize_lines<K>(
     graph, point_map, Double_line_selector<K>(
-      Constant_line_distance_threshold<typename K::FT>(collapse_double_lines_distance)));
+      Constant_line_distance_threshold<typename K::FT>(collapse_double_lines_distance)),
+    protected_property_map);
 }
 
 } // namespace internal
