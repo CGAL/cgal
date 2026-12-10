@@ -248,7 +248,7 @@ template <class R >
 std::istream&
 extract(std::istream& is, Weighted_point_3<R>& p, const Cartesian_tag&)
 {
-  typename R::FT x, y, z, weight;
+  typename R::FT x(0), y(0), z(0), weight(0);
     switch(IO::get_mode(is)) {
     case IO::ASCII :
       is >> IO::iformat(x) >> IO::iformat(y) >> IO::iformat(z) >> IO::iformat(weight);
