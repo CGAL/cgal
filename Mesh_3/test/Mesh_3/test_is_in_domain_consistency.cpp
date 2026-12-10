@@ -20,9 +20,6 @@
 
 #include <CGAL/disable_warnings.h>
 
-#include <type_traits>
-
-
 int main()
 {
   // Note : with this seed, the test fails when
@@ -60,7 +57,6 @@ int main()
   for (auto c : tr.finite_cell_handles())
   {
     const auto subdomain_in_cell = c->subdomain_index();
-    const auto cc = tr.dual(c);
     const auto subdomain_from_oracle = in_domain(tr.dual(c));
     if(subdomain_from_oracle == std::nullopt)
     {
