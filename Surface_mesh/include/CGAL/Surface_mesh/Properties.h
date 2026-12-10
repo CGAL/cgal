@@ -415,7 +415,7 @@ public:
         return std::make_pair(Pmap(p), true);
     }
 
-    /// Like `add` but does not initialize the array elements.
+    /// Like `add()` but does not initialize the array elements.
     template <class T>
     std::pair<typename Get_pmap_type<T>::type, bool>
     uninitialized_add(const std::string& name)

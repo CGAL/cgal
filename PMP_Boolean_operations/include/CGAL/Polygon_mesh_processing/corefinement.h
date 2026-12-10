@@ -615,7 +615,7 @@ corefine_and_compute_boolean_operations(
   *                           An edge of `tm_out` is constrained if the edge corresponds to a (part of a) constrained edge in `tm1` or `tm2`.}
   *     \cgalParamType{a class model of `WritablePropertyMap` with `boost::graph_traits<TriangleMesh>::%edge_descriptor`
   *                    as key type and `bool` as value type}
-  *     \cgalParamExtra{if multiple threads are used, write must be thread safe. std::vector<bool> specializations are not safe to write concurrently.}
+  *     \cgalParamExtra{if multiple threads are used, write must be thread safe. `std::vector<bool>` specializations are not safe to write concurrently.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{edge_is_marked_map}
@@ -780,7 +780,7 @@ corefine_and_compute_difference(      TriangleMesh& tm1,
  *     \cgalParamDescription{a visitor used to track the creation of new faces}
  *     \cgalParamType{a class model of `PMPCorefinementVisitor`}
  *     \cgalParamDefault{`Corefinement::Default_visitor<TriangleMesh>`}
- *     \cgalParamExtra{If multiple threads are used, the visitor must be thread-safe.}
+ *     \cgalParamExtra{If multiple threads are used, the visitor must be thread safe.}
  *     \cgalParamExtra{`np1` only}
  *   \cgalParamNEnd
  *
