@@ -146,6 +146,34 @@ t3r3_intersection_coplanar_aux(const typename K::Point_3& a,
 
 template <class K>
 typename Intersection_traits<K, typename K::Triangle_3, typename K::Ray_3>::result_type
+t3r3_intersection_collinear_aux(const typename K::Point_3& a,
+                                const typename K::Point_3& b,
+                                const typename K::Point_3& p,
+                                const K& k)
+{
+  // Builds resulting intersection of [a,b] and ray starting at p
+  // Precondition: [a,b] and the ray have the same direction, and a != b
+
+  typename K::Construct_segment_3 segment = k.construct_segment_3_object();
+  typename K::Collinear_are_ordered_along_line_3 collinear_ordered = k.collinear_are_ordered_along_line_3_object();
+  typename K::Equal_3 equals = k.equal_3_object();
+
+  if ( collinear_ordered(p, a, b) )
+    return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(a, b));
+
+  if ( collinear_ordered(a, p, b) )
+  {
+    if ( equals(p, b) )
+      return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(b);
+    else
+      return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p, b));
+  }
+
+  return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>();
+}
+
+template <class K>
+typename Intersection_traits<K, typename K::Triangle_3, typename K::Ray_3>::result_type
 intersection_coplanar(const typename K::Triangle_3& t,
                       const typename K::Ray_3  &r,
                       const K& k )
@@ -158,7 +186,6 @@ intersection_coplanar(const typename K::Triangle_3& t,
   typename K::Construct_point_on_3 point_on = k.construct_point_on_3_object();
   typename K::Construct_vertex_3 vertex_on = k.construct_vertex_3_object();
   typename K::Coplanar_orientation_3 coplanar_orientation = k.coplanar_orientation_3_object();
-  typename K::Construct_segment_3 segment = k.construct_segment_3_object();
   typename K::Collinear_are_ordered_along_line_3 collinear_ordered = k.collinear_are_ordered_along_line_3_object();
 
   const Point_3& p = point_on(r,0);
@@ -240,10 +267,7 @@ intersection_coplanar(const typename K::Triangle_3& t,
 
             default: // COLLINEAR
               // b,c,p,q are aligned, [p,q]&[b,c] have the same direction
-              if ( collinear_ordered(p,b,c) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(b,c));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,c));
+              return t3r3_intersection_collinear_aux(b, c, p, k);
           }
 
         default: // should not happen.
@@ -300,10 +324,7 @@ intersection_coplanar(const typename K::Triangle_3& t,
 
             default: //  COLLINEAR
               // b,c,p,q are aligned, [p,q]&[c,b] have the same direction
-              if ( collinear_ordered(p,c,b) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(c,b));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,b));
+              return t3r3_intersection_collinear_aux(c, b, p, k);
           }
 
         default: // should not happen.
@@ -332,10 +353,7 @@ intersection_coplanar(const typename K::Triangle_3& t,
 
             default: // COLLINEAR
               // a,c,p,q are aligned, [p,q]&[c,a] have the same direction
-              if ( collinear_ordered(p,c,a) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(c,a));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,a));
+              return t3r3_intersection_collinear_aux(c, a, p, k);
           }
 
         case NEGATIVE:
@@ -354,27 +372,18 @@ intersection_coplanar(const typename K::Triangle_3& t,
 
             default: // COLLINEAR
               // a,c,p,q are aligned, [p,q]&[a,c] have the same direction
-              if ( collinear_ordered(p,a,c) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(a,c));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,c));
+              return t3r3_intersection_collinear_aux(a, c, p, k);
           }
 
         case COLLINEAR:
           switch ( pqc ) {
             case POSITIVE:
               // a,b,p,q are aligned, [p,q]&[a,b] have the same direction
-              if ( collinear_ordered(p,a,b) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(a,b));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,b));
+              return t3r3_intersection_collinear_aux(a, b, p, k);
 
             case NEGATIVE:
               // a,b,p,q are aligned, [p,q]&[b,a] have the same direction
-              if ( collinear_ordered(p,b,a) )
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(b,a));
-              else
-                return intersection_return<typename K::Intersect_3, typename K::Triangle_3, typename K::Ray_3>(segment(p,a));
+              return t3r3_intersection_collinear_aux(b, a, p, k);
 
             default: // COLLINEAR
               // case pqc == COLLINEAR is impossible since the triangle is
