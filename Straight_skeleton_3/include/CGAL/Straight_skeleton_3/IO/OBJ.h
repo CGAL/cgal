@@ -228,7 +228,7 @@ bool write_OBJ(const std::filesystem::path& filename,
     if (!do_triangulate_facet) {
       std::set<EdgeSPtr> visited_edges;
 
-      for (const EdgeSPtr& edge : facet->edges()) {
+      for (EdgeSPtr edge : facet->edges()) {
         CGAL_SS3_DEBUG_SPTR(edge);
         if (visited_edges.find(edge) != visited_edges.end()) {
           continue; // already visited
