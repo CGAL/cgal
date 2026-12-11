@@ -344,6 +344,7 @@ points class.
 We have put the glue layer in this file as well, that is a class that allows to
 iterate over the %Cartesian coordinates of the point, and a class to construct
 such an iterator for a point. We next need a distance class
+
 \cgalExample{Spatial_searching/Distance.h}
 
 We are ready to put the pieces together.

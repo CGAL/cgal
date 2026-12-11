@@ -1621,6 +1621,7 @@ perform vertical ray-shooting queries on an arrangement. The
 arrangement and the query points are exactly the same as in
 \ref Arrangement_on_surface_2/point_location.cpp; see
 \cgalFigureRef{aos_fig-point_location}.
+
 \cgalExample{Arrangement_on_surface_2/vertical_ray_shooting.cpp}
 
 <!-- ----------------------------------------------------------------------- -->
@@ -1663,6 +1664,7 @@ The program below issues a batched point-location query, which
 is essentially equivalent to the six separate queries performed in
 \ref Arrangement_on_surface_2/point_location.cpp; see Section
 \ref arr_ssecpl.
+
 \cgalExample{Arrangement_on_surface_2/batched_point_location.cpp}
 
 <!-- ======================================================================= -->

@@ -325,6 +325,7 @@ On some platforms, the alpha shapes of the set of points of this example
 cannot be computed when using a traits with inexact constructions. To be able to compute
 them with a traits with inexact constructions, the tag
 `ExactAlphaComparisonTag` is set to `Tag_true`.
+
 \cgalExample{Alpha_shapes_3/ex_alpha_shapes_exact_alpha.cpp}
 
 \subsection AlphaShape_3DExampleForPeriodicAlphaShapes Example for Periodic Alpha Shapes
