@@ -113,13 +113,6 @@ private:
     Cmp (double v, const Kernel &k) : internal::Fixed_hilbert_cmp_2<Kernel,x,up> (v, k) {}
   };
 
-  // The sort only looks at the double approximations of the coordinates, so two points
-  // that are not equal but have the same approximations are treated identically.
-  bool have_equal_representations(const Point& a, const Point& b) const{
-    return (to_double(_k.compute_x_2_object()(a)) == to_double(_k.compute_x_2_object()(b))) &&
-           (to_double(_k.compute_y_2_object()(a)) == to_double(_k.compute_y_2_object()(b)));
-  }
-
   template <class RandomAccessIterator>
   void dispatch_sort (int x, bool upx, bool upy,
                       RandomAccessIterator begin, RandomAccessIterator end,
@@ -221,15 +214,12 @@ public:
     if( ((m2 == m4) && ((m1 == m0) || (m1 == m2))) ||
         ((m2 == m0) && ((m3 == m2) || (m3 == m4))) )
     {
-      // All elements are in one quarter
-      bool all_equal = true;
-      for(auto it=begin; it!=end-1; ++it)
-        if(!have_equal_representations(*it, *(it+1))){
-          all_equal = false;
-          break;
-        }
-      if(all_equal) return;
+      // All elements are in one quarter.
+      // The sort only looks at the double approximations of the coordinates: if they are
+      // all the same (degenerate box), the points cannot be separated, so we stop here.
       Bbox_2 bb=bbox_2(begin, end, internal::Approximate_point_bbox_traits_2(_k));
+      if(bb.xmin() == bb.xmax() && bb.ymin() == bb.ymax())
+        return;
       skip_empty_cells (x, upx, upy, begin, end, xmin, ymin, xmax, ymax, bb);
     }
     else

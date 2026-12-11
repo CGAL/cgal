@@ -125,14 +125,6 @@ private:
     template <int x, bool up> struct Cmp : public internal::Fixed_hilbert_cmp_3<Kernel,x,up>
       { Cmp (double v,const Kernel &k) : internal::Fixed_hilbert_cmp_3<Kernel,x,up> (v,k) {} };
 
-    // The sort only looks at the double approximations of the coordinates, so two points
-    // that are not equal but have the same approximations are treated identically.
-    bool have_equal_representations(const Point& a, const Point& b) const{
-      return to_double(_k.compute_x_3_object()(a)) == to_double(_k.compute_x_3_object()(b)) &&
-             to_double(_k.compute_y_3_object()(a)) == to_double(_k.compute_y_3_object()(b)) &&
-             to_double(_k.compute_z_3_object()(a)) == to_double(_k.compute_z_3_object()(b));
-    }
-
     // Make a sort table to avoid a switch of 24 cases
     template <class RandomAccessIterator>
     using Sort_fn = void (Hilbert_sort_middle_3::*)(RandomAccessIterator, RandomAccessIterator,
@@ -153,11 +145,6 @@ private:
       static const auto table = make_sort_table<RandomAccessIterator>(std::make_index_sequence<24>());
       (this->*table[x*8 + int(upx)*4 + int(upy)*2 + int(upz)])(begin, end, xmin, ymin, zmin, xmax, ymax, zmax);
     }
-
-public:
-    Hilbert_sort_middle_3 (const Kernel &k, std::ptrdiff_t limit = 1)
-      : _k(k), _limit (limit)
-    {}
 
     // Descends through the cells containing all the points without recursion:
     // reaching a cell of denormal size can take ~1075 levels.
@@ -227,6 +214,11 @@ public:
       }
     }
 
+public:
+    Hilbert_sort_middle_3 (const Kernel &k, std::ptrdiff_t limit = 1)
+      : _k(k), _limit (limit)
+    {}
+
     template <int x, bool upx, bool upy, bool upz, class RandomAccessIterator>
       void sort (RandomAccessIterator begin, RandomAccessIterator end,
                  double xmin, double ymin, double zmin,
@@ -260,15 +252,11 @@ public:
         if(m7 != m0 && m7 != m8) all_contained_in_one_corner = false;
 
         if(all_contained_in_one_corner){
-          // If all elements are equal, we can return.
-          bool all_equal = true;
-          for(auto it=begin; it!=end-1; ++it)
-            if(!have_equal_representations(*it, *(it+1))){
-              all_equal = false;
-              break;
-            }
-          if(all_equal) return;
+          // The sort only looks at the double approximations of the coordinates: if they are
+          // all the same (degenerate box), the points cannot be separated, so we stop here.
           Bbox_3 bb=bbox_3(begin, end, internal::Approximate_point_bbox_traits_3(_k));
+          if(bb.xmin() == bb.xmax() && bb.ymin() == bb.ymax() && bb.zmin() == bb.zmax())
+            return;
           skip_empty_cells (x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, bb);
         }
         else
