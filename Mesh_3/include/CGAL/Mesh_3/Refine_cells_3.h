@@ -987,7 +987,6 @@ Refine_cells_3<Tr,Cr,MD,C3T3_,P_,Ct,C_>::
 update_star_self(const Vertex_handle& vertex)
 {
   typedef std::vector<Cell_handle> Cells;
-  typedef typename Cells::iterator Cell_iterator;
 
   typename Tr::Geom_traits::Construct_segment_3 construct_segment =
     r_tr_.geom_traits().construct_segment_3_object();
