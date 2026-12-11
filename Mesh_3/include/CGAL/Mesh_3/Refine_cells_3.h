@@ -1007,22 +1007,20 @@ update_star_self(const Vertex_handle& vertex)
   Subdomain_index cells_subdomain = r_oracle_.subdomain_index(vertex->index());
 
   // Restore surface & domain
-  std::vector<Cell_handle> recomputed_cells;
-  for( Cell_iterator cell_it = incident_cells.begin();
-      cell_it != incident_cells.end();
-      ++cell_it )
+  Cells recomputed_cells;
+  for( Cell_handle c : incident_cells )
   {
-    CGAL_assertion(!r_tr_.is_infinite(*cell_it));
+    CGAL_assertion(!r_tr_.is_infinite(c));
 
     // Restore surface
-    const int& k = (*cell_it)->index(vertex);
-    const Facet mirror_f = mirror_facet(*cell_it, k);
+    const int& k = c->index(vertex);
+    const Facet mirror_f = mirror_facet(c, k);
     const auto& [neighbor_cell, neighb_k] = mirror_f;
 
     bool recompute = false;
     if ( neighbor_cell->is_facet_on_surface(neighb_k) )
     {
-      // Facet(*cell_it,k) is on surface
+      // Facet(c,k) is on surface
       auto it = std::find_if(rbf.begin(), rbf.end(),
                              [&](const Restricted_boundary_facet& r) {
                                return r.outer_cell == neighbor_cell &&
@@ -1030,17 +1028,17 @@ update_star_self(const Vertex_handle& vertex)
       CGAL_assertion(it != rbf.end());
 
       // check whether the segment [cc(c_new), cc(c_in)] intersects the surface
-      recompute = do_intersect_surface(r_tr_.dual(*cell_it), it->inner_circumcenter);
+      recompute = do_intersect_surface(r_tr_.dual(c), it->inner_circumcenter);
       if(!recompute)
       {
         // unchanged data
-        (*cell_it)->set_surface_patch_index(
+        c->set_surface_patch_index(
           k,neighbor_cell->surface_patch_index(neighb_k));
 
-        (*cell_it)->set_facet_surface_center(
+        c->set_facet_surface_center(
           k,neighbor_cell->get_facet_surface_center(neighb_k));
 
-        (*cell_it)->set_facet_surface_center_index(
+        c->set_facet_surface_center_index(
           k,neighbor_cell->get_facet_surface_center_index(neighb_k));
       }
     }
@@ -1049,17 +1047,17 @@ update_star_self(const Vertex_handle& vertex)
     // Set subdomain index
     if(!recompute)
     {
-      set_cell_in_domain(*cell_it, cells_subdomain);
+      set_cell_in_domain(c, cells_subdomain);
       // Add to queue
-      is_bad(*cell_it);
+      is_bad(c);
     }
     else
     {
-      recomputed_cells.push_back(*cell_it);
+      recomputed_cells.push_back(c);
 
-      treat_new_cell(*cell_it);
+      treat_new_cell(c);
       r_c3t3_.remove_from_complex(mirror_f);
-      Facet f(*cell_it, k);
+      Facet f(c, k);
       this->previous_level.treat_new_facet(f);
     }
   }
