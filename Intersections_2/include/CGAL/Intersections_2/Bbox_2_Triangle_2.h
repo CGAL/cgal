@@ -26,7 +26,7 @@ typename K::Boolean
 do_intersect(const Triangle_2<K>& tr,
              const Bbox_2& box)
 {
-  typename K::Iso_rectangle_2 rec(box.xmin(), box.ymin(), box.xmax(), box.ymax());
+  const typename K::Iso_rectangle_2 rec(box);
   return do_intersect(rec, tr);
 }
 
@@ -44,7 +44,7 @@ typename Intersection_traits<K, typename K::Triangle_2, Bbox_2>::result_type
 intersection(const Bbox_2& box,
              const Triangle_2<K>& tr)
 {
-  typename K::Iso_rectangle_2 rec(box.xmin(), box.ymin(), box.xmax(), box.ymax());
+  const typename K::Iso_rectangle_2 rec(box);
   return intersection(rec, tr);
 }
 

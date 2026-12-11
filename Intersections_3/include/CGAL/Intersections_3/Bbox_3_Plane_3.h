@@ -51,8 +51,7 @@ intersection(const CGAL::Bbox_3& box,
              const Plane_3<K>& pl)
 {
   // @fixme illegal for non-CGAL kernels
-  typename K::Iso_cuboid_3 cub(box.xmin(), box.ymin(), box.zmin(),
-                               box.xmax(), box.ymax(), box.zmax());
+  const typename K::Iso_cuboid_3 cub(box);
   return K().intersect_3_object()(cub, pl);
 }
 

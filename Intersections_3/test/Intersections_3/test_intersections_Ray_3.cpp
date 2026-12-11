@@ -211,12 +211,15 @@ public:
     Tet tet(p(0,0,0), p(0,1,0), p(1,0,0), p(0,0,1));
 
     check_no_intersection (R(p(5,0,0), p(5,1,0)), tet);
+    check_no_intersection (R(p(0,2,0), p(0,3,0)), tet);
 
     check_intersection (R(p(0,2,0), p(0,-2,0)), tet,
                         S(p(0,1,0), p(0,0,0)));
     check_intersection (R(p(0,1,0), P(0.25,0,0.25)), tet,
                         S(p(0,1,0), P(0.25,0,0.25)));
     check_intersection (R(p(2,1,0), p(-2,1,0)), tet,
+                        p(0,1,0));
+    check_intersection (R(p(0,1,0), p(0,2,0)), tet,
                         p(0,1,0));
 
     typename K::FT third = FT(1)/FT(3);
@@ -266,6 +269,41 @@ public:
                        S(p(3, 3, 1), p(7,7,1)));
     check_intersection(R(p(3,3,1), p(7,7,1)), Tr(p(4, 4, 1), p(2, 2, 1), p(0, -9, -4)),
                        S(p(3, 3, 1), p(4,4,1)));
+
+    // Ray collinear with triangle edges (all 6 edge orientations)
+    const Tr tr(p(0,0,0), p(2,0,0), p(0,2,0));
+
+    // Edge a -> b
+    check_no_intersection(R(p(3,0,0), p(4,0,0)), tr);
+    check_intersection(R(p(2,0,0), p(3,0,0)), tr, p(2,0,0));
+    check_intersection(R(p(1,0,0), p(3,0,0)), tr, S(p(1,0,0), p(2,0,0)));
+    check_intersection(R(p(0,0,0), p(1,0,0)), tr, S(p(0,0,0), p(2,0,0)));
+    check_intersection(R(p(-1,0,0), p(1,0,0)), tr, S(p(0,0,0), p(2,0,0)));
+
+    // Edge b -> a
+    check_no_intersection(R(p(-1,0,0), p(-2,0,0)), tr);
+    check_intersection(R(p(0,0,0), p(-1,0,0)), tr, p(0,0,0));
+    check_intersection(R(p(1,0,0), p(-1,0,0)), tr, S(p(1,0,0), p(0,0,0)));
+
+    // Edge b -> c
+    check_no_intersection(R(p(-1,3,0), p(-2,4,0)), tr);
+    check_intersection(R(p(0,2,0), p(-1,3,0)), tr, p(0,2,0));
+    check_intersection(R(p(1,1,0), p(0,2,0)), tr, S(p(1,1,0), p(0,2,0)));
+
+    // Edge c -> b
+    check_no_intersection(R(p(3,-1,0), p(4,-2,0)), tr);
+    check_intersection(R(p(2,0,0), p(3,-1,0)), tr, p(2,0,0));
+    check_intersection(R(p(1,1,0), p(2,0,0)), tr, S(p(1,1,0), p(2,0,0)));
+
+    // Edge c -> a
+    check_no_intersection(R(p(0,-1,0), p(0,-2,0)), tr);
+    check_intersection(R(p(0,0,0), p(0,-1,0)), tr, p(0,0,0));
+    check_intersection(R(p(0,1,0), p(0,-1,0)), tr, S(p(0,1,0), p(0,0,0)));
+
+    // Edge a -> c
+    check_no_intersection(R(p(0,3,0), p(0,4,0)), tr);
+    check_intersection(R(p(0,2,0), p(0,3,0)), tr, p(0,2,0));
+    check_intersection(R(p(0,1,0), p(0,3,0)), tr, S(p(0,1,0), p(0,2,0)));
   }
 
   void run()

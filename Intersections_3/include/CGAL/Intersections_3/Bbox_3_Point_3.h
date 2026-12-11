@@ -34,9 +34,7 @@ typename K::Boolean
 do_intersect(const CGAL::Bbox_3& box,
              const Point_3<K>& p)
 {
-  Point_3<K> bl(box.xmin(), box.ymin(), box.zmin()),
-             tr(box.xmax(), box.ymax(), box.zmax());
-  Iso_cuboid_3<K> ic(bl, tr);
+  const Iso_cuboid_3<K> ic(box);
   return K().do_intersect_3_object()(ic, p);
 }
 

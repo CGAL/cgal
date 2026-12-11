@@ -26,7 +26,7 @@ typename K::Boolean
 do_intersect(const Segment_2<K>& seg,
              const Bbox_2& box)
 {
-  typename K::Iso_rectangle_2 rec(box.xmin(), box.ymin(), box.xmax(), box.ymax());
+  const typename K::Iso_rectangle_2 rec(box);
   return do_intersect(rec, seg);
 }
 
@@ -44,7 +44,7 @@ typename Intersection_traits<K, typename K::Segment_2, Bbox_2>::result_type
 intersection(const CGAL::Bbox_2& box,
              const Segment_2<K>& seg)
              {
-  typename K::Iso_rectangle_2 rec(box.xmin(), box.ymin(), box.xmax(), box.ymax());
+  const typename K::Iso_rectangle_2 rec(box);
   return intersection(rec, seg);
 }
 
