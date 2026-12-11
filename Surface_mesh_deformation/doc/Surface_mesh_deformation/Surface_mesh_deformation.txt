@@ -35,10 +35,11 @@ The ROI features the green vertices (the unconstrained vertices) and the red ver
 the coordinates of the unconstrained vertices being updated by the deformation algorithm.
 \cgalFigureEnd
 
-In this package, three algorithms are implemented:
+In this package, four algorithms are implemented:
 - The <em>As-Rigid-As-Possible</em> (<em>ARAP</em>) method \cgalCite{Sorkine2007AsRigidAs};
 - The <em>Spokes and Rims</em> method \cgalCite{Chao2010SimpleGeomModel};
-- The <em>Smoothed %Rotation Enhanced As-Rigid-As-Possible</em> method \cgalCite{levismooth}
+- The <em>Smoothed %Rotation Enhanced As-Rigid-As-Possible</em> method \cgalCite{levismooth};
+- The <em>Smoothed Jacobian As-Rigid-As-Possible</em> method \cgalCite{finnendahl2026bending}.
 
 Given an edge weighting scheme, both methods iteratively minimize an energy function and produce a different surface mesh at each step until convergence is reached.
 
@@ -48,6 +49,9 @@ the results obtained using the <em>Spokes and Rims</em> method are more dependen
 of the deformed surface (See \cgalFigureRef{Arap_spokes_comparison}).
 
 The <em>Smoothed %Rotation Enhanced As-Rigid-As-Possible</em> method adds a bending term to the ARAP energy that penalizes rotation difference between neighboring elements. In the current implementation a 1-ring type element is used while in general it is possible to use a triangle type element.
+
+The <em>Smoothed Jacobian As-Rigid-As-Possible</em> method fits the rotations to a smoothed deformation gradient instead of to the edges of a one-ring neighborhood.
+This yields a bending penalty that is controlled by a single smoothing parameter and that, contrary to the one of the <em>Spokes and Rims</em> method, does not depend on the mesh resolution.
 
 More details on these algorithms are provided in section \ref SMD_Overview.
 
@@ -139,7 +143,7 @@ which will also require a new preprocessing step).
 This behavior is illustrated in \ref SModelingVideo_1 "Video 1".
 
 \subsection Surface_mesh_deformation_arap_or_spokes_and_rims As-Rigid-As-Possible and Spokes-and-Rims Deformation Techniques
-Three deformation techniques are provided by this package. This section summarizes from the user point of view what is
+Four deformation techniques are provided by this package. This section summarizes from the user point of view what is
 explained in details in the section \ref SMD_Overview.
 
 The As-Rigid-As-Possible deformation techniques require the use of a positive weighting scheme to guarantee
@@ -209,6 +213,24 @@ Another example is given in the manual page of the concept `::SurfaceMeshDeforma
 In this example, a survey \cgalCite{Botsch2008OnLinearVariational} model is loaded, alpha that determines the influence of the bending term is set, and the deformation method is set to `SRE_ARAP`.
 
 \cgalExample{Surface_mesh_deformation/deform_mesh_for_botsch08_format_sre_arap.cpp}
+
+\subsubsection SModelingExample_6 Using the Smoothed Jacobian As-Rigid-As-Possible
+In this example, the same model as in the previous example is deformed using the deformation method `SMOOTHED_JACOBIAN_ARAP`.
+Its resistance to bending is controlled by a single parameter \f$\lambda\f$ (see Section \ref SMD_Overview_SMOOTHED_JACOBIAN_ARAP),
+set with `Surface_mesh_deformation::set_smoothed_jacobian_arap_lambda()`. Its default value is 0.125% of the surface area of the mesh.
+As \f$\lambda\f$ is defined on the surface and not on the mesh elements, the same deformation is obtained
+whatever the resolution of the input mesh, which is not the case for the <em>As-Rigid-As-Possible</em> and <em>Spokes and Rims</em> methods (see \cgalFigureRef{Smoothed_jacobian_arap_resolution}).
+
+\cgalExample{Surface_mesh_deformation/deform_mesh_for_botsch08_format_smoothed_jacobian_arap.cpp}
+
+\cgalFigureBegin{Smoothed_jacobian_arap_resolution, smoothed_jacobian_arap_resolution.png}
+A slab (left) is bent by 60 degrees by rotating its two end caps, whose vertices are the control vertices (red).
+The same deformation is applied to tessellations of the slab with 1k, 3k, and 10k faces, and the iterations are run until convergence.
+The resistance to bending of the As-Rigid-As-Possible and Spokes and Rims methods (first two rows) depends on the resolution:
+the finer the mesh, the less bending is penalized, until the slab buckles out of its plane.
+The Smoothed Jacobian As-Rigid-As-Possible method (last row, \f$\lambda\f$ set to 0.08% of the surface area)
+produces the same result for all resolutions.
+\cgalFigureEnd
 
 \section SMD_Demo How to Use the Demo
 
@@ -498,10 +520,57 @@ where
 
 Only the local step is influenced by the added term, and the optimal rotation now takes into account the rotation of neighbors.
 
+\subsection SMD_Overview_SMOOTHED_JACOBIAN_ARAP Smoothed Jacobian As-Rigid-As Possible Deformation
+The <em>Spokes and Rims</em> energy penalizes bending only implicitly, because a single rotation is fitted over the overlapping one-ring neighborhoods.
+The strength of this penalty depends on the size of the mesh elements, and it vanishes as the mesh is refined (see \cgalFigureRef{Smoothed_jacobian_arap_resolution}).
+<em>Smoothed Jacobian ARAP</em> \cgalCite{finnendahl2026bending} instead fits one rotation \f$\bar{\mathbf{R}}_s\f$ per face \f$s\f$ to a smoothed deformation gradient, using a smoothing kernel
+whose size is independent of the mesh. The energy becomes:
+
+\f{equation}{
+\sum_{s \in F} \sum_{t \in F} k_{st} \frac{A_s}{A_t}
+\sum_{(\mathbf{v}_i, \mathbf{v}_j) \in t} w_{ij}
+\left\| (\mathbf{v}'_i - \mathbf{v}'_j) - \bar{\mathbf{R}}_s(\mathbf{v}_i - \mathbf{v}_j) \right\|^2,
+  \label{eq:smoothed_jacobian_energy}
+\f}
+
+where
+- \f$F\f$ is the set of faces of \f$M\f$ and \f$A_t\f$ is the area of the face \f$t\f$.
+- \f$k_{st} = [(\mathbf{M}_F - \lambda \mathbf{L}_F)^{-1}\mathbf{M}_F]_{st}\f$ is a single step of implicit Laplacian smoothing on the dual graph of \f$M\f$,
+  with \f$\mathbf{M}_F\f$ the diagonal matrix of face areas and \f$\mathbf{L}_F\f$ a Laplacian on the dual graph (the weights are \f$3 \|e\|^2 / (A_{t_1} + A_{t_2})\f$
+  for the two faces \f$t_1, t_2\f$ incident to the edge \f$e\f$).
+- \f$\lambda \geq 0\f$ controls the bending: \f$\lambda = 0\f$ recovers the bending-free per-face energy of \cgalCite{Chao2010SimpleGeomModel},
+  and as \f$\lambda\f$ increases, the surface resists bending more, until only a single global rotation remains.
+  The parameter \f$\lambda\f$ corresponds to the squared radius of the smoothing kernel, so it has the dimension of an area.
+
+
+The two-step optimization is kept. In the local step, the per-face covariance matrices are smoothed by solving \f$(\mathbf{M}_F - \lambda \mathbf{L}_F)\bar{\mathbf{S}} = \mathbf{S}\f$,
+the rotations \f$\bar{\mathbf{R}}_s\f$ are extracted from \f$\bar{\mathbf{S}}_s\f$ by polar decomposition, and are smoothed again by solving
+\f$(\mathbf{M}_F - \lambda \mathbf{L}_F)\tilde{\mathbf{R}} = \mathbf{M}_F\bar{\mathbf{R}}\f$.
+The global step is the one of the per-face energy, with the cotangent Laplacian on the left-hand side and the smoothed rotations \f$\tilde{\mathbf{R}}_t\f$ on the right-hand side.
+Only the faces incident to a vertex of the region-of-interest are considered, and the smoothing does not cross the boundary of this set of faces.
+The matrix \f$\mathbf{M}_F - \lambda \mathbf{L}_F\f$ depends only on the input mesh and \f$\lambda\f$, so it is factorized once.
+Each iteration is more expensive than with the other methods, as the local step requires additional linear solves on the faces.
+However, far fewer iterations are needed to converge, so the deformation is usually obtained faster overall \cgalCite{finnendahl2026bending}.
+
+<b>Choosing \f$\lambda\f$.</b> As \f$\lambda\f$ is an area, it is convenient to give it as a fraction of the surface area of the mesh,
+so that the result does not depend on the scale of the model.
+Roughly speaking, the deformation is averaged over a neighborhood of radius \f$\sqrt{\lambda}\f$ before a rotation is fitted.
+Smaller values make the surface more flexible, larger values make it stiffer.
+The <em>Spokes and Rims</em> method gives a convenient reference: as its rotations are fitted over one-ring neighborhoods,
+its bending penalty on a mesh with \f$N\f$ faces and surface area \f$A\f$ is close to the one of
+the <em>Smoothed Jacobian As-Rigid-As-Possible</em> method with \f$\lambda \approx A / (8N)\f$, that is one eighth of the average face area.
+The default value \f$\lambda = A / 800\f$ (0.125% of the surface area) thus gives the bending resistance of the <em>Spokes and Rims</em> method
+on a coarse mesh of about 100 faces, whatever the resolution of the deformed mesh.
+For example, \cgalFigureRef{Smoothed_jacobian_arap_resolution} uses 0.08% of the surface area, which bends the slab like the <em>Smoothed %Rotation Enhanced As-Rigid-As-Possible</em> method with its default parameters.
+Very small values approach the bending-free per-face energy and require many more iterations to converge.
+The value is set with `Surface_mesh_deformation::set_smoothed_jacobian_arap_lambda()`.
+
+
 \section SMD_History Design and Implementation History
 An initial version of this package has been implemented during the 2011 Google Summer of Code by Yin Xu under the guidance of Olga Sorkine and Andreas Fabri.
 Ilker O. Yaz took over the finalization of the package with the help of Sébastien Loriot for the documentation and the API.
 In 2016, Zohar Levi and Sébastien Loriot extended the package to support Smoothed Rotation Enhanced ARAP.
+In 2026, Ugo Finnendahl extended the package to support Smoothed Jacobian ARAP.
 The authors are grateful to Gaël Guennebaud for his great help on using the Eigen library and for providing the code to compute
 the closest rotation.
 */
