@@ -2940,7 +2940,7 @@ public:
 
       std::vector<BoolVar> x;
       x.reserve(C);
-      for (int c = 0; c < C; ++c)
+      for (std::size_t c = 0; c < C; ++c)
         x.push_back(is_front_outside ? model.NewBoolVar().Not() : model.NewBoolVar());
 
       // =====================================================================
@@ -2949,7 +2949,7 @@ public:
 
       // cells that are known, are known
       CGAL_SS3_TRANSF_TRACE_CODE(unsigned int x_unknowns = 0;)
-      for (int c = 0; c < C; ++c) {
+      for (std::size_t c = 0; c < C; ++c) {
         if (in_out_flags[c] == CC_in_out_flag::OUTSIDE) {
           model.FixVariable(x[c], false);
         } else if (in_out_flags[c] == CC_in_out_flag::INSIDE) {
@@ -3009,7 +3009,7 @@ public:
       CGAL::unordered_flat_map<PID, CGAL::unordered_flat_set<FID> > vertex_incident_facets;
       for (FID fid=0; fid<polygons.size(); ++fid) {
         const std::size_t s = polygons[fid].size();
-        for (int j=0; j<s; ++j) {
+        for (std::size_t j=0; j<s; ++j) {
           vertex_incident_facets[polygons[fid][j]].insert(fid);
         }
       }
@@ -3038,7 +3038,7 @@ public:
 
       // V_b : vertex on surface iff >= 1 incident boundary facet
       std::vector<BoolVar> v_b(points.size());
-      for (int v=0; v<points.size(); ++v) {
+      for (std::size_t v=0; v<points.size(); ++v) {
         v_b[v] = model.NewBoolVar();
         CGAL::unordered_flat_set<FID>& inc_polygons = vertex_incident_facets[v];
         CGAL_assertion(!inc_polygons.empty());
@@ -3097,7 +3097,7 @@ public:
           std::vector<BoolVar> v_c;
           v_c.reserve(std::pow(vertex->degree(), 2));
 
-          for (int v=0; v<points.size(); ++v) {
+          for (std::size_t v=0; v<points.size(); ++v) {
             std::vector<IntVar> inc;
             CGAL::unordered_flat_set<FID>& inc_polygons = vertex_incident_facets[v];
             for (const FID fid : inc_polygons) {
@@ -3216,7 +3216,7 @@ public:
             response.status() == CpSolverStatus::FEASIBLE) {
           ok = true;
 
-          for (int c = 0; c < C; ++c) {
+          for (std::size_t c = 0; c < C; ++c) {
             solution[c] = SolutionBooleanValue(response, x[c]) ? CC_in_out_flag::INSIDE
                                                                : CC_in_out_flag::OUTSIDE;
           }
@@ -3310,7 +3310,7 @@ public:
 
           Orienter::has_singular_vertices(points.size(), local_polygons, edges, marked_edges, nm_vertex_id);
 
-          return (nm_vertex_id == -1);
+          return (nm_vertex_id == PID(-1));
         };
 
         if (!check_CC()) {
