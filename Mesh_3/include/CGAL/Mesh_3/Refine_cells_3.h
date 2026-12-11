@@ -44,6 +44,7 @@
 #include <type_traits>
 #include <vector>
 #include <utility>
+#include <optional>
 
 namespace CGAL {
 
