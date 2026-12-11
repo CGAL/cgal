@@ -4,7 +4,6 @@
 #include "T3_type.h"
 #include <iostream>
 #include <fstream>
-#include <vector>
 #include "Scene_triangulation_3_item.h"
 
 class Triangulation_3_io_plugin :
@@ -33,62 +32,19 @@ public:
       ok = false;
       return QList<CGAL::Three::Scene_item*>();
     }
-    Scene_triangulation_3_item* new_item = new Scene_triangulation_3_item();
-    T3& tr = new_item->triangulation();
+    T3 tr;;
 
     if(fileinfo.absoluteFilePath().endsWith(".binary.cgal"))
       CGAL::IO::set_binary_mode(ifs);
-
-    std::size_t n = 0;
-    int d = 0;
-    if(CGAL::IO::is_ascii(ifs)) {
-      ifs >> d >> n;
-    } else {
-      CGAL::read(ifs, d);
-      CGAL::read(ifs, n);
-    }
-
-    std::vector<T3::Vertex_handle> V;
-    if(!ifs || d > 3 || d < -2 || n >= V.max_size()) {
-      ifs.setstate(std::ios_base::failbit);
-    } else {
-      tr.tds().cells().clear();
-      tr.tds().set_dimension(d);
-      V.resize(n + 1);
-      V[0] = tr.infinite_vertex();
-      for(std::size_t i = 1; i <= n && ifs; ++i) {
-        V[i] = tr.tds().create_vertex();
-        ifs >> *V[i];
-      }
-      if(ifs) {
-        std::vector<T3::Cell_handle> C;
-        std::size_t m = 0;
-        tr.tds().read_cells(ifs, V, m, C);
-        for(std::size_t j = 0; j < m && ifs; ++j) {
-          ifs >> *(C[j]);
-        }
-      }
-    }
-
-    if(ifs.fail() || !tr.tds().is_valid(false)) {
-      delete new_item;
+    ifs >> tr;
+    if(ifs.fail() || !tr.is_valid(false)) {
       std::cerr << "Error! Cannot open file " << (const char*)fileinfo.filePath().toUtf8() << std::endl;
       ok = false;
       return QList<CGAL::Three::Scene_item*>();
     }
+    Scene_triangulation_3_item* new_item = new Scene_triangulation_3_item(tr);
     new_item->setName(fileinfo.fileName());
-    new_item->resetCutPlane();
-    new_item->triangulation_changed();
-    new_item->changed();
     new_item->invalidateOpenGLBuffers();
-    if (new_item->has_inverted_cells())
-    {
-      CGAL::Three::Three::warning(
-        QObject::tr("The loaded triangulation \"%1\" contains %2 inverted or degenerate cell(s). "
-                    "Operations requiring positively oriented cells are disabled.")
-          .arg(new_item->name())
-          .arg(new_item->number_of_inverted_cells()));
-    }
     if(add_to_scene)
       CGAL::Three::Three::scene()->addItem(new_item);
     ok = true;

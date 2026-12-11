@@ -88,7 +88,7 @@ public:
   bool applicable(QAction* a) const {
     Scene_c3t3_item* item
       = qobject_cast<Scene_c3t3_item*>(scene->item(scene->mainSelectionIndex()));
-    if (NULL == item || !item->is_valid() || item->has_inverted_cells())
+    if (NULL == item || !item->is_valid() || item->c3t3().triangulation().may_have_badly_oriented_cells())
       return false;
 
     if (a == actionOdt || a == actionLloyd)

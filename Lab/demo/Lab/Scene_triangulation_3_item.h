@@ -98,8 +98,6 @@ public:
   void set_data_item(const Scene_item* data_item);
 
   QString toolTip() const override;
-  bool has_inverted_cells() const;
-  std::size_t number_of_inverted_cells() const;
 
   // Indicate if rendering mode is supported
   bool supportsRenderingMode(RenderingMode m) const  override{

@@ -357,7 +357,6 @@ struct Scene_triangulation_3_item_priv {
       delete tet_Slider;
     }
   }
-  std::size_t nb_inverted_cells = 0;
 
   void init_default_values() {
     positions_lines.resize(0);
@@ -714,19 +713,9 @@ Scene_triangulation_3_item::triangulation_changed()
 
   int max = 0;
   int compact = 0;
-  d->nb_inverted_cells = 0;
-  auto wp2p = triangulation().geom_traits().construct_point_3_object();
-  auto orientation = triangulation().geom_traits().orientation_3_object();
   for (Tr::Finite_cells_iterator cit = triangulation().finite_cells_begin(),
        end = triangulation().finite_cells_end(); cit != end; ++cit)
   {
-    if (orientation(wp2p(cit->vertex(0)->point()),
-                    wp2p(cit->vertex(1)->point()),
-                    wp2p(cit->vertex(2)->point()),
-                    wp2p(cit->vertex(3)->point())) != CGAL::POSITIVE)
-    {
-      ++d->nb_inverted_cells;
-    }
     max = (std::max)(max, cit->subdomain_index());
     if(d->subdomain_indices_.insert(cit->subdomain_index()).second)
         {
@@ -1029,11 +1018,10 @@ void Scene_triangulation_3_item::compute_bbox() const {
 }
 
 QString Scene_triangulation_3_item::toolTip() const {
-  QString inv_warning;
-  if (has_inverted_cells())
+  QString badly_oriented_warning;
+  if (triangulation().may_have_badly_oriented_cells())
   {
-    inv_warning = tr("<p><b>Warning:</b> %1 inverted or degenerate cell(s) detected.</p>")
-      .arg(number_of_inverted_cells());
+    badly_oriented_warning = tr("<p><b>Warning:</b> This triangulation may contain badly oriented cells.</p>");
   }
   return tr("<p><b>3D triangulation</b></p>"
     "<p>Number of vertices: %1<br />"
@@ -1042,18 +1030,8 @@ QString Scene_triangulation_3_item::toolTip() const {
     .arg(triangulation().number_of_vertices())
     .arg(triangulation().number_of_finite_facets())
     .arg(triangulation().number_of_finite_cells())
-    .arg(inv_warning)
+    .arg(badly_oriented_warning)
     .arg(property("toolTip").toString());
-}
-
-bool Scene_triangulation_3_item::has_inverted_cells() const
-{
-  return d->nb_inverted_cells > 0;
-}
-
-std::size_t Scene_triangulation_3_item::number_of_inverted_cells() const
-{
-  return d->nb_inverted_cells;
 }
 
 void Scene_triangulation_3_item::draw(CGAL::Three::Viewer_interface* viewer) const {

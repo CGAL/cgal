@@ -59,7 +59,7 @@ public:
   bool applicable(QAction*) const
   {
     Scene_c3t3_item* item = qobject_cast<Scene_c3t3_item*>(scene->item(scene->mainSelectionIndex()));
-    return item && !item->has_inverted_cells();
+    return item && !item->c3t3().triangulation().may_have_badly_oriented_cells();
   }
 
 public Q_SLOTS:
