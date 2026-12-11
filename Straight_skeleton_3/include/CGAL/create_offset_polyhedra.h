@@ -182,7 +182,7 @@ struct Output_processor
  *
  * \tparam TriangleMeshIn must be a model of `VertexListGraph`, `EdgeListGraph`, and `FaceListGraph`
  * \tparam PolygonMeshOut must be a model of `HalfedgeListGraph`, `FaceListGraph`, and `MutableFaceGraph`
- * \tparam IFT must be a number type convertible to `geom_traits::FT`
+ * \tparam IFT must be a number type convertible to `GeomTraits::FT`, `GeomTraits` being the type of the parameter `geom_traits`
  * \tparam NamedParametersIn a sequence of \ref bgl_namedparameters "Named Parameters"
  * \tparam NamedParametersOut a sequence of \ref bgl_namedparameters "Named Parameters"
  *
@@ -212,7 +212,7 @@ struct Output_processor
  *    \cgalParamNBegin{face_weight_map}
  *      \cgalParamDescription{a property map associating to each face its weight}
  *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMeshIn>::%face_descriptor`
- *                     as key type and `geom_traits::FT` as value type}
+ *                     as key type and `GeomTraits::FT` as value type, `GeomTraits` being the type of the parameter `geom_traits`}
  *      \cgalParamDefault{a constant property map with uniform weight `-1` for all faces}
  *      \cgalParamExtra{Face weights must be non-zero, and must all have the same sign.}
  *      \cgalParamExtra{Adjacent coplanar faces must have the same weight.}
@@ -252,11 +252,21 @@ struct Output_processor
  *                     (see Section \ref Straight_skeleton_3Input). For an output face originating
  *                     from such merged faces, the associated input face is one of them.}
  *   \cgalParamNEnd
+ *    \cgalParamNBegin{vertex_point_map}
+ *      \cgalParamDescription{a property map associating points to the vertices of the offset polyhedron}
+ *      \cgalParamType{a class model of `WritablePropertyMap` with `boost::graph_traits<PolygonMeshOut>::%vertex_descriptor`
+ *                     as key type and `GeomTraits::Point_3` as value type, `GeomTraits` being the type of the parameter `geom_traits`}
+ *      \cgalParamDefault{`boost::get(CGAL::vertex_point, pmesh)`, where `pmesh` is the offset polyhedron}
+ *      \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+ *                      must be available in `PolygonMeshOut`.}
+ *    \cgalParamNEnd
  *  \cgalNamedParamsEnd
  *
  * \returns `true` if all offset polyhedra were successfully constructed, and `false` otherwise.
  *
- * \pre `tmesh` is a non-empty, closed, outward-oriented, and self-intersection-free triangle mesh.
+ * \pre The values in `offset_times` must be positive.
+ * \pre If the face weights are positive, `offset_times` must not be empty.
+ * \pre The input `tmesh` must be a non-empty, closed, outward-oriented, and self-intersection-free triangle mesh.
  */
 template <typename TriangleMeshIn, typename PolygonMeshOut,
           typename IFT,

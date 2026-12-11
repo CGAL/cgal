@@ -184,7 +184,7 @@ construct_skeleton(const TriangleMesh& tmesh,
  * degenerate configurations; see \ref Straight_skeleton_3GeneralPosition for more information.
  *
  * \tparam TriangleMesh must be a model of `VertexListGraph`, `EdgeListGraph`, and `FaceListGraph`
- * \tparam IFT must be a number type convertible to `geom_traits::FT`
+ * \tparam IFT must be a number type convertible to `GeomTraits::FT`, `GeomTraits` being the type of the parameter `geom_traits`
  * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
  *
  * \param tmesh the input triangle mesh whose straight skeleton is to be constructed
@@ -195,10 +195,10 @@ construct_skeleton(const TriangleMesh& tmesh,
  *    \cgalParamNBegin{vertex_point_map}
  *      \cgalParamDescription{a property map associating points to the vertices of `tmesh`}
  *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
- *                     as key type and `geom_traits::Point_3` as value type}
+ *                     as key type and `GeomTraits::Point_3` as value type, `GeomTraits` being the type of the parameter `geom_traits`}
  *      \cgalParamDefault{`boost::get(CGAL::vertex_point, tmesh)`}
- *      \cgalParamExtra{The value type of the vertex point property map must be compatible with `GeomTraits::Point_3`,
- *                      where `GeomTraits` being the type of the parameter `geom_traits`}
+ *      \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+ *                      must be available in `TriangleMesh`.}
  *    \cgalParamNEnd
  *    \cgalParamNBegin{geom_traits}
  *      \cgalParamDescription{an instance of a geometric traits class}
@@ -210,7 +210,7 @@ construct_skeleton(const TriangleMesh& tmesh,
  *    \cgalParamNBegin{face_weight_map}
  *      \cgalParamDescription{a property map associating to each face its weight}
  *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%face_descriptor`
- *                     as key type and `geom_traits::FT` as value type}
+ *                     as key type and `GeomTraits::FT` as value type, `GeomTraits` being the type of the parameter `geom_traits`}
  *      \cgalParamDefault{a constant property map with uniform weight `-1` for all faces}
  *      \cgalParamExtra{Face weights must be non-zero, and must all have the same sign.}
  *      \cgalParamExtra{Adjacent coplanar faces must have the same weight.}
@@ -240,7 +240,7 @@ template <typename TriangleMesh,
 #endif
           >
 #ifdef DOXYGEN_RUNNING
-std::shared_ptr<CGAL::Straight_skeleton_3<geom_traits> >
+std::shared_ptr<CGAL::Straight_skeleton_3<GeomTraits> >
 #else
 std::shared_ptr<CGAL::Straight_skeleton_3<typename GetGeomTraits<TriangleMesh, CGAL_NP_CLASS>::type> >
 #endif
@@ -248,6 +248,8 @@ create_straight_skeleton_3(const TriangleMesh& tmesh,
                            const IFT& max_time,
                            const CGAL_NP_CLASS& np = parameters::default_values())
 {
+  CGAL_precondition(max_time > 0);
+
   // this indirection is because we add a visitor when we are constructing offset polyhedra
   return Straight_skeletons_3::internal::construct_skeleton(tmesh, std::vector<IFT>{ max_time }, np);
 }
@@ -274,7 +276,7 @@ create_straight_skeleton_3(const TriangleMesh& tmesh,
 template <typename TriangleMesh,
           typename CGAL_NP_TEMPLATE_PARAMETERS>
 #ifdef DOXYGEN_RUNNING
-std::shared_ptr<CGAL::Straight_skeleton_3<geom_traits> >
+std::shared_ptr<CGAL::Straight_skeleton_3<GeomTraits> >
 #else
 std::shared_ptr<CGAL::Straight_skeleton_3<typename GetGeomTraits<TriangleMesh, CGAL_NP_CLASS>::type> >
 #endif

@@ -176,7 +176,9 @@ int main(int argc, char** argv)
       }
     }
 
-    // Identify corners: vertices incident to at least 3 regions
+    // Identify corners. As the construction is performed in general position, each vertex
+    // of an offset polyhedron is incident to exactly three facets of the offset polyhedron:
+    // corners are the vertices whose three incident facets belong to three different regions.
     std::vector<std::size_t> corner_ids(num_vertices(result_sm), std::size_t(-1));
     std::size_t nb_corners = 0;
     for (auto v : vertices(result_sm)) {
@@ -185,7 +187,7 @@ int main(int argc, char** argv)
         incident_regions.insert(region_ids[f]);
       }
 
-      if (incident_regions.size() >= 3) {
+      if (incident_regions.size() == 3) {
         corner_ids[v] = nb_corners++;
       }
     }

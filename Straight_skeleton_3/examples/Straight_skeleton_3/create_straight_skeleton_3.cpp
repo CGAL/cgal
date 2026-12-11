@@ -136,7 +136,8 @@ int main(int argc, char** argv)
     last_time = (std::max)(last_time, n->time());
   }
 
-  if (!CGAL::Straight_skeletons_3::IO::write_OBJ("interior_skeleton.obj", straight_skeleton, last_time)) {
+  if (!CGAL::Straight_skeletons_3::IO::write_OBJ("interior_skeleton.obj", straight_skeleton, last_time,
+                                                 CGAL::parameters::stream_precision(17))) {
     std::cerr << "Error: failed to write the interior skeleton" << std::endl;
     return EXIT_FAILURE;
   }
@@ -156,7 +157,8 @@ int main(int argc, char** argv)
                                                   << exterior_skeleton->spokes().size() << " spokes, and "
                                                   << exterior_skeleton->sheets().size() << " sheets" << std::endl;
 
-  if (!CGAL::Straight_skeletons_3::IO::write_OBJ("exterior_skeleton.obj", exterior_skeleton, max_time)) {
+  if (!CGAL::Straight_skeletons_3::IO::write_OBJ("exterior_skeleton.obj", exterior_skeleton, max_time,
+                                                 CGAL::parameters::stream_precision(17))) {
     std::cerr << "Error: failed to write the exterior skeleton" << std::endl;
     return EXIT_FAILURE;
   }
