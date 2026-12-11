@@ -2,7 +2,7 @@
 #include <CGAL/Polyhedron_3.h>
 #include <CGAL/Surface_mesh.h>
 
-#include <CGAL/create_offset_polyhedra.h>
+#include <CGAL/create_offset_polyhedra_3.h>
 #include <CGAL/create_straight_skeleton_3.h>
 #include <CGAL/Straight_skeleton_3.h>
 #include <CGAL/Straight_skeleton_3/IO/OBJ.h>

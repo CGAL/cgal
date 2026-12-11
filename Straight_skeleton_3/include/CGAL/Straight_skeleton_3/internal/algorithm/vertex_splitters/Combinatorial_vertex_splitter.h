@@ -267,9 +267,9 @@ public:
     combi history;
     std::vector<int> labels = init_labels(degree);
     std::list<combi> result = generate_combinations_rec(history, labels);
-    // CGAL_SS3_SPLITTER_TRACE("degree = " << degree);
+    // CGAL_SS3_SPLITTER_TRACE_V(16, "degree = " << degree);
     // CGAL_SS3_SPLITTER_TRACE_CODE(for (const combi& combination : result))
-    // CGAL_SS3_SPLITTER_TRACE("  " << combi_to_string(combination));
+    // CGAL_SS3_SPLITTER_TRACE_V(64, "  " << combi_to_string(combination));
     return result;
   }
 

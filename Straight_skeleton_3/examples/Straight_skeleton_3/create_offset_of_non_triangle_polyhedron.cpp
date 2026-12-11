@@ -1,7 +1,7 @@
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Surface_mesh.h>
 
-#include <CGAL/create_offset_polyhedra.h>
+#include <CGAL/create_offset_polyhedra_3.h>
 
 #include <CGAL/IO/Color.h>
 #include <CGAL/IO/polygon_mesh_io.h>

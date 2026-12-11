@@ -112,7 +112,7 @@ public:
   static Plane_3 bisector(const Plane_3& plane1,
                           const Plane_3& plane2)
   {
-    CGAL_SS3_TRAITS_TRACE("Warning: bisector() calls a square root!");
+    CGAL_SS3_TRAITS_TRACE_V(16, "Warning: bisector() calls a square root!");
     return CGAL::bisector(plane1, plane2);
   }
 

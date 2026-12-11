@@ -36,7 +36,13 @@ namespace CGAL {
 namespace Straight_skeletons_3 {
 namespace internal {
 
-inline unsigned int verbosity_level = 8;
+//  0: nothing
+//  1: errors, warnings, and inconsistency reports
+//  2: main steps of the algorithm
+//  4: events and other sub-steps
+//  8: details of the handling of events and sub-steps
+// 16, 32, 64: candidate events, elements, geometric computations
+inline unsigned int verbosity_level = 0;
 inline std::ostream* trace_stream = &std::cout;
 
 inline void set_verbosity_level(const unsigned int l) { verbosity_level = l; }
@@ -52,9 +58,9 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 #define CGAL_SS3_TRACE_LOC *trace_stream << "[DEBUG] " << __FILE__ << ":" << __LINE__ << ": ";
 
 #define CGAL_SS3_ENABLE_TRACE // generic
-// #define CGAL_SS3_TRAITS_ENABLE_TRACE // traits & kernel
+#define CGAL_SS3_TRAITS_ENABLE_TRACE // traits & kernel
 #define CGAL_SS3_HDS_ENABLE_TRACE // Polyhedron and related classes
-// #define CGAL_SS3_SKEL_DS_ENABLE_TRACE // Skeleton and related classes
+#define CGAL_SS3_SKEL_DS_ENABLE_TRACE // Skeleton and related classes
 #define CGAL_SS3_IO_ENABLE_TRACE // DB, IO, ...
 #define CGAL_SS3_TRANSF_ENABLE_TRACE // Polyhedron transformation (facet merging, perturbations, etc.)
 #define CGAL_SS3_SPLITTER_ENABLE_TRACE // vertex splitters
@@ -66,7 +72,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Generic
 #ifdef CGAL_SS3_ENABLE_TRACE
 # define CGAL_SS3_TRACE_CODE(code) code
-# define CGAL_SS3_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -77,7 +82,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 
 #ifdef CGAL_SS3_TRAITS_ENABLE_TRACE
 # define CGAL_SS3_TRAITS_TRACE_CODE(code) code
-# define CGAL_SS3_TRAITS_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRAITS_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRAITS_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -89,7 +93,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Polyhedron and related classes
 #ifdef CGAL_SS3_HDS_ENABLE_TRACE
 # define CGAL_SS3_HDS_TRACE_CODE(code) code
-# define CGAL_SS3_HDS_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_HDS_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_HDS_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -101,7 +104,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Skeleton and related classes
 #ifdef CGAL_SS3_SKEL_DS_ENABLE_TRACE
 # define CGAL_SS3_SKEL_DS_TRACE_CODE(code) code
-# define CGAL_SS3_SKEL_DS_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_SKEL_DS_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_SKEL_DS_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -113,7 +115,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Reading and writing data
 #ifdef CGAL_SS3_IO_ENABLE_TRACE
 # define CGAL_SS3_IO_TRACE_CODE(code) code
-# define CGAL_SS3_IO_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_IO_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_IO_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -125,7 +126,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Transformation of polyhedra
 #ifdef CGAL_SS3_TRANSF_ENABLE_TRACE
 # define CGAL_SS3_TRANSF_TRACE_CODE(code) code
-# define CGAL_SS3_TRANSF_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRANSF_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_TRANSF_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -137,7 +137,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Vertex splitters
 #ifdef CGAL_SS3_SPLITTER_ENABLE_TRACE
 # define CGAL_SS3_SPLITTER_TRACE_CODE(code) code
-# define CGAL_SS3_SPLITTER_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_SPLITTER_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_SPLITTER_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -149,7 +148,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Supporting algorithms such as self-intersection detection
 #ifdef CGAL_SS3_ALGO_ENABLE_TRACE
 # define CGAL_SS3_ALGO_TRACE_CODE(code) code
-# define CGAL_SS3_ALGO_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_ALGO_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_ALGO_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -161,7 +159,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // Main construction algorithms
 #ifdef CGAL_SS3_CORE_ENABLE_TRACE
 # define CGAL_SS3_CORE_TRACE_CODE(code) code
-# define CGAL_SS3_CORE_TRACE(m) /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_CORE_TRACE_V(l,m) if (l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
 /*CGAL_SS3_TRACE_LOC*/ CGAL_SS3_TRACE_STREAM << m << std::endl;
 # define CGAL_SS3_CORE_TRACE_IF(c,l,m) if ( (c) && l <= CGAL::Straight_skeletons_3::internal::verbosity_level) \
@@ -173,64 +170,55 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // -------------------------------------------------------------------------------------------------
 
 #ifndef CGAL_SS3_ENABLE_TRACE
-# define CGAL_SS3_TRACE_CODE(code) code
-# define CGAL_SS3_TRACE(m)
+# define CGAL_SS3_TRACE_CODE(code)
 # define CGAL_SS3_TRACE_V(l,m)
 # define CGAL_SS3_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_TRAITS_ENABLE_TRACE
-# define CGAL_SS3_TRAITS_TRACE_CODE(code) code
-# define CGAL_SS3_TRAITS_TRACE(m)
+# define CGAL_SS3_TRAITS_TRACE_CODE(code)
 # define CGAL_SS3_TRAITS_TRACE_V(l,m)
 # define CGAL_SS3_TRAITS_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_HDS_ENABLE_TRACE
 # define CGAL_SS3_HDS_TRACE_CODE(code)
-# define CGAL_SS3_HDS_TRACE(m)
 # define CGAL_SS3_HDS_TRACE_V(l,m)
 # define CGAL_SS3_HDS_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_SKEL_DS_ENABLE_TRACE
 # define CGAL_SS3_SKEL_DS_TRACE_CODE(code)
-# define CGAL_SS3_SKEL_DS_TRACE(m)
 # define CGAL_SS3_SKEL_DS_TRACE_V(l,m)
 # define CGAL_SS3_SKEL_DS_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_IO_ENABLE_TRACE
 # define CGAL_SS3_IO_TRACE_CODE(code)
-# define CGAL_SS3_IO_TRACE(m)
 # define CGAL_SS3_IO_TRACE_V(l,m)
 # define CGAL_SS3_IO_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_TRANSF_ENABLE_TRACE
 # define CGAL_SS3_TRANSF_TRACE_CODE(code)
-# define CGAL_SS3_TRANSF_TRACE(m)
 # define CGAL_SS3_TRANSF_TRACE_V(l,m)
 # define CGAL_SS3_TRANSF_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_SPLITTER_ENABLE_TRACE
 # define CGAL_SS3_SPLITTER_TRACE_CODE(code)
-# define CGAL_SS3_SPLITTER_TRACE(m)
 # define CGAL_SS3_SPLITTER_TRACE_V(l,m)
 # define CGAL_SS3_SPLITTER_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_ALGO_ENABLE_TRACE
 # define CGAL_SS3_ALGO_TRACE_CODE(code)
-# define CGAL_SS3_ALGO_TRACE(m)
 # define CGAL_SS3_ALGO_TRACE_V(l,m)
 # define CGAL_SS3_ALGO_TRACE_IF(c,l,m)
 #endif
 
 #ifndef CGAL_SS3_CORE_ENABLE_TRACE
 # define CGAL_SS3_CORE_TRACE_CODE(code)
-# define CGAL_SS3_CORE_TRACE(m)
 # define CGAL_SS3_CORE_TRACE_V(l,m)
 # define CGAL_SS3_CORE_TRACE_IF(c,l,m)
 #endif

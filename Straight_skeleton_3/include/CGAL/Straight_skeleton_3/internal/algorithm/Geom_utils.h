@@ -44,13 +44,13 @@ public:
   {
     CGAL_precondition(Kernel_wrapper::has_normalized_plane(plane));
 
-    CGAL_SS3_TRAITS_TRACE("Plane offset from: " << plane);
+    CGAL_SS3_TRAITS_TRACE_V(64, "Plane offset from: " << plane);
     const FT& a = plane.a();
     const FT& b = plane.b();
     const FT& c = plane.c();
     const FT& d = plane.d();
     Plane_3 result { a, b, c, d - shift };
-    CGAL_SS3_TRAITS_TRACE("Plane offset to: " << result);
+    CGAL_SS3_TRAITS_TRACE_V(64, "Plane offset to: " << result);
 
     return result;
   }
@@ -77,12 +77,12 @@ public:
     const FT& c3 = plane_3.c();
     const FT& d3 = plane_3.d();
 
-    CGAL_SS3_TRAITS_TRACE("Coefficients\n" << a0 << " " << b0 << " " << c0 << " " << d0 << "\n"
+    CGAL_SS3_TRAITS_TRACE_V(64, "Coefficients\n" << a0 << " " << b0 << " " << c0 << " " << d0 << "\n"
                                            << a1 << " " << b1 << " " << c1 << " " << d1 << "\n"
                                            << a2 << " " << b2 << " " << c2 << " " << d2 << "\n"
                                            << a3 << " " << b3 << " " << c3 << " " << d3);
-    CGAL_SS3_TRAITS_TRACE("Weights\n" << w0 << " " << w1 << " " << w2 << " " << w3);
-    CGAL_SS3_TRAITS_TRACE("CHECK det " << CGAL::determinant(a0, b0, c0, d0,
+    CGAL_SS3_TRAITS_TRACE_V(64, "Weights\n" << w0 << " " << w1 << " " << w2 << " " << w3);
+    CGAL_SS3_TRAITS_TRACE_V(64, "CHECK det " << CGAL::determinant(a0, b0, c0, d0,
                                                             a1, b1, c1, d1,
                                                             a2, b2, c2, d2,
                                                             a3, b3, c3, d3));
@@ -130,12 +130,12 @@ public:
     const FT& c3 = plane_3.c();
     const FT& d3 = plane_3.d();
 
-    CGAL_SS3_TRAITS_TRACE("Coefficients\n" << a0 << " " << b0 << " " << c0 << " " << d0 << "\n"
+    CGAL_SS3_TRAITS_TRACE_V(64, "Coefficients\n" << a0 << " " << b0 << " " << c0 << " " << d0 << "\n"
                                            << a1 << " " << b1 << " " << c1 << " " << d1 << "\n"
                                            << a2 << " " << b2 << " " << c2 << " " << d2 << "\n"
                                            << a3 << " " << b3 << " " << c3 << " " << d3);
-    CGAL_SS3_TRAITS_TRACE("Weights\n" << w0 << " " << w1 << " " << w2 << " " << w3);
-    CGAL_SS3_TRAITS_TRACE("CHECK det " << CGAL::determinant(a0, b0, c0, d0,
+    CGAL_SS3_TRAITS_TRACE_V(64, "Weights\n" << w0 << " " << w1 << " " << w2 << " " << w3);
+    CGAL_SS3_TRAITS_TRACE_V(64, "CHECK det " << CGAL::determinant(a0, b0, c0, d0,
                                                             a1, b1, c1, d1,
                                                             a2, b2, c2, d2,
                                                             a3, b3, c3, d3));

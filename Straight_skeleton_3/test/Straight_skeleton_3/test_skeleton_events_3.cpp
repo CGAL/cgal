@@ -62,6 +62,7 @@ void test(const std::string& mesh_filename,
   std::ofstream log("logs/" + std::filesystem::path(mesh_filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
+  SS3i::set_verbosity_level(8);
   check(SS3::utils::run(sm, fwm, offset_times, std::filesystem::current_path(), std::filesystem::path()),
         mesh_filename + ": the construction failed");
   SS3i::set_log_stream(std::cout);
@@ -147,6 +148,7 @@ void test_event(const std::string& filename)
   std::ofstream log("logs/" + std::filesystem::path(filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
+  SS3i::set_verbosity_level(8);
   const bool success = CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, offset_times, offsets,
                                                                             CGAL::parameters::face_weight_map(fwm));
   SS3i::set_log_stream(std::cout);

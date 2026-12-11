@@ -192,13 +192,13 @@ bool write_OBJ(const std::filesystem::path& filename,
       }
 
       if (pcdt.finite_vertex_handles().size() != facet->vertices().size()) {
-        // CGAL_SS3_IO_TRACE("Warning: CDT #nv != facet #nv. Constraint intersection?");
-        // CGAL_SS3_IO_TRACE("Facet: " << facet->to_string());
-        // CGAL_SS3_IO_TRACE("CDT: " << pcdt.number_of_vertices() << " vertices, "
+        // CGAL_SS3_IO_TRACE_V(1, "Warning: CDT #nv != facet #nv. Constraint intersection?");
+        // CGAL_SS3_IO_TRACE_V(1, "Facet: " << facet->to_string());
+        // CGAL_SS3_IO_TRACE_V(1, "CDT: " << pcdt.number_of_vertices() << " vertices, "
         //                           << pcdt.number_of_faces() << " faces");
-        // CGAL_SS3_IO_TRACE("Vertices: ");
+        // CGAL_SS3_IO_TRACE_V(1, "Vertices: ");
         // CGAL_SS3_IO_TRACE_CODE(for (PCDT_VH vh : pcdt.finite_vertex_handles()) {)
-        // CGAL_SS3_IO_TRACE("  " << vh->point() << " -> " << vh->info()->id());
+        // CGAL_SS3_IO_TRACE_V(1, "  " << vh->point() << " -> " << vh->info()->id());
         // CGAL_SS3_IO_TRACE_CODE(})
       }
 

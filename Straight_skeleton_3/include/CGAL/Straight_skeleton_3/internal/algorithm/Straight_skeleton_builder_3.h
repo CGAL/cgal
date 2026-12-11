@@ -439,9 +439,9 @@ public:
       FT speed = other_speed;
       const auto pl = facet->supporting_plane();
       const auto normal = pl.orthogonal_vector();
-      // CGAL_SS3_CORE_TRACE("SP X " << CGAL::scalar_product(normal, Vector_3(1,0,0)));
-      // CGAL_SS3_CORE_TRACE("SP Y " << CGAL::scalar_product(normal, Vector_3(0,1,0)));
-      // CGAL_SS3_CORE_TRACE("SP Z " << CGAL::scalar_product(normal, Vector_3(0,0,1)));
+      // CGAL_SS3_CORE_TRACE_V(16, "SP X " << CGAL::scalar_product(normal, Vector_3(1,0,0)));
+      // CGAL_SS3_CORE_TRACE_V(16, "SP Y " << CGAL::scalar_product(normal, Vector_3(0,1,0)));
+      // CGAL_SS3_CORE_TRACE_V(16, "SP Z " << CGAL::scalar_product(normal, Vector_3(0,0,1)));
       if (CGAL::abs(CGAL::abs(CGAL::scalar_product(normal, Vector_3(1,0,0))) - 1) < 1e-3)
         speed = x_speed;
       if (CGAL::abs(CGAL::abs(CGAL::scalar_product(normal, Vector_3(0,1,0))) - 1) < 1e-3)
@@ -450,7 +450,7 @@ public:
         speed = z_speed;
 
       Hds_utils::set_speed(facet, speed);
-      CGAL_SS3_CORE_TRACE("speed to " << speed);
+      CGAL_SS3_CORE_TRACE_V(16, "speed to " << speed);
     }
 #endif
 
@@ -1116,21 +1116,21 @@ public:
     const std::optional<FT> vanish_time = intersection_time_offset_planes(facetL, facetP, facetR, facetN);
 
     if (!vanish_time.has_value()) {
-      CGAL_SS3_TRAITS_TRACE("No vanish time");
+      CGAL_SS3_TRAITS_TRACE_V(16, "No vanish time");
       Hds_utils::set_vanish_time(edge, std::nullopt);
       return { };
     }
 
-    CGAL_SS3_TRAITS_TRACE("Vanish time: " << vanish_time.value());
+    CGAL_SS3_TRAITS_TRACE_V(16, "Vanish time: " << vanish_time.value());
 
     if (time_past_bound && *vanish_time <= *time_past_bound) {
-      CGAL_SS3_TRAITS_TRACE("Vanish event is strictly in the past");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Vanish event is strictly in the past");
       Hds_utils::set_vanish_time(edge, std::nullopt);
       return { };
     }
 
     if (time_future_bound && *vanish_time > *time_future_bound) {
-      CGAL_SS3_TRAITS_TRACE("Vanish event is too far in the future");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Vanish event is too far in the future");
       Hds_utils::set_vanish_time(edge, std::nullopt);
       return { };
     }
@@ -1156,17 +1156,17 @@ public:
 
     std::optional<FT> event_time = intersection_time_offset_planes(facet, fs[0], fs[1], fs[2]);
     if (!event_time.has_value()) {
-      CGAL_SS3_TRAITS_TRACE("No contact event");
+      CGAL_SS3_TRAITS_TRACE_V(16, "No contact event");
       return { };
     }
 
     if (time_past_bound && *event_time <= *time_past_bound) {
-      CGAL_SS3_TRAITS_TRACE("Contact event is strictly in the past");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Contact event is strictly in the past");
       return { };
     }
 
     if (time_future_bound && *event_time > *time_future_bound) {
-      CGAL_SS3_TRAITS_TRACE("Contact event is too far in the future");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Contact event is too far in the future");
       return { };
     }
 
@@ -1217,17 +1217,17 @@ public:
     std::optional<FT> event_time = intersection_time_offset_planes(facet_l1, facet_r1, facet_l2, facet_r2);
 
     if (!event_time) {
-      CGAL_SS3_TRAITS_TRACE("No contact event");
+      CGAL_SS3_TRAITS_TRACE_V(16, "No contact event");
       return { };
     }
 
     if (time_past_bound && *event_time <= *time_past_bound) {
-      CGAL_SS3_TRAITS_TRACE("Contact event is strictly in the past");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Contact event is strictly in the past");
       return { };
     }
 
     if (tight_future_bound && *event_time > *tight_future_bound) {
-      CGAL_SS3_TRAITS_TRACE("Contact event is too far in the future");
+      CGAL_SS3_TRAITS_TRACE_V(16, "Contact event is too far in the future");
       return { };
     }
 
@@ -4280,24 +4280,24 @@ public:
 
   void print_queue(const PQ& queue)
   {
-    CGAL_SS3_CORE_TRACE("-------------------------------------------------");
-    CGAL_SS3_CORE_TRACE("--- Event queue (size = " << queue.size() << "; iter = " << step_id_ << ") ---");
-    CGAL_SS3_CORE_TRACE("-------------------------------------------------");
+    CGAL_SS3_CORE_TRACE_V(4, "-------------------------------------------------");
+    CGAL_SS3_CORE_TRACE_V(4, "--- Event queue (size = " << queue.size() << "; iter = " << step_id_ << ") ---");
+    CGAL_SS3_CORE_TRACE_V(4, "-------------------------------------------------");
 
     PQ duplicate_queue = queue;
     while (!duplicate_queue.empty()) {
       Abstract_event_sptr event = duplicate_queue.top();
-      CGAL_SS3_CORE_TRACE("Event E" << event->id()
+      CGAL_SS3_CORE_TRACE_V(4, "Event E" << event->id()
                             << " T" << event->getType()
                            << " @ " << event->time());
       if (event->is_valid()) {
         if (is_event_obsolete(event)) {
-          CGAL_SS3_CORE_TRACE("  Event is obsolete");
+          CGAL_SS3_CORE_TRACE_V(4, "  Event is obsolete");
         } else {
-          CGAL_SS3_CORE_TRACE(event->to_string());
+          CGAL_SS3_CORE_TRACE_V(4, event->to_string());
         }
       } else {
-        CGAL_SS3_CORE_TRACE(" Event is invalid");
+        CGAL_SS3_CORE_TRACE_V(4, " Event is invalid");
       }
       duplicate_queue.pop();
     }
@@ -4306,9 +4306,9 @@ public:
     CGAL_SS3_CORE_TRACE_CODE(ss << "Saves:";)
     CGAL_SS3_CORE_TRACE_CODE(for (const FT& save_time : save_times_))
     CGAL_SS3_CORE_TRACE_CODE(ss << " " << save_time;)
-    CGAL_SS3_CORE_TRACE(ss.str());
-    CGAL_SS3_CORE_TRACE("-------------------------------------------------");
-    CGAL_SS3_CORE_TRACE("-------------------------------------------------");
+    CGAL_SS3_CORE_TRACE_V(4, ss.str());
+    CGAL_SS3_CORE_TRACE_V(4, "-------------------------------------------------");
+    CGAL_SS3_CORE_TRACE_V(4, "-------------------------------------------------");
   }
 
   /**
@@ -4549,7 +4549,8 @@ public:
 #ifdef CGAL_SS3_DEBUG_PRINT_QUEUE
     print_queue(queue);
     bool queue_ok = check_queue_correctness(queue, polyhedron, current_time, time_future_bound);
-    std::cout << "queue sanity = " << queue_ok << std::endl;
+    CGAL_USE(queue_ok);
+    CGAL_SS3_CORE_TRACE_V(4, "queue sanity = " << queue_ok);
 #endif
 
     // We could "break" directly in run(), but like this, the save events

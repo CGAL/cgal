@@ -8,8 +8,8 @@
 //
 // Author(s)     : Mael Rouxel-Labbé
 
-#ifndef CGAL_CREATE_OFFSET_POLYHEDRA_H
-#define CGAL_CREATE_OFFSET_POLYHEDRA_H
+#ifndef CGAL_CREATE_OFFSET_POLYHEDRA_3_H
+#define CGAL_CREATE_OFFSET_POLYHEDRA_3_H
 
 #include <CGAL/license/Straight_skeleton_3.h>
 
@@ -335,4 +335,4 @@ bool create_straight_skeleton_and_offset_polyhedra_3(const TriangleMeshIn& tmesh
 
 } // namespace CGAL
 
-#endif /* CGAL_CREATE_OFFSET_POLYHEDRA_H */
+#endif /* CGAL_CREATE_OFFSET_POLYHEDRA_3_H */

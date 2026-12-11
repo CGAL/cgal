@@ -124,7 +124,7 @@ public:
       PolyhedronSPtr poly_c_offset = Base::copy_vertex(vertex);
       bool okShift = Transformation::shift_facets_deg1(poly_c_offset, 1.0);
       if (!okShift) {
-        CGAL_SS3_SPLITTER_TRACE("Warning: failed to create offset of corner");
+        CGAL_SS3_SPLITTER_TRACE_V(16, "Warning: failed to create offset of corner");
         continue;
       }
 
@@ -134,7 +134,7 @@ public:
                                             int num_convex_edges)
       {
         if (!Self_intersection::has_self_intersecting_surface(poly_c_offset)) {
-          CGAL_SS3_SPLITTER_TRACE("Valid split-combination found: " << Base::combi_to_string(combination));
+          CGAL_SS3_SPLITTER_TRACE_V(16, "Valid split-combination found: " << Base::combi_to_string(combination));
           combi_opt = combination;
           poly_opt = poly_c;
           poly_opt_offset = poly_c_offset;
@@ -165,7 +165,7 @@ public:
       return false;
     }
 
-    CGAL_SS3_SPLITTER_TRACE("Selected split-combination: " << Base::combi_to_string(*combi_opt));
+    CGAL_SS3_SPLITTER_TRACE_V(16, "Selected split-combination: " << Base::combi_to_string(*combi_opt));
     Combi_vertex_splitter<GeomTraits>::apply(poly_opt, vertex);
 
     return true;

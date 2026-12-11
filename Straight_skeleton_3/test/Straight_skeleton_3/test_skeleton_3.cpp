@@ -70,6 +70,7 @@ void test(const std::string& mesh_filename,
     log.open(log_path, std::ios::out | std::ios::trunc);
     log.precision(17);
     CGAL::Straight_skeletons_3::internal::set_log_stream(log);
+    CGAL::Straight_skeletons_3::internal::set_verbosity_level(8);
   }
 
   // weights

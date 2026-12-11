@@ -63,7 +63,7 @@ void save_colored_mesh(const PolygonMesh& pmesh,
 
   using value_type = typename CGAL::cpp20::remove_cvref<decltype(get(vm, face_descriptor{}))>::type;
 
-  std::cout << "Saving colored mesh to " << fullpath << std::endl;
+  CGAL_SS3_IO_TRACE_V(4, "Saving colored mesh to " << fullpath);
 
   // get a unique vector of values
   std::vector<value_type> unique_values;
@@ -74,7 +74,7 @@ void save_colored_mesh(const PolygonMesh& pmesh,
   std::sort(unique_values.begin(), unique_values.end());
   unique_values.erase(std::unique(unique_values.begin(), unique_values.end()), unique_values.end());
 
-  std::cout << "Number of unique values: " << unique_values.size() << std::endl;
+  CGAL_SS3_IO_TRACE_V(8, "Number of unique values: " << unique_values.size());
 
   std::mt19937_64 gen(0);
   std::uniform_int_distribution<> dist(0, 255);

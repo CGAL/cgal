@@ -1308,8 +1308,8 @@ public:
       CGAL::unordered_flat_set<NodeSPtr> node_set;
       for (const NodeSPtr& node : nodes_) {
         if (!node_set.insert(node).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate node in nodes_ list");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate node in nodes_ list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
@@ -1317,8 +1317,8 @@ public:
       CGAL::unordered_flat_set<SpokeSPtr> spoke_set;
       for (const SpokeSPtr& spoke : spokes_) {
         if (!spoke_set.insert(spoke).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate spoke in spokes_ list");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate spoke in spokes_ list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
@@ -1326,8 +1326,8 @@ public:
       CGAL::unordered_flat_set<SheetSPtr> sheet_set;
       for (const SheetSPtr& sheet : sheets_) {
         if (!sheet_set.insert(sheet).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate sheet in sheets_ list");
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate sheet in sheets_ list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
@@ -1340,8 +1340,8 @@ public:
       for (const NodeSPtr& node : nodes_) {
         int id = node->id();
         if (!node_ids.insert(id).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate Node ID in nodes_ list: " << id);
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate Node ID in nodes_ list: " << id);
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
@@ -1353,8 +1353,8 @@ public:
       for (const SpokeSPtr& spoke : spokes_) {
         int id = spoke->id();
         if (!spoke_ids.insert(id).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate Spoke ID in spokes_ list: " << id);
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate Spoke ID in spokes_ list: " << id);
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
@@ -1366,8 +1366,8 @@ public:
       for (const SheetSPtr& sheet : sheets_) {
         int id = sheet->id();
         if (!sheet_ids.insert(id).second) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: duplicate Sheet ID in sheets_ list: " << id);
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: duplicate Sheet ID in sheets_ list: " << id);
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
@@ -1379,8 +1379,8 @@ public:
       const NodeSPtr& node = *it_n++;
       CGAL_SS3_DEBUG_SPTR(node);
       if (node->get_skeleton().get() != this) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: node's skeleton pointer is incorrect");
-        CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: node's skeleton pointer is incorrect");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
         result = false;
         break;
       }
@@ -1390,24 +1390,24 @@ public:
         CGAL_SS3_DEBUG_WPTR(spoke_wptr);
         SpokeSPtr spoke = spoke_wptr.lock();
         if (spoke_wptr.expired() || !spoke) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: invalid SpokeWPtr (expired or cannot lock) in node's spoke list");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid SpokeWPtr (expired or cannot lock) in node's spoke list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
 
         if (std::find(spokes_.begin(), spokes_.end(), spoke) == spokes_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: node references a spoke not present in the skeleton's spoke list");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: node references a spoke not present in the skeleton's spoke list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
 
         if (node != spoke->source() && node != spoke->target()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: incident spoke does not have node as endpoint");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: incident spoke does not have node as endpoint");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
@@ -1418,25 +1418,25 @@ public:
         CGAL_SS3_DEBUG_WPTR(sheet_wptr);
         SheetSPtr sheet = sheet_wptr.lock();
         if (sheet_wptr.expired() || !sheet) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: invalid SheetWPtr (expired or cannot lock) in node's sheet list");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid SheetWPtr (expired or cannot lock) in node's sheet list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
 
         if (std::find(sheets_.begin(), sheets_.end(), sheet) == sheets_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: node references a sheet not present in the skeleton's sheet list");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: node references a sheet not present in the skeleton's sheet list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
 
         const std::list<NodeSPtr>& nodes = sheet->nodes();
         if (nodes.end() == std::find(nodes.begin(), nodes.end(), node)) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: incident sheet does not have node");
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: incident sheet does not have node");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
@@ -1450,58 +1450,58 @@ public:
       SpokeWPtr spoke_wptr(spoke);
 
       if (spoke->get_skeleton().get() != this) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: spoke's skeleton pointer is incorrect");
-        CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke's skeleton pointer is incorrect");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
         result = false;
         break;
       }
 
       if (!spoke->source()) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: spoke does not have source");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke does not have source");
         result = false;
         break;
       }
 
       if (std::find(nodes_.begin(), nodes_.end(), spoke->source()) == nodes_.end()) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: spoke source is not a node present in the skeleton's node list");
-        CGAL_SS3_SKEL_DS_TRACE(spoke->source()->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke source is not a node present in the skeleton's node list");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->source()->to_string());
         result = false;
         break;
       }
 
       const std::list<SpokeWPtr>& wspokes = spoke->source()->spokes();
       if (wspokes.end() == STL_Extension::internal::weak_find(wspokes.begin(), wspokes.end(), spoke_wptr)) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: spoke's source node does not have spoke");
-        CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-        CGAL_SS3_SKEL_DS_TRACE(spoke->source()->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke's source node does not have spoke");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->source()->to_string());
         result = false;
         break;
       }
 
       if (spoke->has_target()) {
         if (std::find(nodes_.begin(), nodes_.end(), spoke->target()) == nodes_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: spoke target is not a node present in the skeleton's node list");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->target()->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke target is not a node present in the skeleton's node list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->target()->to_string());
           result = false;
           break;
         }
 
         const std::list<SpokeWPtr>& wspokes_tgt = spoke->target()->spokes();
         if (wspokes_tgt.end() == STL_Extension::internal::weak_find(wspokes_tgt.begin(), wspokes_tgt.end(), spoke_wptr)) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: spoke's target node does not have spoke");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(spoke->target()->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke's target node does not have spoke");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->target()->to_string());
           result = false;
           break;
         }
       } else {
         if (no_unbounded_elements) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: spoke does not have target (full skeleton)");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke does not have target (full skeleton)");
           result = false;
           break;
         } else {
           if (!spoke->has_direction()) {
-            CGAL_SS3_SKEL_DS_TRACE("Error: spoke has neither target nor direction");
+            CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke has neither target nor direction");
             result = false;
             break;
           }
@@ -1514,16 +1514,16 @@ public:
         CGAL_SS3_DEBUG_WPTR(sheet_wptr);
         SheetSPtr sheet = sheet_wptr.lock();
         if (sheet_wptr.expired() || !sheet) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: invalid SheetWPtr (expired or cannot lock) in spoke's sheet list");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid SheetWPtr (expired or cannot lock) in spoke's sheet list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
 
         if (std::find(sheets_.begin(), sheets_.end(), sheet) == sheets_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: spoke references a sheet that is not present in the skeleton's sheet list");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke references a sheet that is not present in the skeleton's sheet list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
@@ -1532,18 +1532,18 @@ public:
 
         const std::list<SpokeSPtr>& spokes = sheet->spokes();
         if (spokes.end() == std::find(spokes.begin(), spokes.end(), spoke)) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: spoke's sheet does not have spoke");
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke's sheet does not have spoke");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
       }
 
       if (num_sheets != 3) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: Spoke does not have 3 sheets.");
-        CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-        CGAL_SS3_SKEL_DS_TRACE("num_sheets = " << num_sheets);
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: Spoke does not have 3 sheets.");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "num_sheets = " << num_sheets);
         result = false;
         break;
       }
@@ -1554,19 +1554,19 @@ public:
       CGAL_SS3_DEBUG_SPTR(sheet);
       SheetWPtr sheet_wptr(sheet);
       if (sheet->get_skeleton().get() != this) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: sheet's skeleton pointer is incorrect");
-        CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet's skeleton pointer is incorrect");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
         result = false;
         break;
       }
       if (!polyhedron_->has_facet(sheet->get_facet_B())) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: sheet's facet B is not in the polyhedron");
-        CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet's facet B is not in the polyhedron");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
         result = false;
       }
       if (!polyhedron_->has_facet(sheet->get_facet_F())) {
-        CGAL_SS3_SKEL_DS_TRACE("Error: sheet's facet F is not in the polyhedron");
-        CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet's facet F is not in the polyhedron");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
         result = false;
       }
       typename std::list<NodeSPtr>::const_iterator it_n = sheet->nodes().begin();
@@ -1575,18 +1575,18 @@ public:
         CGAL_SS3_DEBUG_SPTR(node);
 
         if (std::find(nodes_.begin(), nodes_.end(), node) == nodes_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: sheet references a node that is not present in the skeleton's node list");
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet references a node that is not present in the skeleton's node list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
 
         const std::list<SheetWPtr>& wsheets = node->sheets();
         if (wsheets.end() == STL_Extension::internal::weak_find(wsheets.begin(), wsheets.end(), sheet_wptr)) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: sheet's node does not have sheet");
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet's node does not have sheet");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
           result = false;
           break;
         }
@@ -1601,18 +1601,18 @@ public:
         CGAL_SS3_DEBUG_SPTR(spoke);
 
         if (std::find(spokes_.begin(), spokes_.end(), spoke) == spokes_.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: sheet references a spoke that is not present in the skeleton's spoke list");
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet references a spoke that is not present in the skeleton's spoke list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
 
         const std::list<SheetWPtr>& wsheets = spoke->sheets();
         if (wsheets.end() == STL_Extension::internal::weak_find(wsheets.begin(), wsheets.end(), sheet_wptr)) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: sheet's spoke does not have sheet");
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet's spoke does not have sheet");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
           result = false;
           break;
         }
@@ -1623,19 +1623,19 @@ public:
         }
         for (const auto& [node, count] : spoke_nodes) {
           if (count > 2) {
-            CGAL_SS3_SKEL_DS_TRACE("Error: sheet has a node with more than two incident spokes in the sheet");
-            CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
-            CGAL_SS3_SKEL_DS_TRACE(node->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: sheet has a node with more than two incident spokes in the sheet");
+            CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
             result = false;
             break;
           }
           CGAL_SS3_DEBUG_SPTR(node);
           const std::list<NodeSPtr>& nodes = sheet->nodes();
           if (nodes.end() == std::find(nodes.begin(), nodes.end(), node)) {
-            CGAL_SS3_SKEL_DS_TRACE("Error: Nodes of spoke of sheet should be nodes of sheet");
-            CGAL_SS3_SKEL_DS_TRACE(node->to_string());
-            CGAL_SS3_SKEL_DS_TRACE(spoke->to_string());
-            CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: Nodes of spoke of sheet should be nodes of sheet");
+            CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
             result = false;
             break;
           }
@@ -1653,9 +1653,9 @@ public:
           }
         }
         if (sheet_count != 1) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: contour spoke does not have exactly one incident sheet (should be the current sheet)");
-          CGAL_SS3_SKEL_DS_TRACE(contour->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour spoke does not have exactly one incident sheet (should be the current sheet)");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
@@ -1664,8 +1664,8 @@ public:
         NodeSPtr node_src = contour->source();
         NodeSPtr node_tgt = contour->target();
         if (!node_src || !node_tgt) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: contour does not have two valid incident nodes");
-          CGAL_SS3_SKEL_DS_TRACE(contour->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour does not have two valid incident nodes");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
           result = false;
           break;
         }
@@ -1674,9 +1674,9 @@ public:
         const auto& sheet_nodes = sheet->nodes();
         if (std::find(sheet_nodes.begin(), sheet_nodes.end(), node_src) == sheet_nodes.end() ||
             std::find(sheet_nodes.begin(), sheet_nodes.end(), node_tgt) == sheet_nodes.end()) {
-          CGAL_SS3_SKEL_DS_TRACE("Error: contour's nodes do not appear in sheet's node list");
-          CGAL_SS3_SKEL_DS_TRACE(contour->to_string());
-          CGAL_SS3_SKEL_DS_TRACE(sheet->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour's nodes do not appear in sheet's node list");
+          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
+          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
