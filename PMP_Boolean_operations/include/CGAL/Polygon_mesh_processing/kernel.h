@@ -236,7 +236,7 @@ void make_starting_shape(const Bbox_3& bb, PolygonMesh& pm, VertexPointMap vpm)
                     point(bb.xmax(), x_degen ? bb.ymax() : bb.ymin(), bb.zmin()),
                     point(bb.xmax(), bb.ymax(), bb.zmax()),
                     point(bb.xmin(), x_degen ? bb.ymin() : bb.ymax(), bb.zmax()),
-                    pm);
+                    pm, parameters::vertex_point_map(vpm));
   } else {
     vertex_descriptor v0 = add_vertex(pm);
     put(vpm, v0, point(bb.xmin(), bb.ymin(), bb.zmin()));
