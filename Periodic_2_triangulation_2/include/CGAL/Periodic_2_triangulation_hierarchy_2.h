@@ -22,10 +22,7 @@
 #include <CGAL/spatial_sort.h>
 #include <CGAL/Triangulation_hierarchy_vertex_base_2.h>
 #include <map>
-
-#include <boost/random/linear_congruential.hpp>
-#include <boost/random/geometric_distribution.hpp>
-#include <boost/random/variate_generator.hpp>
+#include <random>
 
 namespace CGAL
 {
@@ -64,7 +61,7 @@ public:
 private:
   // here is the stack of triangulations which form the hierarchy
   PTr_Base*   hierarchy[m_maxlevel];
-  boost::rand48  random;
+  std::minstd_rand  random;
   int level_mult_cover;
 
 public:
@@ -622,10 +619,11 @@ random_level()
        && hierarchy[level_mult_cover]->number_of_sheets() == make_array(1, 1) )
     ++level_mult_cover;
 
-  boost::geometric_distribution<> proba(1.0 / m_ratio);
-  boost::variate_generator<boost::rand48&, boost::geometric_distribution<> >
-  die(random, proba);
-  return (std::min)(die() - 1, level_mult_cover);
+  // Equivalent of the former boost::geometric_distribution(p), which returned
+  // values i >= 1 with probability (1-p) p^(i-1): std::geometric_distribution
+  // returns values >= 0 and takes the probability of success, hence 1-p and +1.
+  std::geometric_distribution<> proba(1.0 - 1.0 / m_ratio);
+  return (std::min)(proba(random), level_mult_cover);
 }
 
 } //namespace CGAL
