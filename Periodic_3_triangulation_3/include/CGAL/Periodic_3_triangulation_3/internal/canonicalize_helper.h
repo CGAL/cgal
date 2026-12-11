@@ -32,12 +32,22 @@
 #include <CGAL/Periodic_3_triangulation_traits_3.h>
 
 #include <CGAL/Exact_kernel_selector.h>
+#include <CGAL/FPU.h>
 
 #include <utility>
 
 namespace CGAL {
 namespace P3T3 { // can't name it Periodic_3_triangulation_3 because it's already a class...
 namespace internal {
+
+// On platforms with excess precision (e.g. x87 with `-m32`), a freshly constructed
+// coordinate may still live in an 80-bit register: comparisons would then be made
+// on a value that differs from the `double` eventually stored in the point.
+// These overloads force the value to be rounded to `double` (no-op elsewhere).
+template <typename FT>
+const FT& force_to_FT_precision(const FT& x) { return x; }
+
+inline double force_to_FT_precision(double x) { return CGAL_IA_FORCE_TO_DOUBLE(x); }
 
 // Given a point `p` in space, compute its offset `o` with respect to the canonical
 // domain (i.e., p + o * d is in the canonical domain) and returns `(p, o)`
@@ -180,7 +190,12 @@ construct_canonical_point(const typename Gt_::Point_3& p,
     // numerical errors or not. If we used predicates, we could have an inconsistency
     // at the end with the predicates saying "inside" but the constructed point
     // being outside.
-    canonical_p = cp(p, transl);
+    // The coordinates are explicitly rounded so that the comparisons below are made
+    // on the values that are actually returned (see `force_to_FT_precision()`).
+    const typename Geom_traits::Point_3 q = cp(p, transl);
+    canonical_p = cp(force_to_FT_precision(q.x()),
+                     force_to_FT_precision(q.y()),
+                     force_to_FT_precision(q.z()));
 
     if(canonical_p.x() < domain.xmin())
     {
