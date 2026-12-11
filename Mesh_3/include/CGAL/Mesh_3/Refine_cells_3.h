@@ -30,6 +30,7 @@
 #include <CGAL/Meshes/Filtered_deque_container.h>
 #include <CGAL/Meshes/Filtered_multimap_container.h>
 #include <CGAL/Meshes/Double_map_container.h>
+#include <CGAL/Bbox_3.h>
 
 #ifdef CGAL_MESH_3_PROFILING
   #include <CGAL/Mesh_3/Profiling_tools.h>
@@ -39,10 +40,65 @@
 #include <boost/mpl/has_xxx.hpp>
 #include <sstream>
 #include <atomic>
+#include <algorithm>
+#include <type_traits>
+#include <vector>
+#include <utility>
+#include <optional>
 
 namespace CGAL {
 
 namespace Mesh_3 {
+
+namespace internal
+{
+// Detects whether a mesh domain gives access to an AABB tree of its surface
+template <typename MD, typename = void>
+struct Has_bbox_queryable_aabb_tree : std::false_type {};
+
+// true if md.aabb_tree().do_intersect(Bbox_3) compiles
+template <typename MD>
+struct Has_bbox_queryable_aabb_tree<MD,
+  std::void_t<decltype(std::declval<const MD&>().aabb_tree().do_intersect(std::declval<const Bbox_3&>()))> >
+  : std::true_type {};
+
+// AABB tree traversal traits that list the primitives intersected by the query,
+// and stop as soon as `max_size` primitives are found
+template <typename AABBTraits>
+class Bounded_listing_traits
+{
+  typedef typename AABBTraits::Primitive Primitive;
+
+public:
+  Bounded_listing_traits(const AABBTraits& traits,
+                         std::vector<const Primitive*>& primitives,
+                         const std::size_t max_size)
+    : m_traits(traits)
+    , m_primitives(primitives)
+    , m_max_size(max_size)
+  {}
+
+  bool go_further() const { return m_primitives.size() < m_max_size; }
+
+  template <typename Query>
+  void intersection(const Query& query, const Primitive& primitive)
+  {
+    if(m_traits.do_intersect_object()(query, primitive))
+      m_primitives.push_back(&primitive);
+  }
+
+  template <typename Query, typename Node>
+  bool do_intersect(const Query& query, const Node& node) const
+  {
+    return m_traits.do_intersect_object()(query, node.bbox());
+  }
+
+private:
+  const AABBTraits& m_traits;
+  std::vector<const Primitive*>& m_primitives;
+  const std::size_t m_max_size;
+};
+} // namespace internal
 
 // Predicate to know if a cell in a refinement queue is a zombie
 template<typename Cell_handle>
@@ -406,6 +462,9 @@ public:
   // Job to do before insertion
   void before_insertion_impl(const Cell_handle&, const Weighted_point&, Zone& zone)
   {
+#ifndef CGAL_MESH_3_USE_OLD_SURFACE_RESTRICTED_DELAUNAY_UPDATE
+    record_restricted_boundary_facets(zone);
+#endif
     before_insertion_handle_cells_in_conflict_zone(zone);
   }
 
@@ -530,6 +589,28 @@ private:
   // Updates cells incident to vertex, and add them to queue if needed
   void update_star_self(const Vertex_handle& vertex);
 
+  // A restricted facet on the boundary of the conflict zone
+  struct Restricted_boundary_facet
+  {
+    Cell_handle outer_cell; //cell outside conflict zone
+    int outer_index;        //corresponding index of outer_cell
+    Bare_point inner_circumcenter; //circumcenter of the cell in conflict zone
+  };
+  typedef std::vector<Restricted_boundary_facet> Restricted_boundary_facets;
+
+  // Stores the restricted facets of the boundary of `zone`
+  void record_restricted_boundary_facets(const Zone& zone);
+
+  Restricted_boundary_facets& local_restricted_boundary_facets()
+  {
+#ifdef CGAL_LINKED_WITH_TBB
+    if constexpr (std::is_convertible_v<Concurrency_tag, Parallel_tag>)
+      return m_restricted_boundary_facets_tls.local();
+    else
+#endif
+      return m_restricted_boundary_facets;
+  }
+
   /// Sets `cell` to domain, with subdomain index `index`.
   void set_cell_in_domain(const Cell_handle& cell,
                           const Subdomain_index& index)
@@ -573,6 +654,14 @@ private:
   /// Pointer to the atomic Boolean that can stop the process
   std::atomic<bool>* const m_stop_ptr;
 #endif
+
+  /// Restricted facets of the boundary of the current conflict zone
+  Restricted_boundary_facets m_restricted_boundary_facets;
+#ifdef CGAL_LINKED_WITH_TBB
+  tbb::enumerable_thread_specific<Restricted_boundary_facets>
+    m_restricted_boundary_facets_tls;
+#endif
+
 private:
   // Disabled copy constructor
   Refine_cells_3(const Self& src);
@@ -874,12 +963,42 @@ update_star(const Vertex_handle& vertex)
 template<class Tr, class Cr, class MD, class C3T3_, class P_, class Ct, class C_>
 void
 Refine_cells_3<Tr,Cr,MD,C3T3_,P_,Ct,C_>::
+record_restricted_boundary_facets(const Zone& zone)
+{
+  Restricted_boundary_facets& rbf = local_restricted_boundary_facets();
+  rbf.clear();
+  for(const Facet& f : zone.boundary_facets)
+  {
+    // `f.first` is in conflict, its neighbor is not
+    const Facet outer = mirror_facet(f);
+    if(r_c3t3_.is_in_complex(outer))
+      rbf.push_back({outer.first, outer.second, r_tr_.dual(f.first)});
+  }
+}
+
+/*
+ * the circumcenter of `c_new` lies on the old dual segment [cc(c_in), cc(c_out)] of `f`
+ * If `f` was restricted, we update it
+ * If not, `f` is unchanged
+ */
+template<class Tr, class Cr, class MD, class C3T3_, class P_, class Ct, class C_>
+void
+Refine_cells_3<Tr,Cr,MD,C3T3_,P_,Ct,C_>::
 update_star_self(const Vertex_handle& vertex)
 {
   typedef std::vector<Cell_handle> Cells;
-  typedef typename Cells::iterator Cell_iterator;
 
-  // Get the star of v
+  typename Tr::Geom_traits::Construct_segment_3 construct_segment =
+    r_tr_.geom_traits().construct_segment_3_object();
+  auto do_intersect_surface = [&](const Bare_point& p, const Bare_point& q) -> bool
+  {
+    if(p == q)
+      return false;
+    return std::nullopt != r_oracle_.do_intersect_surface_object()(construct_segment(p, q));
+  };
+
+  Restricted_boundary_facets& rbf = local_restricted_boundary_facets();
+
   Cells incident_cells;
   r_tr_.incident_cells(vertex, std::back_inserter(incident_cells));
 
@@ -887,37 +1006,137 @@ update_star_self(const Vertex_handle& vertex)
   Subdomain_index cells_subdomain = r_oracle_.subdomain_index(vertex->index());
 
   // Restore surface & domain
-  for( Cell_iterator cell_it = incident_cells.begin();
-      cell_it != incident_cells.end();
-      ++cell_it )
+  Cells recomputed_cells;
+  for( Cell_handle c : incident_cells )
   {
-    CGAL_assertion(!r_tr_.is_infinite(*cell_it));
+    CGAL_assertion(!r_tr_.is_infinite(c));
 
     // Restore surface
-    const int& k = (*cell_it)->index(vertex);
-    const Facet mirror_f = mirror_facet(*cell_it,k);
-    const Cell_handle& neighbor_cell = mirror_f.first;
-    const int& neighb_k = mirror_f.second;
+    const int k = c->index(vertex);
+    const Facet mirror_f = mirror_facet(c, k);
+    const auto& [neighbor_cell, neighb_k] = mirror_f;
 
+    bool recompute = false;
     if ( neighbor_cell->is_facet_on_surface(neighb_k) )
     {
-      // Facet(*cell_it,k) is on surface
-      (*cell_it)->set_surface_patch_index(
-        k,neighbor_cell->surface_patch_index(neighb_k));
+      // Facet(c,k) is on surface
+      auto it = std::find_if(rbf.begin(), rbf.end(),
+                             [&](const Restricted_boundary_facet& r) {
+                               return r.outer_cell == neighbor_cell &&
+                                      r.outer_index == neighb_k; });
+      CGAL_assertion(it != rbf.end());
 
-      (*cell_it)->set_facet_surface_center(
-        k,neighbor_cell->get_facet_surface_center(neighb_k));
+      // check whether the segment [cc(c_new), cc(c_in)] intersects the surface
+      recompute = do_intersect_surface(r_tr_.dual(c), it->inner_circumcenter);
+      if(!recompute)
+      {
+        // unchanged data
+        c->set_surface_patch_index(
+          k,neighbor_cell->surface_patch_index(neighb_k));
 
-      (*cell_it)->set_facet_surface_center_index(
-        k,neighbor_cell->get_facet_surface_center_index(neighb_k));
+        c->set_facet_surface_center(
+          k,neighbor_cell->get_facet_surface_center(neighb_k));
+
+        c->set_facet_surface_center_index(
+          k,neighbor_cell->get_facet_surface_center_index(neighb_k));
+      }
     }
+    // else : f was not restricted before insertion, so it is unchanged
 
     // Set subdomain index
-    set_cell_in_domain(*cell_it, cells_subdomain);
+    if(!recompute)
+    {
+      set_cell_in_domain(c, cells_subdomain);
+      // Add to queue
+      is_bad(c);
+    }
+    else
+    {
+      recomputed_cells.push_back(c);
 
-    // Add to queue
-    is_bad(*cell_it);
+      treat_new_cell(c);
+      r_c3t3_.remove_from_complex(mirror_f);
+      Facet f(c, k);
+      this->previous_level.treat_new_facet(f);
+    }
   }
+
+  rbf.clear();
+
+  // facets incident to the new vertex
+  auto update_incident_facets = [&](const auto& do_intersect)
+  {
+    for(const Cell_handle c : incident_cells)
+    {
+      const int k = c->index(vertex);
+      const bool c_recomputed = !recomputed_cells.empty() &&
+        std::find(recomputed_cells.begin(), recomputed_cells.end(), c) != recomputed_cells.end();
+      for(int i = 0; i < 4; ++i)
+      {
+        if(i == k)
+          continue;
+        const Cell_handle n = c->neighbor(i);
+        CGAL_assertion(!r_tr_.is_infinite(n));
+        if(n < c)
+          continue; // facet treated from n, treat it only once
+        const bool n_recomputed = !recomputed_cells.empty() &&
+          std::find(recomputed_cells.begin(), recomputed_cells.end(), n) != recomputed_cells.end();
+
+        bool treat_needed = c_recomputed || n_recomputed;
+        //note c->subdomain_index() != n->subdomain_index() only if one of them is recomputed
+        if(!treat_needed)
+        {
+          treat_needed = do_intersect(r_tr_.dual(c), r_tr_.dual(n));
+          // the dual segment may intersect the surface, and if so, calling treat_new_facet is needed
+        }
+        if(treat_needed)
+        {
+          this->previous_level.treat_new_facet(Facet(c,i));
+        }
+      }
+    }
+  };
+
+  if constexpr (internal::Has_bbox_queryable_aabb_tree<MD>::value)
+  {
+    // each dual segment of the incident facets is in the bounding box of the
+    // circumcenters of the incident cells. Use it as a filter to avoid queries
+    Bbox_3 bbox;
+    for(const Cell_handle& c : incident_cells)
+      bbox += r_tr_.dual(c).bbox();
+
+    const auto& tree = r_oracle_.aabb_tree();
+    typedef typename std::decay_t<decltype(tree)>::AABB_traits AABB_traits;
+    typedef typename AABB_traits::Primitive Primitive;
+
+    // with more than 32 primitives, querying the tree for each segment is preferred
+    constexpr std::size_t max_nb_primitives = 32;
+    std::vector<const Primitive*> primitives_in_bbox;
+    internal::Bounded_listing_traits<AABB_traits>
+      listing_traits(tree.traits(), primitives_in_bbox, max_nb_primitives);
+    tree.traversal(bbox, listing_traits); //fills primitives_in_bbox
+
+    if(primitives_in_bbox.empty() && recomputed_cells.empty())
+      return;
+
+    if(primitives_in_bbox.size() < max_nb_primitives)
+    {
+      const auto& do_intersect_primitives_in_bbox
+       = [&](const Bare_point& p, const Bare_point& q) -> bool
+        {
+          if(primitives_in_bbox.empty() || p == q)
+            return false;
+          const auto pq_segment = construct_segment(p, q);
+          return std::any_of(primitives_in_bbox.begin(), primitives_in_bbox.end(),
+                             [&](const Primitive* prim) {
+                               return tree.traits().do_intersect_object()(pq_segment, *prim); });
+        };
+      update_incident_facets(do_intersect_primitives_in_bbox);
+      return;
+    }
+  }
+
+  update_incident_facets(do_intersect_surface);
 }
 
 
