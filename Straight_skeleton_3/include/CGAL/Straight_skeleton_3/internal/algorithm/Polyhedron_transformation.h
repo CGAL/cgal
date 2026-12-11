@@ -365,13 +365,13 @@ public:
 
     std::vector<std::size_t> work;
     partition(polyhedron->facets(), work);
-    const std::size_t n_maximal = work.size();
+    CGAL_SS3_TRANSF_TRACE_CODE(const std::size_t n_maximal = work.size();)
 
     // ---
     // If an edge is not marked for removal but both facets have the same connected component, then
     // force that edge to be removed
 
-    std::size_t n_forced = 0;
+    CGAL_SS3_TRANSF_TRACE_CODE(std::size_t n_forced = 0;)
     for (const EdgeSPtr& e : polyhedron->edges()) {
       CGAL_SS3_DEBUG_SPTR(e);
       if (candidate_edges.count(e) != 0) {
@@ -384,7 +384,7 @@ public:
 
       CGAL_SS3_TRANSF_TRACE_V(32, "  E" << e->id() << " must also be removed (component: " << c << ")");
       candidate_edges.insert(e);
-      ++n_forced;
+      CGAL_SS3_TRANSF_TRACE_CODE(++n_forced;)
     }
 
     // ---
@@ -456,7 +456,6 @@ public:
       }
     };
 
-    // ---
     // detect and treat pinches
 
     auto find_peels = [&](const std::size_t c,
@@ -500,11 +499,9 @@ public:
       return false;
     };
 
-    // ------------------------------------------------------------------
-    // 5. Peel until every component is representable
-    // ------------------------------------------------------------------
+    // peel until every component is representable
 
-    std::size_t n_peels = 0;
+    CGAL_SS3_TRANSF_TRACE_CODE(std::size_t n_peels = 0;)
     std::vector<std::vector<FacetSPtr> > peels;
     std::vector<FacetSPtr> rest;
     std::vector<std::size_t> fresh;
@@ -519,7 +516,7 @@ public:
       if (!find_peels(c, peels)) {
         continue;
       }
-      ++n_peels;
+      CGAL_SS3_TRANSF_TRACE_CODE(++n_peels;)
 
       CGAL::unordered_flat_set<FacetSPtr> peeled;
       for (const std::vector<FacetSPtr>& p : peels) {
@@ -545,9 +542,7 @@ public:
       work.insert(work.end(), fresh.begin(), fresh.end());
     }
 
-    // ------------------------------------------------------------------
-    // 6. Apply
-    // ------------------------------------------------------------------
+    // Apply
 
     std::vector<EdgeSPtr> edges_to_remove;
     for (const EdgeSPtr& e : candidate_edges) {

@@ -28,12 +28,19 @@
 #include <CGAL/Projection_traits_3.h>
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 #include <CGAL/mark_domain_in_triangulation.h>
+#include <CGAL/unordered_flat_map.h>
+#include <CGAL/unordered_flat_set.h>
 
-#include <cmath>
-#include <exception>
+#include <boost/property_map/property_map.hpp>
+
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
+#include <optional>
+#include <ostream>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -285,34 +292,42 @@ bool write_OBJ(const std::filesystem::path& filename,
 /*!
  * \ingroup PkgStraightSkeleton3IO
  *
- * writes a `CGAL::Straight_skeleton_3` to a Wavefront OBJ file.
+ * writes a `CGAL::Straight_skeleton_3` into an output stream, using the \ref IOStreamOBJ.
  *
- * Depending on the time, the skeleton may be incomplete: skeleton edges and facets are interpolated to
- * the requested time. A skeleton facet with fewer than 3 skeleton vertices is not drawn.
+ * The skeleton is written as traced up to time `time`. The nodes whose time is at most `time`
+ * are written as vertices. Each sheet whose part traced up to time `time` has a non-empty interior
+ * is triangulated, and its triangles are written as faces.
+ * Spokes are not written explicitly: they are edges of the triangulations
+ * of the sheets. In particular, if `time` is `0`, only the nodes corresponding to the vertices
+ * of the input polyhedron are written.
+ *
+ * If `time` is larger than the maximum time until which the skeleton was constructed, unbounded spokes
+ * and sheets are extended up to time `time`, ignoring the events that would have happened after
+ * the maximum time.
  *
  * \tparam GeomTraits must be a model of `Kernel`
  * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
  *
- * \param filename the path to the output file
+ * \param os the output stream
  * \param skeleton the straight skeleton to output
- * \param time the time at which to output the skeleton.
+ * \param time the time up to which the skeleton is written
  * \param np optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
  *
  * \cgalNamedParamsBegin
  *   \cgalParamNBegin{stream_precision}
  *     \cgalParamDescription{a parameter used to set the precision (i.e. how many digits are generated) of the output stream}
  *     \cgalParamType{int}
- *     \cgalParamDefault{`6`}
+ *     \cgalParamDefault{the precision of the stream `os`}
  *   \cgalParamNEnd
  * \cgalNamedParamsEnd
  *
- * \return `true` if the writing was successful, `false` otherwise.
+ * \returns `true` if the writing was successful, `false` otherwise.
  *
  * \pre `time >= 0`
  */
 template <typename GeomTraits,
           typename CGAL_NP_TEMPLATE_PARAMETERS>
-bool write_OBJ(const std::filesystem::path& filename,
+bool write_OBJ(std::ostream& os,
                const std::shared_ptr<Straight_skeleton_3<GeomTraits> >& skeleton,
                const typename GeomTraits::FT& time,
                const CGAL_NP_CLASS& np = parameters::default_values())
@@ -346,13 +361,14 @@ bool write_OBJ(const std::filesystem::path& filename,
   using PCDT = CGAL::Constrained_Delaunay_triangulation_2<PK, PTDS, Itag>;
   using PCDT_FH = typename PCDT::Face_handle;
 
-  CGAL_SS3_IO_TRACE_V(8, "-- OBJ::Save(Skeleton) to " << filename << " --");
+  CGAL_SS3_IO_TRACE_V(8, "-- OBJ::Save(Skeleton) --");
   CGAL_SS3_IO_TRACE_V(8, skeleton->nodes().size() << " NN, " << skeleton->sheets().size() << " NS");
   CGAL_SS3_IO_TRACE_V(8, "Time = " << time);
 
   CGAL_precondition(time >= 0);
 
   std::stringstream oss;
+  oss.precision(os.precision());
   set_stream_precision_from_NP(oss, np);
 
   // Map for unique nodes and their indices
@@ -566,18 +582,50 @@ bool write_OBJ(const std::filesystem::path& filename,
     }
   }
 
-  std::ofstream ofs(filename.c_str());
-  if (ofs.is_open()) {
-    set_stream_precision_from_NP(ofs, np);
-    ofs << oss.str();
-  } else {
-    CGAL_SS3_IO_TRACE_V(1, "Error: failed to open file");
-    CGAL_assertion(false);
+  os << oss.str();
+
+  CGAL_SS3_IO_TRACE_V(8, "-- Write OBJ end --");
+  return os.good();
+}
+
+/*!
+ * \ingroup PkgStraightSkeleton3IO
+ *
+ * writes a `CGAL::Straight_skeleton_3` into a file, using the \ref IOStreamOBJ.
+ *
+ * See the overload of `write_OBJ()` that takes an output stream for more details.
+ *
+ * \param filename the path to the output file
+ * \param skeleton the straight skeleton to output
+ * \param time the time up to which the skeleton is written
+ * \param np optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
+ *
+ * \cgalNamedParamsBegin
+ *   \cgalParamNBegin{stream_precision}
+ *     \cgalParamDescription{a parameter used to set the precision (i.e. how many digits are generated) of the output stream}
+ *     \cgalParamType{int}
+ *     \cgalParamDefault{`6`}
+ *   \cgalParamNEnd
+ * \cgalNamedParamsEnd
+ *
+ * \returns `true` if the writing was successful, `false` otherwise.
+ *
+ * \pre `time >= 0`
+ */
+template <typename GeomTraits,
+          typename CGAL_NP_TEMPLATE_PARAMETERS>
+bool write_OBJ(const std::filesystem::path& filename,
+               const std::shared_ptr<Straight_skeleton_3<GeomTraits> >& skeleton,
+               const typename GeomTraits::FT& time,
+               const CGAL_NP_CLASS& np = parameters::default_values())
+{
+  std::ofstream os(filename);
+  if (!os.is_open()) {
+    CGAL_SS3_IO_TRACE_V(1, "Error: failed to open file " << filename);
     return false;
   }
 
-  CGAL_SS3_IO_TRACE_V(8, "-- Write OBJ end --");
-  return true;
+  return write_OBJ(os, skeleton, time, np);
 }
 
 } // namespace IO

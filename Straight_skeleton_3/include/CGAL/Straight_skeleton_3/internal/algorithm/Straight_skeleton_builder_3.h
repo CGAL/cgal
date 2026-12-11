@@ -524,7 +524,7 @@ public:
       }
 
       auto save_at_time = [&](const FT& save_time) {
-        CGAL_assertion(current_time < save_time);
+        CGAL_assertion(current_time <= save_time); // equal for duplicate save times
         CGAL_assertion(!event || save_time <= event->time());
         Transformation::shift_facets_from_base(polyhedron, save_time);
         current_time = save_time;
@@ -554,7 +554,7 @@ public:
         auto save_time_it = std::begin(save_times_);
         while (save_time_it != std::end(save_times_)) {
           FT& save_time = *save_time_it;
-          CGAL_assertion(current_time < save_time);
+          CGAL_assertion(current_time <= save_time); // equal for duplicate save times
           if (!event || save_time < event->time() - min_event_time_delta) {
             save_at_time(save_time);
             did_save = true;
@@ -5626,6 +5626,7 @@ public:
 
       const bool is_flip_vertex_event =
         (edge_12->next(vertex_1) == edge_11 && edge_22->next(vertex_2) == edge_21);
+      CGAL_USE(is_flip_vertex_event);
 
       CGAL_SS3_CORE_TRACE_V(3, "is_vertex_event: " << is_vertex_event);
       CGAL_SS3_CORE_TRACE_V(3, "is_flip_vertex_event: " << is_flip_vertex_event);

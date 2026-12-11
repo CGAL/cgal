@@ -8,12 +8,12 @@
 /// \defgroup PkgStraightSkeleton3OffsettingFunctions Offset Polyhedra Construction Functions
 /// \ingroup PkgStraightSkeleton3Ref
 ///
-/// The following functions are used to construct the face offsets of a polyhedron.
+/// The following function constructs the straight skeleton and the offset polyhedra of a polyhedron.
 
 /// \defgroup PkgStraightSkeleton3Classes Classes
 /// \ingroup PkgStraightSkeleton3Ref
 ///
-/// The following classes are the main classes of this package.
+/// The following class stores the straight skeleton constructed by the functions of this package.
 
 /// \defgroup PkgStraightSkeleton3IO I/O Functions
 /// \ingroup PkgStraightSkeleton3Ref
@@ -26,7 +26,7 @@
 \cgalPkgAuthors{Mael Rouxel-Labbé}
 \cgalPkgDesc{This package implements an algorithm to construct the weighted straight skeleton
              in the interior and exterior of a 3D polyhedron, and an algorithm to construct inward
-             and outward offset polyhedra at any offset distance.}
+             and outward offset polyhedra at user-specified offset times.}
 \cgalPkgManuals{Chapter_3D_Straight_Skeleton_and_Polyhedron_Offsetting,PkgStraightSkeleton3Ref}
 \cgalPkgSummaryEnd
 \cgalPkgShortInfoBegin

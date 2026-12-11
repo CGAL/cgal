@@ -24,8 +24,8 @@
 
 // #define CGAL_SS3_DUMP_FILES
 
-#define CGAL_SS3_PROFILE_FILTERING_MECHANISMS
-#define CGAL_SS3_RUN_TIMERS
+// #define CGAL_SS3_PROFILE_FILTERING_MECHANISMS
+// #define CGAL_SS3_RUN_TIMERS
 #define CGAL_SS3_EXIT_ASAP
 
 // -------------------------------------------------------------------------------------------------
@@ -36,8 +36,8 @@ namespace CGAL {
 namespace Straight_skeletons_3 {
 namespace internal {
 
-static unsigned int verbosity_level = 8;
-static std::ostream* trace_stream = &std::cout;
+inline unsigned int verbosity_level = 8;
+inline std::ostream* trace_stream = &std::cout;
 
 inline void set_verbosity_level(const unsigned int l) { verbosity_level = l; }
 inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
@@ -171,10 +171,6 @@ inline void set_log_stream(std::ostream& out) { trace_stream = &out; }
 // -------------------------------------------------------------------------------------------------
 // -------------------------------------------------------------------------------------------------
 // -------------------------------------------------------------------------------------------------
-
-#ifndef CGAL_SS3_TRACE_CODE
-# define CGAL_SS3_TRACE_CODE(code)
-#endif
 
 #ifndef CGAL_SS3_ENABLE_TRACE
 # define CGAL_SS3_TRACE_CODE(code) code

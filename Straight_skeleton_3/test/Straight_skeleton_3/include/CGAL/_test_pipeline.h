@@ -105,7 +105,7 @@ bool parse_args(int argc, char** argv,
                 std::filesystem::path& weights_filename,
                 std::filesystem::path& save_path,
                 std::filesystem::path& config_path,
-                std::vector<FT>& save_times,
+                std::vector<FT>& offset_times,
                 bool& invert)
 {
   if (argc == 1) {
@@ -173,11 +173,11 @@ bool parse_args(int argc, char** argv,
   }
 
   // times at which a result should be produced
-  boost::container::flat_set<FT> unique_save_times;
+  boost::container::flat_set<FT> unique_offset_times;
   for (const auto& s : time_strings) {
     try {
       FT val = std::stod(s);
-      unique_save_times.insert(val);
+      unique_offset_times.insert(val);
     } catch (const std::exception& e) {
       std::cerr << "Error: invalid time value '" << s << "'" << std::endl;
       return false;
@@ -185,9 +185,9 @@ bool parse_args(int argc, char** argv,
   }
 
   // sorted, since they come from a set
-  save_times = std::vector<FT>(std::cbegin(unique_save_times), std::cend(unique_save_times));
+  offset_times = std::vector<FT>(std::cbegin(unique_offset_times), std::cend(unique_offset_times));
 
-  for (const FT& t : save_times) {
+  for (const FT& t : offset_times) {
     if (t <= 0) {
       std::cerr << "Error: times must be positive" << std::endl;
       return false;
@@ -197,10 +197,10 @@ bool parse_args(int argc, char** argv,
   return true;
 }
 
-template <typename Mesh, typename SaveTimesRange>
+template <typename Mesh, typename OffsetTimesRange>
 bool preprocess_input(const std::filesystem::path& mesh_filename,
                       Mesh& sm,
-                      const SaveTimesRange& /*save_times*/)
+                      const OffsetTimesRange& /*offset_times*/)
 {
   namespace PMP = CGAL::Polygon_mesh_processing;
 
@@ -261,7 +261,7 @@ template <typename Mesh,
           typename FT>
 bool run(const Mesh& sm,
          const FaceWeightMap fwm,
-         const std::vector<FT>& save_times,
+         const std::vector<FT>& offset_times,
          const std::filesystem::path& save_path,
          const std::filesystem::path& config_path = {})
 {
@@ -269,15 +269,15 @@ bool run(const Mesh& sm,
   namespace SS3 = CGAL::Straight_skeletons_3;
 
   std::vector<Mesh> results;
-  results.reserve(save_times.size());
+  results.reserve(offset_times.size());
 
   // Main call
   CGAL::Real_timer timer;
   timer.start();
 
-  bool success = CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, save_times, results,
+  bool success = CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, offset_times, results,
                    CGAL::parameters::face_weight_map(fwm)
-                                    .config_file_path(config_path.string()));
+                                    .ss3_config_file_path(config_path.string()));
 
   timer.stop();
   std::cout << "Elapsed: " << timer.time() << std::endl;
@@ -289,7 +289,7 @@ bool run(const Mesh& sm,
 
   // Check the sanity of the results, and save them
   for (std::size_t i=0; i<results.size(); ++i) {
-    const FT save_time = save_times[i];
+    const FT offset_time = offset_times[i];
     const Mesh& sm = results[i];
 
     if (!sm.is_valid() || !is_valid_face_graph(sm)) {
@@ -299,7 +299,7 @@ bool run(const Mesh& sm,
 
     std::stringstream out_ss;
     out_ss.precision(17);
-    out_ss << save_path.string() << "/result_" << save_time << ".obj";
+    out_ss << save_path.string() << "/result_" << offset_time << ".obj";
 
     // this writes 'double', not FT (aka EPECK::FT), but this is what we want
     if (!CGAL::IO::write_polygon_mesh(out_ss.str(), sm,

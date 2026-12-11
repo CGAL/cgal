@@ -19,8 +19,12 @@
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Straight_skeleton_builder_3.h>
 
 #include <CGAL/Polygon_mesh_processing/orientation.h>
+#include <CGAL/Polygon_mesh_processing/self_intersections.h>
 
+#include <CGAL/boost/graph/helpers.h>
+#include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/Named_function_parameters.h>
+#include <CGAL/property_map.h>
 
 #include <filesystem>
 #include <memory>
@@ -36,7 +40,7 @@ template <typename TriangleMesh,
           typename NamedParameters>
 std::shared_ptr<CGAL::Straight_skeleton_3<typename GetGeomTraits<TriangleMesh, NamedParameters>::type> >
 construct_skeleton(const TriangleMesh& tmesh,
-                   const std::vector<IFT>& input_save_times,
+                   const std::vector<IFT>& input_offset_times,
                    const NamedParameters& np)
 {
   namespace SS3 = CGAL::Straight_skeletons_3;
@@ -66,8 +70,8 @@ construct_skeleton(const TriangleMesh& tmesh,
   SS3::ConfigurationSPtr config = SS3::Configuration::get_instance();
   config->load_default_values();
 
-  if constexpr (!parameters::is_default_parameter<NamedParameters, internal_np::config_file_path_t>::value) {
-    std::filesystem::path config_path = parameters::get_parameter(np, internal_np::config_file_path);
+  if constexpr (!parameters::is_default_parameter<NamedParameters, internal_np::ss3_config_file_path_t>::value) {
+    std::filesystem::path config_path = parameters::get_parameter(np, internal_np::ss3_config_file_path);
     if (std::filesystem::exists(config_path) && std::filesystem::is_regular_file(config_path)) {
       CGAL_SS3_IO_TRACE_V(1, "Loading configuration from file: " << config_path);
       if (!config->load(config_path)) {
@@ -94,11 +98,11 @@ construct_skeleton(const TriangleMesh& tmesh,
   CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || !PMP::does_self_intersect(tmesh, pmp_np));
   CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || PMP::is_outward_oriented(tmesh, pmp_np));
 
-  const std::vector<FT> save_times(input_save_times.begin(), input_save_times.end());
+  const std::vector<FT> offset_times(input_offset_times.begin(), input_offset_times.end());
 
-  for (const FT& time : save_times) {
+  for (const FT& time : offset_times) {
     if (!CGAL::is_positive(time)) {
-      CGAL_SS3_TRACE_V(1, "Error: save times must be positive");
+      CGAL_SS3_TRACE_V(1, "Error: offset times must be positive");
       return { };
     }
   }
@@ -124,7 +128,7 @@ construct_skeleton(const TriangleMesh& tmesh,
   }
 
   // an exterior straight skeleton is unbounded, and is only constructed up to a given time
-  if (weight_sign == CGAL::POSITIVE && save_times.empty()) {
+  if (weight_sign == CGAL::POSITIVE && offset_times.empty()) {
     CGAL_SS3_TRACE_V(1, "Error: a maximum time is required when face weights are positive");
     return { };
   }
@@ -146,7 +150,7 @@ construct_skeleton(const TriangleMesh& tmesh,
   Default_visitor default_visitor;
   Visitor visitor = choose_parameter(get_parameter_reference(np, internal_np::visitor), default_visitor);
 
-  auto skel_builder = Straight_skeleton_builder_3::create(p, save_times, save_path);
+  auto skel_builder = Straight_skeleton_builder_3::create(p, offset_times, save_path);
   skel_builder->set_visitor(&visitor);
 
   bool success = skel_builder->run();
@@ -173,14 +177,14 @@ construct_skeleton(const TriangleMesh& tmesh,
  * to the input polyhedron.
  *
  * The bound `max_time` defines how far the straight skeleton is constructed,
- * i.e. nodes at a time greater than `max_time` are not computed. This may result
+ * i.e., nodes at a time greater than `max_time` are not computed. This may result
  * in the presence of unbounded spokes and sheets in the straight skeleton.
  *
  * \warning An epsilon geometric perturbation is always applied to the input mesh so as to avoid
  * degenerate configurations; see \ref Straight_skeleton_3GeneralPosition for more information.
  *
- * \tparam TriangleMesh must be a model of `FaceListGraph`, `HalfedgeListGraph`
- * \tparam FT must be a number type convertible to `geom_traits::FT`
+ * \tparam TriangleMesh must be a model of `VertexListGraph`, `EdgeListGraph`, and `FaceListGraph`
+ * \tparam IFT must be a number type convertible to `geom_traits::FT`
  * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
  *
  * \param tmesh the input triangle mesh whose straight skeleton is to be constructed
@@ -191,7 +195,7 @@ construct_skeleton(const TriangleMesh& tmesh,
  *    \cgalParamNBegin{vertex_point_map}
  *      \cgalParamDescription{a property map associating points to the vertices of `tmesh`}
  *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
- *                     as key type and a model of `Kernel::Point_3` as value type}
+ *                     as key type and `geom_traits::Point_3` as value type}
  *      \cgalParamDefault{`boost::get(CGAL::vertex_point, tmesh)`}
  *      \cgalParamExtra{The value type of the vertex point property map must be compatible with `GeomTraits::Point_3`,
  *                      where `GeomTraits` being the type of the parameter `geom_traits`}
@@ -204,16 +208,15 @@ construct_skeleton(const TriangleMesh& tmesh,
  *                      and must provide exact predicates and exact constructions.}
  *    \cgalParamNEnd
  *    \cgalParamNBegin{face_weight_map}
- *      \cgalParamDescription{a property map associating to each face its weight (speed), that is the signed speed
- *                            of the face along its outward normal.}
+ *      \cgalParamDescription{a property map associating to each face its weight}
  *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%face_descriptor`
- *                     as key type and `FT` as value type}
- *      \cgalParamDefault{A constant property map with uniform weight `-1` for all faces.}
- *      \cgalParamExtra{Precondition: face weights must be non-zero, and must all have the same sign.}
+ *                     as key type and `geom_traits::FT` as value type}
+ *      \cgalParamDefault{a constant property map with uniform weight `-1` for all faces}
+ *      \cgalParamExtra{Face weights must be non-zero, and must all have the same sign.}
  *      \cgalParamExtra{Adjacent coplanar faces must have the same weight.}
  *    \cgalParamNEnd
  * \cond SKIP_IN_MANUAL
- *    \cgalParamNBegin{config_file_path}
+ *    \cgalParamNBegin{ss3_config_file_path}
  *      \cgalParamDescription{the path to a configuration file to the algorithm. See the documentation
  *                            of the class `CGAL::Straight_skeletons_3::Configuration` for details.}
  *      \cgalParamType{`std::filesystem::path`}
@@ -230,10 +233,10 @@ construct_skeleton(const TriangleMesh& tmesh,
  * \pre The input `tmesh` must be a non-empty, closed, outward-oriented, and self-intersection-free triangle mesh.
  */
 template <typename TriangleMesh,
-          typename FT,
+          typename IFT,
           typename CGAL_NP_TEMPLATE_PARAMETERS
 #ifndef DOXYGEN_RUNNING
-          , typename = std::enable_if_t<!is_named_function_parameter<FT> >
+          , typename = std::enable_if_t<!is_named_function_parameter<IFT> >
 #endif
           >
 #ifdef DOXYGEN_RUNNING
@@ -242,11 +245,11 @@ std::shared_ptr<CGAL::Straight_skeleton_3<geom_traits> >
 std::shared_ptr<CGAL::Straight_skeleton_3<typename GetGeomTraits<TriangleMesh, CGAL_NP_CLASS>::type> >
 #endif
 create_straight_skeleton_3(const TriangleMesh& tmesh,
-                           const FT& max_time,
+                           const IFT& max_time,
                            const CGAL_NP_CLASS& np = parameters::default_values())
 {
   // this indirection is because we add a visitor when we are constructing offset polyhedra
-  return Straight_skeletons_3::internal::construct_skeleton(tmesh, std::vector<FT>{ max_time }, np);
+  return Straight_skeletons_3::internal::construct_skeleton(tmesh, std::vector<IFT>{ max_time }, np);
 }
 
 /*!
@@ -255,6 +258,13 @@ create_straight_skeleton_3(const TriangleMesh& tmesh,
  * constructs the complete interior straight skeleton of a 3D polyhedron.
  *
  * See the other overload for a comprehensive documentation of the parameters.
+ *
+ * \tparam TriangleMesh must be a model of `VertexListGraph`, `EdgeListGraph`, and `FaceListGraph`
+ * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
+ *
+ * \param tmesh the input triangle mesh whose straight skeleton is to be constructed
+ * \param np an optional sequence of \ref bgl_namedparameters "Named Parameters",
+ *           among the ones listed in the documentation of the other overload
  *
  * \returns a pointer to the interior straight skeleton, or a null pointer if the construction failed.
  *

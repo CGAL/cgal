@@ -14,8 +14,8 @@
  * date   2011-11-26
  */
 
-#ifndef CGAL_STRAIGHT_SKELETON_3_SDS_STRAIGHT_SKELETON_3_H
-#define CGAL_STRAIGHT_SKELETON_3_SDS_STRAIGHT_SKELETON_3_H
+#ifndef CGAL_STRAIGHT_SKELETON_3_H
+#define CGAL_STRAIGHT_SKELETON_3_H
 
 #include <CGAL/license/Straight_skeleton_3.h>
 
@@ -27,12 +27,16 @@
 #include <CGAL/Straight_skeleton_3/IO/String_factory.h>
 
 #include <CGAL/unordered_flat_map.h>
+#include <CGAL/unordered_flat_set.h>
 
+#include <algorithm>
+#include <array>
+#include <fstream>
 #include <list>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
-#include <unordered_set>
 
 namespace CGAL {
 
@@ -66,9 +70,12 @@ class Polyhedron_transformation;
  * - Sheets are 2D surfaces connecting spokes and nodes, representing the trace of the edges
  *   of the polyhedron during the propagation of the faces.
  *
- * If a maximal propagation time was set during construction of the skeleton (this is necessarily
- * the case for outward offsetting), the straight skeleton may be partial, i.e., some spokes
+ * If the skeleton was only constructed up to a maximum time (this is necessarily the case
+ * for an exterior skeleton), the straight skeleton may be partial, i.e., some spokes
  * and sheets may be unbounded.
+ *
+ * Each element of a straight skeleton returned by a function of this package has a non-negative
+ * identifier, which is unique among the elements of the same type.
  *
  * \tparam GeomTraits must be a model of `Kernel` and be the same type as the one used to
  *         construct the straight skeleton.
@@ -77,9 +84,6 @@ template <typename GeomTraits>
 class Straight_skeleton_3
   : public std::enable_shared_from_this<Straight_skeleton_3<GeomTraits> >
 {
-  /*!
-  * Convenience typedef
-  */
   using Geom_traits = GeomTraits;
   using FT = typename Geom_traits::FT;
   using Point_3 = typename Geom_traits::Point_3;
@@ -107,8 +111,6 @@ public:
 
 public:
   /*!
-  * \ingroup PkgStraightSkeleton3Classes
-  *
   * The class `Node` represents a node of the straight skeleton, i.e., a combinatorial entity
   * representing either a vertex of the input polyhedron, or a point in 3D space at which an event
   * has occurred during the propagation of the faces of the polyhedron.
@@ -203,7 +205,7 @@ public:
     }
 
     /*!
-    * returns a unique identifier of the node.
+    * returns the identifier of the node.
     */
     Id id() const
     {
@@ -305,7 +307,7 @@ public:
     }
 
     /*!
-    * return the list of incident spokes.
+    * returns the list of incident spokes.
     */
     std::list<std::weak_ptr<Spoke> >& spokes()
     {
@@ -313,9 +315,25 @@ public:
     }
 
     /*!
-    * return the list of incident sheets.
+    * returns the list of incident spokes.
+    */
+    const std::list<std::weak_ptr<Spoke> >& spokes() const
+    {
+      return this->spokes_;
+    }
+
+    /*!
+    * returns the list of incident sheets.
     */
     std::list<std::weak_ptr<Sheet> >& sheets()
+    {
+      return this->sheets_;
+    }
+
+    /*!
+    * returns the list of incident sheets.
+    */
+    const std::list<std::weak_ptr<Sheet> >& sheets() const
     {
       return this->sheets_;
     }
@@ -389,13 +407,11 @@ public:
 
 public:
   /*!
-  * \ingroup PkgStraightSkeleton3Classes
-  *
   * The class `Spoke` represents a spoke of the straight skeleton, i.e., a connection between two nodes.
   *
   * If the skeleton is partial because the propagation was interrupted, some spokes may be unbounded
-  * and have only a source node. In this case, the spoke stores a direction vector instead
-  * of a target node.
+  * and have only a source node. In this case, the direction of the spoke gives the direction
+  * in which the corresponding vertex of the polyhedron moves.
   *
   * \sa `CGAL::Straight_skeleton_3`
   * \sa `CGAL::Straight_skeleton_3::Node`
@@ -561,8 +577,8 @@ public:
     }
 
     /*!
-    * returns the direction of the spoke, i.e., the direction in which the vertex of the polyhedron
-    * is moving.
+    * returns the normalized direction of the spoke, i.e., the direction in which the vertex
+    * of the polyhedron is moving.
     *
     * \pre `has_direction()`
     */
@@ -597,7 +613,7 @@ public:
     }
 
     /*!
-    * returns a unique identifier of the spoke.
+    * returns the identifier of the spoke.
     */
     Id id() const
     {
@@ -646,7 +662,16 @@ public:
     }
 
     /*!
-    * returns the other spoke incident to `node` in the given `sheet`.
+    * returns the list of incident sheets.
+    */
+    const std::list<std::weak_ptr<Sheet> >& sheets() const
+    {
+      return this->sheets_;
+    }
+
+    /*!
+    * returns the other spoke incident to `node` in the given `sheet`, or a null pointer if there is
+    * no such spoke.
     * \pre `sheet` contains this spoke, and `node` is either the source or target of this spoke.
     */
     std::shared_ptr<Spoke> next(const std::shared_ptr<Sheet>& sheet, const std::shared_ptr<Node>& node) const
@@ -744,8 +769,6 @@ public:
 
 public:
   /*!
-  * \ingroup PkgStraightSkeleton3Classes
-  *
   * The class `Sheet` represents a sheet of the straight skeleton, i.e., a 2D surface
   * bounded by spokes and nodes.
   *
@@ -860,7 +883,7 @@ public:
     }
 
     /*!
-    * returns a unique identifier of the sheet.
+    * returns the identifier of the sheet.
     */
     Id id() const
     {
@@ -960,6 +983,8 @@ public:
 
     /*!
     * returns the list of spokes of the sheet.
+    * \note The spokes are neither ordered along the boundary of the sheet nor consistently oriented:
+    * use `Spoke::next()` to walk along the boundary of the sheet.
     */
     std::list<std::shared_ptr<Spoke> >& spokes()
     {
@@ -967,10 +992,27 @@ public:
     }
 
     /*!
+    * returns the list of spokes of the sheet.
+    */
+    const std::list<std::shared_ptr<Spoke> >& spokes() const
+    {
+      return this->spokes_;
+    }
+
+    /*!
     * returns the list of contours of the sheet.
-    * Note that this returns a list of spokes, as a sheet might be incident to multiple input edges.
+    * \note this returns a list of spokes, as a sheet might be incident to multiple input edges.
+    * \note Contours are not stored in the incidence lists of their endpoints (see `Node::spokes()`).
     */
     std::list<std::shared_ptr<Spoke> >& contours()
+    {
+      return this->contours_;
+    }
+
+    /*!
+    * returns the list of contours of the sheet.
+    */
+    const std::list<std::shared_ptr<Spoke> >& contours() const
     {
       return this->contours_;
     }
@@ -979,6 +1021,14 @@ public:
     * returns the list of nodes of the sheet.
     */
     std::list<std::shared_ptr<Node> >& nodes()
+    {
+      return this->nodes_;
+    }
+
+    /*!
+    * returns the list of nodes of the sheet.
+    */
+    const std::list<std::shared_ptr<Node> >& nodes() const
     {
       return this->nodes_;
     }
@@ -1052,12 +1102,23 @@ public:
   };
 
 public:
-  using NodeWPtr = std::weak_ptr<Node>;
+  /// \name Types
+  /// @{
+
+  /// the type of the pointers to nodes stored in the skeleton
   using NodeSPtr = std::shared_ptr<Node>;
-  using SpokeWPtr = std::weak_ptr<Spoke>;
+  /// the type of the pointers to nodes stored in incidence lists
+  using NodeWPtr = std::weak_ptr<Node>;
+  /// the type of the pointers to spokes stored in the skeleton
   using SpokeSPtr = std::shared_ptr<Spoke>;
-  using SheetWPtr = std::weak_ptr<Sheet>;
+  /// the type of the pointers to spokes stored in incidence lists
+  using SpokeWPtr = std::weak_ptr<Spoke>;
+  /// the type of the pointers to sheets stored in the skeleton
   using SheetSPtr = std::shared_ptr<Sheet>;
+  /// the type of the pointers to sheets stored in incidence lists
+  using SheetWPtr = std::weak_ptr<Sheet>;
+
+  /// @}
 
 public:
   ~Straight_skeleton_3()
@@ -1179,6 +1240,14 @@ public:
   }
 
   /*!
+   * returns the sheets of the straight skeleton.
+   */
+  const std::list<std::shared_ptr<Sheet> >& sheets() const
+  {
+    return this->sheets_;
+  }
+
+  /*!
    * returns the spokes of the straight skeleton.
    */
   std::list<std::shared_ptr<Spoke> >& spokes()
@@ -1187,9 +1256,25 @@ public:
   }
 
   /*!
+   * returns the spokes of the straight skeleton.
+   */
+  const std::list<std::shared_ptr<Spoke> >& spokes() const
+  {
+    return this->spokes_;
+  }
+
+  /*!
    * returns the nodes of the straight skeleton.
    */
   std::list<std::shared_ptr<Node> >& nodes()
+  {
+    return this->nodes_;
+  }
+
+  /*!
+   * returns the nodes of the straight skeleton.
+   */
+  const std::list<std::shared_ptr<Node> >& nodes() const
   {
     return this->nodes_;
   }
@@ -1697,4 +1782,4 @@ protected:
 
 } // namespace CGAL
 
-#endif /* CGAL_STRAIGHT_SKELETON_3_SDS_STRAIGHT_SKELETON_3_H */
+#endif // CGAL_STRAIGHT_SKELETON_3_H

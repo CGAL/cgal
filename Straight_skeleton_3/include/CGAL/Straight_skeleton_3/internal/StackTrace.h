@@ -14,8 +14,8 @@
  * date   2012-02-28
  */
 
-#ifndef CGAL_STRAIGHT_SKELETON_3_UTIL_STACKTRACE_H
-#define CGAL_STRAIGHT_SKELETON_3_UTIL_STACKTRACE_H
+#ifndef CGAL_STRAIGHT_SKELETON_3_INTERNAL_STACKTRACE_H
+#define CGAL_STRAIGHT_SKELETON_3_INTERNAL_STACKTRACE_H
 
 #include <CGAL/license/Straight_skeleton_3.h>
 
@@ -83,4 +83,4 @@ inline void StackTrace::print(std::ostream& os) {
 } // namespace Straight_skeletons_3
 } // namespace CGAL
 
-#endif /* CGAL_STRAIGHT_SKELETON_3_UTIL_STACKTRACE_H */
+#endif /* CGAL_STRAIGHT_SKELETON_3_INTERNAL_STACKTRACE_H */

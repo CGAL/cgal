@@ -23,7 +23,7 @@ An intuitive way to think of the construction of straight skeletons is to imagin
 (or grassfires) are spawned at each edge of the polygon, and are moving inward. As the fronts
 progress, they either contract or expand depending on the angles formed between polygon edges,
 and sometimes disappear. Under this transformation, polygon vertices move along the
-angular bisector of the lines subtending the edges, tracing a tree-like structure, the straight skeleton.
+angular bisector of the lines supporting the edges, tracing a tree-like structure, the straight skeleton.
 
 \cgalFigureAnchor{SLSProgress}
 <center>
@@ -115,7 +115,7 @@ supporting both edges is exactly `t`. An offset edge is always located to the bo
 its source edge (which is an oriented straight line segment).
 
 The straight skeleton is spawned by applying a continuous, <I>inward offsetting</I> to the contour edges.
-Under this transformation, polygon vertices move along the angular bisector of the lines subtending
+Under this transformation, polygon vertices move along the angular bisector of the lines supporting
 the edges, at a speed that depends on the angle between the two incident contour edges. So-called
 <I>events</I> happen when two moving vertices impact each other, or when a moving vertex
 collides with an offset edge. The different event types are detailed in the documentation of the class

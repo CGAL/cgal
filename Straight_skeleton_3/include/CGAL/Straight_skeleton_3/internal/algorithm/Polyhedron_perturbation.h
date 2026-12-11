@@ -607,9 +607,9 @@ public:
     CGAL_SS3_TRANSF_TRACE_V(32, "  From coefficients [" << facet->supporting_plane().a() << " " << facet->supporting_plane().b() << " "
                                                         << facet->supporting_plane().c() << " " << facet->supporting_plane().d() << "]");
     CGAL_SS3_TRANSF_TRACE_V(32, "  with " << fixed_vertices.size() << " fixed vertices");
-    for (const VertexSPtr& fixed_vertex : fixed_vertices) {
-      CGAL_SS3_TRANSF_TRACE_V(32, "    fixed V" << fixed_vertex->id() << " at " << fixed_vertex->point());
-    }
+    CGAL_SS3_TRANSF_TRACE_CODE(for (const VertexSPtr& fixed_vertex : fixed_vertices))
+    CGAL_SS3_TRANSF_TRACE_V(32, "    fixed V" << fixed_vertex->id() << " at " << fixed_vertex->point());
+
     CGAL_SS3_TRANSF_TRACE_V(32, "  Nudge range = " << range);
 
     CGAL_precondition(Transformation::has_normalized_plane(facet));
@@ -876,6 +876,7 @@ public:
       CGAL_SS3_TRANSF_TRACE_V(64, "  pencil: phi = " << phi << ", theta = " << theta
                                   << ", lam = " << lam_d << " (+" << jitter_lam << "/2^" << jitter << ")"
                                   << ", mu = "  << mu_d  << " (+" << jitter_mu  << "/2^" << jitter << ")");
+      CGAL_USE(phi);
 
       // Back to the exact world
       const FT a1 = alpha_ft * N1x + beta_ft * N2x;
@@ -1495,9 +1496,8 @@ public:
           CGAL_precondition(original_planes.count(f));
 
           const auto& anchor_vertices = anchors[f];
-          for (const VertexSPtr& v : anchor_vertices) {
-            CGAL_SS3_TRANSF_TRACE_V(32, "    V" << v->id() << " is an anchor of F" << f->id() << " at " << v->point());
-          }
+          CGAL_SS3_TRANSF_TRACE_CODE(for (const VertexSPtr& v : anchor_vertices))
+          CGAL_SS3_TRANSF_TRACE_V(32, "    V" << v->id() << " is an anchor of F" << f->id() << " at " << v->point());
 
           if (anchor_vertices.size() < 3) {
             perturbPlaneCoefficientsFixedPoints(f, nudge_range, anchor_vertices);
@@ -1592,7 +1592,7 @@ public:
         // A random point of the tolerance box, projected onto the frozen structure. Projection is
         // not box-preserving, so the amplitude is halved until the result lands back inside
         {
-          unsigned int n_fallback = 0;
+          CGAL_SS3_TRANSF_TRACE_CODE(unsigned int n_fallback = 0;)
 
           for (const VertexSPtr& v : polyhedron->vertices()) {
             const Point_3& p = original_points.at(v);
@@ -1616,7 +1616,7 @@ public:
             }
 
             if (!randomized) {
-              ++n_fallback;
+              CGAL_SS3_TRANSF_TRACE_CODE(++n_fallback;)
               CGAL_SS3_TRANSF_TRACE_V(1, "Warning: V" << v->id() << ": no random anchor position available, "
                                           "falling back on the closest point");
             }
@@ -1778,12 +1778,11 @@ public:
           }
         }
 
-        for (const FacetSPtr& f : polyhedron->facets()) {
-          CGAL_SS3_TRANSF_TRACE_V(32, "  F" << f->id()
-                                        << (frozen_facets.count(f) ? " [frozen]" : "")
-                                        << " [" << anchor_count(f) << " anchors]"
-                                        << " [" << f->supporting_plane() << "]");
-        }
+        CGAL_SS3_TRANSF_TRACE_CODE(for (const FacetSPtr& f : polyhedron->facets()))
+        CGAL_SS3_TRANSF_TRACE_V(32, "  F" << f->id()
+                                      << (frozen_facets.count(f) ? " [frozen]" : "")
+                                      << " [" << anchor_count(f) << " anchors]"
+                                      << " [" << f->supporting_plane() << "]");
 
 #ifdef CGAL_SS3_DUMP_FILES
         IO::write_OBJ("results/V4_general_position.obj", polyhedron, parameters::do_not_triangulate_faces(true));
@@ -2289,7 +2288,7 @@ public:
       auto build_volume_CC = [](const FID seed_fid,
                                 const VID CC_ID,
                                 const bool start_from_inverted_face,
-                                const std::vector<Point_3>& points,
+                                const std::vector<Point_3>& CGAL_SS3_TRANSF_TRACE_CODE(points),
                                 const std::vector<std::vector<PID> >& polygons,
                                 const auto& edge_map,
                                 auto& volume_CCs,
@@ -2949,14 +2948,14 @@ public:
       // =====================================================================
 
       // cells that are known, are known
-      unsigned int x_unknowns = 0;
+      CGAL_SS3_TRANSF_TRACE_CODE(unsigned int x_unknowns = 0;)
       for (int c = 0; c < C; ++c) {
         if (in_out_flags[c] == CC_in_out_flag::OUTSIDE) {
           model.FixVariable(x[c], false);
         } else if (in_out_flags[c] == CC_in_out_flag::INSIDE) {
           model.FixVariable(x[c], true);
         } else {
-          ++x_unknowns;
+          CGAL_SS3_TRANSF_TRACE_CODE(++x_unknowns;)
         }
       }
 
@@ -2983,7 +2982,7 @@ public:
 
       // Variables for the facets
       std::vector<BoolVar> b(polygons.size());
-      unsigned int b_unknowns = 0;
+      CGAL_SS3_TRANSF_TRACE_CODE(unsigned int b_unknowns = 0;)
       for (std::size_t fid=0; fid<polygons.size(); ++fid) {
         b[fid] = model.NewBoolVar();
         const VID bot_vid = face_volume_IDs[fid][0];
@@ -2997,7 +2996,7 @@ public:
           // A facet is on the boundary if and only if its two incident volumes are different
           model.AddNotEqual(x[bot_vid], x[top_vid]).OnlyEnforceIf(b[fid]);
           model.AddEquality(x[bot_vid], x[top_vid]).OnlyEnforceIf(b[fid].Not());
-          ++b_unknowns;
+          CGAL_SS3_TRANSF_TRACE_CODE(++b_unknowns;)
         }
       }
 
@@ -3335,7 +3334,8 @@ public:
           for (FID fid : vertex_incident_facets[nm_vertex_id]) {
             if (!polygon_to_facet[fid])
               continue;
-            VID bot = face_volume_IDs[fid][0], top = face_volume_IDs[fid][1];
+            CGAL_SS3_TRANSF_TRACE_CODE(VID bot = face_volume_IDs[fid][0];)
+            CGAL_SS3_TRANSF_TRACE_CODE(VID top = face_volume_IDs[fid][1];)
             CGAL_SS3_TRANSF_TRACE_V(64, "fid " << fid << " bot_flag=" << (int)in_out_flags[bot]
                                           << " top_flag=" << (int)in_out_flags[top]
                                           << " b=" << (solution[bot] != solution[top]));

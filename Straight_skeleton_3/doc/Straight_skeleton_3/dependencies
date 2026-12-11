@@ -5,11 +5,8 @@ Algebraic_foundations
 Circulator
 Stream_support
 BGL
-HalfedgeDS
-Boolean_set_operations_2
-Polygon
-Number_types
-Straight_skeleton_2
 Polygon_mesh_processing
+PMP_Remeshing
 Polyhedron
 Surface_mesh
+Straight_skeleton_2

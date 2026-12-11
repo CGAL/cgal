@@ -598,7 +598,7 @@ public:
     it_combi = combinations_valid.begin();
     typename std::list<PolyhedronSPtr>::iterator it_p = polys_split.begin();
     for (unsigned int i = 0; i < combinations_valid.size(); ++i) {
-      const combi& combination_valid = *it_combi++;
+      CGAL_SS3_SPLITTER_TRACE_CODE(const combi& combination_valid = *it_combi++;)
       const PolyhedronSPtr& poly_split = *it_p++;
       if (i == selected_combinatorial_split) {
         CGAL_SS3_SPLITTER_TRACE_V(16, "Selected split-combination: " << combi_to_string(combination_valid));

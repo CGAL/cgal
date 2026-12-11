@@ -50,7 +50,7 @@ namespace utils {
 // \param pmesh the polygon mesh to assign weights to
 // \param fwm the face weight map to write the weights to
 //
-// \return `true` if all weights could be read, are valid, and were successfully assigned; `false` otherwise.
+// \returns `true` if all weights could be read, are valid, and were successfully assigned; `false` otherwise.
 template <typename PolygonMesh, typename FaceWeightMap>
 bool assign_cardinal_weights(const std::filesystem::path& weights_filename,
                              const PolygonMesh& pmesh,

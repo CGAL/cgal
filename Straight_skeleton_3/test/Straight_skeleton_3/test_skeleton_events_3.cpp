@@ -37,13 +37,13 @@ bool check(const bool b, const std::string& msg)
 }
 
 void test(const std::string& mesh_filename,
-          const std::vector<FT>& save_times,
+          const std::vector<FT>& offset_times,
           const bool invert = false)
 {
   std::cout << "\n==== TEST: " << mesh_filename << " ====" << std::endl;
 
   Mesh sm;
-  if (!check(SS3::utils::preprocess_input(mesh_filename, sm, save_times), mesh_filename + ": not a valid input")) {
+  if (!check(SS3::utils::preprocess_input(mesh_filename, sm, offset_times), mesh_filename + ": not a valid input")) {
     return;
   }
 
@@ -64,7 +64,7 @@ void test(const std::string& mesh_filename,
   std::ofstream log("logs/" + std::filesystem::path(mesh_filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
-  check(SS3::utils::run(sm, fwm, save_times, std::filesystem::current_path(), std::filesystem::path()),
+  check(SS3::utils::run(sm, fwm, offset_times, std::filesystem::current_path(), std::filesystem::path()),
         mesh_filename + ": the construction failed");
   SS3i::set_log_stream(std::cout);
 }
@@ -90,7 +90,7 @@ void test(const std::string& mesh_filename,
 // of the event in the classification above, and its time t*. The test checks that the construction
 // succeeds, that the handled events happen at t*, and that the offsets at t*/2 and 3t*/2 are valid.
 
-// Records the handled events, and the wavefront at the save times
+// Records the handled events, and the wavefront at the offset times
 struct Event_recorder
   : public SS3i::algorithm::Default_mesh_offset_visitor<K>
 {
@@ -187,19 +187,19 @@ void test_event(const std::string& filename)
     put(fwm, f, (*weights)[f]);
   }
 
-  const std::vector<FT> save_times = { test.time / 2, 3 * test.time / 2 };
+  const std::vector<FT> offset_times = { test.time / 2, 3 * test.time / 2 };
 
   std::ofstream log("logs/" + std::filesystem::path(filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
 
   Event_recorder recorder;
-  auto skeleton = SS3i::construct_skeleton(sm, save_times, CGAL::parameters::face_weight_map(fwm)
+  auto skeleton = SS3i::construct_skeleton(sm, offset_times, CGAL::parameters::face_weight_map(fwm)
                                                                             .visitor(std::ref(recorder)));
   SS3i::set_log_stream(std::cout);
 
   if (!check(skeleton != nullptr && skeleton->is_consistent(), filename + ": the construction failed") ||
-      !check(recorder.wavefronts.size() == save_times.size(), filename + ": missing offsets")) {
+      !check(recorder.wavefronts.size() == offset_times.size(), filename + ": missing offsets")) {
     return;
   }
 
@@ -211,10 +211,10 @@ void test_event(const std::string& filename)
           " instead of " + std::to_string(CGAL::to_double(test.time)));
   }
 
-  for (std::size_t i=0; i<save_times.size(); ++i) {
+  for (std::size_t i=0; i<offset_times.size(); ++i) {
     Mesh offset;
     check(SS3::IO::FaceGraphIO<K>::save(recorder.wavefronts[i], offset) && is_valid_offset(offset),
-          filename + ": invalid offset at time " + std::to_string(CGAL::to_double(save_times[i])));
+          filename + ": invalid offset at time " + std::to_string(CGAL::to_double(offset_times[i])));
   }
 }
 
@@ -318,53 +318,53 @@ void test_events()
   }
 }
 
-void test_events_old(const std::vector<FT>& save_times = {},
+void test_events_old(const std::vector<FT>& offset_times = {},
                      const bool invert = false)
 {
-  test("data/events_old/DblEdgeMergeEvent.obj", save_times, invert);
-  test("data/events_old/DblEdgeMergeEvent_proper.obj", save_times, invert);
-  test("data/events_old/DblTriangleEvent.obj", save_times, invert);
-  test("data/events_old/DblTriangleEvent_reflex.obj", save_times, invert);
-  test("data/events_old/EdgeEvent_noflip.obj", save_times, invert);
-  test("data/events_old/EdgeEvent.obj", save_times, invert);
-  test("data/events_old/EdgeMergeEvent_inverted.obj", save_times, invert);
-  test("data/events_old/EdgeMergeEvent.obj", save_times, invert);
-  test("data/events_old/EdgeMergeEvent_proper.obj", save_times, invert);
-  test("data/events_old/EdgeMergeEvent_reflex.obj", save_times, invert);
-  test("data/events_old/EdgeSplitEvent.obj", save_times, invert);
-  test("data/events_old/EdgeSplitEvent_outward.off", save_times, invert);
-  test("data/events_old/PierceEvent_outward.off", save_times, invert);
-  test("data/events_old/FlipVertexEvent.obj", save_times, invert);
-  test("data/events_old/misc_0.obj", save_times, invert);
-  test("data/events_old/misc_1.obj", save_times, invert);
-  test("data/events_old/PierceEvent2.obj", save_times, invert);
-  test("data/events_old/PierceEvent3bis.obj", save_times, invert);
-  test("data/events_old/PierceEvent3.obj", save_times, invert);
-  test("data/events_old/PierceEvent3quater.obj", save_times, invert);
-  test("data/events_old/PierceEvent3ter.obj", save_times, invert);
-  test("data/events_old/PierceEvent4.obj", save_times, invert);
-  test("data/events_old/PierceEvent.obj", save_times, invert);
-  test("data/events_old/PolyhedronSplitEvent-deg3.obj", save_times, invert);
-  test("data/events_old/PolyhedronSplitEvent.obj", save_times, invert);
-  test("data/events_old/SplitMergeEvent.obj", save_times, invert);
-  test("data/events_old/SplitMergeEvent_reflex.obj", save_times, invert);
-  test("data/events_old/SplitMergeEvent_reflex_proper.obj", save_times, invert);
-  test("data/events_old/splitConvexVertex5.obj", save_times, invert);
-  test("data/events_old/splitConvexVertex.obj", save_times, invert);
-  test("data/events_old/splitEdgeEvent_noflip.obj", save_times, invert);
-  test("data/events_old/splitReflexVertex.obj", save_times, invert);
-  test("data/events_old/splitTermination.obj", save_times, invert);
-  test("data/events_old/split_wedge_tabletop.obj", save_times, invert);
-  test("data/events_old/SurfaceEvent2.obj", save_times, invert);
-  test("data/events_old/SurfaceEvent.obj", save_times, invert);
-  test("data/events_old/SurfaceEvent_reflex.obj", save_times, invert);
-  test("data/events_old/SurfaceEvent_topol.obj", save_times, invert);
-  test("data/events_old/TetrahedronEvent.obj", save_times, invert);
-  test("data/events_old/TriangleEvent2.obj", save_times, invert);
-  test("data/events_old/TriangleEvent.obj", save_times, invert);
-  test("data/events_old/VertexEvent_EdgeSplit.obj", save_times, invert);
-  test("data/events_old/VertexEvent.obj", save_times, invert);
-  test("data/events_old/VertexEvent_topol.obj", save_times, invert);
+  test("data/events_old/DblEdgeMergeEvent.obj", offset_times, invert);
+  test("data/events_old/DblEdgeMergeEvent_proper.obj", offset_times, invert);
+  test("data/events_old/DblTriangleEvent.obj", offset_times, invert);
+  test("data/events_old/DblTriangleEvent_reflex.obj", offset_times, invert);
+  test("data/events_old/EdgeEvent_noflip.obj", offset_times, invert);
+  test("data/events_old/EdgeEvent.obj", offset_times, invert);
+  test("data/events_old/EdgeMergeEvent_inverted.obj", offset_times, invert);
+  test("data/events_old/EdgeMergeEvent.obj", offset_times, invert);
+  test("data/events_old/EdgeMergeEvent_proper.obj", offset_times, invert);
+  test("data/events_old/EdgeMergeEvent_reflex.obj", offset_times, invert);
+  test("data/events_old/EdgeSplitEvent.obj", offset_times, invert);
+  test("data/events_old/EdgeSplitEvent_outward.off", offset_times, invert);
+  test("data/events_old/PierceEvent_outward.off", offset_times, invert);
+  test("data/events_old/FlipVertexEvent.obj", offset_times, invert);
+  test("data/events_old/misc_0.obj", offset_times, invert);
+  test("data/events_old/misc_1.obj", offset_times, invert);
+  test("data/events_old/PierceEvent2.obj", offset_times, invert);
+  test("data/events_old/PierceEvent3bis.obj", offset_times, invert);
+  test("data/events_old/PierceEvent3.obj", offset_times, invert);
+  test("data/events_old/PierceEvent3quater.obj", offset_times, invert);
+  test("data/events_old/PierceEvent3ter.obj", offset_times, invert);
+  test("data/events_old/PierceEvent4.obj", offset_times, invert);
+  test("data/events_old/PierceEvent.obj", offset_times, invert);
+  test("data/events_old/PolyhedronSplitEvent-deg3.obj", offset_times, invert);
+  test("data/events_old/PolyhedronSplitEvent.obj", offset_times, invert);
+  test("data/events_old/SplitMergeEvent.obj", offset_times, invert);
+  test("data/events_old/SplitMergeEvent_reflex.obj", offset_times, invert);
+  test("data/events_old/SplitMergeEvent_reflex_proper.obj", offset_times, invert);
+  test("data/events_old/splitConvexVertex5.obj", offset_times, invert);
+  test("data/events_old/splitConvexVertex.obj", offset_times, invert);
+  test("data/events_old/splitEdgeEvent_noflip.obj", offset_times, invert);
+  test("data/events_old/splitReflexVertex.obj", offset_times, invert);
+  test("data/events_old/splitTermination.obj", offset_times, invert);
+  test("data/events_old/split_wedge_tabletop.obj", offset_times, invert);
+  test("data/events_old/SurfaceEvent2.obj", offset_times, invert);
+  test("data/events_old/SurfaceEvent.obj", offset_times, invert);
+  test("data/events_old/SurfaceEvent_reflex.obj", offset_times, invert);
+  test("data/events_old/SurfaceEvent_topol.obj", offset_times, invert);
+  test("data/events_old/TetrahedronEvent.obj", offset_times, invert);
+  test("data/events_old/TriangleEvent2.obj", offset_times, invert);
+  test("data/events_old/TriangleEvent.obj", offset_times, invert);
+  test("data/events_old/VertexEvent_EdgeSplit.obj", offset_times, invert);
+  test("data/events_old/VertexEvent.obj", offset_times, invert);
+  test("data/events_old/VertexEvent_topol.obj", offset_times, invert);
 }
 
 int main(int argc, char** argv)
