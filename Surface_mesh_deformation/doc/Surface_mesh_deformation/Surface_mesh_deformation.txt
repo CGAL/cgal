@@ -354,7 +354,7 @@ where:
 - \f$\mathbf{R}_i\f$ is a \f$ 3 \times 3 \f$ rotation matrix
 - \f$w_{ij}\f$ denotes a weight
 - \f$N(\mathbf{v}_i)\f$ denotes the set of vertices adjacent to \f$\mathbf{v}_i\f$ in \f$M\f$
-- \f$N(\mathbf{v}'_i)\f$ denotes a new position of the vertex \f$N(\mathbf{v}_i)\f$ after a given deformation
+- \f$\mathbf{v}'_i\f$ denotes a new position of the vertex \f$\mathbf{v}_i\f$ after a given deformation
 
 An as-rigid-as possible surface mesh deformation \cgalCite{Sorkine2007AsRigidAs} is defined by minimizing
 this energy function under the deformation constraints, i.e. the assigned position
