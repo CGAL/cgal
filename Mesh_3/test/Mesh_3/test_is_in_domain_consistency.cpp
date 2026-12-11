@@ -67,7 +67,7 @@ std::pair<int, int> check(const C3t3& c3t3, const Mesh_domain& domain)
   return {cell_errors, facet_errors};
 }
 
-void run(const std::string& fname,
+bool run(const std::string& fname,
          const double facet_distance,
          const double cell_size,
          const std::vector<unsigned>& seeds)
@@ -75,7 +75,11 @@ void run(const std::string& fname,
   Polyhedron polyhedron;
   std::ifstream input(fname);
   input >> polyhedron;
-  assert(!input.fail());
+  if(input.fail())
+  {
+    std::cerr << "Cannot read " << fname << std::endl;
+    return false;
+  }
   input.close();
 
   const Mesh_criteria criteria(CGAL::parameters::facet_distance(facet_distance)
@@ -95,15 +99,24 @@ void run(const std::string& fname,
               << " | facet errors " << facet_errors << std::endl;
     assert(cell_errors == 0);
     assert(facet_errors == 0);
+    if(cell_errors != 0 || facet_errors != 0)
+      return false;
   }
+  return true;
 }
 
 int main()
 {
   // Both cases fail with the update of CGAL 6.2
-  // (CGAL_MESH_3_USE_UNSAFE_ADJACENCY_RESTRICTED_DELAUNAY_UPDATE)
-  run("data/cube-minus-sphere.off", 0.1, 1., {1790837676});
-  run("data/thepart-simplified.off", 0.057131, 0.0114262, {1790837676, 12, 23});
+  bool success =
+    run("data/cube-minus-sphere.off", 0.1, 1., {1790837676});
+  success &=
+    run("data/thepart-simplified.off", 0.057131, 0.0114262, {1790837676, 12, 23});
 
+  if(!success)
+  {
+    std::cerr << "Test failed" << std::endl;
+    return EXIT_FAILURE;
+  }
   return EXIT_SUCCESS;
 }
