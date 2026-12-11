@@ -20,7 +20,6 @@
 #include <CGAL/Hilbert_sort_middle_base.h>
 #include <CGAL/FPU.h>
 #include <CGAL/number_utils.h>
-#include <CGAL/assertions.h>
 
 namespace CGAL {
 
@@ -114,11 +113,6 @@ private:
     Cmp (double v, const Kernel &k) : internal::Fixed_hilbert_cmp_2<Kernel,x,up> (v, k) {}
   };
 
-public:
-  Hilbert_sort_middle_2 (const Kernel &k, std::ptrdiff_t limit = 1)
-    : _k(k), _limit (limit)
-  {}
-
   // The sort only looks at the double approximations of the coordinates, so two points
   // that are not equal but have the same approximations are treated identically.
   bool have_equal_representations(const Point& a, const Point& b) const{
@@ -202,6 +196,11 @@ public:
       }
     }
   }
+
+public:
+  Hilbert_sort_middle_2 (const Kernel &k, std::ptrdiff_t limit = 1)
+    : _k(k), _limit (limit)
+  {}
 
   template <int x, bool upx, bool upy, class RandomAccessIterator>
   void sort (RandomAccessIterator begin, RandomAccessIterator end,

@@ -21,7 +21,6 @@
 #include <CGAL/Hilbert_sort_middle_base.h>
 #include <CGAL/FPU.h>
 #include <CGAL/number_utils.h>
-#include <CGAL/assertions.h>
 
 namespace CGAL {
 
@@ -126,11 +125,6 @@ private:
     template <int x, bool up> struct Cmp : public internal::Fixed_hilbert_cmp_3<Kernel,x,up>
       { Cmp (double v,const Kernel &k) : internal::Fixed_hilbert_cmp_3<Kernel,x,up> (v,k) {} };
 
-public:
-    Hilbert_sort_middle_3 (const Kernel &k, std::ptrdiff_t limit = 1)
-      : _k(k), _limit (limit)
-    {}
-
     // The sort only looks at the double approximations of the coordinates, so two points
     // that are not equal but have the same approximations are treated identically.
     bool have_equal_representations(const Point& a, const Point& b) const{
@@ -159,6 +153,11 @@ public:
       static const auto table = make_sort_table<RandomAccessIterator>(std::make_index_sequence<24>());
       (this->*table[x*8 + int(upx)*4 + int(upy)*2 + int(upz)])(begin, end, xmin, ymin, zmin, xmax, ymax, zmax);
     }
+
+public:
+    Hilbert_sort_middle_3 (const Kernel &k, std::ptrdiff_t limit = 1)
+      : _k(k), _limit (limit)
+    {}
 
     // Descends through the cells containing all the points without recursion:
     // reaching a cell of denormal size can take ~1075 levels.
