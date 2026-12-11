@@ -36,6 +36,52 @@ namespace Straight_skeletons_3 {
 namespace internal {
 
 template <typename TriangleMesh,
+          typename FT,
+          typename NamedParameters>
+bool are_valid_times_and_weights(const TriangleMesh& tmesh,
+                                 const std::vector<FT>& offset_times,
+                                 const NamedParameters& np)
+{
+  using parameters::choose_parameter;
+  using parameters::get_parameter;
+
+  for (const FT& time : offset_times) {
+    if (!CGAL::is_positive(time)) {
+      CGAL_SS3_TRACE_V(1, "Error: offset times must be positive");
+      return false;
+    }
+  }
+
+  // The sign of the weights is the direction of the propagation: faces move along their normal
+  // (outward) if their weight is positive, and against it (inward) if their weight is negative.
+  using face_descriptor = typename boost::graph_traits<TriangleMesh>::face_descriptor;
+  auto weight_pmap = choose_parameter(get_parameter(np, internal_np::face_weight),
+                                      CGAL::Constant_property_map<face_descriptor, FT>(-1));
+
+  CGAL::Sign weight_sign = CGAL::ZERO;
+  for (const face_descriptor f : faces(tmesh)) {
+    const FT weight = get(weight_pmap, f);
+    const CGAL::Sign s = CGAL::sign(weight);
+    if (s == CGAL::ZERO) {
+      CGAL_SS3_TRACE_V(1, "Error: face weights must be non-zero");
+      return false;
+    } else if (weight_sign != CGAL::ZERO && s != weight_sign) {
+      CGAL_SS3_TRACE_V(1, "Error: face weights must be all positive or all negative");
+      return false;
+    }
+    weight_sign = s;
+  }
+
+  // an exterior straight skeleton is unbounded, and is only constructed up to a given time
+  if (weight_sign == CGAL::POSITIVE && offset_times.empty()) {
+    CGAL_SS3_TRACE_V(1, "Error: a maximum time is required when face weights are positive");
+    return false;
+  }
+
+  return true;
+}
+
+template <typename TriangleMesh,
           typename IFT,
           typename NamedParameters>
 std::shared_ptr<CGAL::Straight_skeleton_3<typename GetGeomTraits<TriangleMesh, NamedParameters>::type> >
@@ -99,39 +145,7 @@ construct_skeleton(const TriangleMesh& tmesh,
   CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || PMP::is_outward_oriented(tmesh, pmp_np));
 
   const std::vector<FT> offset_times(input_offset_times.begin(), input_offset_times.end());
-
-  for (const FT& time : offset_times) {
-    if (!CGAL::is_positive(time)) {
-      CGAL_SS3_TRACE_V(1, "Error: offset times must be positive");
-      return { };
-    }
-  }
-
-  // The sign of the weights is the direction of the propagation: faces move along their normal
-  // (outward) if their weight is positive, and against it (inward) if their weight is negative.
-  using face_descriptor = typename boost::graph_traits<TriangleMesh>::face_descriptor;
-  auto weight_pmap = choose_parameter(get_parameter(np, internal_np::face_weight),
-                                      CGAL::Constant_property_map<face_descriptor, FT>(-1));
-
-  CGAL::Sign weight_sign = CGAL::ZERO;
-  for (const face_descriptor f : faces(tmesh)) {
-    const FT weight = get(weight_pmap, f);
-    const CGAL::Sign s = CGAL::sign(weight);
-    if (s == CGAL::ZERO) {
-      CGAL_SS3_TRACE_V(1, "Error: face weights must be non-zero");
-      return { };
-    } else if (weight_sign != CGAL::ZERO && s != weight_sign) {
-      CGAL_SS3_TRACE_V(1, "Error: face weights must be all positive or all negative");
-      return { };
-    }
-    weight_sign = s;
-  }
-
-  // an exterior straight skeleton is unbounded, and is only constructed up to a given time
-  if (weight_sign == CGAL::POSITIVE && offset_times.empty()) {
-    CGAL_SS3_TRACE_V(1, "Error: a maximum time is required when face weights are positive");
-    return { };
-  }
+  CGAL_precondition(are_valid_times_and_weights(tmesh, offset_times, np));
 
   // Convert the suface mesh into the SPS3-specific data structure that allows faces with multiple
   // borders and disconnected facet connected components
@@ -248,8 +262,6 @@ create_straight_skeleton_3(const TriangleMesh& tmesh,
                            const IFT& max_time,
                            const CGAL_NP_CLASS& np = parameters::default_values())
 {
-  CGAL_precondition(max_time > 0);
-
   // this indirection is because we add a visitor when we are constructing offset polyhedra
   return Straight_skeletons_3::internal::construct_skeleton(tmesh, std::vector<IFT>{ max_time }, np);
 }

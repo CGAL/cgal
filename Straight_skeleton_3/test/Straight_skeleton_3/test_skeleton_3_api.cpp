@@ -184,21 +184,24 @@ bool test_time_and_weights(const Mesh& sm)
               PMP::is_outward_oriented(results[0]), "outward offset");
   results.clear();
 
-  // invalid times and weights
-  ok &= check(CGAL::create_straight_skeleton_3(sm, FT(-1)) == nullptr, "negative time is rejected");
-  ok &= check(CGAL::create_straight_skeleton_3(sm, FT(0)) == nullptr, "zero time is rejected");
-  ok &= check(CGAL::create_straight_skeleton_3(sm, CGAL::parameters::face_weight_map(outward_weights)) == nullptr,
+  // invalid times and weights are precondition violations of the construction functions,
+  // which check them with the following function
+  using CGAL::Straight_skeletons_3::internal::are_valid_times_and_weights;
+  const std::vector<FT> no_time, negative_time = { -1 }, zero_time = { 0 }, positive_time = { 1 };
+  ok &= check(are_valid_times_and_weights(sm, no_time, CGAL::parameters::default_values()) &&
+              are_valid_times_and_weights(sm, positive_time, CGAL::parameters::face_weight_map(outward_weights)),
+              "valid times and weights are accepted");
+  ok &= check(!are_valid_times_and_weights(sm, negative_time, CGAL::parameters::default_values()),
+              "negative time is rejected");
+  ok &= check(!are_valid_times_and_weights(sm, zero_time, CGAL::parameters::default_values()),
+              "zero time is rejected");
+  ok &= check(!are_valid_times_and_weights(sm, no_time, CGAL::parameters::face_weight_map(outward_weights)),
               "positive weights without a maximum time are rejected");
-  ok &= check(CGAL::create_straight_skeleton_3(sm, CGAL::parameters::face_weight_map(zero_weights)) == nullptr,
+  ok &= check(!are_valid_times_and_weights(sm, no_time, CGAL::parameters::face_weight_map(zero_weights)),
               "zero weights are rejected");
-  ok &= check(CGAL::create_straight_skeleton_3(sm, FT(1), CGAL::parameters::face_weight_map(
-                                                             boost::make_assoc_property_map(mixed_weights))) == nullptr,
+  ok &= check(!are_valid_times_and_weights(sm, positive_time, CGAL::parameters::face_weight_map(
+                                                                boost::make_assoc_property_map(mixed_weights))),
               "weights of different signs are rejected");
-  ok &= check(!CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, std::vector<FT>{ }, results,
-                                                                     CGAL::parameters::face_weight_map(outward_weights)),
-              "outward offsets without times are rejected");
-  ok &= check(!CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, std::vector<FT>{ -0.25 }, results),
-              "negative offset time is rejected");
 
   return ok;
 }
