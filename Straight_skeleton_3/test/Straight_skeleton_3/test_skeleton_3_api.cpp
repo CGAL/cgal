@@ -119,22 +119,22 @@ bool is_close(const FT& a, const FT& b)
   return CGAL::abs(a - b) < FT(1e-6);
 }
 
-FT max_node_time(const std::shared_ptr<Straight_skeleton_3>& ss)
+FT max_node_time(const Straight_skeleton_3& ss)
 {
   FT max_time = 0;
-  for (const NodeSPtr& node : ss->nodes())
+  for (const NodeSPtr& node : ss.nodes())
     max_time = (std::max)(max_time, node->time());
   return max_time;
 }
 
 // all node times are in [0; max_time], and time increases from the source to the target of spokes
-bool check_times(const std::shared_ptr<Straight_skeleton_3>& ss, const FT& max_time)
+bool check_times(const Straight_skeleton_3& ss, const FT& max_time)
 {
-  for (const NodeSPtr& node : ss->nodes()) {
+  for (const NodeSPtr& node : ss.nodes()) {
     if (node->time() < 0 || node->time() > max_time + FT(1e-6))
       return false;
   }
-  for (const SpokeSPtr& spoke : ss->spokes()) {
+  for (const SpokeSPtr& spoke : ss.spokes()) {
     if (spoke->has_target() && spoke->source()->time() > spoke->target()->time())
       return false;
   }
@@ -159,17 +159,17 @@ bool test_time_and_weights(const Mesh& sm)
 
   // interior skeletons: the cube collapses at t = 1 / |weight|
   auto ss = CGAL::create_straight_skeleton_3(sm);
-  ok &= check(ss && check_times(ss, 1) && is_close(max_node_time(ss), 1), "interior skeleton times in [0;1]");
+  ok &= check(ss && check_times(*ss, 1) && is_close(max_node_time(*ss), 1), "interior skeleton times in [0;1]");
   ss = CGAL::create_straight_skeleton_3(sm, CGAL::parameters::face_weight_map(inward_weights));
-  ok &= check(ss && check_times(ss, 0.5) && is_close(max_node_time(ss), 0.5), "interior skeleton with weight -2 collapses at 0.5");
+  ok &= check(ss && check_times(*ss, 0.5) && is_close(max_node_time(*ss), 0.5), "interior skeleton with weight -2 collapses at 0.5");
   ss = CGAL::create_straight_skeleton_3(sm, FT(0.5));
-  ok &= check(ss && check_times(ss, 0.5), "partial interior skeleton times in [0;0.5]");
+  ok &= check(ss && check_times(*ss, 0.5), "partial interior skeleton times in [0;0.5]");
 
   // exterior skeleton
   ss = CGAL::create_straight_skeleton_3(sm, FT(1), CGAL::parameters::face_weight_map(outward_weights));
-  ok &= check(ss && check_times(ss, 1), "exterior skeleton times in [0;1]");
+  ok &= check(ss && check_times(*ss, 1), "exterior skeleton times in [0;1]");
   if (ss)
-    ok &= check(CGAL::Straight_skeletons_3::IO::write_OBJ("exterior_skeleton.obj", ss, FT(1)), "write exterior skeleton");
+    ok &= check(CGAL::Straight_skeletons_3::IO::write_OBJ("exterior_skeleton.obj", *ss, FT(1)), "write exterior skeleton");
 
   // offsets: the cube has side 2 - 2*0.25 inward (weight -1), and 2 + 2*2*0.25 outward (weight 2)
   std::vector<FT> times = { 0.25 };

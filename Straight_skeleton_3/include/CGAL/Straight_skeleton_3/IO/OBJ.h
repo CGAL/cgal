@@ -327,7 +327,7 @@ bool write_OBJ(const std::filesystem::path& filename,
 template <typename GeomTraits,
           typename CGAL_NP_TEMPLATE_PARAMETERS>
 bool write_OBJ(std::ostream& os,
-               const std::shared_ptr<Straight_skeleton_3<GeomTraits> >& skeleton,
+               const Straight_skeleton_3<GeomTraits>& skeleton,
                const typename GeomTraits::FT& time,
                const CGAL_NP_CLASS& np = parameters::default_values())
 {
@@ -361,7 +361,7 @@ bool write_OBJ(std::ostream& os,
   using PCDT_FH = typename PCDT::Face_handle;
 
   CGAL_SS3_IO_TRACE_V(8, "-- OBJ::Save(Skeleton) --");
-  CGAL_SS3_IO_TRACE_V(8, skeleton->nodes().size() << " NN, " << skeleton->sheets().size() << " NS");
+  CGAL_SS3_IO_TRACE_V(8, skeleton.nodes().size() << " NN, " << skeleton.sheets().size() << " NS");
   CGAL_SS3_IO_TRACE_V(8, "Time = " << time);
 
   CGAL_precondition(time > 0);
@@ -375,7 +375,7 @@ bool write_OBJ(std::ostream& os,
   int next_index = 1;
 
   // Write vertices
-  for (const NodeSPtr& node : skeleton->nodes()) {
+  for (const NodeSPtr& node : skeleton.nodes()) {
     if (node->time() > time) {
       continue;
     }
@@ -393,7 +393,7 @@ bool write_OBJ(std::ostream& os,
   CGAL::unordered_flat_map<SpokeSPtr, Point_3> incomplete_spoke_to_point;
 
   // Write sheets as faces, triangulating if requested
-  for (const SheetSPtr& sheet : skeleton->sheets()) {
+  for (const SheetSPtr& sheet : skeleton.sheets()) {
     CGAL_SS3_IO_TRACE_V(16, "  Sheet # " << sheet->id());
     CGAL_SS3_IO_TRACE_V(16, "  Sheet #nodes " << sheet->nodes().size());
     CGAL_SS3_IO_TRACE_V(16, "  Sheet #spokes " << sheet->spokes().size());
@@ -614,7 +614,7 @@ bool write_OBJ(std::ostream& os,
 template <typename GeomTraits,
           typename CGAL_NP_TEMPLATE_PARAMETERS>
 bool write_OBJ(const std::filesystem::path& filename,
-               const std::shared_ptr<Straight_skeleton_3<GeomTraits> >& skeleton,
+               const Straight_skeleton_3<GeomTraits>& skeleton,
                const typename GeomTraits::FT& time,
                const CGAL_NP_CLASS& np = parameters::default_values())
 {
