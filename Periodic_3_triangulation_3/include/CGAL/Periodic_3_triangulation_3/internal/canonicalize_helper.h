@@ -190,7 +190,7 @@ construct_canonical_point(const typename Gt_::Point_3& p,
       lc = INCREASED_X;
       transl.x() += 1;
     }
-    else if(canonical_p.y() < domain.xmin())
+    else if(canonical_p.y() < domain.ymin())
     {
       if(lc == DECREASED_Y) // stuck in a loop
         break;
@@ -198,7 +198,7 @@ construct_canonical_point(const typename Gt_::Point_3& p,
       lc = INCREASED_Y;
       transl.y() += 1;
     }
-    else if(canonical_p.z() < domain.xmin())
+    else if(canonical_p.z() < domain.zmin())
     {
       if(lc == DECREASED_Z) // stuck in a loop
         break;
