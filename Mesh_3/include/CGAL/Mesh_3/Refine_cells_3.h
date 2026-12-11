@@ -1012,7 +1012,7 @@ update_star_self(const Vertex_handle& vertex)
     CGAL_assertion(!r_tr_.is_infinite(c));
 
     // Restore surface
-    const int& k = c->index(vertex);
+    const int k = c->index(vertex);
     const Facet mirror_f = mirror_facet(c, k);
     const auto& [neighbor_cell, neighb_k] = mirror_f;
 
