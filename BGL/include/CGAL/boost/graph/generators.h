@@ -1009,7 +1009,7 @@ make_icosahedron(Graph& g,
   face[0] = v_vertices[6]; face[1] = v_vertices[11]; face[2] = v_vertices[10];
   Euler::add_face(face, g);
 
-  return halfedge(v_vertices[5], v_vertices[0], g).first;
+  return halfedge(v_vertices[8], v_vertices[0], g).first;
 }
 
 /*!
