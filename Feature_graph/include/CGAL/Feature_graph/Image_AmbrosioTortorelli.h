@@ -19,56 +19,13 @@
 #include <unordered_map>
 
 #include <CGAL/Feature_graph/internal/DGtal_interface.h>
+#include <CGAL/Feature_graph/internal/estimator_utils.h>
 
 #include <boost/property_map/property_map.hpp>
 
 namespace CGAL {
 
 namespace Feature_graph {
-
-namespace internal
-{
-
-template <typename SharpnessContainer, typename SharpnessType>
-struct Image_container_sharpness_estimator
-{
-  typedef SharpnessType Sharpness_number_type;
-
-  const SharpnessContainer& sharpness_container;
-  Sharpness_number_type selection_threshold;
-
-  Image_container_sharpness_estimator(const SharpnessContainer& sharpness_container, const Sharpness_number_type& selection_threshold)
-    : sharpness_container(sharpness_container), selection_threshold(selection_threshold)
-  { }
-
-  template <typename DimensionTag, typename Descriptor, typename Domain>
-  Sharpness_number_type operator()(const Descriptor& element_descriptor, const Domain& domain) const
-  {
-    return sharpness_container.at(element_descriptor) - selection_threshold;
-  }
-};
-
-template <typename NormalContainer, typename NormalType>
-struct Image_container_normal_estimator
-{
-  typedef NormalType Normal_type;
-
-  const NormalContainer& normal_container;
-
-  Image_container_normal_estimator(const NormalContainer& normal_container)
-    : normal_container(normal_container)
-  { }
-
-  // requires element_descriptor to describe a surfel
-  template <typename DimensionTag, typename Descriptor, typename Domain>
-  Normal_type operator()(const Descriptor& element_descriptor, const Domain& domain) const
-  {
-    return normal_container.at(element_descriptor);
-  }
-};
-
-} /* namespace internal */
-
 
 template <typename K>
 struct Image_AmbrosioTortorelli
@@ -107,6 +64,81 @@ public:
   Normal_estimator normal_estimator() const
   {
     return Normal_estimator(normals);
+  }
+
+  // Undocumented
+  // writes selection threshold, then khalimsky indice with sharpness values
+  bool write_sharpness(std::ostream& out) const
+  {
+    if(!out)
+      return false;
+    out << "SHARPNESS " << selection_threshold << "\n";
+    out << sharpness_values.size() << "\n";
+    for(const auto& kv : sharpness_values)
+      out << kv.first << " " << kv.second << "\n";
+    return true;
+  }
+  // writes khalimsky indices with normals
+  bool write_normals(std::ostream& out) const
+  {
+    if (!out)
+      return false;
+    out << "NORMAL\n";
+    out << normals.size() << "\n";
+    for(const auto& kv : normals)
+      out << kv.first << " " << kv.second << "\n";
+    return true;
+  }
+  bool read_sharpness(std::istream& in)
+  {
+    if(!in)
+      return false;
+    std::string magic;
+    in >> magic;
+    if(magic != "SHARPNESS")
+      return false;
+    in >> selection_threshold;
+    if(!in)
+      return false;
+    std::size_t size;
+    in >> size;
+    if(!in)
+      return false;
+    sharpness_values.clear();
+    for(std::size_t i = 0; i < size; ++i)
+    {
+      std::size_t key;
+      Sharpness_type value;
+      in >> key >> value;
+      if(!in)
+        return false;
+      sharpness_values[key] = value;
+    }
+    return true;
+  }
+  bool read_normals(std::istream& in)
+  {
+    if(!in)
+      return false;
+    std::string magic;
+    in >> magic;
+    if(magic != "NORMAL")
+      return false;
+    std::size_t size;
+    in >> size;
+    if(!in)
+      return false;
+    normals.clear();
+    for(std::size_t i = 0; i < size; ++i)
+    {
+      std::size_t key;
+      Normal_type value;
+      in >> key >> value;
+      if(!in)
+        return false;
+      normals[key] = value;
+    }
+    return true;
   }
 
 private:

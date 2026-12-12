@@ -43,8 +43,7 @@ if(TARGET CGAL::CGAL_ImageIO)
   if(CGAL_ImageIO_USE_ZLIB)
 
     if(CGAL_Feature_graph_USE_DGTAL)
-      create_single_source_cgal_program(
-        "feature_graph_from_segmented_image.cpp")
+      create_single_source_cgal_program("feature_graph_from_segmented_image.cpp")
       target_link_libraries(feature_graph_from_segmented_image
                             PUBLIC CGAL::Eigen3_support CGAL::DGTAL_support)
     else()

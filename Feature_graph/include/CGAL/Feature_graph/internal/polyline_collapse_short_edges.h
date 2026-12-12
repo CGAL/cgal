@@ -83,7 +83,8 @@ class Polyline_edge_collapser
     }
   }
 
-  // Turn a two-edge loop into its single surviving edge.
+  // Remove isolated vertex, turn a two-edge loop into its single surviving edge,
+  // remove duplicate edges.
   void normalize_line(std::size_t line_index)
   {
     Vertex_line& line = lines_[line_index];

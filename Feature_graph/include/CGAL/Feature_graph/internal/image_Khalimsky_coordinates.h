@@ -40,7 +40,7 @@ Integer get_Khalimsky_index_from_Khalimsky_coordinates(
 }
 
 template<typename Integer, typename Point>
-Integer get_Khalimsky_index_from_image_coordinates(
+Integer get_Khalimsky_index_from_world_coordinates(
   const Point& origin, const Point& voxel_size, const Integer& dim_x, const Integer& dim_y,
   const Point& point)
 {

@@ -92,6 +92,7 @@ void make_DGtal_surfaces_from_image(const KSpace& kSpace, const Image& image,
   {
     labels.insert(image.value(x,y,z));
   }
+  labels.erase(value_outside);
   // create a surface per label
   for (const float& label : labels)
   {

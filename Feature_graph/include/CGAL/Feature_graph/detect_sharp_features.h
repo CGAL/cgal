@@ -41,6 +41,9 @@
   #include <fstream>
   #include <CGAL/boost/graph/IO/OFF.h>
 #endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  #include <CGAL/Timer.h>
+#endif
 
 #include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
 #include <CGAL/Feature_graph/internal/initial_feature_graph.h>
@@ -85,7 +88,7 @@ struct Mesh_element_to_image_Khalimsky_index_translator
 
   std::size_t get_Khalimsky_index(const Point_3& point) const
   {
-    return get_Khalimsky_index_from_image_coordinates(
+    return get_Khalimsky_index_from_world_coordinates(
       image_origin, voxel_size, image.xdim(), image.ydim(), point);
   }
 
@@ -429,9 +432,15 @@ Feature_graph<K> detect_sharp_features(
   using Mesh_face = typename boost::graph_traits<PolygonMesh>::face_descriptor;
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-    debug::output_sharpness_on_surface_elements<K>(
-      "surface_sharpness.ply", pmesh, points, sharpness_estimator,
-      element_to_index_translator, normal_estimator);
+  debug::output_sharpness_on_surface_elements<K>(
+    debug::debug_output_file_prefix + "surface_sharpness.ply", pmesh, points, sharpness_estimator,
+    element_to_index_translator, normal_estimator);
+#endif
+
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  CGAL::Timer timer;
+  timer.start();
+  double total_time = 0;
 #endif
 
   // make initial feature graph containing all sharp elements,
@@ -451,15 +460,23 @@ Feature_graph<K> detect_sharp_features(
     construction_feature_graph, vertex_point_map, vertex_dimension_map, vertex_to_mesh_element_map,
     vertex_sharpness_map, vertex_is_next_to_hole_map, vertex_is_border_map);
 
-#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   {
-    debug::output_feature_graph_properties(
-      "initial_graph", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
-    debug::output_feature_graph_properties(
-      "initial_graph_border", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_border_map);
+    double time = timer.time();
+    total_time += time;
+    std::cout << "Initial feature graph construction time: " << time << " s." << std::endl;
   }
+#endif
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  debug::output_feature_graph_properties(
+    debug::debug_output_file_prefix + "initial_graph", construction_feature_graph, vertex_point_map,
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+  debug::output_feature_graph_properties(
+    debug::debug_output_file_prefix + "initial_graph_border", construction_feature_graph, vertex_point_map,
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_border_map);
+#endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  timer.reset();
 #endif
 
   // thin the feature graph to lines (pointel isthmus are protected)
@@ -473,12 +490,20 @@ Feature_graph<K> detect_sharp_features(
     vertex_sharpness_map, vertex_is_isthmus_protected_map, vertex_is_border_map,
     construction_feature_graph, vertex_is_next_to_hole_map);
 
-#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   {
-    debug::output_feature_graph_properties(
-      "thinned_graph", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+    double time = timer.time();
+    total_time += time;
+    std::cout << "Feature graph thinning time: " << time << " s." << std::endl;
   }
+#endif
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  debug::output_feature_graph_properties(
+    debug::debug_output_file_prefix + "thinned_graph", construction_feature_graph, vertex_point_map,
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+#endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  timer.reset();
 #endif
 
   // [TODO] remove itshmus protection for vertices on lines with one single edge and retry thinning.
@@ -498,12 +523,20 @@ Feature_graph<K> detect_sharp_features(
 
   // [TODO] compact the feature graph properties since vertices have been removed
 
-#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   {
-    debug::output_feature_graph_properties(
-      "regularized_graph", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+    double time = timer.time();
+    total_time += time;
+    std::cout << "Feature graph regularization time: " << time << " s." << std::endl;
   }
+#endif
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  debug::output_feature_graph_properties(
+    debug::debug_output_file_prefix + "regularized_graph", construction_feature_graph, vertex_point_map,
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+#endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  timer.reset();
 #endif
 
   // remove border elements and paste to another graph. Later, they will be merged with other patches
@@ -512,21 +545,32 @@ Feature_graph<K> detect_sharp_features(
     construction_feature_graph, vertex_point_map, vertex_is_border_map,
     border_feature_graph, border_vertex_point_map); // TODO: possibly copy more property maps
 
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  {
+    double time = timer.time();
+    total_time += time;
+    std::cout << "Border elements removal time: " << time << " s." << std::endl;
+  }
+#endif
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     auto empty_property_map = boost::make_static_property_map<int>(0);
     debug::output_feature_graph_properties(
-      "border_graph", border_feature_graph, border_vertex_point_map,
+      debug::debug_output_file_prefix + "border_graph", border_feature_graph, border_vertex_point_map,
       empty_property_map, empty_property_map, empty_property_map);
     debug::output_feature_graph_properties(
-      "optimization_init_graph", construction_feature_graph, vertex_point_map,
+      debug::debug_output_file_prefix + "optimization_init_graph", construction_feature_graph, vertex_point_map,
       vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
+#endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  timer.reset();
 #endif
 
   // optimize: move feature graph vertices toward the intersection of adjacent planes.
   if (optimization_parameters.do_optimize)
   {
+    // TODO: set border faces as added frontier for graph patches
     auto optimized_vertex_faces = make_vector_property_map<Mesh_face>(
       num_vertices(construction_feature_graph), get(boost::vertex_index, construction_feature_graph));
     optimize_feature_graph_on_plane_intersection<K>(
@@ -541,15 +585,22 @@ Feature_graph<K> detect_sharp_features(
   }
 
   // [TODO] compact the feature graph properties since vertices have been removed
-
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+  {
+    double time = timer.time();
+    total_time += time;
+    std::cout << "Feature graph optimization time: " << time << " s." << std::endl;
+    std::cout << "Detect feature on surface time: " << total_time << " s." << std::endl;
+    timer.stop();
+  }
+#endif
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   {
     debug::output_feature_graph_properties(
-      "optimized_graph", construction_feature_graph, vertex_point_map,
+      debug::debug_output_file_prefix + "optimized_graph", construction_feature_graph, vertex_point_map,
       vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
   }
 #endif
-
   // make output feature_graph [TODO]
 
 
@@ -625,7 +676,19 @@ struct Detect_sharp_features_on_labeled_image
     Image_AmbrosioTortorelli<K> default_estimator;
     if constexpr (std::is_same<Sharpness_estimator, CGAL::Default>::value ||
                   std::is_same<Normal_estimator, CGAL::Default>::value)
+    {
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+      CGAL::Timer timer;
+      timer.start();
+#endif
       default_estimator = Image_AmbrosioTortorelli<K>(image);
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+      timer.stop();
+      std::cout << "Default estimator initialization time: " << timer.time() << " s." << std::endl;
+#endif
+    }
+
+    auto distance_factor = std::max(std::max(image.vx(), image.vy()), image.vz());
 
     auto sharpness_estimator =
       choose_parameter(get_parameter(np, internal_np::sharpness_estimator),
@@ -635,7 +698,7 @@ struct Detect_sharp_features_on_labeled_image
         default_estimator.normal_estimator());
     // regularization parameters
     auto line_distance_threshold =
-      choose_parameter(get_parameter(np, internal_np::line_distance_threshold), FT(4.0));
+      choose_parameter(get_parameter(np, internal_np::line_distance_threshold), FT(4.0 * distance_factor));
     auto isthmus_line_distance_threshold =
       choose_parameter(get_parameter(np, internal_np::isthmus_line_distance_threshold), FT(-1.0));
     auto simple_line_distance_threshold =
@@ -661,36 +724,46 @@ struct Detect_sharp_features_on_labeled_image
     // optimization parameters
     bool do_optimize = static_cast<bool>(choose_parameter(get_parameter(np, internal_np::do_optimize), true));
     std::size_t maximum_iteration = static_cast<std::size_t>(choose_parameter(get_parameter(np, internal_np::maximum_number_of_iterations), 20));
-    double min_energy_delta = static_cast<double>(choose_parameter(get_parameter(np, internal_np::minimum_energy_delta), 1.e-4));
-    double start_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::start_step_size), 1.0));
-    double end_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::end_step_size), .125));
-    double collapse_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::collapse_distance), 0.5));
+    double min_energy_delta = static_cast<double>(choose_parameter(get_parameter(np, internal_np::minimum_energy_delta), 1.e-4*distance_factor));
+    double start_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::start_step_size), 1.0*distance_factor));
+    double end_step_size = static_cast<double>(choose_parameter(get_parameter(np, internal_np::end_step_size), .125*distance_factor));
+    double collapse_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::collapse_distance), 0.5*distance_factor));
     double smooth_factor = static_cast<double>(choose_parameter(get_parameter(np, internal_np::smoothing_factor), 1.0));
-    double normal_refinement_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::normal_refinement_distance), 4.0));
-    double plane_detection_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::plane_detection_distance), 4.0));
+    double normal_refinement_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::normal_refinement_distance), 4.0*distance_factor));
+    double plane_detection_distance = static_cast<double>(choose_parameter(get_parameter(np, internal_np::plane_detection_distance), 4.0*distance_factor));
     using Optimization_parameters = internal::Line_optimization_parameters;
     const Optimization_parameters optimization_parameters(
       do_optimize, maximum_iteration, min_energy_delta, start_step_size, end_step_size,
       collapse_distance, smooth_factor, normal_refinement_distance, plane_detection_distance
     );
 
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+    CGAL::Timer timer;
+    timer.start();
+#endif
+
     // make a surface graph for each surface of the labeled image
     std::vector<Mesh> meshes;
     std::vector<std::array<float,2>> mesh_domains;
-    std::vector<std::map<std::size_t, vertex_descriptor>> image_point_to_mesh_vertex;
     internal::convert_labelled_image_to_face_graphs<K>(
-        image, meshes, mesh_domains, image_point_to_mesh_vertex,
-        internal::Get_points_property_from_surface_mesh<Point_3>(),
+        image, meshes, mesh_domains,
         internal::Get_surface_mesh_domains_and_orientations(),
         value_outside);
 
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+    std::cout << "Convert labeled image to face graphs time: " << timer.time() << " s." << std::endl;
+#endif
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-      for (std::size_t mesh_index = 0; mesh_index < meshes.size(); mesh_index++)
-      {
-        const Mesh& mesh = meshes[mesh_index];
-        std::ofstream mesh_file("mesh_" + std::to_string(mesh_index) + ".off");
-        CGAL::IO::write_OFF(mesh_file, mesh);
-      }
+    for (std::size_t mesh_index = 0; mesh_index < meshes.size(); mesh_index++)
+    {
+      const Mesh& mesh = meshes[mesh_index];
+      std::ofstream mesh_file(internal::debug::debug_output_file_prefix + "mesh_" + std::to_string(mesh_index) + ".off");
+      CGAL::IO::write_OFF(mesh_file, mesh);
+    }
+    std::string base_debug_output_file_prefix = internal::debug::debug_output_file_prefix;
+#endif
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+    timer.reset();
 #endif
 
     // call detect_sharp_features for each mesh
@@ -700,6 +773,9 @@ struct Detect_sharp_features_on_labeled_image
     for (std::size_t mesh_index = 0, number_of_mesh = meshes.size();
       mesh_index < number_of_mesh; mesh_index++)
     {
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+      internal::debug::debug_output_file_prefix = base_debug_output_file_prefix + "mesh_" + std::to_string(mesh_index) + "_";
+#endif
       const Mesh& mesh = meshes[mesh_index];
       internal::Construction_feature_graph border_feature_graph;
       auto border_vertex_point_map =
@@ -710,6 +786,13 @@ struct Detect_sharp_features_on_labeled_image
           regularization_parameters, optimization_parameters,
           border_feature_graph, border_vertex_point_map);
     }
+
+#ifdef CGAL_FEATURE_GRAPH_BENCHMARK
+    std::cout << "Detect sharp features on meshes time: " << timer.time() << " s." << std::endl;
+#endif
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+    internal::debug::debug_output_file_prefix = base_debug_output_file_prefix;
+#endif
 
     // merge the border lines [TODO]
 

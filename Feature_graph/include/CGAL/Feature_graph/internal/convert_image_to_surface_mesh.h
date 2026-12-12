@@ -24,6 +24,10 @@
 
 #include <boost/graph/graph_traits.hpp>
 
+#include <CGAL/Polygon_mesh_processing/orientation.h>
+#include <CGAL/Polygon_mesh_processing/polygon_soup_to_polygon_mesh.h>
+#include <CGAL/Polygon_mesh_processing/orient_polygon_soup.h>
+#include <CGAL/Polygon_mesh_processing/orient_polygon_soup_extension.h>
 #include <CGAL/boost/graph/Euler_operations.h>
 #include <CGAL/boost/graph/helpers.h>
 #include <CGAL/assertions.h>
@@ -62,8 +66,30 @@ struct Get_points_property_from_surface_mesh
   }
 };
 
+// Creates a loop with its order determined by the surfel orientation
+struct Boolean_orientation_swapper
+{
+  const bool orientation;
+  Boolean_orientation_swapper(const Boolean_orientation_swapper& other) : orientation(other.orientation) {}
+  Boolean_orientation_swapper(const bool orientation) : orientation(orientation) {}
+  // input surfel points are ordered following the surfel normal axis
+  // axis x --> first y then z : (0,0,0), (0,1,0), (0,0,1), (0,1,1)
+  // axis y --> first z then x : (0,0,0), (0,0,1), (1,0,0), (1,0,1)
+  // axis z --> first x then y : (0,0,0), (1,0,0), (0,1,0), (1,1,0)
+  template <typename SurfelPoint>
+  void operator()(std::array<SurfelPoint, 4>& surfel_points) const
+  {
+    if (orientation)
+      std::swap(surfel_points[0], surfel_points[1]); // 0 1 2 3 --> 1 0 2 3
+    else
+      std::swap(surfel_points[2], surfel_points[3]); // 0 1 2 3 --> 0 1 3 2
+  }
+};
+
 struct Get_surface_mesh_domains_and_orientations
 {
+  typedef std::array<float,2> Mesh_domain;
+  typedef Boolean_orientation_swapper Orientation;
   template <typename DomainOutputIterator, typename OrientationOutputIterator>
   void operator()(
     const int& axis, const int& i, const int& j, const int& k,
@@ -71,17 +97,19 @@ struct Get_surface_mesh_domains_and_orientations
     DomainOutputIterator domain_out, OrientationOutputIterator orientation_out) const
   {
     const bool orientation = (base_value < neighbor_value);
-    std::array<float,2> surface_domain = {base_value, neighbor_value};
+    Mesh_domain surface_domain = {base_value, neighbor_value};
     if (!orientation)
       std::swap(surface_domain[0], surface_domain[1]);
 
     *domain_out++ = surface_domain;
-    *orientation_out++ = orientation;
+    *orientation_out++ = Orientation(orientation);
   }
 };
 
 struct Get_volume_mesh_domains_and_orientations
 {
+  typedef float Mesh_domain;
+  typedef Boolean_orientation_swapper Orientation;
   // outputs domain around a surfel with their orientation
   // `domain_out[i]` and `orientation_out[i]` refer to the same size.
   template <typename DomainOutputIterator, typename OrientationOutputIterator>
@@ -91,113 +119,92 @@ struct Get_volume_mesh_domains_and_orientations
     DomainOutputIterator domain_out, OrientationOutputIterator orientation_out) const
   {
     *domain_out++ = base_value;
-    *orientation_out++ = false;
+    *orientation_out++ = Orientation(false);
     *domain_out++ = neighbor_value;
-    *orientation_out++ = true;
+    *orientation_out++ = Orientation(true);
   }
 };
 
-// constructs one or more surface mesh from the labelled image.
-//   The parameters enable the user to create a mesh per surface,
-//   a mesh per domain, or a more complex scenario
-// PolygonMesh is model of MutableFaceGraph
-// GetPointsProperty returns a property (by adress) that holds the points of a mesh
-// PointsPropertyBuilder constructs the PointsPropertyMap from a mesh
-// PointelToMeshVertexMap will hold the mesh vertex_descriptor from a pointel.
-//   Note: this is a map, it should define `find`, `end`, `emplace`.
-// MeshDomain is an identifier representing the domain of the mesh.
-//   It is constructed from a surfel (see GetMeshDomainsAndOrientationsFromSurfel)
-// GetMeshDomainsAndOrientationsFromSurfel constructs one or more mesh domains from a surfel.
-//   The surfel will be added to all the meshes with the same domain.
-// The output meshes, domain and maps are constructed in `meshes`, `mesh_domains`
-// and `image_point_to_mesh_vertex`.
-template <typename K, typename Image, typename PolygonMesh,
-      typename GetPointsProperty, typename PointelToMeshVertexMap,
-      typename MeshDomain, typename GetMeshDomainsAndOrientationsFromSurfel>
-void convert_labelled_image_to_face_graphs(
-  /*Input*/
-  const Image& image,
-  /*Output*/
-  std::vector<PolygonMesh>& meshes,
-  std::vector<MeshDomain>& mesh_domains,
-  std::vector<PointelToMeshVertexMap>& image_point_to_mesh_vertex,
-  /*Operators*/
-  GetPointsProperty get_points_property = GetPointsProperty(),
-  GetMeshDomainsAndOrientationsFromSurfel get_mesh_domains_and_orientation_from_surfel =
-    GetMeshDomainsAndOrientationsFromSurfel(),
-  /*Optional input*/
-  const float& value_outside = 0)
+template <typename Point, typename MeshDomain>
+struct Image_polygon_soup
 {
-  using Point_3 = typename K::Point_3;
-  using Mesh = PolygonMesh;
-  using vertex_descriptor = typename boost::graph_traits<Mesh>::vertex_descriptor;
-  using face_descriptor = typename boost::graph_traits<Mesh>::face_descriptor;
+  std::vector<Point> points_;
+  std::vector<std::array<std::size_t, 4>> polygons_;
+  std::unordered_map<std::size_t, std::size_t> pointel_to_vertex_map_;
+  MeshDomain domain_;
 
-  meshes.clear();
-  mesh_domains.clear();
-  image_point_to_mesh_vertex.clear();
+  MeshDomain& domain() { return domain_; }
+  const MeshDomain& domain() const { return domain_; }
+  std::unordered_map<std::size_t, std::size_t>& pointel_to_vertex_map()
+  { return pointel_to_vertex_map_; }
+  const std::unordered_map<std::size_t, std::size_t>& pointel_to_vertex_map() const
+  { return pointel_to_vertex_map_; }
+  std::vector<std::array<std::size_t, 4>>& polygons() { return polygons_; }
+  const std::vector<std::array<std::size_t, 4>>& polygons() const { return polygons_; }
+  std::vector<Point>& points() { return points_; }
+  const std::vector<Point>& points() const { return points_; }
 
-  std::map<MeshDomain, std::size_t> mesh_domain_to_mesh_index;
-
-  int i,j,k;
-
-  const double& vx = image.vx();
-  const double& vy = image.vy();
-  const double& vz = image.vz();
-  const double& tx = image.tx();
-  const double& ty = image.ty();
-  const double& tz = image.tz();
-
-  const int xdim = static_cast<int>(image.xdim());
-  const int ydim = static_cast<int>(image.ydim());
-  const int zdim = static_cast<int>(image.zdim());
-  // on each dimension, add one to the image point index to represent the border
-  const int xdim_p = xdim+1;
-  const int ydim_p = ydim+1;
-  const int xydim_p = ydim_p*xdim_p;
-  std::vector<MeshDomain> current_surfel_mesh_domains;
-  std::vector<bool> current_surfel_mesh_orientations;
-  std::vector<std::size_t> current_surfel_mesh_indices;
-  std::vector<std::array<vertex_descriptor, 4>> current_surfel_vertices;
-
-  auto add_surfel_to_mesh = [&](
-    const int& axis, const int& i, const int& j, const int& k,
-    const float& base_value, const float& neighbor_value)
+  std::size_t add_vertex(const Point& point)
   {
-    // get or create mesh
-    current_surfel_mesh_domains.clear();
-    current_surfel_mesh_orientations.clear();
-    current_surfel_mesh_indices.clear();
-    get_mesh_domains_and_orientation_from_surfel(
-      axis, i, j, k, base_value, neighbor_value,
-      std::back_inserter(current_surfel_mesh_domains),
-      std::back_inserter(current_surfel_mesh_orientations));
-    for (const MeshDomain& mesh_domain : current_surfel_mesh_domains)
-    {
-      const auto& [mesh_domain_and_mesh_iterator, inserted_surface] =
-        mesh_domain_to_mesh_index.try_emplace(mesh_domain, meshes.size());
-      if (inserted_surface)
-      {
-        const std::size_t new_size = meshes.size()+1;
-        meshes.resize(new_size);
-        mesh_domains.push_back(mesh_domain);
-        image_point_to_mesh_vertex.resize(new_size);
-      }
-      const std::size_t& mesh_index = mesh_domain_and_mesh_iterator->second;
-      current_surfel_mesh_indices.push_back(mesh_index);
-    }
-    // get or create surfel vertices
+    const std::size_t index = points_.size();
+    points_.push_back(point);
+    return index;
+  }
+
+  std::size_t add_polygon(const std::array<std::size_t, 4>& polygon)
+  {
+    const std::size_t index = polygons_.size();
+    polygons_.push_back(polygon);
+    return index;
+  }
+};
+
+// get the four points and image index of a surfel
+template <typename Point_3>
+struct Get_surfel_points_and_image_indices
+{
+  const double vx;
+  const double vy;
+  const double vz;
+  const double tx;
+  const double ty;
+  const double tz;
+  const int xdim;
+  const int ydim;
+  const int zdim;
+  // on each dimension, add one to the image point index to represent the border
+  const int xdim_p;
+  const int ydim_p;
+  const int xydim_p;
+
+  template <typename Image>
+  Get_surfel_points_and_image_indices(const Image& image)
+    : xdim(static_cast<int>(image.xdim())),
+      ydim(static_cast<int>(image.ydim())),
+      zdim(static_cast<int>(image.zdim())),
+      vx(image.vx()), vy(image.vy()), vz(image.vz()),
+      tx(image.tx()), ty(image.ty()), tz(image.tz()),
+      xdim_p(xdim+1), ydim_p(ydim+1), xydim_p(ydim_p*xdim_p)
+  { }
+
+  // output surfel points are ordered following the surfel normal axis
+  // axis x --> first y then z : (0,0,0), (0,1,0), (0,0,1), (0,1,1)
+  // axis y --> first z then x : (0,0,0), (0,0,1), (1,0,0), (1,0,1)
+  // axis z --> first x then y : (0,0,0), (1,0,0), (0,1,0), (1,1,0)
+  void operator()(
+    const int& axis, const int& i, const int& j, const int& k,
+    std::array<std::size_t, 4>& image_indices,
+    std::array<Point_3, 4>& points) const
+  {
     std::array<int, 3> base_image_point{0,0,0};
     std::array<int, 3> u_axis{0,0,0};
     std::array<int, 3> v_axis{0,0,0};
     base_image_point[axis] = 1;
     u_axis[(axis+1)%3] = 1;
     v_axis[(axis+2)%3] = 1;
-    current_surfel_vertices.clear();
-    current_surfel_vertices.resize(current_surfel_mesh_indices.size());
-    CGAL_assertion(i + base_image_point[0] > 0);
-    CGAL_assertion(j + base_image_point[1] > 0);
-    CGAL_assertion(k + base_image_point[2] > 0);
+    CGAL_assertion(i + base_image_point[0] >= 0);
+    CGAL_assertion(j + base_image_point[1] >= 0);
+    CGAL_assertion(k + base_image_point[2] >= 0);
     const std::size_t i_base = i + base_image_point[0];
     const std::size_t j_base = j + base_image_point[1];
     const std::size_t k_base = k + base_image_point[2];
@@ -211,52 +218,102 @@ void convert_labelled_image_to_face_graphs(
         const std::size_t vertex_index = k_vertex*xydim_p + j_vertex *xdim_p + i_vertex;
         const Point_3 world_pointel =
           Point_3(i_vertex * vx + tx, j_vertex * vy + ty, k_vertex * vz + tz);
-        for (std::size_t current_surfel_mesh_index = 0,
-            number_of_meshes = current_surfel_mesh_indices.size();
-            current_surfel_mesh_index < number_of_meshes; current_surfel_mesh_index++)
-        {
-          const std::size_t& mesh_index = current_surfel_mesh_indices[current_surfel_mesh_index];
-          Mesh& mesh = meshes[mesh_index];
-          PointelToMeshVertexMap& image_point_to_current_mesh_vertex =
-            image_point_to_mesh_vertex[mesh_index];
-          const auto& point_and_vertex_iterator =
-            image_point_to_current_mesh_vertex.find(vertex_index);
-          vertex_descriptor surfel_vertex;
-          if (point_and_vertex_iterator == image_point_to_current_mesh_vertex.end())
-          {
-            surfel_vertex = add_vertex(mesh);
-            put(get_points_property(mesh_index, mesh), surfel_vertex, world_pointel);
-            image_point_to_current_mesh_vertex.emplace(vertex_index, surfel_vertex);
-          }
-          else
-            surfel_vertex = point_and_vertex_iterator->second;
-          current_surfel_vertices[current_surfel_mesh_index][surfel_vertices_index] = surfel_vertex;
-        }
+        image_indices[surfel_vertices_index] = vertex_index;
+        points[surfel_vertices_index] = world_pointel;
       }
-    // add surfel to each mesh
-    for (std::size_t current_surfel_mesh_index = 0,
-      number_of_meshes = current_surfel_mesh_indices.size();
-      current_surfel_mesh_index < number_of_meshes; current_surfel_mesh_index++)
+  }
+};
+
+template <typename K, typename Image,
+          typename GetMeshDomainsAndOrientationsFromSurfel>
+void convert_labelled_image_to_polygon_soup(
+  /*Input*/
+  const Image& image,
+  /*Output*/
+  std::vector<Image_polygon_soup<typename K::Point_3,
+    typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain>>& image_polygon_soups,
+  /*Operator*/
+  GetMeshDomainsAndOrientationsFromSurfel get_mesh_domains_and_orientation_from_surfel =
+    GetMeshDomainsAndOrientationsFromSurfel(),
+  /*Optional input*/
+  const float& value_outside = 0)
+{
+  using Point_3 = typename K::Point_3;
+  using Mesh_domain = typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain;
+  using Surfel_orientator = typename GetMeshDomainsAndOrientationsFromSurfel::Orientation;
+  using Polygon_soup = Image_polygon_soup<Point_3, Mesh_domain>;
+
+  image_polygon_soups.clear();
+
+  std::map<Mesh_domain, std::size_t> mesh_domain_to_mesh_index;
+  const Get_surfel_points_and_image_indices<Point_3> get_surfel_points_and_image_indices(image);
+
+  std::vector<Mesh_domain> current_surfel_mesh_domains;
+  std::vector<Surfel_orientator> current_surfel_mesh_orientations;
+  std::array<std::size_t, 4> current_surfel_image_indices;
+  std::array<Point_3, 4> current_surfel_points;
+
+  auto add_surfel_to_corresponding_mesh =
+    [&](const int& axis, const int& i, const int& j, const int& k,
+        const float& base_value, const float& neighbor_value)
+  {
+    // get image surfel vertices
+    get_surfel_points_and_image_indices(
+      axis, i, j, k, current_surfel_image_indices, current_surfel_points);
+
+    // get mesh domains and orientations for the current surfel
+    current_surfel_mesh_domains.clear();
+    current_surfel_mesh_orientations.clear();
+    get_mesh_domains_and_orientation_from_surfel(
+      axis, i, j, k, base_value, neighbor_value,
+      std::back_inserter(current_surfel_mesh_domains),
+      std::back_inserter(current_surfel_mesh_orientations));
+
+    for (std::size_t domain_id = 0; domain_id < current_surfel_mesh_domains.size(); ++domain_id)
     {
-      const std::size_t& mesh_index = current_surfel_mesh_indices[current_surfel_mesh_index];
-      const bool& orientation = current_surfel_mesh_orientations[current_surfel_mesh_index];
-      std::array<vertex_descriptor, 4>& surfel_vertices =
-        current_surfel_vertices[current_surfel_mesh_index];
-      if (orientation)
-        std::swap(surfel_vertices[0], surfel_vertices[1]); // 0 1 2 3 --> 1 0 2 3
-      else
-        std::swap(surfel_vertices[2], surfel_vertices[3]); // 0 1 2 3 --> 0 1 3 2
-      CGAL_assertion_code(std::size_t nb_face = num_faces(meshes[mesh_index]));
-      face_descriptor face = CGAL::Euler::add_face(surfel_vertices, meshes[mesh_index]);
-      CGAL_assertion(num_faces(meshes[mesh_index]) == nb_face+1);
+      // get or create mesh
+      const auto& mesh_domain = current_surfel_mesh_domains[domain_id];
+      const auto& surfel_orientator = current_surfel_mesh_orientations[domain_id];
+      auto [it, inserted] =
+        mesh_domain_to_mesh_index.try_emplace(mesh_domain, image_polygon_soups.size());
+      if (inserted)
+      {
+        image_polygon_soups.emplace_back();
+        image_polygon_soups.back().domain() = mesh_domain;
+      }
+      Polygon_soup& polygon_soup = image_polygon_soups[it->second];
+      auto& pointel_to_vertex_map = polygon_soup.pointel_to_vertex_map();
+      // get or create mesh vertices
+      std::array<std::size_t, 4> surfel_mesh_vertices;
+      for (std::size_t surfel_vertex_index = 0; surfel_vertex_index < 4; ++surfel_vertex_index)
+      {
+        const std::size_t& pointel = current_surfel_image_indices[surfel_vertex_index];
+        const Point_3& world_point = current_surfel_points[surfel_vertex_index];
+        std::size_t mesh_vertex;
+        auto [pointel_vertex_it, inserted] = pointel_to_vertex_map.try_emplace(pointel, 0);
+        if (inserted)
+        {
+          mesh_vertex = polygon_soup.add_vertex(world_point);
+          pointel_vertex_it->second = mesh_vertex;
+        }
+        else
+          mesh_vertex = pointel_vertex_it->second;
+        surfel_mesh_vertices[surfel_vertex_index] = mesh_vertex;
+      }
+      // orient surfel
+      surfel_orientator(surfel_mesh_vertices);
+      // add surfel to the mesh as a face
+      polygon_soup.add_polygon(surfel_mesh_vertices);
     }
   };
 
-  for ( k = -1 ; k < zdim ; k+=1 )
-  {
-    for ( j = -1 ; j < ydim ; j+=1 )
-    {
-      for ( i = -1 ; i < xdim ; i+=1 )
+  const int xdim = static_cast<int>(image.xdim());
+  const int ydim = static_cast<int>(image.ydim());
+  const int zdim = static_cast<int>(image.zdim());
+
+  for ( int k = -1 ; k < zdim ; k+=1 )
+    for ( int j = -1 ; j < ydim ; j+=1 )
+      for ( int i = -1 ; i < xdim ; i+=1 )
       {
         const float & value = image_value_with_check(image, i, j, k, value_outside);
 
@@ -266,15 +323,65 @@ void convert_labelled_image_to_face_graphs(
 
         // x direction
         if (value != value_x)
-          add_surfel_to_mesh(0, i, j, k, value, value_x);
+          add_surfel_to_corresponding_mesh(0, i, j, k, value, value_x);
         // y direction
         if (value != value_y)
-          add_surfel_to_mesh(1, i, j, k, value, value_y);
+          add_surfel_to_corresponding_mesh(1, i, j, k, value, value_y);
         // z direction
         if (value != value_z)
-          add_surfel_to_mesh(2, i, j, k, value, value_z);
+          add_surfel_to_corresponding_mesh(2, i, j, k, value, value_z);
       }
-    }
+}
+
+// constructs one or more surface mesh from the labelled image.
+//   The parameters enable the user to create a mesh per surface,
+//   a mesh per domain, or a more complex scenario
+// PolygonMesh is model of MutableFaceGraph
+// GetMeshDomainsAndOrientationsFromSurfel constructs one or more mesh domains from a surfel.
+//   The surfel will be added to all the meshes with the same domain.
+// The output meshes, domain and maps are constructed in `meshes`, `mesh_domains`
+template <typename K, typename Image, typename PolygonMesh,
+          typename GetMeshDomainsAndOrientationsFromSurfel>
+void convert_labelled_image_to_face_graphs(
+  /*Input*/
+  const Image& image,
+  /*Output*/
+  std::vector<PolygonMesh>& meshes,
+  std::vector<typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain>& mesh_domains,
+  /*Operators*/
+  GetMeshDomainsAndOrientationsFromSurfel get_mesh_domains_and_orientation_from_surfel =
+    GetMeshDomainsAndOrientationsFromSurfel(),
+  /*Optional input*/
+  const float& value_outside = 0)
+{
+  using Mesh_domain = typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain;
+  using Point_3 = typename K::Point_3;
+  using Fccmap = typename boost::property_map<PolygonMesh, CGAL::dynamic_face_property_t<std::size_t> >::type;
+
+  namespace PMP = CGAL::Polygon_mesh_processing;
+
+  std::vector<Image_polygon_soup<Point_3, Mesh_domain>> image_polygon_soups;
+  convert_labelled_image_to_polygon_soup<K>(
+    image, image_polygon_soups,
+    get_mesh_domains_and_orientation_from_surfel,
+    value_outside);
+
+  meshes.reserve(image_polygon_soups.size());
+  mesh_domains.reserve(image_polygon_soups.size());
+
+  for (auto& image_polygon_soup : image_polygon_soups)
+  {
+    auto& points = image_polygon_soup.points();
+    auto& polygon_soup = image_polygon_soup.polygons();
+    mesh_domains.push_back(image_polygon_soup.domain());
+
+    PMP::orient_polygon_soup(points, polygon_soup);
+    // PMP::duplicate_non_manifold_edges_in_polygon_soup(points, polygon_soup);
+    meshes.resize(meshes.size()+1);
+    PolygonMesh& polygon_mesh = meshes.back();
+    PMP::polygon_soup_to_polygon_mesh(points, polygon_soup, polygon_mesh);
+    // Fccmap fccmap = get(CGAL::dynamic_face_property_t<std::size_t>(), polygon_mesh);
+    // PMP::merge_reversible_connected_components(polygon_mesh);
   }
 }
 

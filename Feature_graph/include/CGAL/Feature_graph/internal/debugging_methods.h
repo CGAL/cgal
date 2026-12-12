@@ -40,6 +40,8 @@ namespace internal
 namespace debug
 {
 
+std::string debug_output_file_prefix = "";
+
 template <typename K,
   typename PolygonMesh, typename MeshPointPropertyMap,
   typename SharpnessEstimator, typename ElementAndDomainTranslator,

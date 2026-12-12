@@ -2,8 +2,11 @@
 // this example compiles but the sharp features are not computed yet.
 // This example is to understand how to create and use the feature graph for tetrahedral mesh creation.
 
+// Benchmarking
+#define CGAL_FEATURE_GRAPH_BENCHMARK
 // Debugging
 #define CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#include <CGAL/Feature_graph/internal/debugging_methods.h>
 
 #include <filesystem>
 

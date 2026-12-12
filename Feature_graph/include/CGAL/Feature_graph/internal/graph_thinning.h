@@ -107,6 +107,7 @@ class Graph_thinner
   const ProtectedPropertyMap& protected_vertices;
   NextToHolePropertyMap& next_to_hole_property_map;
   // [TODO] replace with sorted list. Requires recursive implementation for efficient checks
+  // Or replace with a priority queue for more efficient access to the lowest priority element.
   std::map<Priority_value, std::list<Vertex>> sorted_elements;
   Priority_iterator lowest_priority_to_check_iterator;
   std::vector<bool> is_element_computed_cache;
