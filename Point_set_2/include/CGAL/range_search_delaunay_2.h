@@ -36,7 +36,7 @@ void dfs(const Dt& delau,
          MAP_TYPE& mark,
          typename Dt::Vertex_handle v,
          const Circle& C,
-         OutputIterator res,
+         OutputIterator& res,
          bool first_vertex)
 {
     typedef typename Dt::Geom_traits               Gt;
@@ -46,7 +46,7 @@ void dfs(const Dt& delau,
 
     Bounded_side_2  test;
 
-    if (! first_vertex) *res = v;
+    if (! first_vertex) *res++ = v;
 
     //mark_vertex v
     mark[v] = true;
@@ -80,7 +80,7 @@ bool dfs(const Dt& delau,
          MAP_TYPE& mark,
          typename Dt::Vertex_handle v,
          const Circle& C,
-         OutputIterator res,
+         OutputIterator& res,
          bool first_vertex,
          bool return_if_predicate_succeded,
          Pred& pred)
@@ -94,7 +94,7 @@ bool dfs(const Dt& delau,
 
     if (! first_vertex) {
       if (pred(v->point())) {
-         *res = v;
+         *res++ = v;
 
          if (return_if_predicate_succeded) return true;
       }
@@ -132,7 +132,7 @@ void dfs_using_predicate(const Dt& delau,
          MAP_TYPE& mark,
          typename Dt::Vertex_handle v,
          const Circle& C,
-         OutputIterator res,
+         OutputIterator& res,
          bool first_vertex,
          bool return_if_predicate_succeded,
          Pred& pred)
