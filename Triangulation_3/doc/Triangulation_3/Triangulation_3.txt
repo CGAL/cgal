@@ -483,6 +483,7 @@ of the corresponding point given in the range.
 Each point and its information are gathered into a pair. We provide
 the constructor of the triangulation (which is calling the `insert` function)
 with a range of such pairs.
+
 \cgalExample{Triangulation_3/info_insert_with_pair_iterator.cpp}
 
 \subsubsection Triangulation_3UsingtheBoostZipIterator Using the Boost Zip Iterator
@@ -498,6 +499,7 @@ We define a functor `Auto_count` used together with
 <A HREF="https://www.boost.org/doc/libs/latest/libs/iterator/doc/transform_iterator.html">`boost::transform_iterator`</A> to set the order of each point
 in the range. Note that this is correct because the iterator
 is dereferenced only once per point during the insertion.
+
 \cgalExample{Triangulation_3/info_insert_with_transform_iterator.cpp}
 
 \subsection Triangulation3secRanges Iterators and Ranges

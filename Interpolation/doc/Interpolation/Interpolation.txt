@@ -153,6 +153,7 @@ advanced use case of the API, where a functor is passed to change the output.
 
 The signature of all coordinate computation functions is about the
 same.
+
 \cgalExample{Interpolation/nn_coordinates_2.cpp}
 
 \subsubsection InterpolationExampleforRegularNeighborCoordinates Example for Regular Neighbor Coordinates
