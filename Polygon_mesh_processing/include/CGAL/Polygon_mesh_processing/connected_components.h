@@ -30,9 +30,9 @@
 #include <CGAL/iterator.h>
 #include <CGAL/Named_function_parameters.h>
 #include <CGAL/tuple.h>
+#include <CGAL/Vector_property_map.h>
 
 #include <boost/graph/graph_traits.hpp>
-#include <boost/property_map/vector_property_map.hpp>
 
 #include <iostream>
 #include <set>
@@ -417,8 +417,7 @@ std::size_t keep_largest_connected_components(PolygonMesh& pmesh,
                                                        Emptyset_iterator>::type Output_iterator;
   Output_iterator out = choose_parameter<Output_iterator>(get_parameter(np, internal_np::output_iterator));
 
-  // vector_property_map
-  boost::vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fimap);
+  Vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fimap);
 
   // Even if we do not want to keep anything we need to first
   // calculate the number of existing connected_components to get the
@@ -568,8 +567,7 @@ std::size_t keep_large_connected_components(PolygonMesh& pmesh,
   const bool dry_run = choose_parameter(get_parameter(np, internal_np::dry_run), false);
   Output_iterator out = choose_parameter<Output_iterator>(get_parameter(np, internal_np::output_iterator));
 
-  // vector_property_map
-  boost::vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
+  Vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
   std::size_t num = connected_components(pmesh, face_cc, np);
   std::vector<Face_size> component_size(num, 0);
 
@@ -634,7 +632,7 @@ void keep_or_remove_connected_components(PolygonMesh& pmesh
   for(std::size_t i : components_to_keep)
     cc_to_keep.insert(i);
 
-  boost::vector_property_map<bool, VertexIndexMap> keep_vertex(static_cast<unsigned>(num_vertices(pmesh)), vim);
+  Vector_property_map<bool, VertexIndexMap> keep_vertex(static_cast<unsigned>(num_vertices(pmesh)), vim);
   for(vertex_descriptor v : vertices(pmesh))
     keep_vertex[v] = false;
 
@@ -904,7 +902,7 @@ void remove_connected_components(PolygonMesh& pmesh
   typedef typename CGAL::GetInitializedFaceIndexMap<PolygonMesh, CGAL_NP_CLASS>::type FaceIndexMap;
   FaceIndexMap fim = CGAL::get_initialized_face_index_map(pmesh, np);
 
-  boost::vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
+  Vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
   connected_components(pmesh, face_cc, np);
 
   std::vector<std::size_t> cc_to_remove;
@@ -973,7 +971,7 @@ void keep_connected_components(PolygonMesh& pmesh
   typedef typename CGAL::GetInitializedFaceIndexMap<PolygonMesh, CGAL_NP_CLASS>::type FaceIndexMap;
   FaceIndexMap fim = CGAL::get_initialized_face_index_map(pmesh, np);
 
-  boost::vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
+  Vector_property_map<std::size_t, FaceIndexMap> face_cc(static_cast<unsigned>(num_faces(pmesh)), fim);
   connected_components(pmesh, face_cc, np);
 
   std::vector<std::size_t> cc_to_keep;
