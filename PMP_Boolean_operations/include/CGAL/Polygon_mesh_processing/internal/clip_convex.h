@@ -65,15 +65,20 @@ typename boost::graph_traits<PolygonMesh>::halfedge_descriptor
 find_crossing_edge(PolygonMesh& pm,
                    const typename GetGeomTraits<PolygonMesh, NamedParameters>::type::Plane_3& plane,
                    const NamedParameters& np = parameters::default_values(),
-                   typename boost::graph_traits<PolygonMesh>::face_descriptor plane_fd = boost::graph_traits<PolygonMesh>::null_face())
+                   typename boost::graph_traits<PolygonMesh>::face_descriptor plane_fd = boost::graph_traits<PolygonMesh>::null_face(),
+                   bool clear_if_positive = true)
 {
   using parameters::choose_parameter;
   using parameters::get_parameter;
 
   // graph typedefs
   using BGT = boost::graph_traits<PolygonMesh>;
+  using halfedge_descriptor = typename BGT::halfedge_descriptor;
   using vertex_descriptor = typename BGT::vertex_descriptor;
   using face_descriptor = typename BGT::face_descriptor;
+
+  if(vertices(pm).empty())
+    return BGT::null_halfedge();
 
   // np typedefs
   using GT = typename GetGeomTraits<PolygonMesh, NamedParameters>::type;
@@ -118,7 +123,7 @@ find_crossing_edge(PolygonMesh& pm,
       }
       // No intersection with the plane, kernel is either empty or full
       if(is_local_max){
-        if(direction_to_zero==POSITIVE)
+        if(clear_if_positive && direction_to_zero==POSITIVE)
           clear(pm); // The result is empty
         return BGT::null_halfedge();
       }
@@ -162,10 +167,40 @@ find_crossing_edge(PolygonMesh& pm,
     std::swap(src, trg);
   }
 
-  CGAL_assertion(oriented_side(plane, get(vpm, src)) == ON_POSITIVE_SIDE);
-  CGAL_assertion(oriented_side(plane, get(vpm, trg)) != ON_POSITIVE_SIDE);
+  halfedge_descriptor he = halfedge(src, trg, pm).first;
+  if(is_border(he, pm)){
+    halfedge_descriptor opp = opposite(he, pm);
+    if(is_border(opp, pm))
+      return BGT::null_halfedge();
+    halfedge_descriptor h_scan = next(opp, pm);
+    while(oriented_side(plane, get(vpm, target(h_scan, pm))) == ON_POSITIVE_SIDE)
+      h_scan = next(h_scan, pm);
+    he = h_scan;
+  }
 
-  return halfedge(src, trg, pm).first;
+  CGAL_assertion(!is_border(he, pm));
+  CGAL_assertion(oriented_side(plane, get(vpm, source(he, pm))) == ON_POSITIVE_SIDE);
+  CGAL_assertion(oriented_side(plane, get(vpm, target(he, pm))) != ON_POSITIVE_SIDE);
+
+  return he;
+}
+
+template <bool is_f2f_map, class PolygonMesh, class Visitor, class F2FMap>
+void triangulate_split_face_side(typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h,
+                                 PolygonMesh& pm,
+                                 Visitor& visitor,
+                                 F2FMap& f2f)
+{
+  if(!is_triangle(h, pm)){
+    visitor.before_subface_created(pm);
+    visitor.before_subface_creations(face(h, pm), pm);
+    auto newh = CGAL::Euler::split_face(h, next(next(h, pm), pm), pm);
+    if constexpr(is_f2f_map)
+      put(f2f, face(opposite(newh, pm), pm), get(f2f, face(newh, pm)));
+    visitor.after_subface_created(face(opposite(newh, pm), pm), pm);
+    visitor.after_subface_creations(pm);
+    visitor.add_retriangulation_edge(newh, pm);
+  }
 }
 
 /**
@@ -177,7 +212,8 @@ std::vector<typename boost::graph_traits<PolygonMesh>::halfedge_descriptor>
 refine_convex_with_plane_using_opposite_direction(PolygonMesh& pm,
                                                   const Plane_3& plane,
                                                   typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h,
-                                                  const NamedParameters& np = parameters::default_values())
+                                                  const NamedParameters& np = parameters::default_values(),
+                                                  bool triangulate_both_sides = false)
 {
   using parameters::choose_parameter;
   using parameters::get_parameter;
@@ -251,8 +287,10 @@ refine_convex_with_plane_using_opposite_direction(PolygonMesh& pm,
       h = opposite(h, pm);
 
       // if h is a border, end the function
-      if(is_border(h, pm))
+      if(is_border(h, pm)){
+        CGAL_assertion(is_valid_polygon_mesh(pm));
         return boundaries;
+      }
       continue;
     }
 
@@ -290,26 +328,21 @@ refine_convex_with_plane_using_opposite_direction(PolygonMesh& pm,
     visitor.add_retriangulation_edge(sh, pm);
 
     // The input is assumed to be triangulated
+    CGAL_assertion(target(sh, pm) == target(h, pm));
+    halfedge_descriptor h_next = opposite(next(sh, pm), pm);
     if (triangulate){
-      halfedge_descriptor sh_opp = opposite(sh, pm);
-      if(!is_triangle(sh_opp, pm)){
-        visitor.before_subface_created(pm);
-        visitor.before_subface_creations(face(sh_opp, pm), pm);
-        halfedge_descriptor newh = CGAL::Euler::split_face(sh_opp, next(next(sh_opp, pm), pm), pm);
-        if constexpr(is_f2f_map)
-          put(f2f, face(opposite(newh, pm), pm), get(f2f, face(newh, pm)));
-        visitor.after_subface_created(face(opposite(newh, pm), pm), pm);
-        visitor.after_subface_creations(pm);
-        visitor.add_retriangulation_edge(newh, pm);
-      }
+      triangulate_split_face_side<is_f2f_map>(opposite(sh, pm), pm, visitor, f2f);
+      if (triangulate_both_sides)
+        triangulate_split_face_side<is_f2f_map>(sh, pm, visitor, f2f);
     }
 
-    CGAL_assertion(target(sh, pm) == target(h, pm));
-    h = opposite(next(sh,pm), pm);
+    h = h_next;
 
     // if h is a border, end the function
-    if(is_border(h, pm))
+    if(is_border(h, pm)){
+      CGAL_assertion(is_valid_polygon_mesh(pm));
       return boundaries;
+    }
 
     // During the loop, if a mesh vertex lies on the plane, we look for a face incident to that vertex that crosses the plane.
     // The second part of the while-condition ensures we don't exit prematurely
@@ -327,7 +360,8 @@ std::vector<typename boost::graph_traits<PolygonMesh>::halfedge_descriptor>
 refine_convex_with_plane(PolygonMesh& pm,
                          const Plane_3& plane,
                          typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h,
-                         const NamedParameters& np = parameters::default_values())
+                         const NamedParameters& np = parameters::default_values(),
+                         bool triangulate_both_sides = false)
 {
   using parameters::choose_parameter;
   using parameters::get_parameter;
@@ -365,8 +399,10 @@ refine_convex_with_plane(PolygonMesh& pm,
   // ____ Cut the convex along the plane by marching along crossing edges starting from the previous edge _____
   std::vector<halfedge_descriptor> boundaries;
 
+  bool first_edge_split = false;
   if(oriented_side(plane, get(vpm, target(h,pm)))!=ON_ORIENTED_BOUNDARY)
   {
+    first_edge_split = true;
     // split the first edge
     auto pts = make_sorted_pair(get(vpm, source(h, pm)), get(vpm, target(h, pm)));
     typename GT::Point_3 ip = intersection_point(plane, pts.first, pts.second);
@@ -380,6 +416,55 @@ refine_convex_with_plane(PolygonMesh& pm,
 
   vertex_descriptor v_start = target(h, pm);
   halfedge_descriptor h_start=h;
+  // Capture before split_face() in the forward loop rewires next(h_start, pm)
+  halfedge_descriptor h_opp_init = (first_edge_split && !is_border(opposite(h_start, pm), pm))
+                                   ? opposite(next(h_start, pm), pm)
+                                   : BGT::null_halfedge();
+
+  // Continue in the opposite direction if h_start is not on a boundary
+  auto finish_at_boundary = [&]() -> std::vector<halfedge_descriptor>
+  {
+    halfedge_descriptor opp = opposite(h_start, pm);
+    if(is_border(opp, pm)){
+      CGAL_assertion(is_valid_polygon_mesh(pm));
+      return boundaries;
+    }
+
+    halfedge_descriptor h_opp = h_opp_init;
+    std::vector<halfedge_descriptor> extra_on_plane;
+    if(!first_edge_split){
+      halfedge_descriptor h_rev = opp;
+      while(!is_border(h_rev, pm) && h_rev != h_start){
+        halfedge_descriptor h_in = prev(h_rev, pm);
+        Oriented_side s = oriented_side(plane, get(vpm, source(h_in, pm)));
+        if(s == ON_NEGATIVE_SIDE){
+          h_opp = h_in;
+          break;
+        }
+        if(s == ON_ORIENTED_BOUNDARY && is_border(opposite(h_in, pm), pm))
+          extra_on_plane.push_back(h_in);
+        h_rev = opposite(h_in, pm);
+      }
+    }
+
+    if(h_opp == BGT::null_halfedge()){
+      boundaries.insert(boundaries.begin(), extra_on_plane.rbegin(), extra_on_plane.rend());
+      CGAL_assertion(is_valid_polygon_mesh(pm));
+      return boundaries;
+    }
+
+    auto other_direction_boundaries = refine_convex_with_plane_using_opposite_direction(pm, plane, h_opp, np, triangulate_both_sides);
+    std::vector<halfedge_descriptor> combined;
+    combined.reserve(other_direction_boundaries.size() + extra_on_plane.size() + boundaries.size());
+    for(auto it = other_direction_boundaries.rbegin(); it != other_direction_boundaries.rend(); ++it)
+      combined.push_back(opposite(*it, pm));
+    for(auto it = extra_on_plane.rbegin(); it != extra_on_plane.rend(); ++it)
+      combined.push_back(*it);
+    combined.insert(combined.end(), boundaries.begin(), boundaries.end());
+    CGAL_assertion(is_valid_polygon_mesh(pm));
+    return combined;
+  };
+
   do{
     halfedge_descriptor h_previous = h;
     CGAL_assertion(oriented_side(plane, get(vpm, source(h,pm)))==ON_POSITIVE_SIDE);
@@ -401,12 +486,8 @@ refine_convex_with_plane(PolygonMesh& pm,
       h = opposite(h, pm);
 
       // Specific case with boundaries, we explore in the opposite direction
-      if(is_border(h, pm)){
-        auto other_direction_boundaries = refine_convex_with_plane_using_opposite_direction(pm, plane, opposite(h_start, pm), np);
-        std::reverse(other_direction_boundaries.begin(), other_direction_boundaries.end());
-        other_direction_boundaries.insert(other_direction_boundaries.begin(), boundaries.begin(), boundaries.end());
-        return boundaries;
-      }
+      if(is_border(h, pm))
+        return finish_at_boundary();
       continue;
     }
 
@@ -444,30 +525,19 @@ refine_convex_with_plane(PolygonMesh& pm,
     visitor.add_retriangulation_edge(sh, pm);
 
     // The input is assumed to be triangulated
+    CGAL_assertion(target(sh, pm) == target(h, pm));
+    halfedge_descriptor h_next = opposite(next(sh, pm), pm);
     if (triangulate){
-      halfedge_descriptor sh_opp = opposite(sh, pm);
-      if(!is_triangle(sh_opp, pm)){
-        visitor.before_subface_created(pm);
-        visitor.before_subface_creations(face(sh_opp, pm), pm);
-        halfedge_descriptor newh = CGAL::Euler::split_face(sh_opp, next(next(sh_opp, pm), pm), pm);
-        if constexpr(is_f2f_map)
-          put(f2f, face(opposite(newh, pm), pm), get(f2f, face(newh, pm)));
-        visitor.after_subface_created(face(opposite(newh, pm), pm), pm);
-        visitor.after_subface_creations(pm);
-        visitor.add_retriangulation_edge(newh, pm);
-      }
+      triangulate_split_face_side<is_f2f_map>(opposite(sh, pm), pm, visitor, f2f);
+      if (triangulate_both_sides)
+        triangulate_split_face_side<is_f2f_map>(sh, pm, visitor, f2f);
     }
 
-    CGAL_assertion(target(sh, pm) == target(h, pm));
-    h = opposite(next(sh,pm), pm);
+    h = h_next;
 
     // Specific case with boundaries, we explore in the opposite direction
-    if(is_border(h, pm)){
-      auto other_direction_boundaries = refine_convex_with_plane_using_opposite_direction(pm, plane, opposite(h_start, pm), np);
-      std::reverse(other_direction_boundaries.begin(), other_direction_boundaries.end());
-      other_direction_boundaries.insert(other_direction_boundaries.begin(), boundaries.begin(), boundaries.end());
-      return boundaries;
-    }
+    if(is_border(h, pm))
+      return finish_at_boundary();
 
     // During the loop, if a mesh vertex lies on the plane, we look for a face incident to that vertex that crosses the plane.
     // The second part of the while-condition ensures we don't exit prematurely
