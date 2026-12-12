@@ -1126,6 +1126,56 @@ void test_new_clip()
     assert(faces(ele).size()==1220);
     assert(vertices(ele).size()==691);
   }
+  // Open (non-closed) convex meshes with use_convex_specialization(true) (issue #9578)
+  {
+    auto check_convex_open_refine = [](const TriangleMesh& orig, const K::Plane_3& pl, bool do_not_tri) {
+      TriangleMesh ref = orig;
+      PMP::refine_with_plane(ref, pl, CGAL::parameters::do_not_triangulate_faces(do_not_tri));
+      assert(CGAL::is_valid_polygon_mesh(ref));
+
+      for (std::size_t idx = 0; idx < vertices(orig).size(); ++idx) {
+        TriangleMesh m = orig;
+        auto v_it = std::next(vertices(m).begin(), idx);
+        PMP::refine_with_plane(m, pl,
+                               CGAL::parameters::do_not_triangulate_faces(do_not_tri)
+                                                .use_convex_specialization(true)
+                                                .starting_vertex_descriptor(*v_it));
+        assert(CGAL::is_valid_polygon_mesh(m));
+        assert(vertices(m).size() == vertices(ref).size());
+        assert(edges(m).size() == edges(ref).size());
+        assert(faces(m).size() == faces(ref).size());
+      }
+    };
+
+    // Single triangle
+    TriangleMesh tri;
+    CGAL::make_triangle(K::Point_3(0,0,0), K::Point_3(1,0,0), K::Point_3(0.5,0.5,1), tri);
+    check_convex_open_refine(tri, K::Plane_3(0,1,0,-0.4), true);
+    check_convex_open_refine(tri, K::Plane_3(0,1,0,-0.4), false);
+    check_convex_open_refine(tri, K::Plane_3(0,-1,0,0.4), true);
+    check_convex_open_refine(tri, K::Plane_3(0,-1,0,0.4), false);
+    // Disjoint plane on positive/negative side must preserve mesh unchanged
+    check_convex_open_refine(tri, K::Plane_3(0,1,0,5), true);
+    check_convex_open_refine(tri, K::Plane_3(0,1,0,-5), true);
+
+    // Single quad and two-triangle planar square (both opposite cut directions)
+    TriangleMesh quad;
+    CGAL::make_quad(K::Point_3(0,0,0), K::Point_3(2,0,0), K::Point_3(2,2,0), K::Point_3(0,2,0), quad);
+    check_convex_open_refine(quad, K::Plane_3(0,1,0,-1), true);
+    check_convex_open_refine(quad, K::Plane_3(1,1,0,-2), true);
+
+    PMP::triangulate_faces(quad);
+    check_convex_open_refine(quad, K::Plane_3(0,1,0,-1), true);
+    check_convex_open_refine(quad, K::Plane_3(0,1,0,-1), false);
+    check_convex_open_refine(quad, K::Plane_3(1,0,0,-1), true);
+    check_convex_open_refine(quad, K::Plane_3(1,0,0,-1), false);
+
+    // Empty mesh
+    TriangleMesh empty_m;
+    PMP::refine_with_plane(empty_m, K::Plane_3(0,1,0,0),
+                           CGAL::parameters::use_convex_specialization(true));
+    assert(vertices(empty_m).empty());
+  }
 }
 
 struct Clip_and_split_visitor
