@@ -22,6 +22,8 @@
 
 #include <CGAL/Periodic_3_offset_3.h>
 
+#include <algorithm>
+
 namespace CGAL {
 
 namespace internal {
@@ -217,64 +219,69 @@ public:
       double domy = domymax - domymin;
       double domz = domzmax - domzmin;
 
-      double ptx = px - tx + domx * (o_p.x() - otx);
-      double pty = py - ty + domy * (o_p.y() - oty);
-      double ptz = pz - tz + domz * (o_p.z() - otz);
+      double dpx = px - tx;
+      double opx = domx * (o_p.x() - otx);
+      double ptx = dpx + opx;
+      double dpy = py - ty;
+      double opy = domy * (o_p.y() - oty);
+      double pty = dpy + opy;
+      double dpz = pz - tz;
+      double opz = domz * (o_p.z() - otz);
+      double ptz = dpz + opz;
       double pt2 = CGAL_NTS square(ptx) + CGAL_NTS square(pty)
             + CGAL_NTS square(ptz);
-      double qtx = qx - tx + domx * (o_q.x() - otx);
-      double qty = qy - ty + domy * (o_q.y() - oty);
-      double qtz = qz - tz + domz * (o_q.z() - otz);
+
+      double dqx = qx - tx;
+      double oqx = domx * (o_q.x() - otx);
+      double qtx = dqx + oqx;
+      double dqy = qy - ty;
+      double oqy = domy * (o_q.y() - oty);
+      double qty = dqy + oqy;
+      double dqz = qz - tz;
+      double oqz = domz * (o_q.z() - otz);
+      double qtz = dqz + oqz;
       double qt2 = CGAL_NTS square(qtx) + CGAL_NTS square(qty)
             + CGAL_NTS square(qtz);
-      double rtx = rx - tx + domx * (o_r.x() - otx);
-      double rty = ry - ty + domy * (o_r.y() - oty);
-      double rtz = rz - tz + domz * (o_r.z() - otz);
+
+      double drx = rx - tx;
+      double orx = domx * (o_r.x() - otx);
+      double rtx = drx + orx;
+      double dry = ry - ty;
+      double ory = domy * (o_r.y() - oty);
+      double rty = dry + ory;
+      double drz = rz - tz;
+      double orz = domz * (o_r.z() - otz);
+      double rtz = drz + orz;
       double rt2 = CGAL_NTS square(rtx) + CGAL_NTS square(rty)
             + CGAL_NTS square(rtz);
-      double stx = sx - tx + domx * (o_s.x() - otx);
-      double sty = sy - ty + domy * (o_s.y() - oty);
-      double stz = sz - tz + domz * (o_s.z() - otz);
+
+      double dsx = sx - tx;
+      double osx = domx * (o_s.x() - otx);
+      double stx = dsx + osx;
+      double dsy = sy - ty;
+      double osy = domy * (o_s.y() - oty);
+      double sty = dsy + osy;
+      double dsz = sz - tz;
+      double osz = domz * (o_s.z() - otz);
+      double stz = dsz + osz;
       double st2 = CGAL_NTS square(stx) + CGAL_NTS square(sty)
             + CGAL_NTS square(stz);
 
-      // Compute the semi-static bound.
-      double maxx = CGAL::abs(ptx);
-      double maxy = CGAL::abs(pty);
-      double maxz = CGAL::abs(ptz);
+      // Compute the semi-static bound using pre-cancellation magnitudes.
+      double maxx = (std::max)({CGAL::abs(ptx), CGAL::abs(dpx), CGAL::abs(opx),
+                                CGAL::abs(qtx), CGAL::abs(dqx), CGAL::abs(oqx),
+                                CGAL::abs(rtx), CGAL::abs(drx), CGAL::abs(orx),
+                                CGAL::abs(stx), CGAL::abs(dsx), CGAL::abs(osx)});
+      double maxy = (std::max)({CGAL::abs(pty), CGAL::abs(dpy), CGAL::abs(opy),
+                                CGAL::abs(qty), CGAL::abs(dqy), CGAL::abs(oqy),
+                                CGAL::abs(rty), CGAL::abs(dry), CGAL::abs(ory),
+                                CGAL::abs(sty), CGAL::abs(dsy), CGAL::abs(osy)});
+      double maxz = (std::max)({CGAL::abs(ptz), CGAL::abs(dpz), CGAL::abs(opz),
+                                CGAL::abs(qtz), CGAL::abs(dqz), CGAL::abs(oqz),
+                                CGAL::abs(rtz), CGAL::abs(drz), CGAL::abs(orz),
+                                CGAL::abs(stz), CGAL::abs(dsz), CGAL::abs(osz)});
 
-      double aqtx = CGAL::abs(qtx);
-      double aqty = CGAL::abs(qty);
-      double aqtz = CGAL::abs(qtz);
-
-      double artx = CGAL::abs(rtx);
-      double arty = CGAL::abs(rty);
-      double artz = CGAL::abs(rtz);
-
-      double astx = CGAL::abs(stx);
-      double asty = CGAL::abs(sty);
-      double astz = CGAL::abs(stz);
-
-#ifdef CGAL_USE_SSE2_MAX
-          CGAL::Max<double> mmax;
-          maxx = mmax(maxx, aqtx, artx, astx);
-          maxy = mmax(maxy, aqty, arty, asty);
-          maxz = mmax(maxz, aqtz, artz, astz);
-#else
-      if (maxx < aqtx) maxx = aqtx;
-      if (maxx < artx) maxx = artx;
-      if (maxx < astx) maxx = astx;
-
-      if (maxy < aqty) maxy = aqty;
-      if (maxy < arty) maxy = arty;
-      if (maxy < asty) maxy = asty;
-
-      if (maxz < aqtz) maxz = aqtz;
-      if (maxz < artz) maxz = artz;
-      if (maxz < astz) maxz = astz;
-#endif
-
-      double eps = 1.0466759304746772485e-13 * maxx * maxy * maxz;
+      double eps = 2.3459359455024818694e-13 * maxx * maxy * maxz;
 
 #ifdef CGAL_USE_SSE2_MAX
       /*
@@ -320,7 +327,10 @@ public:
   static double compute_epsilon()
   {
     typedef Static_filter_error F;
-    F t1 = F(1,F::ulp()/4);   // First translations
+    F dom(1, F::ulp()/2);     // domxmax - domxmin
+    F op = dom * F(1, 0);     // domx * (o_p.x() - otx)
+    F dp(1, F::ulp()/2);      // px - tx
+    F t1(1, dp.error() + op.error() + F::ulp()/2); // dpx + opx, bounded by pre-cancellation max
     F sq = t1*t1+t1*t1+t1*t1; // squares
     F det = CGAL::determinant(t1, t1, t1, sq,
                               t1, t1, t1, sq,
