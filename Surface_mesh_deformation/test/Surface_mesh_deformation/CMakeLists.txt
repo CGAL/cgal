@@ -16,6 +16,8 @@ if(TARGET CGAL::Eigen3_support)
   target_link_libraries(Cactus_performance_test PRIVATE CGAL::Eigen3_support)
   create_single_source_cgal_program("Symmetry_test.cpp")
   target_link_libraries(Symmetry_test PRIVATE CGAL::Eigen3_support)
+  create_single_source_cgal_program("Smoothed_jacobian_arap_test.cpp")
+  target_link_libraries(Smoothed_jacobian_arap_test PRIVATE CGAL::Eigen3_support)
 
   find_package(OpenMesh QUIET)
   if(OpenMesh_FOUND)
