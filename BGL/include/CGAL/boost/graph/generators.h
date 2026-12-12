@@ -331,9 +331,9 @@ make_quad(const P& p0, const P& p1, const P& p2, const P& p3,
  * with its vertices initialized to `p0`, `p1`, ...\ , and `p7`, and adds it to the graph `g`.
  * \image html hexahedron.png
  * \image latex hexahedron.png
- * \returns the halfedge that has the target vertex associated with `p0`,
- * in the face with the vertices with the points `p0`, `p1`, `p2`, and `p3`
- * (or `p0`, `p2` and `p3` when `do_not_triangulate` is set to `false`).
+ * \returns the halfedge from the vertex associated with `p0` to the vertex associated with `p3`,
+ * in the face with the vertices with the points `p0`, `p3`, `p2`, and `p1`
+ * (or `p0`, `p3`, and `p1` when `do_not_triangulate_faces` is set to `false`).
  *
  * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
  * \param np an optional sequence of \ref bgl_namedparameters "Named Parameters"
@@ -427,6 +427,10 @@ make_hexahedron(const P& p0, const P& p1, const P& p2, const P& p3,
     hb = next(hb, g);
   }
 
+  // computed before the triangulation of the faces so that the documented halfedge
+  // is returned whether or not faces are triangulated
+  const halfedge_descriptor res = next(next(hb, g), g);
+
   if(triangulate)
   {
     for (halfedge_descriptor hi : he_faces)
@@ -436,15 +440,15 @@ make_hexahedron(const P& p0, const P& p1, const P& p2, const P& p3,
     }
   }
 
-  return next(next(hb, g), g);
+  return res;
 }
 
 /**
  * \ingroup PkgBGLGeneratorFct
  * \brief creates an isolated hexahedron
  * equivalent to `c`, and adds it to the graph `g`.
- * \returns the halfedge that has the target vertex associated with `c.min()`,
- * aligned with x-axis,
+ * \returns the halfedge from the vertex associated with `c.min()` to the vertex associated with `c.vertex(3)`,
+ * aligned with the y-axis,
  * in the bottom face of the cuboid.
  *
  * \tparam IsoCuboid a model of `IsoCuboid_3`
@@ -498,7 +502,7 @@ make_hexahedron(const IsoCuboid& c,
  * \ingroup PkgBGLGeneratorFct
  * \brief creates an isolated hexahedron equivalent to `bb3`, and adds it to the graph `g`.
  * \returns the halfedge that has the target vertex associated with point `(bb3.xmin(), bb3.ymin(), bb3.zmin())`,
- * aligned with x-axis,
+ * aligned with the x-axis,
  * in the bottom face of the hexahedron.
  *
  * \tparam Graph a model of `MutableFaceGraph`

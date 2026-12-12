@@ -153,6 +153,34 @@ void test_generators()
   assert(CGAL::is_quad_mesh(m));
   assert(CGAL::is_valid_polygon_mesh(m));
 
+  // returned halfedge of make_hexahedron(), with and without triangulated faces
+  for(bool quads : {true, false})
+  {
+    auto np_hex = CGAL::parameters::do_not_triangulate_faces(quads);
+    auto check_hex = [&](halfedge_descriptor h, const Point_3& src, const Point_3& tgt, const Point_3& third)
+    {
+      assert(get(CGAL::vertex_point, m, source(h, m)) == src);
+      assert(get(CGAL::vertex_point, m, target(h, m)) == tgt);
+      assert(get(CGAL::vertex_point, m, target(next(h, m), m)) == third);
+      assert(quads ? CGAL::is_quad(h, m) : CGAL::is_triangle(h, m));
+      m.clear();
+    };
+
+    // p0 -> p3, in the face p0 p3 p2 p1 (p0 p3 p1 if triangulated)
+    m.clear();
+    hd = CGAL::make_hexahedron(a,b,c,d,dd,aa,bb,cc,m,np_hex);
+    check_hex(hd, a, d, quads ? c : b);
+
+    // c.min() -> c.vertex(3), along the y-axis
+    K::Iso_cuboid_3 ic(a, cc);
+    hd = CGAL::make_hexahedron(ic,m,np_hex);
+    check_hex(hd, ic.min(), ic.vertex(3), quads ? ic.vertex(2) : ic.vertex(1));
+
+    // (xmax,ymin,zmin) -> (xmin,ymin,zmin), along the x-axis
+    hd = CGAL::make_hexahedron(CGAL::Bbox_3(0,0,0,1,1,1),m,np_hex);
+    check_hex(hd, b, a, quads ? d : c);
+  }
+
   m.clear();
   hd = CGAL::make_icosahedron<Mesh, Point_3>(m);
   assert(hd != boost::graph_traits<Mesh>::null_halfedge());
