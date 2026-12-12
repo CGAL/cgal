@@ -482,6 +482,91 @@ if(CGAL_Qt6_FOUND AND Qt6_FOUND)
 
   configure_file(CGALlabConfig.cmake.in
                  CGALlabConfig.cmake)
+
+  if(CGAL_ENABLE_TESTING)
+    set(external_plugin_build_args
+      --build-and-test "${CMAKE_CURRENT_SOURCE_DIR}/testing/external_plugin"
+                       "${CMAKE_CURRENT_BINARY_DIR}/testing/external_plugin"
+      --build-generator "${CMAKE_GENERATOR}"
+      --build-config $<CONFIG>
+      --build-target external_test_plugin
+    )
+    if(CMAKE_GENERATOR_PLATFORM)
+      list(APPEND external_plugin_build_args
+        --build-generator-platform "${CMAKE_GENERATOR_PLATFORM}")
+    endif()
+    if(CMAKE_GENERATOR_TOOLSET)
+      list(APPEND external_plugin_build_args
+        --build-generator-toolset "${CMAKE_GENERATOR_TOOLSET}")
+    endif()
+    list(APPEND external_plugin_build_args
+      --build-options
+        "-DCGAL_DIR=${CGAL_DIR}"
+        "-DCGALlab_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+        "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
+        "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    )
+    if(Qt6_DIR)
+      list(APPEND external_plugin_build_args "-DQt6_DIR=${Qt6_DIR}")
+    endif()
+    if(CMAKE_PREFIX_PATH)
+      string(REPLACE ";" "$<SEMICOLON>" _escaped_prefix_path "${CMAKE_PREFIX_PATH}")
+      list(APPEND external_plugin_build_args "-DCMAKE_PREFIX_PATH=${_escaped_prefix_path}")
+    endif()
+    if(CMAKE_TOOLCHAIN_FILE)
+      list(APPEND external_plugin_build_args "-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}")
+    endif()
+    if(VCPKG_TARGET_TRIPLET)
+      list(APPEND external_plugin_build_args "-DVCPKG_TARGET_TRIPLET=${VCPKG_TARGET_TRIPLET}")
+    endif()
+
+    add_test(
+      NAME "compilation of external_test_plugin"
+      COMMAND "${CMAKE_CTEST_COMMAND}" ${external_plugin_build_args}
+    )
+    set_property(TEST "compilation of external_test_plugin"
+      APPEND PROPERTY LABELS "${PROJECT_NAME}")
+    if(TARGET "compilation_of__demo_framework")
+      set_property(TEST "compilation of external_test_plugin"
+        APPEND PROPERTY FIXTURES_REQUIRED demo_framework_SetupFixture)
+    endif()
+    if(TEST "compilation of  scene_surface_mesh_item")
+      set_property(TEST "compilation of  scene_surface_mesh_item"
+        APPEND PROPERTY FIXTURES_SETUP "scene_surface_mesh_item_SetupFixture")
+      set_property(TEST "compilation of external_test_plugin"
+        APPEND PROPERTY FIXTURES_REQUIRED scene_surface_mesh_item_SetupFixture)
+    endif()
+    if(TEST "compilation of  ${PROJECT_NAME}")
+      set_property(TEST "compilation of  ${PROJECT_NAME}"
+        APPEND PROPERTY FIXTURES_SETUP "${PROJECT_NAME}_SetupFixture")
+      set_property(TEST "compilation of external_test_plugin"
+        APPEND PROPERTY FIXTURES_REQUIRED "${PROJECT_NAME}_SetupFixture")
+    endif()
+    set_property(TEST "compilation of external_test_plugin"
+      APPEND PROPERTY FIXTURES_SETUP "external_test_plugin_SetupFixture")
+
+    if(UNIX AND NOT APPLE)
+      add_test(
+        NAME "load external_test_plugin via LAB_DEMO_PLUGINS_PATH"
+        COMMAND $<TARGET_FILE:CGALlab>
+          --no-autostart
+          "${CMAKE_CURRENT_SOURCE_DIR}/testing/external_plugin/test_external_plugin.js"
+      )
+      set_tests_properties("load external_test_plugin via LAB_DEMO_PLUGINS_PATH"
+        PROPERTIES
+          LABELS "${PROJECT_NAME}"
+          ENVIRONMENT "LAB_DEMO_PLUGINS_PATH=${CMAKE_CURRENT_BINARY_DIR}/testing/external_plugin;QT_QPA_PLATFORM=offscreen"
+          PASS_REGULAR_EXPRESSION "HAS_EXTERNAL_PLUGIN=true"
+          FIXTURES_REQUIRED "external_test_plugin_SetupFixture"
+      )
+      if(TEST "compilation of  CGALlab")
+        set_property(TEST "compilation of  CGALlab"
+          APPEND PROPERTY FIXTURES_SETUP "CGALlab_SetupFixture")
+        set_property(TEST "load external_test_plugin via LAB_DEMO_PLUGINS_PATH"
+          APPEND PROPERTY FIXTURES_REQUIRED "CGALlab_SetupFixture")
+      endif()
+    endif()
+  endif()
   #TO DO script the activation of all the plugins.
 
 else(CGAL_Qt6_FOUND AND Qt6_FOUND)
