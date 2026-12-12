@@ -227,7 +227,7 @@ template <class R >
 std::istream&
 extract(std::istream& is, Weighted_point_2<R>& p, const Cartesian_tag&)
 {
-  typename R::FT x, y, weight;
+  typename R::FT x(0), y(0), weight(0);
     switch(IO::get_mode(is)) {
     case IO::ASCII :
       is >> IO::iformat(x) >> IO::iformat(y) >> IO::iformat(weight);
@@ -238,6 +238,7 @@ extract(std::istream& is, Weighted_point_2<R>& p, const Cartesian_tag&)
         read(is, weight);
         break;
     default:
+        is.setstate(std::ios::failbit);
         std::cerr << "" << std::endl;
         std::cerr << "Stream must be in ASCII or binary mode" << std::endl;
         break;
@@ -266,6 +267,7 @@ extract(std::istream& is, Weighted_point_2<R>& p, const Homogeneous_tag&)
         read(is, weight);
         break;
     default:
+        is.setstate(std::ios::failbit);
         std::cerr << "" << std::endl;
         std::cerr << "Stream must be in ASCII or binary mode" << std::endl;
         break;

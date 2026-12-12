@@ -176,6 +176,13 @@ public:
     }
 
     if(!is) return is;
+    if constexpr (!std::is_same<Ambient_dimension, Dynamic_dimension_tag>::value) {
+      // the dimension read must match the static dimension of the kernel
+      if(dim != Ambient_dimension::value) {
+        is.setstate(std::ios::failbit);
+        return is;
+      }
+    }
     std::vector<FT_> coords(dim);
     if(IO::is_ascii(is))
     {

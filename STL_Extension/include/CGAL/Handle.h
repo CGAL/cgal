@@ -81,6 +81,7 @@ class Handle
   private:
     void incref() const noexcept
     {
+      CGAL_assume(PTR != nullptr);
       if (is_currently_single_threaded()) {
         PTR->count.store(PTR->count.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
       } else {

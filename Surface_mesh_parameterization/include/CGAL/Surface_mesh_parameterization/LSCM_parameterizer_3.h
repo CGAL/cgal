@@ -385,7 +385,7 @@ private:
     auto add_coefficient = [&](const vertex_descriptor v, const double a, const bool is_u)
     {
       if(get(vpmap, v)) {
-        const Point_2& uv = get(uvmap, v);
+        const Point_2 uv = get(uvmap, v);
         fvals.push_back(a);
         pvals.push_back(is_u ? uv.x() : uv.y());
       } else {

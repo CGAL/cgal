@@ -69,7 +69,7 @@ struct Tetrahedron_lines_intersection_3_base
       if(do_intersect(o, triangle))
       {
         tr_seg[i] = typename K::Intersect_3()(o, triangle);
-        if(std::get_if<typename K::Segment_3>(&*tr_seg[i]) != nullptr)
+        if(tr_seg[i] && std::get_if<typename K::Segment_3>(&*tr_seg[i]) != nullptr)
         {
           res_id = i;
           break;
