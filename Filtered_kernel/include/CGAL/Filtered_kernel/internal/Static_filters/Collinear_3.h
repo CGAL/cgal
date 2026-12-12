@@ -14,6 +14,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_COLLINEAR_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
@@ -59,20 +60,11 @@ public:
 
       double double_tmp_result = ((dpx * dqy) - (dpy * dqx));
 
-      double max1 = CGAL::abs(dpx);
-      if (max1 < CGAL::abs(dqx))
-        max1 = CGAL::abs(dqx);
+      double max1 = dmax(CGAL::abs(dpx), CGAL::abs(dqx));
+      double max2 = dmax(CGAL::abs(dpy), CGAL::abs(dqy));
 
-      double max2 = CGAL::abs(dpy);
-      if (max2 < CGAL::abs(dqy))
-        max2 = CGAL::abs(dqy);
-
-      double lower_bound_1 = max2;
-      double upper_bound_1 = max2;
-      if (max1 < lower_bound_1)
-        lower_bound_1 = max1;
-      else if (max1 > upper_bound_1)
-        upper_bound_1 = max1;
+      double lower_bound_1 = dmin(max1, max2);
+      double upper_bound_1 = dmax(max1, max2);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max1 * max2));
@@ -85,17 +77,10 @@ public:
 
       double double_tmp_result_k3Lzf6g = ((dpx * dqz) - (dpz * dqx));
 
-      double max3 = CGAL::abs(dpz);
-      if (max3 < CGAL::abs(dqz))
-        max3 = CGAL::abs(dqz);
+      double max3 = dmax(CGAL::abs(dpz), CGAL::abs(dqz));
 
-      lower_bound_1 = max1;
-      upper_bound_1 = max1;
-
-      if (max3 < lower_bound_1)
-        lower_bound_1 = max3;
-      else if (max3 > upper_bound_1)
-        upper_bound_1 = max3;
+      lower_bound_1 = dmin(max1, max3);
+      upper_bound_1 = dmax(max1, max3);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max1 * max3));
@@ -105,13 +90,8 @@ public:
 
       double double_tmp_result_AvrrXBP = ((dpy * dqz) - (dpz * dqy));
 
-      lower_bound_1 = max2;
-      upper_bound_1 = max2;
-
-      if (max3 < lower_bound_1)
-        lower_bound_1 = max3;
-      else if (max3 > upper_bound_1)
-        upper_bound_1 = max3;
+      lower_bound_1 = dmin(max2, max3);
+      upper_bound_1 = dmax(max2, max3);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max2 * max3));

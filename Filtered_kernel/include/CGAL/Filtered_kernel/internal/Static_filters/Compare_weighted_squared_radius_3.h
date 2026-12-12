@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_COMPARE_WEIGHTED_SQUARED_RADIUS_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
@@ -50,14 +51,15 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
       init_double(px, py, pz, pw, qx, qy, qz, qw, (FT*)(0));
       init_double(rx, ry, rz, rw, sx, sy, sz, sw, alpha, (FT*)(0));
 
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)      &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rw) &&
-          fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy)      &&
-          fit_in_double(s.z(), sz) && fit_in_double(s.weight(), sw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)      &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rw) &&
+          fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy)      &&
+          fit_in_double(get_approx(s).z(), sz) && fit_in_double(get_approx(s).weight(), sw) &&
           fit_in_double(w, alpha)
         )
       {
@@ -86,60 +88,17 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = (((alpha_pw * 4.00000000000000000000e+00) * CGAL::square( den )) - ((CGAL::square( num_x ) + CGAL::square( num_y )) + CGAL::square( num_z )));
-        double max4 = CGAL::abs(qpy);
-
-        double aqpx = CGAL::abs(qpx);
-
-        double arpx = CGAL::abs(rpx);
-        double arpy = CGAL::abs(rpy);
-        double arpz = CGAL::abs(rpz);
-
-        double aspx = CGAL::abs(spx);
-        double aspy = CGAL::abs(spy);
-        double aspz = CGAL::abs(spz);
-
-        double apw_rw = CGAL::abs(pw_rw);
-        double apw_sw = CGAL::abs(pw_sw);
-
-        double aalpha_pw = CGAL::abs(alpha_pw);
-
-        if( max4 < arpy ) max4 = arpy;
-        if( max4 < aspy ) max4 = aspy;
-        double max2 = max4;
-        if( max2 < aqpx ) max2 = aqpx;
-        if( max2 < arpx ) max2 = arpx;
-        if( max2 < aspx ) max2 = aspx;
-        double max1 = max2;
-        double max3 = max4;
-        double max5 = CGAL::abs(qpz);
-        if( max5 < arpz ) max5 = arpz;
-        if( max5 < aspz ) max5 = aspz;
-        if( max3 < max5 )      max3 = max5;
-        if( max1 < max3 )      max1 = max3;
-        if( max1 < max4 )      max1 = max4;
-        if( max1 < max5 )      max1 = max5;
-        double max6 = CGAL::abs(pw_qw);
-        if( max6 < apw_rw ) max6 = apw_rw;
-        if( max6 < apw_sw ) max6 = apw_sw;
-        double max7 = max6;
-        if( max7 < aalpha_pw ) max7 = aalpha_pw;
-        double lower_bound_1;
-        double upper_bound_1;
-        lower_bound_1 = max1;
-        upper_bound_1 = max1;
-        if( max2 < lower_bound_1 ) lower_bound_1 = max2;
-        if( max3 < lower_bound_1 ) lower_bound_1 = max3;
-        if( max4 < lower_bound_1 ) lower_bound_1 = max4;
-        if( max5 < lower_bound_1 ) lower_bound_1 = max5;
-        double lower_bound_2;
-        double upper_bound_2;
-        lower_bound_2 = max6;
-        upper_bound_2 = max6;
-        if( max7 < lower_bound_2 ) lower_bound_2 = max7;
-        else
-        {
-            if( max7 > upper_bound_2 ) upper_bound_2 = max7;
-        }
+        double max4 = dmax(CGAL::abs(qpy), CGAL::abs(rpy), CGAL::abs(spy));
+        double max5 = dmax(CGAL::abs(qpz), CGAL::abs(rpz), CGAL::abs(spz));
+        double max2 = dmax(max4, CGAL::abs(qpx), CGAL::abs(rpx), CGAL::abs(spx));
+        double max3 = dmax(max4, max5);
+        double max1 = dmax(max2, max5);
+        double max6 = dmax(CGAL::abs(pw_qw), CGAL::abs(pw_rw), CGAL::abs(pw_sw));
+        double max7 = dmax(max6, CGAL::abs(alpha_pw));
+        double lower_bound_1 = dmin(max4, max5); // max1, max2, max3 >= max4
+        double upper_bound_1 = max1;
+        double lower_bound_2 = max6; // max6 <= max7
+        double upper_bound_2 = max7;
         if( ((lower_bound_1 < 8.99995159231796093217e-38) || (lower_bound_2 < 8.09991286640666077573e-75)) )
         {
           CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
@@ -152,7 +111,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,r,s,w);
             }
-            eps = (5.16919651938288206243e-12 * (((((max2 * max3) * max1) * max1) * CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max7, (max1 * max1) )) * CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max6, (max4 * max5) ), (max1 * max1) )));
+            eps = (5.16919651938288206243e-12 * (((((max2 * max3) * max1) * max1) * dmax( max7, (max1 * max1) )) * dmax( dmax( max6, (max4 * max5) ), (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;
@@ -188,12 +147,13 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
       double px, py, pz, pw, qx, qy, qz, qw, rx, ry, rz, rw, alpha;
       init_double(px, py, pz, pw, qx, qy, qz, qw, rx, ry, rz, rw, alpha, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry)      &&
-          fit_in_double(r.z(), rz) && fit_in_double(r.weight(), rw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry)      &&
+          fit_in_double(get_approx(r).z(), rz) && fit_in_double(get_approx(r).weight(), rw) &&
           fit_in_double(w, alpha)
         )
       {
@@ -220,43 +180,14 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = ((alpha_pw * CGAL::square( den )) - (2.50000000000000000000e-01 * ((CGAL::square( num_x ) + CGAL::square( num_y )) + CGAL::square( num_z ))));
-        double max2 = CGAL::abs(qpx);
-
-        double aqpy = CGAL::abs(qpy);
-        double aqpz = CGAL::abs(qpz);
-
-        double arpx = CGAL::abs(rpx);
-        double arpy = CGAL::abs(rpy);
-        double arpz = CGAL::abs(rpz);
-
-        double apw_rw = CGAL::abs(pw_rw);
-
-        double aalpha_pw = CGAL::abs(alpha_pw);
-
-        if( max2 < aqpy )  max2 = aqpy;
-        if( max2 < arpx )  max2 = arpx;
-        if( max2 < arpy )  max2 = arpy;
-        double max1 = max2;
-        if( max1 < aqpz )  max1 = aqpz;
-        if( max1 < arpz )  max1 = arpz;
-        double max3 = CGAL::abs(pw_qw);
-        if( max3 < apw_rw ) max3 = apw_rw;
-        double max4 = max3;
-        if( max4 < aalpha_pw ) max4 = aalpha_pw;
-        double lower_bound_1;
-        double upper_bound_1;
-        lower_bound_1 = max1;
-        upper_bound_1 = max1;
-        if( max2 < lower_bound_1 ) lower_bound_1 = max2;
-        double lower_bound_2;
-        double upper_bound_2;
-        lower_bound_2 = max3;
-        upper_bound_2 = max3;
-        if( max4 < lower_bound_2 )  lower_bound_2 = max4;
-        else
-        {
-          if( max4 > upper_bound_2 ) upper_bound_2 = max4;
-        }
+        double max2 = dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(rpx), CGAL::abs(rpy));
+        double max1 = dmax(max2, CGAL::abs(qpz), CGAL::abs(rpz));
+        double max3 = dmax(CGAL::abs(pw_qw), CGAL::abs(pw_rw));
+        double max4 = dmax(max3, CGAL::abs(alpha_pw));
+        double lower_bound_1 = max2; // max2 <= max1
+        double upper_bound_1 = max1;
+        double lower_bound_2 = max3; // max3 <= max4
+        double upper_bound_2 = max4;
         if( ((lower_bound_1 < 2.13354839219409151500e-30) || (lower_bound_2 < 4.55202874183399304187e-60)) )
         {
           CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
@@ -269,7 +200,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,r,w);
             }
-            eps = (1.13846439714120896721e-11 * (((((((max1 * max2) * max1) * max1) * max1) * max1) * CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max4, (max1 * max1) )) * CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max3, (max1 * max1) )));
+            eps = (1.13846439714120896721e-11 * (((((((max1 * max2) * max1) * max1) * max1) * max1) * dmax( max4, (max1 * max1) )) * dmax( max3, (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;
@@ -304,10 +235,11 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
       double px, py, pz, pw, qx, qy, qz, qw, alpha;
       init_double(px, py, pz, pw, qx, qy, qz, qw, alpha, (FT*)(0));
-      if( fit_in_double(p.x(), px) && fit_in_double(p.y(), py)      &&
-          fit_in_double(p.z(), pz) && fit_in_double(p.weight(), pw) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy)      &&
-          fit_in_double(q.z(), qz) && fit_in_double(q.weight(), qw) &&
+      Get_approx<Weighted_point_3> get_approx; // Identity functor for all objects but lazy ones
+      if( fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py)      &&
+          fit_in_double(get_approx(p).z(), pz) && fit_in_double(get_approx(p).weight(), pw) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy)      &&
+          fit_in_double(get_approx(q).z(), qz) && fit_in_double(get_approx(q).weight(), qw) &&
           fit_in_double(w, alpha)
         )
       {
@@ -322,23 +254,11 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = (((4.00000000000000000000e+00 * qp2) * alpha_pw) - CGAL::square( (qp2 + pw_qw) ));
-        double max1 = CGAL::abs(qpx);
-
-        double aqpy = CGAL::abs(qpy);
-        double aqpz = CGAL::abs(qpz);
-        double aalpha_pw = CGAL::abs(alpha_pw);
-
-        if( max1 < aqpy ) max1 = aqpy;
-        if( max1 < aqpz ) max1 = aqpz;
-        double max2;
+        double max1 = dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz));
         double max3 = CGAL::abs(pw_qw);
-        max2 = max3;
-        if( max2 < aalpha_pw ) max2 = aalpha_pw;
-        double lower_bound_2;
-        double upper_bound_2;
-        lower_bound_2 = max2;
-        upper_bound_2 = max2;
-        if( (max3 < lower_bound_2) ) lower_bound_2 = max3;
+        double max2 = dmax(max3, CGAL::abs(alpha_pw));
+        double lower_bound_2 = max3; // max3 <= max2
+        double upper_bound_2 = max2;
         if( ((max1 < 3.12497063152273477754e-74) || (lower_bound_2 < 9.76544144787960039738e-148)) ){
           CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
           return Base::operator()(p,q,w);
@@ -350,7 +270,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,w);
             }
-            eps = (2.33324675561911025753e-14 * (CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max2, (max1 * max1) ) * CGAL::max BOOST_PREVENT_MACRO_SUBSTITUTION ( max3, (max1 * max1) )));
+            eps = (2.33324675561911025753e-14 * (dmax( max2, (max1 * max1) ) * dmax( max3, (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;
