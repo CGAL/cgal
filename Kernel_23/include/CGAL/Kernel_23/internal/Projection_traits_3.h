@@ -418,24 +418,6 @@ public:
 };
 
 template <class R,int dim>
-struct Do_intersect_projected_3
-{
-  template <typename T> bool operator()(const Bbox_2& bbox, const T& obj) const {
-    static constexpr double infinity = std::numeric_limits<double>::infinity();
-    std::array<double, 3> bbox_min = {-infinity, -infinity, -infinity};
-    std::array<double, 3> bbox_max = {infinity, infinity, infinity};
-
-    using Proj = Projector<R, dim>;
-    bbox_min[Proj::x_index] = bbox.xmin();
-    bbox_min[Proj::y_index] = bbox.ymin();
-    bbox_max[Proj::x_index] = bbox.xmax();
-    bbox_max[Proj::y_index] = bbox.ymax();
-    Bbox_3 bbox3(bbox_min[0], bbox_min[1], bbox_min[2], bbox_max[0], bbox_max[1], bbox_max[2]);
-    return do_intersect(bbox3, obj);
-  }
-};
-
-template <class R,int dim>
 class  Intersect_projected_3
 {
 public:
@@ -520,6 +502,62 @@ public:
     Point_3 res(coords[0],coords[1],coords[2]);
     CGAL_assertion(x(res)==pi->x() && y(res)==pi->y());
     return std::make_optional(variant_type(res));
+  }
+};
+
+template <class R,int dim>
+class Do_intersect_projected_3
+{
+public:
+  typedef typename R::FT          FT;
+  typedef typename R::Point_3     Point_3;
+  typedef typename R::Segment_3   Segment_3;
+  typedef typename R::Ray_3       Ray_3;
+  typedef typename R::Point_2     Point_2;
+  typedef typename R::Segment_2   Segment_2;
+  typedef typename R::Ray_2       Ray_2;
+
+  FT x(const Point_3& p) const { return Projector<R,dim>::x(p); }
+  FT y(const Point_3& p) const { return Projector<R,dim>::y(p); }
+
+  Point_2 project(const Point_3& p) const
+  {
+    return { x(p) , y(p) };
+  }
+
+  typename R::Boolean operator()(const Segment_3& sa, const Segment_3& sb) const
+  {
+    Segment_2 psa(project(sa.source()), project(sa.target()));
+    Segment_2 psb(project(sb.source()), project(sb.target()));
+    return R().do_intersect_2_object()(psa, psb);
+  }
+
+  typename R::Boolean operator()(const Segment_3& s, const Ray_3& r) const
+  {
+    Segment_2 ps(project(s.source()), project(s.target()));
+    Ray_2 pr(project(r.source()), project(r.point(1)));
+    return R().do_intersect_2_object()(ps, pr);
+  }
+
+  typename R::Boolean operator()(const Ray_3& ra, const Ray_3& rb) const
+  {
+    Ray_2 pra(project(ra.source()), project(ra.point(1)));
+    Ray_2 prb(project(rb.source()), project(rb.point(1)));
+    return R().do_intersect_2_object()(pra, prb);
+  }
+
+  template <typename T> bool operator()(const Bbox_2& bbox, const T& obj) const {
+    static constexpr double infinity = std::numeric_limits<double>::infinity();
+    std::array<double, 3> bbox_min = {-infinity, -infinity, -infinity};
+    std::array<double, 3> bbox_max = {infinity, infinity, infinity};
+
+    using Proj = Projector<R, dim>;
+    bbox_min[Proj::x_index] = bbox.xmin();
+    bbox_min[Proj::y_index] = bbox.ymin();
+    bbox_max[Proj::x_index] = bbox.xmax();
+    bbox_max[Proj::y_index] = bbox.ymax();
+    Bbox_3 bbox3(bbox_min[0], bbox_min[1], bbox_min[2], bbox_max[0], bbox_max[1], bbox_max[2]);
+    return do_intersect(bbox3, obj);
   }
 };
 
@@ -976,8 +1014,8 @@ public:
   typedef Compare_distance_projected_3<Rp,dim>                Compare_distance_2;
   typedef Collinear_are_ordered_along_line_projected_3<Rp,dim> Collinear_are_ordered_along_line_2;
   typedef Squared_distance_projected_3<Rp,dim>                Compute_squared_distance_2;
-  typedef Intersect_projected_3<Rp,dim>                       Intersect_2;
   typedef Do_intersect_projected_3<Rp,dim>                    Do_intersect_2;
+  typedef Intersect_projected_3<Rp,dim>                       Intersect_2;
   typedef Compute_squared_radius_projected<Rp,dim>            Compute_squared_radius_2;
   typedef Compute_scalar_product_projected_3<Rp,dim>          Compute_scalar_product_2;
   typedef Compute_squared_length_projected_3<Rp,dim>          Compute_squared_length_2;
@@ -1172,16 +1210,16 @@ public:
     return Compute_squared_radius_2();
   }
 
+  Do_intersect_2
+  do_intersect_2_object () const
+  {
+    return Do_intersect_2();
+  }
+
   Intersect_2
   intersect_2_object () const
   {
     return Intersect_2();
-  }
-
-  Do_intersect_2
-  do_intersect_2_object() const
-  {
-    return Do_intersect_2();
   }
 
   Construct_point_2 construct_point_2_object() const
