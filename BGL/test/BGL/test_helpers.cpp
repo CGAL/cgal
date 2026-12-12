@@ -8,6 +8,9 @@
 
 #include <iostream>
 #include <fstream>
+#include <map>
+
+#include <boost/property_map/property_map.hpp>
 
 typedef CGAL::Simple_cartesian<double>                                    K;
 typedef K::Point_3                                                        Point_3;
@@ -151,7 +154,9 @@ void test_generators()
   assert(CGAL::is_valid_polygon_mesh(m));
 
   m.clear();
-  CGAL::make_icosahedron<Mesh, Point_3>(m);
+  hd = CGAL::make_icosahedron<Mesh, Point_3>(m);
+  assert(hd != boost::graph_traits<Mesh>::null_halfedge());
+  assert(get(CGAL::vertex_point, m, target(hd, m)) == get(CGAL::vertex_point, m, *vertices(m).begin()));
   assert(num_faces(m) == 20);
   assert(CGAL::is_triangle_mesh(m));
   assert(CGAL::is_valid_polygon_mesh(m));
@@ -167,6 +172,99 @@ void test_generators()
   assert(num_faces(m) == 16);
   assert(CGAL::is_triangle_mesh(m));
   assert(CGAL::is_valid_polygon_mesh(m));
+
+  std::cerr << "test generators with a vertex point map" << std::endl;
+
+  // The same generator is called twice: once filling the internal point map of `m_ref`,
+  // and once filling an external map for `m`. Both meshes must end up with the same geometry.
+  std::map<vertex_descriptor, Point_3> point_storage;
+  boost::associative_property_map<std::map<vertex_descriptor, Point_3> > vpm(point_storage);
+  auto np = CGAL::parameters::vertex_point_map(vpm);
+
+  Mesh m_ref;
+
+  auto check_vpm = [&](halfedge_descriptor h, halfedge_descriptor h_ref)
+  {
+    auto ref_vpm = get(CGAL::vertex_point, m_ref);
+    assert(point_storage.size() == num_vertices(m));
+    assert(num_vertices(m) == num_vertices(m_ref));
+    assert(num_faces(m) == num_faces(m_ref));
+    assert(CGAL::is_valid_polygon_mesh(m));
+    assert(get(vpm, target(h, m)) == get(ref_vpm, target(h_ref, m_ref)));
+    assert(get(vpm, source(h, m)) == get(ref_vpm, source(h_ref, m_ref)));
+
+    auto vit = vertices(m).begin();
+    for(vertex_descriptor vd_ref : vertices(m_ref))
+    {
+      assert(point_storage.count(*vit) == 1);
+      assert(get(vpm, *vit) == get(ref_vpm, vd_ref));
+      ++vit;
+    }
+
+    m.clear(); m_ref.clear(); point_storage.clear();
+  };
+
+  m.clear();
+  hd = CGAL::make_triangle(a,b,c,m,np);
+  check_vpm(hd, CGAL::make_triangle(a,b,c,m_ref));
+
+  hd = CGAL::make_quad(a,b,c,d,m,np);
+  check_vpm(hd, CGAL::make_quad(a,b,c,d,m_ref));
+
+  hd = CGAL::make_hexahedron(a,b,c,d,dd,aa,bb,cc,m,np);
+  check_vpm(hd, CGAL::make_hexahedron(a,b,c,d,dd,aa,bb,cc,m_ref));
+
+  hd = CGAL::make_hexahedron(a,b,c,d,dd,aa,bb,cc,m,np.do_not_triangulate_faces(false));
+  assert(CGAL::is_triangle_mesh(m));
+  check_vpm(hd, CGAL::make_hexahedron(a,b,c,d,dd,aa,bb,cc,m_ref,
+                                      CGAL::parameters::do_not_triangulate_faces(false)));
+
+  hd = CGAL::make_hexahedron(K::Iso_cuboid_3(a, cc), m, np);
+  check_vpm(hd, CGAL::make_hexahedron(K::Iso_cuboid_3(a, cc), m_ref));
+
+  hd = CGAL::make_hexahedron(CGAL::Bbox_3(0,0,0,1,1,1), m, np);
+  check_vpm(hd, CGAL::make_hexahedron(CGAL::Bbox_3(0,0,0,1,1,1), m_ref));
+
+  hd = CGAL::make_icosahedron(m, Point_3(1,2,3), 2., np);
+  check_vpm(hd, CGAL::make_icosahedron(m_ref, Point_3(1,2,3), 2.));
+
+  hd = CGAL::make_pyramid(5, m, Point_3(1,2,3), 2., 1., true, np);
+  check_vpm(hd, CGAL::make_pyramid(5, m_ref, Point_3(1,2,3), 2., 1., true));
+
+  hd = CGAL::make_pyramid(5, m, Point_3(1,2,3), 2., 1., false, np);
+  check_vpm(hd, CGAL::make_pyramid(5, m_ref, Point_3(1,2,3), 2., 1., false));
+
+  hd = CGAL::make_regular_prism(6, m, Point_3(1,2,3), 2., 1., true, np);
+  check_vpm(hd, CGAL::make_regular_prism(6, m_ref, Point_3(1,2,3), 2., 1., true));
+
+  hd = CGAL::make_regular_prism(6, m, Point_3(1,2,3), 2., 1., false, np);
+  check_vpm(hd, CGAL::make_regular_prism(6, m_ref, Point_3(1,2,3), 2., 1., false));
+
+  hd = CGAL::make_tetrahedron(a,b,c,d,m,np);
+  check_vpm(hd, CGAL::make_tetrahedron(a,b,c,d,m_ref));
+
+  hd = CGAL::make_grid(3,4,m,false,np);
+  assert(CGAL::is_quad_mesh(m));
+  check_vpm(hd, CGAL::make_grid(3,4,m_ref,false));
+
+  hd = CGAL::make_grid(3,4,m,true,np);
+  assert(CGAL::is_triangle_mesh(m));
+  check_vpm(hd, CGAL::make_grid(3,4,m_ref,true));
+
+  auto calculator = [](std::size_t i, std::size_t j) { return Point_3(double(i), 2.*double(j), 1.); };
+  hd = CGAL::make_grid(5,2,m,calculator,false,np);
+  check_vpm(hd, CGAL::make_grid(5,2,m_ref,calculator,false));
+
+  hd = CGAL::make_grid(5,2,m,calculator,true,np);
+  check_vpm(hd, CGAL::make_grid(5,2,m_ref,calculator,true));
+
+  // geometry must not have been written in the internal point map
+  hd = CGAL::make_triangle(a,b,c,m,np);
+  for(vertex_descriptor vd : vertices(m))
+    put(get(CGAL::vertex_point, m), vd, Point_3(7,7,7));
+  hd = CGAL::make_quad(a,b,c,d,m,np);
+  assert(get(CGAL::vertex_point, m, *vertices(m).begin()) == Point_3(7,7,7));
+  m.clear(); point_storage.clear();
 
   m.clear();
   CGAL::make_grid(3,3,m);
