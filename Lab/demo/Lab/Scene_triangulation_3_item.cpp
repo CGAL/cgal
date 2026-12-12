@@ -482,6 +482,7 @@ struct Scene_triangulation_3_item_priv {
   std::unordered_map<int, int> id_to_compact;
   QSlider* tet_Slider = nullptr;
   bool is_filterable = false;
+  bool is_cut_plane_initialized = false;
 
   //!Allows OpenGL 2.0 context to get access to glDrawArraysInstanced.
   typedef void (APIENTRYP PFNGLDRAWARRAYSINSTANCEDARBPROC) (GLenum mode, GLint first, GLsizei count, GLsizei primcount);
@@ -1632,6 +1633,12 @@ Scene_triangulation_3_item::setColor(QColor c)
     CGAL::Three::Viewer_interface* viewer = static_cast<CGAL::Three::Viewer_interface*>(v);
     d->are_intersection_buffers_filled[viewer] = false;
   }
+  if(d->intersection)
+  {
+    d->intersection->Scene_item::setColor(c);
+    d->intersection->itemChanged();
+  }
+  itemChanged();
 }
 
 void
@@ -1661,6 +1668,7 @@ void Scene_triangulation_3_item::show_intersection(bool b)
                                   &d->inter_subdomain_ids);
     d->intersection->setName("Intersection tetrahedra");
     d->intersection->setRenderingMode(renderingMode());
+    d->intersection->Scene_item::setColor(color());
     connect(d->intersection, SIGNAL(destroyed()), this, SLOT(reset_intersection_item()));
 
     for(auto v : CGAL::QGLViewer::QGLViewerPool())
@@ -1711,6 +1719,7 @@ CGAL::Three::Scene_item::ManipulatedFrame* Scene_triangulation_3_item::manipulat
 void Scene_triangulation_3_item::setPosition(float x, float y, float z) {
    const CGAL::qglviewer::Vec offset = Three::mainViewer()->offset();
   d->frame->setPosition(x+offset.x, y+offset.y, z+offset.z);
+  d->is_cut_plane_initialized = true;
 }
 
 bool Scene_triangulation_3_item::has_spheres()const {
@@ -1733,6 +1742,7 @@ void Scene_triangulation_3_item::copyProperties(Scene_item *item)
    const CGAL::qglviewer::Vec offset = Three::mainViewer()->offset();
   d->frame->setPositionAndOrientation(t3_item->manipulatedFrame()->position() - offset,
                                       t3_item->manipulatedFrame()->orientation());
+  d->is_cut_plane_initialized = true;
 
   show_intersection(t3_item->has_tets());
   show_spheres(t3_item->has_spheres());
@@ -2101,7 +2111,11 @@ void Scene_triangulation_3_item::computeElements()const
         static_cast<int>(d->positions_grid.size()*sizeof(float)));
 
   setBuffersFilled(true);
-  d->reset_cut_plane();
+  if(!d->is_cut_plane_initialized && !isEmpty())
+  {
+    d->reset_cut_plane();
+    d->is_cut_plane_initialized = true;
+  }
   QApplication::restoreOverrideCursor();
 }
 
