@@ -69,6 +69,7 @@ CGAL_add_named_parameter(repair_polygon_soup_t, repair_polygon_soup, repair_poly
 CGAL_add_named_parameter(output_color_t, output_color, output_color)
 CGAL_add_named_parameter(stream_precision_t, stream_precision, stream_precision)
 CGAL_add_named_parameter(read_only_one_object_t, read_only_one_object, read_only_one_object)
+CGAL_add_named_parameter(compound_properties_t, compound_properties, compound_properties)
 
 // List of named parameters that we use in the package 'Stream_support'
 CGAL_add_named_parameter(tetrahedra_t, tetrahedra, tetrahedra)

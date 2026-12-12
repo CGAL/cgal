@@ -16,10 +16,17 @@
 #include <CGAL/Named_function_parameters.h>
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/IO/PLY.h>
+#include <CGAL/IO/PLY/PLY_compound_properties.h>
+#include <CGAL/use.h>
 #include <CGAL/IO/io.h>
 
+#include <array>
 #include <fstream>
+#include <map>
+#include <optional>
+#include <set>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace CGAL {
@@ -29,6 +36,33 @@ class Point_set_3;
 
 namespace IO {
 namespace internal {
+
+// writes the property map `name` of `point_set` if it has one of the compound types
+// (see `CGAL/IO/PLY/PLY_compound_properties.h`)
+template <typename Vector, typename PointSet, typename Index>
+bool try_write_PLY_compound_properties(std::ostream& os, const PointSet& point_set, const std::string& name,
+                                       std::vector<Abstract_property_printer<Index>*>& printers)
+{
+  // the components of vectors are written with the same type as the normals
+  typedef typename Get_FT_from_map<typename PointSet::Vector_map>::type FT;
+  typedef std::conditional_t<std::is_same<FT, float>::value, float, double> Vector_scalar;
+
+  return for_each_PLY_compound_type<Vector, Vector_scalar>(
+    [&](auto components_tag, auto scalar_tag) -> bool
+    {
+      CGAL_USE(components_tag);
+      CGAL_USE(scalar_tag);
+      typedef typename decltype(components_tag)::type Components;
+      typedef typename decltype(scalar_tag)::type Scalar;
+      typedef typename PointSet::template Property_map<typename Components::type> Map;
+      std::optional<Map> pmap = point_set.template property_map<typename Components::type>(name);
+      if(!pmap.has_value())
+        return false;
+      write_PLY_compound_property_header<Components, Scalar>(os, name);
+      printers.push_back(new Compound_property_printer<Index, Map, Components, Scalar>(pmap.value()));
+      return true;
+    });
+}
 
 template <typename Point,
           typename Vector = typename Kernel_traits<Point>::Kernel::Vector_3>
@@ -69,14 +103,53 @@ private:
     }
   };
 
+  // reads the components of a compound property (see `PLY_vector_components` and the like)
+  template <typename Components>
+  class PLY_compound_to_point_set_property : public Abstract_ply_property_to_point_set_property
+  {
+    typedef typename Point_set::template Property_map<typename Components::type> Map;
+    typedef typename Point_set::template Push_property_map<Map> Pmap;
+    Map m_map;
+    Pmap m_pmap;
+    std::vector<std::string> m_names;
+  public:
+    PLY_compound_to_point_set_property(Point_set& ps, const std::string& name)
+      : m_names(PLY_compound_component_names<Components>(name))
+    {
+      m_map = ps.add_property_map(name, typename Components::type()).first;
+      m_pmap = ps.push_property_map(m_map);
+    }
+
+    virtual void assign(PLY_element& element, typename Point_set::Index index)
+    {
+      put(m_pmap, index, read_PLY_compound_value<Components>(element, m_names));
+    }
+  };
+
   Point_set& m_point_set;
   bool m_use_floats;
+  bool m_compound_properties;
   std::vector<Abstract_ply_property_to_point_set_property*> m_properties;
+
+  // finds the groups of PLY properties of `element` forming compound properties, adds their readers,
+  // and stores the names of the combined PLY properties in `combined`
+  void instantiate_compound_properties(PLY_element& element, std::set<std::string>& combined)
+  {
+    // names of the property maps of the point set are not available
+    auto is_valid_name = [](const std::string& name) { return name != "index" && name != "point" && name != "normal"; };
+    for(const PLY_compound_group& g : find_PLY_compound_groups(element, is_valid_name, combined))
+      dispatch_PLY_compound_group<Vector>(g, [&](auto components_tag)
+      {
+        CGAL_USE(components_tag);
+        typedef typename decltype(components_tag)::type Components;
+        m_properties.push_back(new PLY_compound_to_point_set_property<Components>(m_point_set, g.name));
+      });
+  }
 
 public:
 
-  Point_set_3_filler(Point_set& point_set)
-    : m_point_set(point_set), m_use_floats(false)
+  Point_set_3_filler(Point_set& point_set, bool compound_properties = false)
+    : m_point_set(point_set), m_use_floats(false), m_compound_properties(compound_properties)
   { }
 
   ~Point_set_3_filler()
@@ -88,6 +161,10 @@ public:
   void instantiate_properties(PLY_element& element)
   {
     bool has_normal[3] = { false, false, false };
+
+    std::set<std::string> combined; // PLY properties read into compound properties
+    if(m_compound_properties)
+      instantiate_compound_properties(element, combined);
 
     for(std::size_t j=0; j<element.number_of_properties(); ++j)
     {
@@ -117,6 +194,8 @@ public:
         has_normal[2] = true;
         continue;
       }
+      if(combined.count(name) != 0)
+        continue;
 
       if(dynamic_cast<PLY_read_typed_number<std::int8_t>*>(property))
       {
@@ -221,7 +300,8 @@ public:
   - if three PLY properties `nx`, `ny` and `nz` with type `float`
      or `double` are found, the normal map is added;
   - if any other PLY property is found, a "[name]" property map is
-    added, where `[name]` is the name of the PLY property.
+    added, where `[name]` is the name of the PLY property, unless it is combined
+    with other PLY properties (see the named parameter `compound_properties`).
 
   The `comments` parameter can be omitted. If provided, it will be
   used to store the potential comments found in the PLY
@@ -230,17 +310,41 @@ public:
 
   \attention To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
 
+  \tparam Point the point type of the `Point_set_3`
+  \tparam Vector the vector type of the `Point_set_3`
+  \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
+
   \param is the input stream
   \param point_set the point set
   \param comments optional PLY comments.
+  \param np optional \ref bgl_namedparameters "Named Parameters" described below
+
+  \cgalNamedParamsBegin
+    \cgalParamNBegin{compound_properties}
+      \cgalParamDescription{if `true`, groups of PLY properties with type `float` or `double` are combined:
+                            `[name]_x`, `[name]_y` and `[name]_z` into a "[name]" property map with type `Vector`;
+                            `[name]_0_x`, `[name]_0_y`, `[name]_0_z`, ..., `[name]_{N-1}_z` into a "[name]" property map with type `std::array<Vector, N>`;
+                            `[name]_0`, ..., `[name]_{N-1}`, all of the same type `T`, into a "[name]" property map with type `std::array<T, N>`;
+                            with `2 <= N <= 4`. A group is only combined if it is complete and no further element follows
+                            (e.g., `[name]_N`), and if `[name]` is not the name of a PLY property itself.
+                            Otherwise, each PLY property is read into its own property map.}
+      \cgalParamType{Boolean}
+      \cgalParamDefault{`false`}
+      \cgalParamExtra{The normal map is not affected: it is always read from the PLY properties `nx`, `ny` and `nz`.}
+    \cgalParamNEnd
+  \cgalNamedParamsEnd
 
   \return `true` if the reading was successful, `false` otherwise.
  */
-template <typename Point, typename Vector>
+template <typename Point, typename Vector, typename CGAL_NP_TEMPLATE_PARAMETERS>
 bool read_PLY(std::istream& is,
               CGAL::Point_set_3<Point, Vector>& point_set,
-              std::string& comments)
+              std::string& comments,
+              const CGAL_NP_CLASS& np = parameters::default_values())
 {
+  const bool compound_properties =
+    CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::compound_properties), false);
+
   if(!is)
   {
     std::cerr << "Error: cannot open file" << std::endl;
@@ -248,7 +352,7 @@ bool read_PLY(std::istream& is,
   }
 
   internal::PLY_reader reader(true);
-  internal::Point_set_3_filler<Point, Vector> filler(point_set);
+  internal::Point_set_3_filler<Point, Vector> filler(point_set, compound_properties);
 
   if(!(reader.init(is)))
   {
@@ -296,6 +400,13 @@ bool read_PLY(std::istream& is, CGAL::Point_set_3<Point, Vector>& point_set)
   return read_PLY(is, point_set, dummy);
 }
 
+template <typename Point, typename Vector, typename CGAL_NP_TEMPLATE_PARAMETERS>
+bool read_PLY(std::istream& is, CGAL::Point_set_3<Point, Vector>& point_set, const CGAL_NP_CLASS& np)
+{
+  std::string dummy;
+  return read_PLY(is, point_set, dummy, np);
+}
+
 /// \endcond
 
 /*!
@@ -307,7 +418,8 @@ bool read_PLY(std::istream& is, CGAL::Point_set_3<Point, Vector>& point_set)
   - if three PLY properties `nx`, `ny` and `nz` with type `float`
      or `double` are found, the normal map is added;
   - if any other PLY property is found, a "[name]" property map is
-    added, where `[name]` is the name of the PLY property.
+    added, where `[name]` is the name of the PLY property, unless it is combined
+    with other PLY properties (see the named parameter `compound_properties`).
 
   The `comments` parameter can be omitted. If provided, it will be
   used to store the potential comments found in the PLY
@@ -329,6 +441,19 @@ bool read_PLY(std::istream& is, CGAL::Point_set_3<Point, Vector>& point_set)
       \cgalParamType{Boolean}
       \cgalParamDefault{`true`}
     \cgalParamNEnd
+
+    \cgalParamNBegin{compound_properties}
+      \cgalParamDescription{if `true`, groups of PLY properties with type `float` or `double` are combined:
+                            `[name]_x`, `[name]_y` and `[name]_z` into a "[name]" property map with type `Vector`;
+                            `[name]_0_x`, `[name]_0_y`, `[name]_0_z`, ..., `[name]_{N-1}_z` into a "[name]" property map with type `std::array<Vector, N>`;
+                            `[name]_0`, ..., `[name]_{N-1}`, all of the same type `T`, into a "[name]" property map with type `std::array<T, N>`;
+                            with `2 <= N <= 4`. A group is only combined if it is complete and no further element follows
+                            (e.g., `[name]_N`), and if `[name]` is not the name of a PLY property itself.
+                            Otherwise, each PLY property is read into its own property map.}
+      \cgalParamType{Boolean}
+      \cgalParamDefault{`false`}
+      \cgalParamExtra{The normal map is not affected: it is always read from the PLY properties `nx`, `ny` and `nz`.}
+    \cgalParamNEnd
   \cgalNamedParamsEnd
 
   \return `true` if the reading was successful, `false` otherwise.
@@ -344,13 +469,13 @@ bool read_PLY(const std::filesystem::path& fname,
   {
     std::ifstream is(fname, std::ios::binary);
     CGAL::IO::set_mode(is, CGAL::IO::BINARY);
-    return read_PLY(is, point_set, comments);
+    return read_PLY(is, point_set, comments, np);
   }
   else
   {
     std::ifstream is(fname);
     CGAL::IO::set_mode(is, CGAL::IO::ASCII);
-    return read_PLY(is, point_set, comments);
+    return read_PLY(is, point_set, comments, np);
   }
 }
 
@@ -397,7 +522,8 @@ namespace IO {
   \brief writes a point set with properties in an output stream in the \ref IOStreamPLY.
 
   If it exists, the normal map is inserted in the stream. All other
-  properties with simple types are inserted in the stream.
+  properties with simple types are inserted in the stream, as well as
+  properties with compound types if the named parameter `compound_properties` is `true`.
 
   If provided, the `comments` string is included line by line in
   the header of the PLY stream (each line will be precedeed by
@@ -423,6 +549,17 @@ namespace IO {
      \cgalParamDefault{the precision of the stream `os`}
      \cgalParamExtra{This parameter is only meaningful while using \ascii encoding.}
    \cgalParamNEnd
+
+    \cgalParamNBegin{compound_properties}
+      \cgalParamDescription{if `true`, property maps with type `Vector`, `std::array<Vector, N>`, `std::array<float, N>`
+                            or `std::array<double, N>`, with `2 <= N <= 4`, are written as several PLY properties with type `float`
+                            or `double`, named `[name]_x`, `[name]_y`, `[name]_z` for a vector, `[name]_0_x`, ..., `[name]_{N-1}_z`
+                            for an array of vectors, and `[name]_0`, ..., `[name]_{N-1}` for an array of numbers,
+                            such that `read_PLY()` with `compound_properties(true)` restores them. Otherwise, they are not written.}
+      \cgalParamType{Boolean}
+      \cgalParamDefault{`false`}
+      \cgalParamExtra{The normal map is not affected: it is always written as the PLY properties `nx`, `ny` and `nz`.}
+    \cgalParamNEnd
   \cgalNamedParamsEnd
 
   \return `true` if the reading was successful, `false` otherwise.
@@ -450,6 +587,8 @@ bool write_PLY(std::ostream& os,
 
   using CGAL::parameters::choose_parameter;
   using CGAL::parameters::get_parameter;
+
+  const bool compound_properties = choose_parameter(get_parameter(np, internal_np::compound_properties), false);
 
   if(!os)
   {
@@ -609,6 +748,8 @@ bool write_PLY(std::ostream& os,
         continue;
       }
     }
+    if(compound_properties)
+      internal::try_write_PLY_compound_properties<Vector>(os, point_set, prop[i], printers);
   }
 
   os << "end_header" << std::endl;
@@ -647,7 +788,8 @@ bool write_PLY(std::ostream& os, const CGAL::Point_set_3<Point, Vector>& point_s
   \brief writes a point set with properties in an output stream in the \ref IOStreamPLY.
 
   If it exists, the normal map is written in the file. All other
-  properties with simple types are written in the file.
+  properties with simple types are written in the file, as well as
+  properties with compound types if the named parameter `compound_properties` is `true`.
 
   If provided, the `comments` string is included line by line in
   the header of the PLY stream (each line will be precedeed by
@@ -674,6 +816,17 @@ bool write_PLY(std::ostream& os, const CGAL::Point_set_3<Point, Vector>& point_s
       \cgalParamType{int}
       \cgalParamDefault{`6`}
       \cgalParamExtra{This parameter is only meaningful while using \ascii encoding.}
+    \cgalParamNEnd
+
+    \cgalParamNBegin{compound_properties}
+      \cgalParamDescription{if `true`, property maps with type `Vector`, `std::array<Vector, N>`, `std::array<float, N>`
+                            or `std::array<double, N>`, with `2 <= N <= 4`, are written as several PLY properties with type `float`
+                            or `double`, named `[name]_x`, `[name]_y`, `[name]_z` for a vector, `[name]_0_x`, ..., `[name]_{N-1}_z`
+                            for an array of vectors, and `[name]_0`, ..., `[name]_{N-1}` for an array of numbers,
+                            such that `read_PLY()` with `compound_properties(true)` restores them. Otherwise, they are not written.}
+      \cgalParamType{Boolean}
+      \cgalParamDefault{`false`}
+      \cgalParamExtra{The normal map is not affected: it is always written as the PLY properties `nx`, `ny` and `nz`.}
     \cgalParamNEnd
   \cgalNamedParamsEnd
 
