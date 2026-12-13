@@ -90,7 +90,7 @@ int main(int argc, char* argv[])
     const double angle1 = acos(dotp1 / (sqrt(v0.squared_length()) * sqrt(v2.squared_length())));
     const double angle2 = CGAL_PI - (angle0 + angle1);
 
-    double curr_min_angle = angle1;
+    double curr_min_angle = angle0;
     if (angle1 < curr_min_angle) curr_min_angle = angle1;
     if (angle2 < curr_min_angle) curr_min_angle = angle2;
 
