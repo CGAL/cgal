@@ -33,21 +33,21 @@ namespace Feature_graph
 namespace internal
 {
 
-template <typename FaceVertex, typename VertexPredicate, typename OutputIterator>
-struct Face_bfs_visitor : boost::default_bfs_visitor
+template <typename Vertex, typename VertexPredicate, typename OutputIterator>
+struct Predicate_bfs_visitor : boost::default_bfs_visitor
 {
   const VertexPredicate& predicate;
-  std::map<FaceVertex, boost::default_color_type>& colors;
+  std::map<Vertex, boost::default_color_type>& colors;
   OutputIterator output;
 
-  Face_bfs_visitor(const VertexPredicate& predicate,
-                   std::map<FaceVertex, boost::default_color_type>& colors,
-                   OutputIterator output)
+  Predicate_bfs_visitor(const VertexPredicate& predicate,
+                        std::map<Vertex, boost::default_color_type>& colors,
+                        OutputIterator output)
     : predicate(predicate), colors(colors), output(output)
   {}
 
   template <typename Graph>
-  void discover_vertex(FaceVertex vertex, const Graph&)
+  void discover_vertex(Vertex vertex, const Graph&)
   {
     *output++ = vertex;
   }
@@ -55,26 +55,44 @@ struct Face_bfs_visitor : boost::default_bfs_visitor
   template <typename Edge, typename Graph>
   void examine_edge(Edge edge, const Graph& graph)
   {
-    const FaceVertex vertex = target(edge, graph);
+    const Vertex vertex = target(edge, graph);
     auto& color = colors[vertex];
     if (color == boost::white_color && !predicate(vertex))
       color = boost::black_color;
   }
 };
 
-template <typename FaceGraph, typename VertexPredicate, typename OutputIterator>
-void breadth_first_visit_faces(
-  const FaceGraph& face_graph,
-  typename boost::graph_traits<FaceGraph>::vertex_descriptor start,
+template <typename Graph, typename VertexPredicate, typename OutputIterator>
+void connected_vertices_in_predicate(
+  const Graph& graph,
+  typename boost::graph_traits<Graph>::vertex_descriptor start,
   const VertexPredicate& predicate, OutputIterator output)
 {
-  using Face_vertex = typename boost::graph_traits<FaceGraph>::vertex_descriptor;
-  std::map<Face_vertex, boost::default_color_type> colors;
-  boost::queue<Face_vertex> queue;
+  using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
+  std::map<Vertex, boost::default_color_type> colors;
+  boost::queue<Vertex> queue;
   boost::breadth_first_visit(
-    face_graph, start, queue,
-    Face_bfs_visitor<Face_vertex, VertexPredicate, OutputIterator>(predicate, colors, output),
+    graph, start, queue,
+    Predicate_bfs_visitor(predicate, colors, output),
     boost::make_assoc_property_map(colors));
+}
+
+template <typename Graph, typename VertexPredicate>
+std::size_t count_connected_vertices_in_predicate(
+  const Graph& graph,
+  typename boost::graph_traits<Graph>::vertex_descriptor start,
+  const VertexPredicate& predicate)
+{
+  using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
+  std::map<Vertex, boost::default_color_type> colors;
+  boost::queue<Vertex> queue;
+  std::size_t count = 0;
+  auto counting_output = boost::make_function_output_iterator([&count](Vertex) { ++count; });
+  boost::breadth_first_visit(
+    graph, start, queue,
+    Predicate_bfs_visitor(predicate, colors, counting_output),
+    boost::make_assoc_property_map(colors));
+  return count;
 }
 
 template<typename T, typename IndexMap>

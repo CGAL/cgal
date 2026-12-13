@@ -319,7 +319,7 @@ void get_faces_within_distance(
   Distance_vertex_predicate<CentroidMap, FaceVertex, FT> predicate(
     centroids, start_vertex, squared_distance_limit
   );
-  breadth_first_visit_faces(face_graph, start_vertex, predicate, output);
+  connected_vertices_in_predicate(face_graph, start_vertex, predicate, output);
 }
 
 // get locally connected faces within distance, stopping at frontier
@@ -339,7 +339,7 @@ void get_patch(
   Patch_vertex_predicate<FT, Face_vertex, CentroidMap> predicate(
     centroids, frontier_vertex, frontier_faces, squared_distance_limit
   );
-  breadth_first_visit_faces(face_graph, start_vertex, predicate, output);
+  connected_vertices_in_predicate(face_graph, start_vertex, predicate, output);
 }
 
 // detect patches around `frontier_face`
@@ -378,7 +378,7 @@ template <typename K, typename FaceGraph,
 void add_patch_planes(
   Graph_vertex<FaceGraph> frontier_face,
   const Patch_group<FaceGraph>& patches,
-  const std::map<Graph_vertex<FaceGraph>,
+  const std::unordered_map<Graph_vertex<FaceGraph>,
                   typename K::Vector_3>& sharpened_normals,
   const CentroidMap& centroids, const NormalMap& normals,
   std::vector<Plane_group<K>>& planes, KD_tree& kd_tree)
@@ -471,7 +471,7 @@ void make_plane_patches(
   }
 
   // Sharpen normals around frontier faces and border faces
-  std::set<Face_vertex> faces_to_sharpen;
+  std::unordered_set<Face_vertex> faces_to_sharpen;
   const FT refinement_distance_squared = normal_refinement_distance * normal_refinement_distance;
   for (Face_vertex frontier_face : all_frontier_faces)
     get_faces_within_distance(
@@ -481,7 +481,7 @@ void make_plane_patches(
     get_faces_within_distance(
       border_face, refinement_distance_squared, face_graph, centroids,
       std::inserter(faces_to_sharpen, faces_to_sharpen.end()));
-  const std::map<Face_vertex, Vector_3> sharpened_normals =
+  const std::unordered_map<Face_vertex, Vector_3> sharpened_normals =
     sharpen_face_normals<Vector_3>(faces_to_sharpen, all_frontier_faces, face_graph, normals);
 
   // Setup planes for each corners and lines frontier face

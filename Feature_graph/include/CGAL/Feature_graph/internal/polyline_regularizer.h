@@ -433,7 +433,7 @@ inline bool is_line_simple(std::size_t line_index,
 }
 
 // returns true for
-//  - simple lines with protected non-corner vertices
+//  - simple lines with protected non-corner vertices (or with only two endpoints that are protected)
 //  - non-simple lines that have two protected corners
 //  - isthmus lines with a protected isthmus corner (degree 1)
 //    - includes floating loop (same corner of degree 2) with one protected endpoint
@@ -449,12 +449,9 @@ bool is_line_protected(
   const Line<Vertex>& line = lines[line_index];
   if (line.empty())
     return false;
-  if (status == Line_status::simple)
-  {
-    if (line.size() <= 2)
-      return false;
+  // TODO: protect two corner simple lines only if they were originally protected
+  if (status == Line_status::simple && line.size() > 2)
     return get(protected_property_map, *std::next(line.begin())); // lines are either fully protected or not
-  }
   auto endpoints = extract_endpoints(line);
   std::size_t num_protected_endpoints = 0;
   std::size_t num_protected_isthmus_endpoints = 0;

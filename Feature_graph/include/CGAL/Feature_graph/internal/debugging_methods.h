@@ -154,16 +154,40 @@ void output_sharpness_on_surface_elements(
   points_output.close();
 }
 
+struct ToDoubleOperator
+{
+  template <typename T>
+  double operator()(const T& value) const
+  {
+    return static_cast<double>(value);
+  }
+};
+
+struct ScaleOperator
+{
+  double scale;
+  ScaleOperator(double s) : scale(s) {}
+  template <typename T>
+  double operator()(const T& value) const
+  {
+    return static_cast<double>(value) * scale;
+  }
+};
+
 // Outputs the feature graph as a point set, with properties red, green, and blue color values (from 0 to 1)
 template <typename FeatureGraph, typename VertexPointMap,
-          typename VertexRedMap, typename VertexGreenMap, typename VertexBlueMap>
+          typename VertexRedMap, typename VertexGreenMap, typename VertexBlueMap,
+          typename RedOperator = ToDoubleOperator, typename GreenOperator = ToDoubleOperator, typename BlueOperator = ToDoubleOperator>
 void output_feature_graph_properties(
   const std::string& filename,
   const FeatureGraph& graph,
   const VertexPointMap& vertex_point_map,
   const VertexRedMap& vertex_red_map,
   const VertexGreenMap& vertex_green_map,
-  const VertexBlueMap& vertex_blue_map
+  const VertexBlueMap& vertex_blue_map,
+  const RedOperator& red_operator = RedOperator(),
+  const GreenOperator& green_operator = GreenOperator(),
+  const BlueOperator& blue_operator = BlueOperator()
 )
 {
   // [TODO] create single ply with points and edges (when CGAL-Lab can display them)
@@ -177,11 +201,11 @@ void output_feature_graph_properties(
                    << "end_header\n";
   for (auto vertex : boost::make_iterator_range(vertices(graph)))
   {
-    int red = static_cast<float>(get(vertex_red_map, vertex)) * 255.0;
+    int red = static_cast<int>(red_operator(get(vertex_red_map, vertex)) * 255.0);
     red = (std::clamp)(red, 0, 255);
-    int green = static_cast<float>(get(vertex_green_map, vertex)) * 255.0;
+    int green =static_cast<int>(green_operator(get(vertex_green_map, vertex)) * 255.0);
     green = (std::clamp)(green, 0, 255);
-    int blue = static_cast<float>(get(vertex_blue_map, vertex)) * 255.0;
+    int blue = static_cast<int>(blue_operator(get(vertex_blue_map, vertex)) * 255.0);
     blue = (std::clamp)(blue, 0, 255);
     points_output << get(vertex_point_map, vertex) << " " <<
       red << " " << green << " " << blue << std::endl;

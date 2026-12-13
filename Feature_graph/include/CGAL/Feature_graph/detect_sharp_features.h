@@ -470,10 +470,12 @@ Feature_graph<K> detect_sharp_features(
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   debug::output_feature_graph_properties(
     debug::debug_output_file_prefix + "initial_graph", construction_feature_graph, vertex_point_map,
-    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map,
+    debug::ScaleOperator(.5));
   debug::output_feature_graph_properties(
     debug::debug_output_file_prefix + "initial_graph_border", construction_feature_graph, vertex_point_map,
-    vertex_dimension_map, vertex_sharpness_map, vertex_is_border_map);
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_border_map,
+    debug::ScaleOperator(.5));
 #endif
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   timer.reset();
@@ -500,7 +502,8 @@ Feature_graph<K> detect_sharp_features(
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   debug::output_feature_graph_properties(
     debug::debug_output_file_prefix + "thinned_graph", construction_feature_graph, vertex_point_map,
-    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map,
+    debug::ScaleOperator(.5));
 #endif
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   timer.reset();
@@ -533,7 +536,8 @@ Feature_graph<K> detect_sharp_features(
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   debug::output_feature_graph_properties(
     debug::debug_output_file_prefix + "regularized_graph", construction_feature_graph, vertex_point_map,
-    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+    vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map,
+    debug::ScaleOperator(.5));
 #endif
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   timer.reset();
@@ -557,10 +561,12 @@ Feature_graph<K> detect_sharp_features(
     auto empty_property_map = boost::make_static_property_map<int>(0);
     debug::output_feature_graph_properties(
       debug::debug_output_file_prefix + "border_graph", border_feature_graph, border_vertex_point_map,
-      empty_property_map, empty_property_map, empty_property_map);
+      empty_property_map, empty_property_map, empty_property_map,
+      debug::ScaleOperator(.5));
     debug::output_feature_graph_properties(
       debug::debug_output_file_prefix + "optimization_init_graph", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map,
+      debug::ScaleOperator(.5));
   }
 #endif
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
@@ -598,7 +604,8 @@ Feature_graph<K> detect_sharp_features(
   {
     debug::output_feature_graph_properties(
       debug::debug_output_file_prefix + "optimized_graph", construction_feature_graph, vertex_point_map,
-      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map);
+      vertex_dimension_map, vertex_sharpness_map, vertex_is_next_to_hole_map,
+      debug::ScaleOperator(.5));
   }
 #endif
   // make output feature_graph [TODO]

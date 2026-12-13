@@ -280,7 +280,7 @@ private:
     };
     const Face_vertex start = get(face_to_vertex, face_);
     if (is_degenerate_or_collect_closest(start))
-      breadth_first_visit_faces(
+      connected_vertices_in_predicate(
         face_graph, start, is_degenerate_or_collect_closest,
         boost::make_function_output_iterator([](Face_vertex) {}));
     if (!found)
@@ -812,7 +812,7 @@ class Border_surface_point : public Surface_point<K, PolygonMesh, MeshPointMap, 
     };
     const Face_vertex start = get(face_to_vertex, this->face_);
     collect_border_edges(start);
-    breadth_first_visit_faces(
+    connected_vertices_in_predicate(
       face_graph, start, collect_border_edges,
       boost::make_function_output_iterator([](Face_vertex) {}));
     if (!found)

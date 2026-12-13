@@ -21,6 +21,7 @@
 #include <map>
 #include <set>
 #include <vector>
+#include <queue>
 
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/breadth_first_search.hpp>
@@ -31,6 +32,7 @@
 #include <boost/range/iterator_range.hpp>
 
 #include <CGAL/Feature_graph/internal/feature_graph_definitions.h>
+#include <CGAL/Feature_graph/internal/boost_utils.h>
 
 
 namespace CGAL
@@ -42,16 +44,29 @@ namespace Feature_graph
 namespace internal
 {
 
-struct CountDiscoveredVerticesVisitor : public boost::default_bfs_visitor {
+template <typename Vertex>
+struct CountDiscoveredVerticesVisitor : public boost::default_bfs_visitor
+{
   std::size_t& number_of_vertices_ref;
-  CountDiscoveredVerticesVisitor(std::size_t& number_of_vertices_to_change)
-    : number_of_vertices_ref(number_of_vertices_to_change)
+  std::map<Vertex, boost::default_color_type>& colors;
+  CountDiscoveredVerticesVisitor(std::size_t& number_of_vertices_to_change,
+                                std::map<Vertex, boost::default_color_type>& colors)
+    : number_of_vertices_ref(number_of_vertices_to_change),
+      colors(colors)
   {}
 
   template <typename Graph>
-  void discover_vertex(
-    typename boost::graph_traits<Graph>::vertex_descriptor /*v*/, const Graph& /*g*/) {
+  void discover_vertex(Vertex /*v*/, const Graph& /*g*/) {
       number_of_vertices_ref++;
+  }
+
+  template <typename Edge, typename Graph>
+  void examine_edge(Edge edge, const Graph& graph)
+  {
+    const Vertex vertex = target(edge, graph);
+    auto& color = colors[vertex];
+    if (color == boost::white_color)
+      color = boost::black_color;
   }
 };
 
@@ -69,19 +84,9 @@ bool is_vertex_locally_connected(
   if (neighbor_size <= 1)
     return true;
   auto is_neighbor_predicate = boost::is_in_subset<std::set<Vertex>>(neighbor_set);
-  auto induced_subgraph =
-    boost::make_filtered_graph(graph, boost::keep_all(), is_neighbor_predicate);
   // check if it is connected
-  std::map<Vertex, boost::default_color_type> colors;
-  auto color_map = make_assoc_property_map(colors);
-  std::size_t number_of_visited_vertices = 0;
-  CountDiscoveredVerticesVisitor vertex_count_visitor(number_of_visited_vertices);
-  boost::breadth_first_search(
-      induced_subgraph,
-      *neighbor_set.begin(),
-      boost::visitor(vertex_count_visitor)
-            .color_map(color_map)
-  );
+  std::size_t number_of_visited_vertices =
+    count_connected_vertices_in_predicate(graph, *neighbor_set.begin(), is_neighbor_predicate);
   return number_of_visited_vertices == neighbor_size;
 }
 
@@ -97,8 +102,7 @@ class Graph_thinner
   using Index_map = typename boost::property_map<Graph, boost::vertex_index_t>::type;
   using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
   using Priority_value = typename boost::property_traits<PriorityValuePropertyMap>::value_type;
-  using Priority_iterator = typename std::map<Priority_value, std::list<Vertex>>::iterator;
-  using Is_computed_property_map = boost::iterator_property_map<
+  using Is_in_queue_property_map = boost::iterator_property_map<
     std::vector<bool>::iterator, Index_map>;
 
   Graph& graph;
@@ -106,28 +110,13 @@ class Graph_thinner
   const IsthmusProtectedPropertyMap& isthmus_protected_property_map;
   const ProtectedPropertyMap& protected_vertices;
   NextToHolePropertyMap& next_to_hole_property_map;
-  // [TODO] replace with sorted list. Requires recursive implementation for efficient checks
-  // Or replace with a priority queue for more efficient access to the lowest priority element.
-  std::map<Priority_value, std::list<Vertex>> sorted_elements;
-  Priority_iterator lowest_priority_to_check_iterator;
-  std::vector<bool> is_element_computed_cache;
-  Is_computed_property_map is_element_computed_cache_property_map;
-
-  void initialize()
-  {
-    // sort vertices by priority values, and create lists for elements with the same values.
-    sorted_elements.clear();
-    for (Vertex vertex : boost::make_iterator_range(vertices(graph)))
-      sorted_elements[get(priority_value_property_map, vertex)].push_back(vertex);
-    lowest_priority_to_check_iterator = sorted_elements.begin();
-
-    // cache the removable property to not compute it multiple times
-    is_element_computed_cache.clear();
-    is_element_computed_cache.resize(num_vertices(graph), false);
-    is_element_computed_cache_property_map =
-      boost::make_iterator_property_map(is_element_computed_cache.begin(),
-        get(boost::vertex_index, graph));
-  }
+  // Contains unprocessed vertices sorted by priority value (lowest first)
+  std::priority_queue<std::pair<Priority_value, Vertex>,
+                      std::vector<std::pair<Priority_value, Vertex>>,
+                      std::greater<std::pair<Priority_value, Vertex>>> sorted_elements;
+  // Avoid duplicate entries in the priority queue
+  std::vector<bool> is_element_in_queue;
+  Is_in_queue_property_map is_in_queue_property_map;
 
   // returns true iif the vertex is removable, i.e. it is:
   //  - not protected : more than 1 neighbor or not a pointel
@@ -153,64 +142,6 @@ class Graph_thinner
     return true;
   }
 
-  // delete the first removable element from the graph
-  // start search from "lowest_priority_to_check_iterator"
-  bool remove_lowest_value_vertex()
-  {
-    typename std::list<Vertex>::iterator value_element_it;
-    typename std::list<Vertex>::iterator value_element_end;
-
-    for (Priority_iterator sorted_element_end = sorted_elements.end();
-      lowest_priority_to_check_iterator != sorted_element_end; lowest_priority_to_check_iterator++)
-    {
-      std::list<Vertex>& value_elements = lowest_priority_to_check_iterator->second;
-
-      for (value_element_it = value_elements.begin(), value_element_end = value_elements.end();
-        value_element_it != value_element_end; ++value_element_it)
-      {
-        Vertex vertex = *value_element_it;
-        // cheack if already computed that the vertex is not removable
-        if (get(is_element_computed_cache_property_map, vertex))
-          continue;
-        if (is_vertex_removable(vertex))
-        {
-          // update the start of search (lowest_priority_to_check_iterator) to the neighbor with
-          // lowest priority,
-          // also set next_to_hole_property_map to true for all neighbors,
-          // also remove the cached removable property for all neighbors
-          const Priority_value current_vertex_priority = lowest_priority_to_check_iterator->first;
-          Priority_value lowest_neighbor_priority = current_vertex_priority;
-          for (auto out_edge : boost::make_iterator_range(out_edges(vertex, graph)))
-          {
-            Vertex neighbor_vertex = target(out_edge, graph);
-            put(next_to_hole_property_map, neighbor_vertex, true);
-            put(is_element_computed_cache_property_map, neighbor_vertex, false);
-            const Priority_value& neighbor_priority =
-              get(priority_value_property_map, neighbor_vertex);
-            if (neighbor_priority < lowest_neighbor_priority)
-                lowest_neighbor_priority = neighbor_priority;
-          }
-          // erase from graph
-          clear_vertex(vertex, graph);
-          remove_vertex(vertex, graph);
-          // erase from priority map
-          value_elements.erase(value_element_it);
-          if (value_elements.empty())
-            lowest_priority_to_check_iterator =
-              sorted_elements.erase(lowest_priority_to_check_iterator);
-          if (lowest_neighbor_priority < current_vertex_priority)
-            lowest_priority_to_check_iterator =
-              sorted_elements.find(lowest_neighbor_priority);
-          return true;
-        }
-        else
-          put(is_element_computed_cache_property_map, vertex, true);
-      }
-    }
-    // there are no vertex left to remove
-    return false;
-  }
-
 public:
 
   Graph_thinner(Graph& graph,
@@ -224,15 +155,45 @@ public:
       protected_vertices(protected_vertices),
       next_to_hole_property_map(next_to_hole_property_map)
   {
-    initialize();
+    is_element_in_queue.resize(num_vertices(graph), false);
+    is_in_queue_property_map = boost::make_iterator_property_map(
+      is_element_in_queue.begin(), get(boost::vertex_index, graph)
+    );
+    for (Vertex vertex : boost::make_iterator_range(vertices(graph))) {
+      sorted_elements.push(std::make_pair(get(priority_value_property_map, vertex), vertex));
+      put(is_in_queue_property_map, vertex, true);
+    }
   }
 
+  // iteratively removes vertices from the graph based on priority until no more removable vertices are found
   void run()
   {
-    bool deleted_simple = true;
-    while (deleted_simple)
+    while (!sorted_elements.empty())
     {
-      deleted_simple = remove_lowest_value_vertex();
+      auto [priority, vertex] = sorted_elements.top();
+      sorted_elements.pop();
+      if (!is_vertex_removable(vertex))
+      {
+        put(is_in_queue_property_map, vertex, false);
+        continue;
+      }
+      // mark adjacent vertices to be checked again and adjacent to a hole
+      for (auto out_edge : boost::make_iterator_range(out_edges(vertex, graph)))
+      {
+        Vertex neighbor_vertex = target(out_edge, graph);
+        put(next_to_hole_property_map, neighbor_vertex, true);
+        if (!get(is_in_queue_property_map, neighbor_vertex))
+        {
+          Priority_value neighbor_priority = get(priority_value_property_map, neighbor_vertex);
+          sorted_elements.push(std::make_pair(neighbor_priority, neighbor_vertex));
+          put(is_in_queue_property_map, neighbor_vertex, true);
+        }
+      }
+      // confirm erase from priority map
+      put(is_in_queue_property_map, vertex, false);
+      // erase from graph
+      clear_vertex(vertex, graph);
+      remove_vertex(vertex, graph);
     }
   }
 };
@@ -242,8 +203,8 @@ public:
 // PriorityValuePropertyMap returns a priority value for each graph element
 // IsthmusProtectedPropertyMap returns true iff the graph element should be protected
 //   when it is isthmus
-// NextToHolePropertyMap assigns true if the element is next to a deleted element (i.e. a )
-// [TODO] make unit test to prove that it works because it is hard to digest.
+// NextToHolePropertyMap assigns true if the element is next to a deleted element
+// ProtectedPropertyMap assigns true if the element should be protected from deletion
 template <typename PriorityValuePropertyMap,
           typename IsthmusProtectedPropertyMap,
           typename ProtectedPropertyMap,
