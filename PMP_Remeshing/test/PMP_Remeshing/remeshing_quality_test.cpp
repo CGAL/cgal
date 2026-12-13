@@ -66,7 +66,7 @@ int main(int argc, char* argv[])
     double lmax = 0.;       // longest edge
     for (int i = 0; i < 3; ++i)
     {
-      const double length = CGAL::sqrt(CGAL::squared_distance(pts[i], pts[(i + 1) % 2]));
+      const double length = CGAL::sqrt(CGAL::squared_distance(pts[i], pts[(i + 1) % 3]));
 
       half_perim += length;
       if (length > lmax) lmax = length;
