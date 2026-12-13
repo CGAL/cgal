@@ -224,7 +224,7 @@ private: // data members :
   Traits m_traits; /* the tree traits */
   Kernel m_kernel;
 
-  Node_property_container m_node_properties;
+  Node_property_container m_node_properties{ CGAL::Removal_tracking::OFF }; // nodes are never removed
   Orthtree_impl::Node_data_wrapper<Traits, has_data> m_node_contents;
   Property_map<std::uint8_t> m_node_depths;
   Property_map<Global_coordinates> m_node_coordinates;
