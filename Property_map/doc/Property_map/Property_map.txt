@@ -196,6 +196,33 @@ With `Garbage_collection::FILL_FROM_END`, the last elements are moved into the
 holes instead, which is faster when few elements are removed. This option is
 ignored for containers that have, or had, groups, which `KEEP_ORDER` keeps contiguous.
 
+\subsection Property_mapContainerTracking Removal Flags and Containers that Follow Others
+
+Whether an element is removed is stored in a property of type `bool`, the
+removal flags. They get the name passed to the constructor, by default
+`Property_container::default_removal_flags_name`, so that a data structure can
+give them a name of its own. They are read like any other property, but cannot
+be removed, and are not copied by `Property_container::copy_properties()`:
+
+\snippet Property_map/property_container_follow.cpp Removal_flags
+
+Some elements are never removed on their own, but together with the elements
+of another container. For example, in a halfedge data structure, the two
+halfedges `2e` and `2e+1` belong to the edge `e`, and are removed with it. Their
+container is constructed with `Removal_tracking::OFF`: it has no removal flags,
+and elements cannot be erased from it. The data structure keeps the two
+containers in step. When the index of a removed edge is reused,
+\link Property_container::reset() `reset(first, n)`\endlink resets the halfedges:
+
+\snippet Property_map/property_container_follow.cpp Containers
+\snippet Property_map/property_container_follow.cpp Add_edge
+
+When the edges are collected,
+\link Property_container::move_elements() `move_elements(moves, n)`\endlink
+moves the halfedges in the same way, two at a time:
+
+\snippet Property_map/property_container_follow.cpp Garbage_collection
+
 \subsection Property_mapContainerIndexTypes Index Types and Several Containers
 
 The index type of a `Property_container` is its template parameter `Index`. It
@@ -205,7 +232,7 @@ default, is fine for a single container. A data structure with several kinds of
 elements, such as the vertices and faces of a mesh, uses one container per kind,
 and gains from giving each kind its own index type:
 - <b>Type safety.</b> A vertex index cannot be used to access a face property,
-  nor be compared with a face index: this does not compile.
+  nor be compared with a face index or with an integer: this does not compile.
 - <b>Memory.</b> A 32-bit index halves the memory of the properties that store
   indices, such as the connectivity of a mesh, compared to `std::size_t`.
 

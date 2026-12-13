@@ -48,6 +48,19 @@ enum class Garbage_collection
   FILL_FROM_END
 };
 
+/// \ingroup PkgPropertyMapContainerRef
+///
+/// Whether a `Property_container` keeps track of removed elements, see
+/// \ref Property_mapContainerTracking.
+enum class Removal_tracking
+{
+  /// Elements can be removed. The removal flags are a property of type `bool`.
+  ON,
+  /// Elements are never removed, and there are no removal flags, for example for
+  /// a container whose elements follow those of another container.
+  OFF
+};
+
 #ifndef DOXYGEN_RUNNING
 
 template <typename Index>
@@ -269,6 +282,7 @@ public:
 
 private:
 #ifndef DOXYGEN_RUNNING
+  friend class Property_container<Index>;
   Vector m_data;
   T m_default;
 #endif
@@ -391,6 +405,9 @@ same size.
   its values stay until its index is reused, when they are reset to the default
   values. The removed indices are kept in stacks, so they are reused in
   \cgalBigO{1} and can be iterated over in \cgalBigO{K}, for K removed elements.
+- <b>The removal flags are a property</b> of type `bool`, whose name is chosen
+  at construction, so that they can be read like any other property. A container
+  whose elements are never removed can do without them, see `Removal_tracking`.
 - <b>Groups.</b> \link emplace_group() `emplace_group(n)`\endlink returns `n` contiguous indices, for example
   the children of a node in an orthtree. A group removed with `erase_group()`
   is reused as a whole.
@@ -440,8 +457,16 @@ public:
   /// value of the map returned by `collect_garbage()` for removed elements
   static constexpr size_type removed_index = (std::numeric_limits<size_type>::max)();
 
+  /// a move of `length` consecutive elements from index `from` to index `to`,
+  /// with `to < from`, see `move_elements()`.
+  /// It has the members `size_type from, to, length`.
+  using Element_move = typename Base::Move;
+
   /// prefix of the generated property names. Names starting with it are reserved.
   static constexpr const char* generated_name_prefix = "cgal:";
+
+  /// default name of the removal flags
+  static constexpr const char* default_removal_flags_name = "cgal:removed";
 
 #ifdef DOXYGEN_RUNNING
   /// a range of the indices of the elements that are not removed, in increasing order,
@@ -458,15 +483,29 @@ public:
   /// \name Creation, Copy and Move
   /// @{
 
-  /// creates an empty container without properties.
-  Property_container() = default;
+  /// creates an empty container whose only property is the removal flags,
+  /// named `default_removal_flags_name`.
+  Property_container() { add_removal_flags(default_removal_flags_name); }
+
+  /// creates an empty container whose only property is the removal flags, named `name`.
+  /// \pre `name` is not empty
+  explicit Property_container(const std::string& name) { add_removal_flags(name); }
+
+  /// creates an empty container that keeps track of removed elements or not.
+  /// With `Removal_tracking::ON` the removal flags are named `default_removal_flags_name`,
+  /// with `Removal_tracking::OFF` the container has no property.
+  explicit Property_container(Removal_tracking tracking)
+  {
+    if(tracking == Removal_tracking::ON)
+      add_removal_flags(default_removal_flags_name);
+  }
 
   /// copy constructor. Copies all properties and their values.
   /// The capacity of the copy is its number of indices.
   Property_container(const Property_container& other)
-    : m_removed(other.m_removed),
-      m_free(other.m_free),
+    : m_free(other.m_free),
       m_free_groups(other.m_free_groups),
+      m_num_indices(other.m_num_indices),
       m_num_removed(other.m_num_removed),
       m_capacity(other.num_indices()),
       m_next_generated(other.m_next_generated),
@@ -476,6 +515,8 @@ public:
     m_arrays.reserve(other.m_arrays.size());
     for(const Base_ptr& a : other.m_arrays)
       m_arrays.push_back(a->clone());
+    if(other.m_flags != nullptr)
+      m_flags = static_cast<Array<bool>*>(m_arrays.front().get());
   }
 
   /// assignment operator. Afterwards `*this` has exactly the properties of `other`,
@@ -490,10 +531,18 @@ public:
   }
 
   /// move constructor. Handles into `other` stay valid and refer to `*this`.
-  Property_container(Property_container&& other) noexcept { swap(other); }
+  /// Afterwards `other` is empty, and has new removal flags with the same name, if it had some.
+  /// \note Not `noexcept`, because creating the new removal flags of `other` allocates memory.
+  Property_container(Property_container&& other)
+  {
+    if(other.m_flags != nullptr)
+      add_removal_flags(other.m_flags->name());
+    swap(other);
+  }
 
   /// move assignment operator. Handles into `other` stay valid and refer to `*this`.
-  Property_container& operator=(Property_container&& other) noexcept
+  /// Afterwards `other` is as after the move constructor.
+  Property_container& operator=(Property_container&& other)
   {
     if(this != &other) {
       Property_container tmp(std::move(other));
@@ -507,7 +556,8 @@ public:
   {
     using std::swap;
     swap(m_arrays, other.m_arrays);
-    swap(m_removed, other.m_removed);
+    swap(m_flags, other.m_flags);
+    swap(m_num_indices, other.m_num_indices);
     swap(m_free, other.m_free);
     swap(m_free_groups, other.m_free_groups);
     swap(m_num_removed, other.m_num_removed);
@@ -536,13 +586,16 @@ public:
   /// or not, is in `[0, num_indices())`. A `std::vector` of this size can be
   /// used as a property map keyed by index.
   /// This is not the number of elements, see `size()`.
-  size_type num_indices() const { return m_removed.size(); }
+  size_type num_indices() const { return m_num_indices; }
 
   /// returns the number of removed elements.
   size_type number_of_removed_elements() const { return m_num_removed; }
 
   /// returns `true` if there are removed elements.
   bool has_garbage() const { return m_num_removed != 0; }
+
+  /// returns `true` if elements can be removed, that is, if the container has removal flags.
+  bool tracks_removal() const { return m_flags != nullptr; }
 
   /// returns the number of indices for which every array has memory.
   size_type capacity() const { return m_capacity; }
@@ -565,7 +618,6 @@ public:
   {
     for(Base_ptr& a : m_arrays)
       a->shrink_to_fit();
-    m_removed.shrink_to_fit();
     m_free.shrink_to_fit();
     m_capacity = num_indices();
   }
@@ -575,7 +627,7 @@ public:
   {
     for(Base_ptr& a : m_arrays)
       a->resize(0);
-    m_removed.clear();
+    m_num_indices = 0;
     m_free.clear();
     m_free_groups.clear();
     m_num_removed = 0;
@@ -591,9 +643,9 @@ public:
     const size_type old = num_indices();
     if(n >= old) {
       grow(n - old);
-      m_removed.resize(n, false);
       for(Base_ptr& a : m_arrays)
         a->resize(n);
+      m_num_indices = n;
       return;
     }
 
@@ -611,12 +663,13 @@ public:
       }
       stack.swap(kept);
     }
-    for(size_type i = n; i < old; ++i)
-      if(m_removed[i])
-        --m_num_removed;
-    m_removed.resize(n);
+    if(m_num_removed != 0)
+      for(size_type i = n; i < old; ++i)
+        if(flags()[i])
+          --m_num_removed;
     for(Base_ptr& a : m_arrays)
       a->resize(n);
+    m_num_indices = n;
   }
 
   /// @}
@@ -632,11 +685,11 @@ public:
     if(m_recycle && !m_free.empty()) {
       const size_type i = m_free.back();
       m_free.pop_back();
-      CGAL_assertion(m_removed[i]);
-      m_removed[i] = false;
+      CGAL_assertion(flags()[i]);
+      flags()[i] = false;
       --m_num_removed;
-      for(Base_ptr& a : m_arrays)
-        a->reset(i);
+      for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+        m_arrays[k]->reset(i);
       return Index(i);
     }
     return emplace_back();
@@ -648,9 +701,9 @@ public:
   {
     const size_type i = num_indices();
     grow(1);
-    m_removed.push_back(false);
     for(Base_ptr& a : m_arrays)
       a->push_back();
+    ++m_num_indices;
     return Index(i);
   }
 
@@ -666,12 +719,12 @@ public:
         const size_type first = stack->back();
         stack->pop_back();
         for(size_type i = first; i < first + n; ++i) {
-          CGAL_assertion(m_removed[i]);
-          m_removed[i] = false;
+          CGAL_assertion(flags()[i]);
+          flags()[i] = false;
         }
         m_num_removed -= n;
-        for(Base_ptr& a : m_arrays)
-          a->reset(first, n);
+        for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+          m_arrays[k]->reset(first, n);
         return Index(first);
       }
     }
@@ -686,46 +739,49 @@ public:
     CGAL_precondition(n > 0);
     const size_type first = num_indices();
     grow(n);
-    m_removed.resize(first + n, false);
     for(Base_ptr& a : m_arrays)
       a->resize(first + n);
+    m_num_indices = first + n;
     m_has_groups = true;
     return Index(first);
   }
 
   /// removes element `i`, in \cgalBigO{1}. Its values are kept until its index is
   /// reused or collected.
-  /// \pre `i < num_indices()` and `i` is not removed
+  /// \pre `tracks_removal()`, `i < num_indices()` and `i` is not removed
   void erase(Index i)
   {
     const size_type k = static_cast<size_type>(i);
-    CGAL_precondition(k < num_indices() && !m_removed[k]);
-    m_removed[k] = true;
+    CGAL_precondition(tracks_removal());
+    CGAL_precondition(k < num_indices() && !flags()[k]);
+    flags()[k] = true;
     ++m_num_removed;
     m_free.push_back(k);
   }
 
   /// removes the group of `n` elements starting at `first`, in \cgalBigO{n}.
   /// Its indices are reused by \link emplace_group() `emplace_group(n)`\endlink, not by `emplace()`.
-  /// \pre The `n` elements exist and are not removed.
+  /// \pre `tracks_removal()`, and the `n` elements exist and are not removed.
   void erase_group(Index first, size_type n)
   {
     const size_type f = static_cast<size_type>(first);
+    CGAL_precondition(tracks_removal());
     CGAL_precondition(n > 0 && f + n <= num_indices());
     for(size_type i = f; i < f + n; ++i) {
-      CGAL_precondition(!m_removed[i]);
-      m_removed[i] = true;
+      CGAL_precondition(!flags()[i]);
+      flags()[i] = true;
     }
     m_num_removed += n;
     free_groups_or_create(n).push_back(f);
   }
 
   /// returns `true` if element `i` is removed, in \cgalBigO{1}.
+  /// Always `false` if `tracks_removal()` is `false`.
   /// \pre `i < num_indices()`
   bool is_removed(Index i) const
   {
     CGAL_precondition(static_cast<size_type>(i) < num_indices());
-    return m_removed[static_cast<size_type>(i)];
+    return m_flags != nullptr && flags()[static_cast<size_type>(i)];
   }
 
   /// If `b` is `false`, `emplace()` and `emplace_group()` always append, and the
@@ -747,19 +803,34 @@ public:
   {
     const size_type i = static_cast<size_type>(a), j = static_cast<size_type>(b);
     CGAL_precondition(i < num_indices() && j < num_indices());
-    CGAL_precondition(!m_removed[i] && !m_removed[j]);
-    for(Base_ptr& arr : m_arrays)
-      arr->swap(i, j);
+    CGAL_precondition(!is_removed(a) && !is_removed(b));
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->swap(i, j);
+  }
+
+  /// sets the values of the `n` elements starting at `first` to the default values,
+  /// in every property.
+  /// \pre The `n` elements exist and are not removed.
+  void reset(Index first, size_type n = 1)
+  {
+    const size_type f = static_cast<size_type>(first);
+    CGAL_precondition(f + n <= num_indices());
+    CGAL_precondition_code(for(size_type i = f; i < f + n; ++i)
+                             CGAL_precondition(!is_removed(Index(i)));)
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->reset(f, n);
   }
 
   /// copies the values of element `from` of `other` to element `to` of `*this`,
   /// for each property of `*this` that `other` has with the same name and type.
   /// The other properties of `to` get their default values. `other` may be `*this`.
+  /// Whether `to` is removed does not change.
   void copy_element(const Property_container& other, Index from, Index to)
   {
     const size_type f = static_cast<size_type>(from), t = static_cast<size_type>(to);
     CGAL_precondition(f < other.num_indices() && t < num_indices());
-    for(Base_ptr& a : m_arrays) {
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k) {
+      Base_ptr& a = m_arrays[k];
       const Base* o = other.find(a->name());
       if(o != nullptr && o->type() == a->type())
         a->copy_element(*o, f, t);
@@ -772,19 +843,29 @@ public:
   /// offset added to their indices. Properties of `*this` that `other` has with
   /// the same name and type are copied, the others get their default values.
   /// Properties of `other` that `*this` does not have are ignored.
+  /// The removal flags are appended, whatever their names.
+  /// \pre `tracks_removal() || !other.has_garbage()`
   size_type append(const Property_container& other)
   {
+    CGAL_precondition(tracks_removal() || !other.has_garbage());
     const size_type offset = num_indices();
     const size_type n = other.num_indices();
     grow(n);
-    for(Base_ptr& a : m_arrays) {
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k) {
+      Base_ptr& a = m_arrays[k];
       const Base* o = other.find(a->name());
-      if(o != nullptr && o->type() == a->type())
+      if(o != nullptr && o != other.m_flags && o->type() == a->type())
         a->append(*o);
       else
         a->resize(offset + n);
     }
-    m_removed.insert(m_removed.end(), other.m_removed.begin(), other.m_removed.end());
+    if(m_flags != nullptr) {
+      if(other.m_flags != nullptr)
+        flags().insert(flags().end(), other.flags().begin(), other.flags().end());
+      else
+        flags().resize(offset + n, false);
+    }
+    m_num_indices = offset + n;
     for(size_type i : other.m_free)
       m_free.push_back(i + offset);
     for(const auto& [gn, stack] : other.m_free_groups) {
@@ -800,17 +881,21 @@ public:
   /// gives `*this` the elements of `other`: their number and which ones are
   /// removed. Keeps the properties of `*this`, with their default values.
   /// Typically followed by copying some properties of `other`.
+  /// \pre `tracks_removal() || !other.has_garbage()`
   void assign_elements(const Property_container& other)
   {
     if(this == &other)
       return;
+    CGAL_precondition(tracks_removal() || !other.has_garbage());
     const size_type n = other.num_indices();
     for(Base_ptr& a : m_arrays)
       a->resize(0);
     reserve(n);
     for(Base_ptr& a : m_arrays)
       a->resize(n);
-    m_removed = other.m_removed;
+    if(m_flags != nullptr && other.m_flags != nullptr)
+      flags() = other.flags();
+    m_num_indices = n;
     m_free = other.m_free;
     m_free_groups = other.m_free_groups;
     m_num_removed = other.m_num_removed;
@@ -864,6 +949,24 @@ public:
       if(old_to_new[i] != removed_index && old_to_new[i] != i)
         visitor(Index(i), Index(old_to_new[i]));
     return old_to_new;
+  }
+
+  /// moves the values of elements as given by `moves`, in this order, then drops the
+  /// elements with an index `new_num_indices` or larger. This is for a container whose
+  /// elements follow those of another container, for example two halfedges per edge,
+  /// to follow the garbage collection of the other container, see
+  /// \ref Property_mapContainerTracking.
+  /// Costs \cgalBigO{M \cdot P + R}, for M moved elements, P properties and R runs.
+  /// \pre `!has_garbage()` and `new_num_indices <= num_indices()`. In each move,
+  /// `to < from` and `from + length <= num_indices()`.
+  void move_elements(const std::vector<Element_move>& moves, size_type new_num_indices)
+  {
+    CGAL_precondition(!has_garbage() && new_num_indices <= num_indices());
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->apply_moves(moves, new_num_indices);
+    if(m_flags != nullptr)
+      flags().resize(new_num_indices); // all false, as there is no garbage
+    m_num_indices = new_num_indices;
   }
 
   /// @}
@@ -998,7 +1101,7 @@ public:
   /// The range is invalidated by adding or removing elements.
   Index_range indices() const
   {
-    const std::vector<bool>* removed = has_garbage() ? &m_removed : nullptr;
+    const std::vector<bool>* removed = has_garbage() ? &flags() : nullptr;
     const size_type n = num_indices();
     return { Index_iterator(removed, 0, n), Index_iterator(removed, n, n) };
   }
@@ -1069,11 +1172,11 @@ public:
   }
 
   /// removes the property of `h` and makes `h` null. Other handles to it become invalid.
-  /// Returns `false` if `h` does not refer to a property of `*this`.
+  /// Returns `false` if `h` does not refer to a property of `*this`, or refers to the removal flags.
   template <typename T>
   bool remove_property(Handle<T>& h)
   {
-    auto it = std::find_if(m_arrays.begin(), m_arrays.end(),
+    auto it = std::find_if(m_arrays.begin() + first_value_array(), m_arrays.end(),
                            [&](const Base_ptr& a) { return a.get() == h.m_array; });
     if(it == m_arrays.end())
       return false;
@@ -1083,10 +1186,10 @@ public:
   }
 
   /// removes the property `name`. Handles to it become invalid.
-  /// Returns `false` if there is no property `name`.
+  /// Returns `false` if there is no property `name`, or if it is the removal flags.
   bool remove_property(const std::string& name)
   {
-    auto it = std::find_if(m_arrays.begin(), m_arrays.end(),
+    auto it = std::find_if(m_arrays.begin() + first_value_array(), m_arrays.end(),
                            [&](const Base_ptr& a) { return a->name() == name; });
     if(it == m_arrays.end())
       return false;
@@ -1094,24 +1197,25 @@ public:
     return true;
   }
 
-  /// removes all properties.
-  void remove_all_properties() { m_arrays.clear(); }
+  /// removes all properties, except the removal flags.
+  void remove_all_properties() { m_arrays.resize(first_value_array()); }
 
   /// removes all properties whose name is not in `kept`, for example to keep
-  /// only the built-in properties of a data structure.
+  /// only the built-in properties of a data structure. The removal flags are kept.
   void remove_all_properties_except(const std::vector<std::string>& kept)
   {
-    m_arrays.erase(std::remove_if(m_arrays.begin(), m_arrays.end(),
+    m_arrays.erase(std::remove_if(m_arrays.begin() + first_value_array(), m_arrays.end(),
                                   [&](const Base_ptr& a) {
                                     return std::find(kept.begin(), kept.end(), a->name()) == kept.end();
                                   }),
                    m_arrays.end());
   }
 
-  /// returns the number of properties.
+  /// returns the number of properties, the removal flags included.
   size_type number_of_properties() const { return m_arrays.size(); }
 
   /// returns the names of the properties, in the order in which they were added.
+  /// The removal flags come first.
   std::vector<std::string> properties() const
   {
     std::vector<std::string> res;
@@ -1122,10 +1226,11 @@ public:
   }
 
   /// adds the properties of `other` whose name `*this` does not use, with
-  /// their default values.
+  /// their default values. The removal flags of `other` are not added.
   void copy_properties(const Property_container& other)
   {
-    for(const Base_ptr& o : other.m_arrays) {
+    for(size_type k = other.first_value_array(); k < other.m_arrays.size(); ++k) {
+      const Base_ptr& o = other.m_arrays[k];
       if(find(o->name()) != nullptr)
         continue;
       Base_ptr a = o->empty_clone();
@@ -1151,13 +1256,17 @@ public:
     for(const Base_ptr& a : m_arrays)
       if(a->num_indices() != n)
         return false;
-    if(size_type(std::count(m_removed.begin(), m_removed.end(), true)) != m_num_removed)
+    if(m_flags == nullptr)
+      return m_num_removed == 0 && m_free.empty() && m_free_groups.empty();
+    if(m_flags != m_arrays.front().get())
+      return false;
+    if(size_type(std::count(flags().begin(), flags().end(), true)) != m_num_removed)
       return false;
 
     std::vector<bool> seen(n, false);
     size_type count = 0;
     auto visit = [&](size_type i) {
-      if(i >= n || !m_removed[i] || seen[i])
+      if(i >= n || !flags()[i] || seen[i])
         return false;
       seen[i] = true;
       ++count;
@@ -1178,6 +1287,22 @@ public:
 
 private:
 #ifndef DOXYGEN_RUNNING
+  // The removal flags are the first array, so that the loops over the values
+  // of the elements start after them.
+  void add_removal_flags(const std::string& name)
+  {
+    CGAL_precondition(!name.empty() && m_arrays.empty());
+    auto a = std::make_unique<Array<bool>>(name, false);
+    m_flags = a.get();
+    m_arrays.push_back(std::move(a));
+  }
+
+  std::vector<bool>& flags() { return m_flags->m_data; }
+  const std::vector<bool>& flags() const { return m_flags->m_data; }
+
+  // the first array that holds values of the elements, after the removal flags
+  size_type first_value_array() const { return m_flags != nullptr ? 1 : 0; }
+
   static bool is_generated_name(const std::string& name)
   {
     const std::string prefix(generated_name_prefix);
@@ -1228,7 +1353,6 @@ private:
   {
     for(Base_ptr& a : m_arrays)
       a->reserve(c);
-    m_removed.reserve(c);
     m_capacity = c;
   }
 
@@ -1254,12 +1378,12 @@ private:
     size_type next = first;
     size_type i = first;
     while(i < n) {
-      if(m_removed[i]) {
+      if(flags()[i]) {
         old_to_new[i++] = removed_index;
         continue;
       }
       const size_type from = i;
-      while(i < n && !m_removed[i]) {
+      while(i < n && !flags()[i]) {
         old_to_new[i] = next + (i - from);
         ++i;
       }
@@ -1267,9 +1391,10 @@ private:
       next += i - from;
     }
     CGAL_assertion(next == n - m_num_removed);
-    for(Base_ptr& a : m_arrays)
-      a->apply_moves(moves, next);
-    m_removed.assign(next, false);
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->apply_moves(moves, next);
+    flags().assign(next, false);
+    m_num_indices = next;
   }
 
   // Moves the last surviving elements into the holes below the new size.
@@ -1287,7 +1412,7 @@ private:
       old_to_new[h] = removed_index;
       if(h >= new_size)
         return;
-      do { --last; } while(m_removed[last]);
+      do { --last; } while(flags()[last]);
       moves.push_back({ last, h, 1 });
       old_to_new[last] = h;
     };
@@ -1299,12 +1424,13 @@ private:
         fill(h);
     } else {
       for(size_type h = 0; h < n; ++h)
-        if(m_removed[h])
+        if(flags()[h])
           fill(h);
     }
-    for(Base_ptr& a : m_arrays)
-      a->apply_moves(moves, new_size);
-    m_removed.assign(new_size, false);
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->apply_moves(moves, new_size);
+    flags().assign(new_size, false);
+    m_num_indices = new_size;
   }
 
   std::vector<size_type>* free_groups(size_type n)
@@ -1323,10 +1449,11 @@ private:
     return m_free_groups.back().second;
   }
 
-  std::vector<Base_ptr> m_arrays;
-  std::vector<bool> m_removed;              // one flag per index
+  std::vector<Base_ptr> m_arrays;           // the removal flags first, if any
+  Array<bool>* m_flags = nullptr;           // the removal flags, or null without tracking
   std::vector<size_type> m_free;            // stack of removed single elements
   std::vector<Group_stack> m_free_groups;   // per group size, stack of first indices
+  size_type m_num_indices = 0;
   size_type m_num_removed = 0;
   size_type m_capacity = 0;
   size_type m_next_generated = 0;           // for generated names

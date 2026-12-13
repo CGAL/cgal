@@ -40,7 +40,7 @@ void test_properties()
   assert(c.property_type("nope") == typeid(void));
 
   auto strings = c.add_property<std::string>("strings", "x").value();
-  assert(c.number_of_properties() == 2);
+  assert(c.number_of_properties() == 3);
 
   std::size_t i = c.emplace();
   assert(ints[i] == 5 && strings[i] == "x");
@@ -58,7 +58,7 @@ void test_properties()
   assert(!c.property_exists("strings"));
   assert(c.remove_property("bools"));
   assert(!c.remove_property("bools"));
-  assert(c.number_of_properties() == 1);
+  assert(c.number_of_properties() == 2);
 }
 
 void test_erase_and_reuse()
@@ -193,7 +193,7 @@ void test_capacity()
   c.shrink_to_fit();
   assert(c.capacity() == 101);
   c.clear();
-  assert(c.size() == 0 && c.number_of_properties() == 2);
+  assert(c.size() == 0 && c.number_of_properties() == 3);
 }
 
 void test_copy_move_append()
@@ -237,7 +237,7 @@ void test_copy_move_append()
   e.emplace();
   e.add_property<int>("v", 1);
   e.copy_properties(a);
-  assert(e.number_of_properties() == 2 && e.get_property<char>("x").value()[0] == 'x');
+  assert(e.number_of_properties() == 3 && e.get_property<char>("x").value()[0] == 'x');
 }
 
 void test_custom_index()
@@ -385,11 +385,11 @@ void test_property_helpers()
   // assign_elements keeps the properties, takes the slots
   d.assign_elements(c);
   assert(d.num_indices() == 4 && d.is_removed(2) && d.size() == 3 && d.is_valid());
-  assert(dv[3] == -1 && d.number_of_properties() == 2);
+  assert(dv[3] == -1 && d.number_of_properties() == 3);
   assert(d.emplace() == 2);
 
   c.remove_all_properties_except({ "v", "p" });
-  assert((c.properties() == std::vector<std::string>{ "v", "p" }));
+  assert((c.properties() == std::vector<std::string>{ "cgal:removed", "v", "p" }));
 }
 
 void test_generated_names()
@@ -420,11 +420,154 @@ void test_generated_names()
   // a user name does not collide with generated names
   auto u = c.add_property<int>("anonymous-property-0").value();
   assert(u.name() == "anonymous-property-0");
-  assert(c.number_of_properties() == 4);
+  assert(c.number_of_properties() == 5);
+}
+
+void test_removal_flags()
+{
+  // the removal flags are a property, named at construction
+  Container c("v:removed");
+  assert(c.tracks_removal() && c.is_valid());
+  assert((c.properties() == std::vector<std::string>{ "v:removed" }));
+  auto v = c.add_property<int>("v", 0).value();
+  for(int k = 0; k < 4; ++k)
+    v[c.emplace()] = k;
+  c.erase(1);
+  auto removed = c.get_property<bool>("v:removed").value();
+  assert(removed[1] && !removed[2] && get(removed, 1) == c.is_removed(1));
+  assert(!c.get_property<int>("v:removed").has_value());
+
+  // they cannot be removed
+  assert(!c.remove_property(removed) && removed);
+  assert(!c.remove_property("v:removed"));
+  c.remove_all_properties_except({ "v" });
+  c.remove_all_properties();
+  assert((c.properties() == std::vector<std::string>{ "v:removed" }) && c.is_valid());
+  assert(removed[1] && c.size() == 3);
+
+  // the default name
+  Container d;
+  assert(d.tracks_removal() && d.property_exists(Container::default_removal_flags_name));
+  assert(Container(CGAL::Removal_tracking::ON).property_exists("cgal:removed"));
+
+  // they follow garbage collection, and copying an element does not change them
+  v = c.add_property<int>("v", 0).value();
+  c.erase(3);
+  c.copy_element(c, 0, 3);
+  assert(c.is_removed(3) && v[3] == 0);
+  c.collect_garbage();
+  assert(c.num_indices() == 2 && removed.num_indices() == 2 && !removed[0] && !removed[1]);
+
+  // copy and move keep the name; a moved-from container gets new flags
+  Container copy(c);
+  assert(copy.get_property<bool>("v:removed").value() != removed);
+  Container moved(std::move(c));
+  assert(moved.get_property<bool>("v:removed").value() == removed); // the handle follows
+  assert(c.tracks_removal() && c.num_indices() == 0 && c.is_valid());
+  assert((c.properties() == std::vector<std::string>{ "v:removed" }));
+  c.emplace();
+  c.erase(0);
+  assert(c.is_removed(0));
+
+  // copy_properties() does not copy the flags; append() appends them whatever their names
+  Container e;
+  e.copy_properties(moved);
+  assert((e.properties() == std::vector<std::string>{ "cgal:removed", "v" }));
+  e.emplace();
+  moved.erase(1);
+  e.append(moved);
+  assert(e.num_indices() == 3 && e.is_removed(2) && !e.is_removed(1) && e.is_valid());
+}
+
+void test_no_removal_tracking()
+{
+  Container h(CGAL::Removal_tracking::OFF);
+  assert(!h.tracks_removal() && h.number_of_properties() == 0 && h.is_valid());
+  auto v = h.add_property<int>("v", 7).value();
+  for(int k = 0; k < 6; ++k)
+    v[h.emplace()] = k;
+  assert(h.size() == 6 && !h.is_removed(3) && !h.has_garbage());
+  std::size_t n = 0;
+  for(std::size_t i : h.indices())
+    n += (i < 6);
+  assert(n == 6);
+  h.resize(8);
+  assert(v[7] == 7 && h.num_indices() == 8);
+
+  // reset()
+  h.reset(4, 2);
+  assert(v[3] == 3 && v[4] == 7 && v[5] == 7 && v[6] == 7);
+  v[4] = 4;
+  h.reset(4);
+  assert(v[4] == 7);
+
+  // move_elements(), as after the garbage collection of a container it follows
+  for(int k = 0; k < 8; ++k)
+    v[k] = k;
+  h.move_elements({ { 4, 2, 2 }, { 7, 4, 1 } }, 5);
+  assert(h.num_indices() == 5 && v.num_indices() == 5 && h.is_valid());
+  assert(v[0] == 0 && v[1] == 1 && v[2] == 4 && v[3] == 5 && v[4] == 7);
+
+  // copies and moves keep the mode
+  Container copy(h);
+  assert(!copy.tracks_removal() && copy.is_valid());
+  Container moved(std::move(h));
+  assert(!moved.tracks_removal() && !h.tracks_removal() && h.number_of_properties() == 0);
+
+  // a container with flags appends and assigns one without
+  Container c;
+  c.emplace();
+  c.erase(0);
+  c.append(moved);
+  assert(c.num_indices() == 6 && c.is_removed(0) && !c.is_removed(5) && c.is_valid());
+  Container a;
+  a.assign_elements(moved);
+  assert(a.num_indices() == 5 && a.size() == 5 && a.is_valid());
+
+  // groups without tracking
+  Container g(CGAL::Removal_tracking::OFF);
+  assert(g.emplace_group(4) == 0 && g.emplace_group(4) == 4 && g.num_indices() == 8);
+  assert(g.collect_garbage().size() == 8 && g.is_valid());
+}
+
+void test_move_elements_with_flags()
+{
+  // halfedges follow edges: two halfedges per edge
+  Container edges("e:removed");
+  Container halfedges(CGAL::Removal_tracking::OFF);
+  auto target = halfedges.add_property<int>("target", -1).value();
+  for(int e = 0; e < 5; ++e) {
+    edges.emplace();
+    target[halfedges.emplace()] = 2 * e;
+    target[halfedges.emplace()] = 2 * e + 1;
+  }
+  edges.erase(1);
+  edges.erase(3);
+  std::vector<Container::Element_move> moves;
+  edges.collect_garbage([&](std::size_t from, std::size_t to) {
+                          moves.push_back({ 2 * from, 2 * to, 2 });
+                        },
+                        CGAL::Garbage_collection::FILL_FROM_END);
+  halfedges.move_elements(moves, 2 * edges.num_indices());
+  assert(edges.num_indices() == 3 && halfedges.num_indices() == 6);
+  std::vector<int> expected = { 0, 1, 8, 9, 4, 5 }; // edge 4 fills the hole of edge 1
+  for(std::size_t i = 0; i < 6; ++i)
+    assert(target[i] == expected[i]);
+
+  // a container with flags and no garbage can follow too
+  Container f;
+  auto w = f.add_property<int>("w").value();
+  for(int k = 0; k < 4; ++k)
+    w[f.emplace()] = k;
+  f.move_elements({ { 3, 1, 1 } }, 2);
+  assert(f.num_indices() == 2 && w[1] == 3 && !f.is_removed(1) && f.is_valid());
 }
 
 int main()
 {
+  test_removal_flags();
+  test_no_removal_tracking();
+  test_move_elements_with_flags();
   test_generated_names();
   test_removed_indices();
   test_fill_from_end();

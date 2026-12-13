@@ -7,6 +7,7 @@ find_package(CGAL REQUIRED)
 create_single_source_cgal_program("dynamic_properties.cpp")
 create_single_source_cgal_program("property_container.cpp")
 create_single_source_cgal_program("property_container_groups.cpp")
+create_single_source_cgal_program("property_container_follow.cpp")
 create_single_source_cgal_program("property_container_index_types.cpp")
 
 find_package(Eigen3 QUIET)
