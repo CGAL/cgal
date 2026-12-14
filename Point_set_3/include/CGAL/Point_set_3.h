@@ -350,6 +350,7 @@ public:
     m_base.clear();
     m_indices = this->add_property_map<Index>("index", typename Index::size_type(-1)).first;
     m_points = this->add_property_map<Point>("point", CGAL::ORIGIN).first;
+    m_normals = Vector_map(); // the normal property was removed
     m_nb_removed = 0;
   }
 
@@ -369,6 +370,7 @@ public:
     m_base.swap(other);
     m_indices = this->property_map<Index>("index").value();
     m_points = this->property_map<Point>("point").value();
+    m_normals = Vector_map(); // the normal property was removed
   }
 
   /*!
@@ -446,7 +448,11 @@ public:
         -- m_nb_removed;
         iterator out = m_indices.end() - m_nb_removed - 1;
         Index idx = *out;
-        m_base.reset(*out);
+        // Resetting the properties of `idx` also resets the entry at position
+        // `idx` of the index property, which belongs to another point.
+        Index at_idx = m_indices[idx];
+        m_base.reset(idx);
+        m_indices[idx] = at_idx;
         *out = idx;
         return out;
       }
@@ -471,7 +477,7 @@ public:
   iterator insert (const Point& p)
   {
     iterator out = insert();
-    m_points[size()-1] = p;
+    m_points[*out] = p;
     return out;
   }
 
@@ -499,7 +505,7 @@ public:
   iterator insert (const Point& p, const Vector& n)
   {
     iterator out = insert (p);
-    normal_map()[size()-1] = n;
+    normal_map()[*out] = n;
     return out;
   }
 
@@ -612,7 +618,6 @@ public:
         while (source != last // All elements have been moved
                && dest != last - 1) // All elements are at the end of the container
           {
-            std::cerr << "Swapping " << *source << " and " << *dest << std::endl;
             std::swap (*(source ++), *(dest --));
           }
       }
