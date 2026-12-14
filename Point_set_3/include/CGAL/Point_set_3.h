@@ -794,6 +794,196 @@ public:
 
   /// @}
 
+  /*!
+    \name Push Property Maps and Inserters (Advanced)
+
+    \cgalAdvancedBegin
+    The following method are specifically designed to make
+    `CGAL::Point_set_3` usable with \cgal input/output functions that write into an `OutputIterator` .
+    \cgalAdvancedEnd
+  */
+
+  /// @{
+
+
+#ifdef DOXYGEN_RUNNING
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Model of `OutputIterator` used to insert elements by defining
+  /// the value of the property `Property`.
+  /// \cgalAdvancedEnd
+  template <class Property>
+  using Property_back_inserter = unspecified_type;
+
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Model of `WritablePropertyMap` based on `Property` and that
+  /// is allowed to push new items to the point set if needed.
+  /// \cgalAdvancedEnd
+  template <class Property>
+  using Push_property_map = unspecified_type;
+#endif
+
+  /// \cond SKIP_IN_MANUAL
+  template <typename Property>
+  class Property_back_inserter {
+
+  public:
+    typedef std::output_iterator_tag iterator_category;
+    typedef typename Property::value_type value_type;
+    typedef std::ptrdiff_t           difference_type;
+    typedef void                     pointer;
+    typedef void                     reference;
+
+  private:
+
+    Point_set* ps;
+    Property* prop;
+    Index ind;
+
+  public:
+
+    Property_back_inserter(Point_set* ps, Property* prop, Index ind=Index())
+      : ps(ps), prop (prop), ind(ind) {}
+    Property_back_inserter& operator++() { return *this; }
+    Property_back_inserter& operator++(int) { return *this; }
+    Property_back_inserter& operator*() { return *this; }
+    Property_back_inserter& operator= (const value_type& p)
+    {
+      if(ps->size() <= ind)
+        ps->insert();
+      put(*prop, ind, p);
+      ++ ind;
+      return *this;
+    }
+
+  };
+
+  template <typename Property>
+  class Push_property_map
+  {
+
+  public:
+    typedef Index key_type;
+    typedef typename Property::value_type value_type;
+    typedef value_type& reference;
+    typedef boost::read_write_property_map_tag category;
+
+    Point_set* ps;
+    Property* prop;
+    mutable Index ind;
+
+    Push_property_map(Point_set* ps = nullptr,
+                      Property* prop = nullptr,
+                      Index ind=Index())
+      : ps(ps), prop(prop), ind(ind) {}
+
+    friend void put(const Push_property_map& pm, Index& i, const value_type& t)
+    {
+      if(pm.ps->size() <= (pm.ind))
+        pm.ps->insert();
+      put(*(pm.prop), pm.ind, t);
+      i = pm.ind;
+      ++pm.ind;
+    }
+
+    friend reference get (const Push_property_map& pm, const Index& i)
+    {
+      return ((*(pm.prop))[i]);
+    }
+
+  };
+  /// \endcond
+
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Back inserter on indices
+  /// \cgalAdvancedEnd
+  typedef Property_back_inserter<Index_map> Index_back_inserter;
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Back inserter on points
+  /// \cgalAdvancedEnd
+  typedef Property_back_inserter<Point_map> Point_back_inserter;
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Property map for pushing new points
+  /// \cgalAdvancedEnd
+  typedef Push_property_map<Point_map> Point_push_map;
+  /// \cgalAdvancedType
+  /// \cgalAdvancedBegin
+  /// Property map for pushing new vectors
+  /// \cgalAdvancedEnd
+  typedef Push_property_map<Vector_map> Vector_push_map;
+
+  /*!
+    \cgalAdvancedFunction
+    \cgalAdvancedBegin
+    \brief returns the push property map of the given property.
+
+    \tparam T type of the property.
+
+    \param prop The property map.
+
+    \return Returns a pair containing: the specified property map and a
+    Boolean set to `true` or an empty property map and a Boolean set
+    to `false` (if the property was not found).
+
+    \cgalAdvancedEnd
+  */
+  template <class T>
+  Push_property_map<Property_map<T> >
+  push_property_map (Property_map<T>& prop)
+  {
+    return Push_property_map<Property_map<T> > (this, &prop, size());
+  }
+  /*!
+    \cgalAdvancedFunction
+    \cgalAdvancedBegin
+    \brief returns the push property map of the point property.
+    \cgalAdvancedEnd
+  */
+  Point_push_map point_push_map ()
+  {
+    return Point_push_map (this, &m_points, size());
+  }
+  /*!
+    \cgalAdvancedFunction
+    \cgalAdvancedBegin
+    \brief returns the push property map of the normal property.
+
+    \note The normal property must have been added to the point set
+    before calling this method (see `add_normal_map()`).
+
+    \cgalAdvancedEnd
+  */
+  Vector_push_map normal_push_map ()
+  {
+    return Vector_push_map (this, &m_normals, size());
+  }
+  /*!
+    \cgalAdvancedFunction
+    \cgalAdvancedBegin
+    \brief returns the back inserter on the index property.
+    \cgalAdvancedEnd
+  */
+  Index_back_inserter index_back_inserter ()
+  {
+    return Index_back_inserter (this, &m_indices, size());
+  }
+  /*!
+    \cgalAdvancedFunction
+    \cgalAdvancedBegin
+    \brief returns the back inserter on the point property.
+    \cgalAdvancedEnd
+  */
+  Point_back_inserter point_back_inserter ()
+  {
+    return Point_back_inserter (this, &m_points, size());
+  }
+
+  /// @}
+
 
   /*! \name Property Handling
 
@@ -1084,196 +1274,6 @@ public:
   Vector_range normals () const
   {
     return this->range<Vector> (normal_map());
-  }
-
-  /// @}
-
-  /*!
-    \name Push Property Maps and Inserters (Advanced)
-
-    \cgalAdvancedBegin
-    The following method are specifically designed to make
-    `CGAL::Point_set_3` usable with \cgal input/output functions that write into an `OutputIterator` .
-    \cgalAdvancedEnd
-  */
-
-  /// @{
-
-
-#ifdef DOXYGEN_RUNNING
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Model of `OutputIterator` used to insert elements by defining
-  /// the value of the property `Property`.
-  /// \cgalAdvancedEnd
-  template <class Property>
-  using Property_back_inserter = unspecified_type;
-
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Model of `WritablePropertyMap` based on `Property` and that
-  /// is allowed to push new items to the point set if needed.
-  /// \cgalAdvancedEnd
-  template <class Property>
-  using Push_property_map = unspecified_type;
-#endif
-
-  /// \cond SKIP_IN_MANUAL
-  template <typename Property>
-  class Property_back_inserter {
-
-  public:
-    typedef std::output_iterator_tag iterator_category;
-    typedef typename Property::value_type value_type;
-    typedef std::ptrdiff_t           difference_type;
-    typedef void                     pointer;
-    typedef void                     reference;
-
-  private:
-
-    Point_set* ps;
-    Property* prop;
-    Index ind;
-
-  public:
-
-    Property_back_inserter(Point_set* ps, Property* prop, Index ind=Index())
-      : ps(ps), prop (prop), ind(ind) {}
-    Property_back_inserter& operator++() { return *this; }
-    Property_back_inserter& operator++(int) { return *this; }
-    Property_back_inserter& operator*() { return *this; }
-    Property_back_inserter& operator= (const value_type& p)
-    {
-      if(ps->size() <= ind)
-        ps->insert();
-      put(*prop, ind, p);
-      ++ ind;
-      return *this;
-    }
-
-  };
-
-  template <typename Property>
-  class Push_property_map
-  {
-
-  public:
-    typedef Index key_type;
-    typedef typename Property::value_type value_type;
-    typedef value_type& reference;
-    typedef boost::read_write_property_map_tag category;
-
-    Point_set* ps;
-    Property* prop;
-    mutable Index ind;
-
-    Push_property_map(Point_set* ps = nullptr,
-                      Property* prop = nullptr,
-                      Index ind=Index())
-      : ps(ps), prop(prop), ind(ind) {}
-
-    friend void put(const Push_property_map& pm, Index& i, const value_type& t)
-    {
-      if(pm.ps->size() <= (pm.ind))
-        pm.ps->insert();
-      put(*(pm.prop), pm.ind, t);
-      i = pm.ind;
-      ++pm.ind;
-    }
-
-    friend reference get (const Push_property_map& pm, const Index& i)
-    {
-      return ((*(pm.prop))[i]);
-    }
-
-  };
-  /// \endcond
-
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Back inserter on indices
-  /// \cgalAdvancedEnd
-  typedef Property_back_inserter<Index_map> Index_back_inserter;
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Back inserter on points
-  /// \cgalAdvancedEnd
-  typedef Property_back_inserter<Point_map> Point_back_inserter;
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Property map for pushing new points
-  /// \cgalAdvancedEnd
-  typedef Push_property_map<Point_map> Point_push_map;
-  /// \cgalAdvancedType
-  /// \cgalAdvancedBegin
-  /// Property map for pushing new vectors
-  /// \cgalAdvancedEnd
-  typedef Push_property_map<Vector_map> Vector_push_map;
-
-  /*!
-    \cgalAdvancedFunction
-    \cgalAdvancedBegin
-    \brief returns the push property map of the given property.
-
-    \tparam T type of the property.
-
-    \param prop The property map.
-
-    \return Returns a pair containing: the specified property map and a
-    Boolean set to `true` or an empty property map and a Boolean set
-    to `false` (if the property was not found).
-
-    \cgalAdvancedEnd
-  */
-  template <class T>
-  Push_property_map<Property_map<T> >
-  push_property_map (Property_map<T>& prop)
-  {
-    return Push_property_map<Property_map<T> > (this, &prop, size());
-  }
-  /*!
-    \cgalAdvancedFunction
-    \cgalAdvancedBegin
-    \brief returns the push property map of the point property.
-    \cgalAdvancedEnd
-  */
-  Point_push_map point_push_map ()
-  {
-    return Point_push_map (this, &m_points, size());
-  }
-  /*!
-    \cgalAdvancedFunction
-    \cgalAdvancedBegin
-    \brief returns the push property map of the normal property.
-
-    \note The normal property must have been added to the point set
-    before calling this method (see `add_normal_map()`).
-
-    \cgalAdvancedEnd
-  */
-  Vector_push_map normal_push_map ()
-  {
-    return Vector_push_map (this, &m_normals, size());
-  }
-  /*!
-    \cgalAdvancedFunction
-    \cgalAdvancedBegin
-    \brief returns the back inserter on the index property.
-    \cgalAdvancedEnd
-  */
-  Index_back_inserter index_back_inserter ()
-  {
-    return Index_back_inserter (this, &m_indices, size());
-  }
-  /*!
-    \cgalAdvancedFunction
-    \cgalAdvancedBegin
-    \brief returns the back inserter on the point property.
-    \cgalAdvancedEnd
-  */
-  Point_back_inserter point_back_inserter ()
-  {
-    return Point_back_inserter (this, &m_points, size());
   }
 
   /// @}
