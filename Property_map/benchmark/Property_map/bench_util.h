@@ -6,9 +6,13 @@
 // - "experimental": CGAL::Properties::Experimental::Property_container, which
 //   Orthtree used before switching to the new container; a frozen copy is in
 //   Experimental_property_container.h, next to this file;
-// - "Surface_mesh": the vertices of CGAL::Surface_mesh, whose container is
-//   CGAL/Surface_mesh/Properties.h and whose free list is in Surface_mesh.h.
-//   Its vertices have two more arrays: the connectivity and the removed flag.
+// - "Surface_mesh": the vertices of CGAL::Surface_mesh, which stores them in a
+//   CGAL::Property_container too, so this column shows what the interface of
+//   Surface_mesh adds. Its vertices have two more arrays: the connectivity and
+//   the removal flags "v:removed".
+//   Before Surface_mesh switched to Property_container, this column measured its
+//   own container, CGAL/Surface_mesh/Properties.h, with the free lists in
+//   Surface_mesh.h; the design document has those numbers.
 //
 // The programs print Markdown tables. Times are in milliseconds, the best of
 // several runs, each run on a freshly built data structure.
