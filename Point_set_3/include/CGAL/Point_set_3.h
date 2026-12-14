@@ -17,7 +17,7 @@
 
 #include <typeindex>
 
-#include <CGAL/Surface_mesh/Properties.h>
+#include <CGAL/Property_container.h>
 
 #include <CGAL/Point_set_3/IO.h>
 
@@ -54,8 +54,6 @@ namespace internal {
 
   private:
     friend class CGAL::Point_set_3<Point, Vector>;
-    friend class Properties::Property_container<Point_set_3, Point_set_3_index>;
-    template <class> friend class Properties::Property_array;
     template <class> friend struct Property_map;
     friend class std::vector<Point_set_3_index>;
     size_type value;
@@ -138,15 +136,49 @@ public:
   using Index = internal::Point_set_3_index<Point, Vector>;
 #endif
 
-  typedef typename Properties::Property_container<Point_set, Index> Base;
+  // The point set removes points by permuting the index property, so
+  // its container does not keep track of removed elements.
+  typedef CGAL::Property_container<Index> Base;
 
+  // A property map on a property of the container. It refers to the
+  // values of the property, and is cheap to copy.
   template <class Type>
-  struct Property_map
-    : public Properties::Property_map_base<Index, Type, Property_map<Type> >
+  class Property_map
   {
-    typedef Properties::Property_map_base<Index, Type, Property_map<Type> > Base;
-    Property_map() : Base() {}
-    Property_map(const Base& pm): Base(pm) {}
+    using Handle = Property_array_handle<Index, Type>;
+    using Array = Property_array<Index, Type>;
+    friend class Point_set_3;
+
+  public:
+    typedef Index key_type;
+    typedef Type value_type;
+    typedef boost::lvalue_property_map_tag category;
+    typedef typename Array::reference reference;
+    typedef typename Array::const_reference const_reference;
+    typedef typename Array::iterator iterator;
+    typedef typename Array::const_iterator const_iterator;
+
+    Property_map() = default;
+    explicit Property_map(const Handle& h) : m_handle(h) {}
+
+    explicit operator bool() const { return bool(m_handle); }
+    bool operator==(const Property_map& pm) const { return m_handle == pm.m_handle; }
+    bool operator!=(const Property_map& pm) const { return m_handle != pm.m_handle; }
+
+    reference operator[](const Index& i) const { return m_handle[i]; }
+
+    // over all indices, removed points included
+    iterator begin() { return m_handle.array().begin(); }
+    iterator end() { return m_handle.array().end(); }
+    const_iterator begin() const { return std::as_const(m_handle.array()).begin(); }
+    const_iterator end() const { return std::as_const(m_handle.array()).end(); }
+    const Type* data() const { return std::as_const(m_handle.array()).data(); }
+
+    friend reference get(const Property_map& pm, const Index& i) { return pm[i]; }
+    friend void put(const Property_map& pm, const Index& i, const Type& v) { pm[i] = v; }
+
+  private:
+    Handle m_handle;
   };
   typedef Property_map<Index> Index_map;
 
@@ -218,7 +250,7 @@ public:
 protected:
 
   /// \cond SKIP_IN_MANUAL
-  Base m_base;
+  Base m_base{ Removal_tracking::OFF };
   Index_map m_indices;
   Point_map m_points;
   Vector_map m_normals;
@@ -238,7 +270,7 @@ public:
     added. If `false` (default value), the normal map can still be
     added later on (see `add_normal_map()`).
    */
-  Point_set_3 (bool with_normal_map = false) : m_base()
+  Point_set_3 (bool with_normal_map = false)
   {
     clear();
     if (with_normal_map)
@@ -253,8 +285,8 @@ public:
     m_base = ps.m_base;
     m_indices = this->property_map<Index> ("index").value();
     m_points = this->property_map<Point> ("point").value();
+    m_normals = this->property_map<Vector> ("normal").value_or(Vector_map());
     m_nb_removed = ps.m_nb_removed;
-    copy_properties(ps);
     return *this;
   }
 
@@ -265,7 +297,7 @@ public:
     m_base = ps.m_base;
     m_indices = this->property_map<Index> ("index").value();
     m_points = this->property_map<Point> ("point").value();
-    copy_properties(ps);
+    m_normals = this->property_map<Vector> ("normal").value_or(Vector_map());
     m_nb_removed = ps.m_nb_removed;
   }
   /// \endcond
@@ -291,7 +323,7 @@ public:
     \note The method `empty()` is also available (see `Range`) and
     does the same thing.
   */
-  bool is_empty() const { return (m_base.size() == m_nb_removed); }
+  bool is_empty() const { return (m_base.num_indices() == m_nb_removed); }
   /// \cond SKIP_IN_MANUAL
   bool empty() const { return is_empty(); }
   /// \endcond
@@ -303,7 +335,7 @@ public:
     \note The method `size()` is also available (see `Range`) and
     does the same thing.
   */
-  std::size_t number_of_points () const { return m_base.size() - m_nb_removed; }
+  std::size_t number_of_points () const { return m_base.num_indices() - m_nb_removed; }
   /// \cond SKIP_IN_MANUAL
   std::size_t size () const { return number_of_points(); }
   /// \endcond
@@ -328,11 +360,10 @@ public:
   {
     collect_garbage();
     other.collect_garbage();
-    resize (number_of_points() + other.number_of_points());
-    m_base.transfer (other.m_base);
+    m_base.append (other.m_base);
 
     // Reset indices
-    for (std::size_t i = 0; i < this->m_base.size(); ++ i)
+    for (std::size_t i = 0; i < this->m_base.num_indices(); ++ i)
       this->m_indices[i] = i;
 
     return true;
@@ -347,6 +378,7 @@ public:
    */
   void clear()
   {
+    m_base.remove_all_properties();
     m_base.clear();
     m_indices = this->add_property_map<Index>("index", typename Index::size_type(-1)).first;
     m_points = this->add_property_map<Point>("point", CGAL::ORIGIN).first;
@@ -362,14 +394,7 @@ public:
    */
   void clear_properties()
   {
-    Base other;
-    other.template add<Index>("index", typename Index::size_type(-1));
-    other.template add<Point>("point", CGAL::ORIGIN);
-    other.resize(m_base.size());
-    other.transfer(m_base);
-    m_base.swap(other);
-    m_indices = this->property_map<Index>("index").value();
-    m_points = this->property_map<Point>("point").value();
+    m_base.remove_all_properties_except({ "index", "point" });
     m_normals = Vector_map(); // the normal property was removed
   }
 
@@ -439,7 +464,7 @@ public:
   {
     if (m_nb_removed == 0)
       {
-        m_base.push_back();
+        m_base.emplace_back();
         m_indices[size()-1] = size()-1;
         return m_indices.end() - 1;
       }
@@ -536,7 +561,7 @@ public:
   {
     iterator out = insert();
     Index new_idx = *out;
-    m_base.transfer(other.base(), idx, new_idx);
+    m_base.copy_element(other.base(), idx, new_idx);
     *out = new_idx; // Do not copy index from other point set
     return out;
   }
@@ -730,16 +755,16 @@ public:
   void collect_garbage ()
   {
     // Indices indicate where to get the properties
-    std::vector<std::size_t> indices (m_base.size());
-    for (std::size_t i = 0; i < m_base.size(); ++ i)
+    std::vector<std::size_t> indices (m_base.num_indices());
+    for (std::size_t i = 0; i < m_base.num_indices(); ++ i)
       indices[m_indices[i]] = i;
 
     // Indices now indicate where to put the properties
-    for (std::size_t i = 0; i < m_base.size(); ++ i)
+    for (std::size_t i = 0; i < m_base.num_indices(); ++ i)
       m_indices[i] = indices[i];
 
     // Sorting based on the indices reorders the point set correctly
-    quick_sort_on_indices ((std::ptrdiff_t)0, (std::ptrdiff_t)(m_base.size() - 1));
+    quick_sort_on_indices ((std::ptrdiff_t)0, (std::ptrdiff_t)(m_base.num_indices() - 1));
 
     m_base.resize (size ());
     m_base.shrink_to_fit ();
@@ -763,7 +788,7 @@ public:
   void cancel_removals()
   {
     m_nb_removed = 0;
-    for (std::size_t i = 0; i < this->m_base.size(); ++ i)
+    for (std::size_t i = 0; i < this->m_base.num_indices(); ++ i)
       this->m_indices[i] = i;
   }
 
@@ -797,9 +822,7 @@ public:
   template <typename T>
   bool has_property_map (const std::string& name) const
   {
-    std::optional<Property_map<T>>
-      pm = m_base.template get<T> (name);
-    return pm.has_value();
+    return m_base.template get_property<T> (name).has_value();
   }
 
   /*!
@@ -819,7 +842,8 @@ public:
   std::pair<Property_map<T>, bool>
   add_property_map (const std::string& name, const T t=T())
   {
-    return m_base.template add<T>(name, t);
+    auto res = m_base.template get_or_add_property<T>(name, t);
+    return std::make_pair (Property_map<T>(res.first), res.second);
   }
 
   /*!
@@ -835,7 +859,10 @@ public:
   std::optional<Property_map<T>>
   property_map (const std::string& name) const
   {
-    return m_base.template get<T>(name);
+    auto h = m_base.template get_property<T>(name);
+    if (!h)
+      return std::nullopt;
+    return Property_map<T>(*h);
   }
 
   /*!
@@ -851,7 +878,7 @@ public:
   template <class T>
   bool remove_property_map (Property_map<T>& prop)
   {
-    return m_base.template remove<T> (prop);
+    return m_base.remove_property (prop.m_handle);
   }
 
   /*!
@@ -912,7 +939,7 @@ public:
   */
   bool remove_normal_map()
   {
-    return m_base.template remove<Vector> (m_normals);
+    return m_base.remove_property (m_normals.m_handle);
   }
   /*!
     \brief returns the property map of the point property.
@@ -969,7 +996,7 @@ public:
 
     std::vector<std::pair<std::string, std::type_index> > out; out.reserve (prop.size());
     for (std::size_t i = 0; i < prop.size(); ++ i)
-      out.push_back (std::make_pair (prop[i], std::type_index(m_base.get_type(prop[i]))));
+      out.push_back (std::make_pair (prop[i], std::type_index(m_base.property_type(prop[i]))));
     return out;
   }
 
@@ -1017,7 +1044,7 @@ public:
     std::vector<std::string> prop = m_base.properties();
     for (std::size_t i = 0; i < prop.size(); ++ i)
       oss << " * \"" << prop[i] << "\" property of type "
-          << CGAL::demangle(m_base.get_type(prop[i]).name()) << std::endl;
+          << CGAL::demangle(m_base.property_type(prop[i]).name()) << std::endl;
 
     return oss.str();
   }
@@ -1278,15 +1305,15 @@ private:
 
   std::ptrdiff_t quick_sort_partition (std::ptrdiff_t begin, std::ptrdiff_t end, std::ptrdiff_t p)
   {
-    m_base.swap (p, end);
+    m_base.swap (Index(p), Index(end));
     std::ptrdiff_t j = begin;
     for (std::ptrdiff_t i = begin; i < end; ++ i)
       if (m_indices[i] <= m_indices[end])
         {
-          m_base.swap (i, j);
+          m_base.swap (Index(i), Index(j));
           j ++;
         }
-    m_base.swap (end, j);
+    m_base.swap (Index(end), Index(j));
     return j;
   }
   /// \endcond

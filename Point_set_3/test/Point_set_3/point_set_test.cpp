@@ -133,12 +133,12 @@ int main (int, char**)
   for (const auto& p : pnt)
     std::cerr << " * " << p.first << " with type " << p.second.name() << std::endl;
 
-  test (point_set.base().n_properties() == 4, "point set should have 4 properties.");
+  test (point_set.base().number_of_properties() == 4, "point set should have 4 properties.");
 
   Point p_before = *(point_set.points().begin());
   point_set.clear_properties();
 
-  test (point_set.base().n_properties() == 2, "point set should have 2 properties.");
+  test (point_set.base().number_of_properties() == 2, "point set should have 2 properties.");
   test (!(point_set.has_property_map<int>("label")), "point set shouldn' have labels.");
   test (!(point_set.has_property_map<double>("intensity")), "point set shouldn' have intensity.");
   test (!(point_set.empty()), "point set shouldn' be empty.");
