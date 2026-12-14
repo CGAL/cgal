@@ -1,7 +1,7 @@
 # Created by the script cgal_create_cmake_script
 # This is the CMake script for compiling a CGAL application.
 
-cmake_minimum_required(VERSION 3.24...3.31)
+cmake_minimum_required(VERSION 3.24...4.4)
 project(Triangulation_3_Tests)
 
 find_package(CGAL REQUIRED)
@@ -29,6 +29,7 @@ create_single_source_cgal_program("test_triangulation_3.cpp")
 create_single_source_cgal_program("test_io_triangulation_3.cpp")
 create_single_source_cgal_program("test_triangulation_serialization_3.cpp")
 create_single_source_cgal_program("test_dt_deterministic_3.cpp")
+create_single_source_cgal_program("test_move_in_dimension_2.cpp")
 create_single_source_cgal_program("test_Triangulation_with_transform_iterator.cpp")
 create_single_source_cgal_program("test_Triangulation_with_zip_iterator.cpp")
 

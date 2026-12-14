@@ -31,12 +31,18 @@
 #if defined(BOOST_MSVC)
 #  pragma warning(push)
 #  pragma warning(disable:4172) // Address boost_1_67_0\boost\graph\named_function_params.hpp(240): warning C4172: returning address of local variable or temporary
+#elif defined(BOOST_GCC)
+#  pragma GCC diagnostic push
+// `new_parent_edge` in bk_max_flow::adopt() is only used after having been set
+#  pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
 
 #include <boost/graph/boykov_kolmogorov_max_flow.hpp>
 
 #if defined(BOOST_MSVC)
 #  pragma warning(pop)
+#elif defined(BOOST_GCC)
+#  pragma GCC diagnostic pop
 #endif
 
 #include <vector>

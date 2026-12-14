@@ -735,7 +735,7 @@ bool has_empty_kernel(const PolygonMesh& pm,
   *         the mesh and not on its boundary. If the kernel is degenerate, this requirement
   *         cannot be satisfied and no point is returned.}
   *     \cgalParamType{Boolean}
-  *     \cgalParamDefault{`false`}
+  *     \cgalParamDefault{`true`}
   *   \cgalParamNEnd
   * \cgalNamedParamsEnd
   *

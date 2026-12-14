@@ -30,6 +30,7 @@ do_intersect(const CGAL::Bbox_3& aabb,
              const typename K::Tetrahedron_3& tet,
              const K& k)
 {
+  typedef typename K::FT FT;
   typename K::Construct_triangle_3 tr = k.construct_triangle_3_object();
   typename K::Boolean result = false;
   typename K::Boolean b = false;
@@ -51,7 +52,7 @@ do_intersect(const CGAL::Bbox_3& aabb,
   if(is_indeterminate(b)) result = b;
 
   b = k.has_on_bounded_side_3_object()(
-      tet, k.construct_point_3_object()(aabb.xmin(), aabb.ymin(), aabb.zmin()));
+      tet, k.construct_point_3_object()(FT(aabb.xmin()), FT(aabb.ymin()), FT(aabb.zmin())));
   if(certainly(b)) return b;
   if(is_indeterminate(b)) result = b;
 

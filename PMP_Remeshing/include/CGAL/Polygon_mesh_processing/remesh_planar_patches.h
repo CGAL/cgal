@@ -655,7 +655,7 @@ bool decimate_impl(const TriangleMesh& tm,
     // sum of the area vectors of all the contours of each patch
     std::vector<Vector_3> normal_sums(face_normals.size(), NULL_VECTOR);
     // halfedges starting a corner-to-corner segment that were already walked
-    std::set<halfedge_descriptor> visited;
+    auto visited = get(CGAL::dynamic_halfedge_property_t<bool>(), tm, false);
 
     // collect maximal constrained edges per cc, contour by contour
     for(halfedge_descriptor h : halfedges(tm))
@@ -668,7 +668,8 @@ bool decimate_impl(const TriangleMesh& tm,
       check_corner(i1, source(h, tm));
       std::size_t cc_id = get(face_cc_ids, face(h, tm));
       if (!cc_to_handle.test(cc_id)) continue;
-      if (!visited.insert(h).second) continue; // contour already extracted
+      if (get(visited, h)) continue; // contour already extracted
+      put(visited, h, true);
 
       // walk the whole contour containing h, cutting it at corners
       std::vector<std::size_t> contour(1, i1); // corner ids in order
@@ -696,7 +697,7 @@ bool decimate_impl(const TriangleMesh& tm,
         {
           CGAL_assertion(duplicated_corners[i2] || source(h_loop, tm)==corner_id_to_vd[i2]);
           // h_loop could be found again in the for-loop, mark it so that the CCB is seen once.
-          visited.insert(h_loop);
+          put(visited, h_loop, true);
           contour.push_back(i2); // added here to not add i1 twice
         }
       }
