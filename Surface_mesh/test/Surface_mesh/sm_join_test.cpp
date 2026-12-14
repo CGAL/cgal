@@ -1,4 +1,3 @@
-#define CGAL_SURFACE_MESH_TEST_SUITE 1  // so that we can access the freelists
 
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Simple_cartesian.h>
@@ -16,38 +15,31 @@ typedef boost::graph_traits<Sm>::halfedge_descriptor halfedge_descriptor;
 typedef boost::graph_traits<Sm>::edge_descriptor edge_descriptor;
 typedef boost::graph_traits<Sm>::face_descriptor face_descriptor;
 
+// checks the number of removed vertices, faces, and edges, counted
+// both by the mesh and by iterating over all indices
 void
 freelist(const Sm& sm, int vc, int fc, int ec)
 {
-  std::cout << "vertex freelist" << std::endl;
-  vertex_descriptor vd = sm.vertex_freelist();
-  while(vd != sm.null_vertex()){
-    --vc;
-    std::cout << vd << std::endl;
-    halfedge_descriptor hd = halfedge(vd,sm);
-    vd = vertex_descriptor((Sm::size_type)hd);
-  }
-  assert(vc == 0);
-
-  std::cout << "face freelist" << std::endl;
-  face_descriptor fd = sm.face_freelist();
-  while(fd != sm.null_face()){
-    --fc;
-    std::cout << fd << std::endl;
-    halfedge_descriptor hd = halfedge(fd,sm);
-    fd = face_descriptor((Sm::size_type)hd);
-  }
-  assert(fc == 0);
-
-  std::cout << "edge freelist" << std::endl;
-  edge_descriptor ed = sm.edge_freelist();
-  while(ed != sm.null_edge()){
-    --ec;
-    std::cout << ed << std::endl;
-    halfedge_descriptor hd = next(halfedge(ed,sm),sm);
-    ed = edge(hd,sm);
-  }
-  assert(ec == 0);
+  int v = 0, f = 0, e = 0;
+  for(Sm::size_type i = 0; i < sm.num_vertices(); ++i)
+    if(sm.is_removed(vertex_descriptor(i))) {
+      ++v;
+      std::cout << "removed " << vertex_descriptor(i) << std::endl;
+    }
+  for(Sm::size_type i = 0; i < sm.num_faces(); ++i)
+    if(sm.is_removed(face_descriptor(i))) {
+      ++f;
+      std::cout << "removed " << face_descriptor(i) << std::endl;
+    }
+  for(Sm::size_type i = 0; i < sm.num_edges(); ++i)
+    if(sm.is_removed(edge_descriptor(i))) {
+      ++e;
+      std::cout << "removed " << edge_descriptor(i) << std::endl;
+    }
+  assert(v == vc && int(sm.number_of_removed_vertices()) == vc);
+  assert(f == fc && int(sm.number_of_removed_faces()) == fc);
+  assert(e == ec && int(sm.number_of_removed_edges()) == ec);
+  assert(sm.is_valid());
 }
 
 

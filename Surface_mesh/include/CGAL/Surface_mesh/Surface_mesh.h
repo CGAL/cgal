@@ -18,7 +18,6 @@
 
 #include <CGAL/Surface_mesh/IO.h>
 #include <CGAL/Surface_mesh/Surface_mesh_fwd.h>
-#include <CGAL/Surface_mesh/Properties.h>
 
 #include <CGAL/assertions.h>
 #include <CGAL/boost/graph/copy_face_graph.h>
@@ -31,6 +30,7 @@
 #include <CGAL/circulator.h>
 #include <CGAL/Handle_hash_function.h>
 #include <CGAL/Index_base.h>
+#include <CGAL/Property_container.h>
 #include <CGAL/IO/Verbose_ostream.h>
 #include <CGAL/Iterator_range.h>
 #include <CGAL/property_map.h>
@@ -197,13 +197,49 @@ class Surface_mesh
 public:
 
 #ifndef DOXYGEN_RUNNING
+  // A property map on a property of one of the containers. It refers to the
+  // values of the property, and is cheap to copy.
   template <class I, class T>
-  struct Property_map : Properties::Property_map_base<I, T, Property_map<I, T> >
+  class Property_map
   {
-    typedef Properties::Property_map_base<I, T, Property_map<I, T> > Base;
-    typedef typename Base::reference reference;
+    using Handle = Property_array_handle<I, T>;
+    using Array = Property_array<I, T>;
+    friend class Surface_mesh;
+
+  public:
+    typedef I key_type;
+    typedef T value_type;
+    typedef boost::lvalue_property_map_tag category;
+    typedef typename Array::reference reference;
+    typedef typename Array::const_reference const_reference;
+    typedef typename Array::iterator iterator;
+    typedef typename Array::const_iterator const_iterator;
+
     Property_map() = default;
-    Property_map(const Base& pm): Base(pm) {}
+    explicit Property_map(const Handle& h) : m_handle(h) {}
+
+    explicit operator bool() const { return bool(m_handle); }
+    bool operator==(const Property_map& pm) const { return m_handle == pm.m_handle; }
+    bool operator!=(const Property_map& pm) const { return m_handle != pm.m_handle; }
+
+    reference operator[](const I& i) const { return m_handle[i]; }
+
+    // over all indices, removed elements included
+    iterator begin() { return m_handle.array().begin(); }
+    iterator end() { return m_handle.array().end(); }
+    const_iterator begin() const { return std::as_const(m_handle.array()).begin(); }
+    const_iterator end() const { return std::as_const(m_handle.array()).end(); }
+    const T* data() const { return std::as_const(m_handle.array()).data(); }
+
+    friend reference get(const Property_map& pm, const I& i) { return pm[i]; }
+    friend void put(const Property_map& pm, const I& i, const T& v) { pm[i] = v; }
+
+#ifdef CGAL_TEST_SURFACE_MESH
+    Array& array() const { return m_handle.array(); }
+#endif
+
+  private:
+    Handle m_handle;
   };
 
   template <typename Key, typename T>
@@ -774,23 +810,14 @@ public:
       , hprops_(std::move(sm.hprops_))
       , eprops_(std::move(sm.eprops_))
       , fprops_(std::move(sm.fprops_))
-      , vconn_(std::move(sm.vconn_))
-      , hconn_(std::move(sm.hconn_))
-      , fconn_(std::move(sm.fconn_))
-      , vremoved_(std::move(sm.vremoved_))
-      , eremoved_(std::move(sm.eremoved_))
-      , fremoved_(std::move(sm.fremoved_))
-      , vpoint_(std::move(sm.vpoint_))
-      , removed_vertices_(std::exchange(sm.removed_vertices_, 0))
-      , removed_edges_(std::exchange(sm.removed_edges_, 0))
-      , removed_faces_(std::exchange(sm.removed_faces_, 0))
-      , vertices_freelist_(std::exchange(sm.vertices_freelist_,(std::numeric_limits<size_type>::max)()))
-      , edges_freelist_(std::exchange(sm.edges_freelist_,(std::numeric_limits<size_type>::max)()))
-      , faces_freelist_(std::exchange(sm.faces_freelist_,(std::numeric_limits<size_type>::max)()))
-      , garbage_(std::exchange(sm.garbage_, false))
-      , recycle_(std::exchange(sm.recycle_, true))
+      , vconn_(sm.vconn_)
+      , hconn_(sm.hconn_)
+      , fconn_(sm.fconn_)
+      , vpoint_(sm.vpoint_)
       , anonymous_property_(std::exchange(sm.anonymous_property_, 0))
-    {}
+    {
+      sm.add_builtin_properties(); // `sm` is an empty mesh
+    }
 
     /// assigns `rhs` to `*this`. Performs a deep copy of all properties.
     Surface_mesh& operator=(const Surface_mesh& rhs);
@@ -798,26 +825,18 @@ public:
     /// move assignment
     Surface_mesh& operator=(Surface_mesh&& sm)
     {
+      if(this == &sm)
+        return *this;
       vprops_ = std::move(sm.vprops_);
       hprops_ = std::move(sm.hprops_);
       eprops_ = std::move(sm.eprops_);
       fprops_ = std::move(sm.fprops_);
-      vconn_ = std::move(sm.vconn_);
-      hconn_ = std::move(sm.hconn_);
-      fconn_ = std::move(sm.fconn_);
-      vremoved_ = std::move(sm.vremoved_);
-      eremoved_ = std::move(sm.eremoved_);
-      fremoved_ = std::move(sm.fremoved_);
-      vpoint_ = std::move(sm.vpoint_);
-      removed_vertices_ = std::exchange(sm.removed_vertices_, 0);
-      removed_edges_ = std::exchange(sm.removed_edges_, 0);
-      removed_faces_ = std::exchange(sm.removed_faces_, 0);
-      vertices_freelist_ = std::exchange(sm.vertices_freelist_, (std::numeric_limits<size_type>::max)());
-      edges_freelist_ = std::exchange(sm.edges_freelist_,(std::numeric_limits<size_type>::max)());
-      faces_freelist_ = std::exchange(sm.faces_freelist_,(std::numeric_limits<size_type>::max)());
-      garbage_ = std::exchange(sm.garbage_, false);
-      recycle_ = std::exchange(sm.recycle_, true);
+      vconn_ = sm.vconn_;
+      hconn_ = sm.hconn_;
+      fconn_ = sm.fconn_;
+      vpoint_ = sm.vpoint_;
       anonymous_property_ = std::exchange(sm.anonymous_property_, 0);
+      sm.add_builtin_properties(); // `sm` is an empty mesh
       return *this;
     }
 
@@ -834,18 +853,7 @@ public:
    /// adds a new vertex, and resizes vertex properties if necessary.
     Vertex_index add_vertex()
     {
-      size_type inf = (std::numeric_limits<size_type>::max)();
-      if(recycle_ && (vertices_freelist_ != inf)){
-        size_type idx = vertices_freelist_;
-        vertices_freelist_ = (size_type)vconn_[Vertex_index(vertices_freelist_)].halfedge_;
-        --removed_vertices_;
-        vremoved_[Vertex_index(idx)] = false;
-        vprops_.reset(Vertex_index(idx));
-        return Vertex_index(idx);
-      } else {
-        vprops_.push_back();
-        return Vertex_index(num_vertices()-1);
-      }
+      return vprops_.emplace();
     }
 
     /// adds a new vertex, resizes vertex properties if necessary,
@@ -865,23 +873,15 @@ public:
     /// adds a new edge, and resizes edge and halfedge properties if necessary.
     Halfedge_index add_edge()
     {
-      size_type inf = (std::numeric_limits<size_type>::max)();
-      if(recycle_ && (edges_freelist_ != inf)){
-        size_type idx = edges_freelist_;
-        edges_freelist_ = (size_type)hconn_[Halfedge_index(edges_freelist_)].next_halfedge_;
-        --removed_edges_;
-        eremoved_[Edge_index(Halfedge_index(idx))] = false;
-        hprops_.reset(Halfedge_index(idx));
-        hprops_.reset(opposite(Halfedge_index(idx)));
-        eprops_.reset(Edge_index(Halfedge_index(idx)));
-        return Halfedge_index(idx);
+      // the halfedges 2e and 2e+1 belong to edge e
+      const size_type h = 2 * size_type(eprops_.emplace());
+      if(h == hprops_.num_indices()) {
+        hprops_.emplace_back();
+        hprops_.emplace_back();
       } else {
-        eprops_.push_back();
-        hprops_.push_back();
-        hprops_.push_back();
-
-        return Halfedge_index(num_halfedges()-2);
+        hprops_.reset(Halfedge_index(h), 2);
       }
+      return Halfedge_index(h);
     }
 
     /// adds two opposite halfedges, and resizes edge and halfedge properties if necessary.
@@ -904,18 +904,7 @@ public:
     /// adds a new face, and resizes face properties if necessary.
     Face_index add_face()
     {
-      size_type inf = (std::numeric_limits<size_type>::max)();
-      if(recycle_ && (faces_freelist_ != inf)){
-        size_type idx = faces_freelist_;
-        faces_freelist_ = (size_type)fconn_[Face_index(faces_freelist_)].halfedge_;
-        --removed_faces_;
-        fprops_.reset(Face_index(idx));
-        fremoved_[Face_index(idx)] = false;
-        return Face_index(idx);
-      } else {
-        fprops_.push_back();
-        return Face_index(num_faces()-1);
-      }
+      return fprops_.emplace();
     }
 
     /// if possible, adds a new face with vertices from a range with value type `Vertex_index`.
@@ -965,18 +954,14 @@ public:
     /// adjusting anything.
     void remove_vertex(Vertex_index v)
     {
-        vremoved_[v] = true; ++removed_vertices_; garbage_ = true;
-        vconn_[v].halfedge_ = Halfedge_index(vertices_freelist_);
-        vertices_freelist_ = (size_type)v;
+        vprops_.erase(v);
     }
 
     /// removes the two halfedges corresponding to `e` from the halfedge data structure without
     /// adjusting anything.
     void remove_edge(Edge_index e)
     {
-        eremoved_[e] = true; ++removed_edges_; garbage_ = true;
-        hconn_[Halfedge_index((size_type)e << 1)].next_halfedge_ = Halfedge_index(edges_freelist_ );
-        edges_freelist_ = ((size_type)e << 1);
+        eprops_.erase(e);
     }
 
     /// removes  face `f` from the halfedge data structure without
@@ -984,9 +969,7 @@ public:
 
     void remove_face(Face_index f)
     {
-        fremoved_[f] = true; ++removed_faces_; garbage_ = true;
-        fconn_[f].halfedge_ = Halfedge_index(faces_freelist_);
-        faces_freelist_ = (size_type)f;
+        fprops_.erase(f);
     }
 
 
@@ -1068,17 +1051,13 @@ public:
   /// the copied simplices get the default value of the property.
   bool join(const Surface_mesh& other)
   {
-    // increase capacity
+    // append the elements, with the values of the properties that exist in both
+    // meshes, and the removed elements
     const size_type nv = num_vertices(), nh = num_halfedges(), nf = num_faces();
-    resize(num_vertices()+  other.num_vertices(),
-            num_edges()+  other.num_edges(),
-            num_faces()+  other.num_faces());
-
-    // append properties in the free space created by resize
-    vprops_.transfer(other.vprops_);
-    hprops_.transfer(other.hprops_);
-    fprops_.transfer(other.fprops_);
-    eprops_.transfer(other.eprops_);
+    vprops_.append(other.vprops_);
+    hprops_.append(other.hprops_);
+    eprops_.append(other.eprops_);
+    fprops_.append(other.fprops_);
 
     // translate halfedge index in vertex -> halfedge
     for(size_type i = nv; i < nv+other.num_vertices(); i++){
@@ -1110,55 +1089,6 @@ public:
         hconn_[hi].prev_halfedge_ = Halfedge_index(size_type(hconn_[hi].prev_halfedge_)+nh);
       }
     }
-    size_type inf_value = (std::numeric_limits<size_type>::max)();
-
-    // merge vertex free list
-    if(other.vertices_freelist_ != inf_value){
-      Vertex_index vi(nv+other.vertices_freelist_);
-      Halfedge_index inf((std::numeric_limits<size_type>::max)());
-      // correct the indices in the linked list of free vertices copied (due to vconn_ translation)
-      while(vconn_[vi].halfedge_ != inf){
-        Vertex_index corrected_vi = Vertex_index(size_type(vconn_[vi].halfedge_)+nv-nh);
-        vconn_[vi].halfedge_ = Halfedge_index(corrected_vi);
-        vi = corrected_vi;
-      }
-      // append the vertex free linked list of `this` to the copy of `other`
-      vconn_[vi].halfedge_ = Halfedge_index(vertices_freelist_);
-      // update the begin of the vertex free linked list
-      vertices_freelist_ = nv + other.vertices_freelist_;
-    }
-    // merge face free list
-    if(other.faces_freelist_ != inf_value){
-      Face_index fi(nf+other.faces_freelist_);
-      Halfedge_index inf((std::numeric_limits<size_type>::max)());
-      // correct the indices in the linked list of free faces copied (due to fconn_ translation)
-      while(fconn_[fi].halfedge_ != inf){
-        Face_index corrected_fi = Face_index(size_type(fconn_[fi].halfedge_)+nf-nh);
-        fconn_[fi].halfedge_ = Halfedge_index(corrected_fi);
-        fi = corrected_fi;
-      }
-      // append the face free linked list of `this` to the copy of `other`
-      fconn_[fi].halfedge_ = Halfedge_index(faces_freelist_);
-      // update the begin of the face free linked list
-      faces_freelist_ = nf + other.faces_freelist_;
-    }
-    // merge edge free list
-    if(other.edges_freelist_ != inf_value){
-      Halfedge_index hi(nh+other.edges_freelist_);
-      Halfedge_index inf((std::numeric_limits<size_type>::max)());
-      while(hconn_[hi].next_halfedge_ != inf){
-        hi = hconn_[hi].next_halfedge_;
-      }
-      // append the halfedge free linked list of `this` to the copy of `other`
-      hconn_[hi].next_halfedge_ = Halfedge_index(edges_freelist_);
-      // update the begin of the halfedge free linked list
-      edges_freelist_ = nh + other.edges_freelist_;
-    }
-    // update garbage infos
-    garbage_ = garbage_ || other.garbage_;
-    removed_vertices_ += other.removed_vertices_;
-    removed_edges_ += other.removed_edges_;
-    removed_faces_ += other.removed_faces_;
     return true;
   }
 
@@ -1186,30 +1116,30 @@ public:
     ///@{
 #ifndef DOXYGEN_RUNNING
    /// returns the number of used and removed vertices in the mesh.
-    size_type num_vertices() const { return (size_type) vprops_.size(); }
+    size_type num_vertices() const { return (size_type) vprops_.num_indices(); }
 
     /// returns the number of used and removed halfedges in the mesh.
-    size_type num_halfedges() const { return (size_type) hprops_.size(); }
+    size_type num_halfedges() const { return (size_type) hprops_.num_indices(); }
 
     /// returns the number of used and removed edges in the mesh.
-    size_type num_edges() const { return (size_type) eprops_.size(); }
+    size_type num_edges() const { return (size_type) eprops_.num_indices(); }
 
     /// returns the number of used and removed faces in the mesh.
-    size_type num_faces() const { return (size_type) fprops_.size(); }
+    size_type num_faces() const { return (size_type) fprops_.num_indices(); }
 
 #endif
 
     /// returns the number of vertices in the mesh which are marked removed.
-    size_type number_of_removed_vertices() const { return removed_vertices_; }
+    size_type number_of_removed_vertices() const { return size_type(vprops_.num_indices() - vprops_.size()); }
 
     /// returns the number of halfedges in the mesh which are marked removed.
-    size_type number_of_removed_halfedges() const { return 2*removed_edges_; }
+    size_type number_of_removed_halfedges() const { return 2*number_of_removed_edges(); }
 
     /// returns the number of edges in the mesh which are marked removed.
-    size_type number_of_removed_edges() const { return removed_edges_; }
+    size_type number_of_removed_edges() const { return size_type(eprops_.num_indices() - eprops_.size()); }
 
     /// returns the number offaces in the mesh which are marked removed.
-    size_type number_of_removed_faces() const { return removed_faces_; }
+    size_type number_of_removed_faces() const { return size_type(fprops_.num_indices() - fprops_.size()); }
 
 
 
@@ -1217,30 +1147,33 @@ public:
     /// \sa `collect_garbage()`
     bool is_removed(Vertex_index v) const
     {
-        return vremoved_[v];
+        return vprops_.is_removed(v);
     }
     /// returns whether halfedge `h` is marked removed.
     /// \sa `collect_garbage()`
     bool is_removed(Halfedge_index h) const
     {
-        return eremoved_[edge(h)];
+        return eprops_.is_removed(edge(h));
     }
     /// returns whether edge `e` is marked removed.
     /// \sa `collect_garbage()`
     bool is_removed(Edge_index e) const
     {
-        return eremoved_[e];
+        return eprops_.is_removed(e);
     }
     /// returns whether face `f` is marked removed.
     /// \sa `collect_garbage()`
     bool is_removed(Face_index f) const
     {
-        return fremoved_[f];
+        return fprops_.is_removed(f);
     }
 
     /// checks if any vertices, halfedges, edges, or faces are marked as removed.
     /// \sa collect_garbage
-    bool has_garbage() const { return garbage_; }
+    bool has_garbage() const
+    {
+      return vprops_.has_garbage() || eprops_.has_garbage() || fprops_.has_garbage();
+    }
 
     /// really removes vertices, halfedges, edges, and faces which are marked removed.
     /// \sa `has_garbage()`
@@ -1405,31 +1338,14 @@ public:
           std::cerr << "#faces: iterated: " << fcount << " vs number_of_faces(): " << number_of_faces()<< std::endl;
         }
 
-        size_type inf = (std::numeric_limits<size_type>::max)();
-        size_type vfl = vertices_freelist_;
-        size_type rv = 0;
-        while(vfl != inf){
-          vfl = (size_type)vconn_[Vertex_index(vfl)].halfedge_;
-          rv++;
+        // the containers check which elements are removed, and that their
+        // properties have the same size
+        valid = valid && vprops_.is_valid() && hprops_.is_valid()
+                      && eprops_.is_valid() && fprops_.is_valid()
+                      && hprops_.num_indices() == 2 * eprops_.num_indices();
+        if(!valid && verbose){
+          std::cerr << "Integrity of the property containers corrupted." << std::endl;
         }
-        valid = valid && ( rv == removed_vertices_ );
-
-
-        size_type efl = edges_freelist_;
-        size_type re = 0;
-        while(efl != inf){
-          efl = (size_type)hconn_[Halfedge_index(efl)].next_halfedge_;
-          re++;
-        }
-        valid = valid && ( re == removed_edges_ );
-
-        size_type ffl = faces_freelist_;
-        size_type rf = 0;
-        while(ffl != inf){
-          ffl = (size_type)fconn_[Face_index(ffl)].halfedge_;
-          rf++;
-        }
-        valid = valid && ( rf == removed_faces_ );
 
         return valid;
     }
@@ -1846,8 +1762,10 @@ public:
 
 private: //--------------------------------------------------- property handling
 
-  // Property_selector maps an index type to a property_container, the
-  // dummy is necessary to make it a partial specialization (full
+  // Property_selector maps an index type to its property container, and
+  // to the names of the built-in properties that are kept by
+  // `remove_property_maps()`. The removal flags are always kept.
+  // The dummy is necessary to make it a partial specialization (full
   // specializations are only allowed at namespace scope).
   template<typename, bool = true>
   struct Property_selector {};
@@ -1856,37 +1774,29 @@ private: //--------------------------------------------------- property handling
   struct Property_selector<typename CGAL::Surface_mesh<P>::Vertex_index, dummy> {
     CGAL::Surface_mesh<P>* m_;
     Property_selector(CGAL::Surface_mesh<P>* m) : m_(m) {}
-    Properties::Property_container<Self,
-                                   typename CGAL::Surface_mesh<P>::Vertex_index>&
-    operator()() { return m_->vprops_; }
-    void resize_property_array() { m_->vprops_.resize_property_array(3); }
+    Property_container<Vertex_index>& operator()() { return m_->vprops_; }
+    void remove_custom_properties() { m_->vprops_.remove_all_properties_except({ "v:connectivity", "v:point" }); }
   };
   template<bool dummy>
   struct Property_selector<typename CGAL::Surface_mesh<P>::Halfedge_index, dummy> {
     CGAL::Surface_mesh<P>* m_;
     Property_selector(CGAL::Surface_mesh<P>* m) : m_(m) {}
-    Properties::Property_container<Self,
-                                   typename CGAL::Surface_mesh<P>::Halfedge_index>&
-    operator()() { return m_->hprops_; }
-    void resize_property_array() { m_->hprops_.resize_property_array(1); }
+    Property_container<Halfedge_index>& operator()() { return m_->hprops_; }
+    void remove_custom_properties() { m_->hprops_.remove_all_properties_except({ "h:connectivity" }); }
   };
   template<bool dummy>
   struct Property_selector<typename CGAL::Surface_mesh<P>::Edge_index, dummy> {
     CGAL::Surface_mesh<P>* m_;
     Property_selector(CGAL::Surface_mesh<P>* m) : m_(m) {}
-    Properties::Property_container<Self,
-                                   typename CGAL::Surface_mesh<P>::Edge_index>&
-    operator()() { return m_->eprops_; }
-    void resize_property_array() { m_->eprops_.resize_property_array(1); }
+    Property_container<Edge_index>& operator()() { return m_->eprops_; }
+    void remove_custom_properties() { m_->eprops_.remove_all_properties(); }
   };
   template<bool dummy>
   struct Property_selector<typename CGAL::Surface_mesh<P>::Face_index, dummy> {
     CGAL::Surface_mesh<P>* m_;
     Property_selector(CGAL::Surface_mesh<P>* m) : m_(m) {}
-    Properties::Property_container<Self,
-                                   typename CGAL::Surface_mesh<P>::Face_index>&
-    operator()() { return m_->fprops_; }
-    void resize_property_array() { m_->fprops_.resize_property_array(2); }
+    Property_container<Face_index>& operator()() { return m_->fprops_; }
+    void remove_custom_properties() { m_->fprops_.remove_all_properties_except({ "f:connectivity" }); }
   };
 
     public:
@@ -1894,7 +1804,7 @@ private: //--------------------------------------------------- property handling
 
  /*! \name Property Handling
 
- A `Properties::Property_map<I,T>` allows to associate properties of type `T` to a vertex, halfdge, edge, or face index type I.
+ A `Property_map<I,T>` allows to associate properties of type `T` to a vertex, halfdge, edge, or face index type I.
  Properties can be added, and looked up with a string, and they can be removed at runtime.
  The \em point property of type `P` is associated to the string "v:point".
 
@@ -1918,6 +1828,8 @@ private: //--------------------------------------------------- property handling
     /// the existing map together with `false` is returned.
 
 
+    /// If a property named `name` exists with key type `I` and another value type,
+    /// a null property map together with `false` is returned.
     template<class I, class T>
     std::pair<Property_map<I, T>, bool>
     add_property_map(std::string name=std::string(), const T t=T()) {
@@ -1926,23 +1838,28 @@ private: //--------------------------------------------------- property handling
         oss << "anonymous-property-" << anonymous_property_++;
         name = std::string(oss.str());
       }
-      return Property_selector<I>(this)().template add<T>(name, t);
+      auto res = Property_selector<I>(this)().template get_or_add_property<T>(name, t);
+      return std::make_pair(Property_map<I, T>(res.first), res.second);
     }
 
     /// returns an optional property map named `name` with key type `I` and value type `T`.
     template <class I, class T>
     std::optional<Property_map<I, T>> property_map(const std::string& name) const
     {
-      return Property_selector<I>(const_cast<Surface_mesh*>(this))().template get<T>(name);
+      auto h = Property_selector<I>(const_cast<Surface_mesh*>(this))().template get_property<T>(name);
+      if(!h)
+        return std::nullopt;
+      return Property_map<I, T>(*h);
     }
 
 
     /// removes property map `p`. The memory allocated for that property map is
     /// freed.
+    /// The removal flags `"v:removed"`, `"e:removed"`, and `"f:removed"` are not removed.
     template<class I, class T>
     void remove_property_map(Property_map<I, T>& p)
     {
-      (Property_selector<I>(this)()).template remove<T>(p);
+      Property_selector<I>(this)().remove_property(p.m_handle);
     }
 
 
@@ -1951,7 +1868,7 @@ private: //--------------------------------------------------- property handling
     template<class I>
     void remove_property_maps()
     {
-        Property_selector<I>(this).resize_property_array();
+        Property_selector<I>(this).remove_custom_properties();
     }
 
     /// removes all property maps for all index types added by a call to `add_property_map()`.
@@ -1974,7 +1891,7 @@ private: //--------------------------------------------------- property handling
     template<class I>
     const std::type_info& property_type(const std::string& name)
     {
-      return Property_selector<I>(this)().get_type(name);
+      return Property_selector<I>(this)().property_type(name);
     }
     /// @endcond
 
@@ -2036,22 +1953,6 @@ private: //--------------------------------------------------- property handling
   }
   /// @}
 
-#if defined(CGAL_SURFACE_MESH_TEST_SUITE)
-  Vertex_index vertex_freelist() const
-  {
-    return Vertex_index(vertices_freelist_);
-  }
-
-  Face_index face_freelist() const
-  {
-    return Face_index(faces_freelist_);
-  }
-
-  Edge_index edge_freelist() const
-  {
-    return Edge_index(edges_freelist_>>1);
-  }
-#endif
 
 private: //--------------------------------------------------- helper functions
 
@@ -2061,30 +1962,42 @@ private: //--------------------------------------------------- helper functions
     void adjust_incoming_halfedge(Vertex_index v);
 
 private: //------------------------------------------------------- private data
-    Properties::Property_container<Self, Vertex_index> vprops_;
-    Properties::Property_container<Self, Halfedge_index> hprops_;
-    Properties::Property_container<Self, Edge_index> eprops_;
-    Properties::Property_container<Self, Face_index> fprops_;
+    // adds the built-in properties, to a mesh without properties
+    void add_builtin_properties()
+    {
+      vconn_  = add_property_map<Vertex_index, Vertex_connectivity>("v:connectivity").first;
+      hconn_  = add_property_map<Halfedge_index, Halfedge_connectivity>("h:connectivity").first;
+      fconn_  = add_property_map<Face_index, Face_connectivity>("f:connectivity").first;
+      vpoint_ = add_property_map<Vertex_index, Point>("v:point").first;
+    }
+
+    // gets the built-in properties, after the containers were copied
+    void get_builtin_properties()
+    {
+      vconn_  = property_map<Vertex_index, Vertex_connectivity>("v:connectivity").value();
+      hconn_  = property_map<Halfedge_index, Halfedge_connectivity>("h:connectivity").value();
+      fconn_  = property_map<Face_index, Face_connectivity>("f:connectivity").value();
+      vpoint_ = property_map<Vertex_index, Point>("v:point").value();
+    }
+
+    // collects the garbage of the containers, and returns their maps from old to new
+    // indices; the halfedges 2e and 2e+1 follow edge e
+    void collect_garbage(std::vector<std::size_t>& vmap,
+                         std::vector<std::size_t>& emap,
+                         std::vector<std::size_t>& fmap);
+
+    // The removal flags are properties named "v:removed", "e:removed", and
+    // "f:removed". The halfedges are removed with their edge.
+    Property_container<Vertex_index> vprops_{ std::string("v:removed") };
+    Property_container<Halfedge_index> hprops_{ Removal_tracking::OFF };
+    Property_container<Edge_index> eprops_{ std::string("e:removed") };
+    Property_container<Face_index> fprops_{ std::string("f:removed") };
 
     Property_map<Vertex_index, Vertex_connectivity>      vconn_;
     Property_map<Halfedge_index, Halfedge_connectivity>  hconn_;
     Property_map<Face_index, Face_connectivity>          fconn_;
 
-    Property_map<Vertex_index, bool>  vremoved_;
-    Property_map<Edge_index, bool>    eremoved_;
-    Property_map<Face_index, bool>    fremoved_;
-
     Property_map<Vertex_index, Point>   vpoint_;
-
-    size_type removed_vertices_ = 0;
-    size_type removed_edges_ = 0;
-    size_type removed_faces_ = 0;
-
-    size_type vertices_freelist_ = (std::numeric_limits<size_type>::max)();
-    size_type edges_freelist_ = (std::numeric_limits<size_type>::max)();
-    size_type faces_freelist_ = (std::numeric_limits<size_type>::max)();
-    bool garbage_ = false;
-    bool recycle_ = true;
 
     size_type anonymous_property_ = 0;
 };
@@ -2137,15 +2050,7 @@ template <typename P>
 Surface_mesh<P>::
 Surface_mesh()
 {
-    // allocate standard properties
-    // same list is used in operator=() and assign()
-    vconn_    = add_property_map<Vertex_index, Vertex_connectivity>("v:connectivity").first;
-    hconn_    = add_property_map<Halfedge_index, Halfedge_connectivity>("h:connectivity").first;
-    fconn_    = add_property_map<Face_index, Face_connectivity>("f:connectivity").first;
-    vpoint_   = add_property_map<Vertex_index, Point>("v:point").first;
-    vremoved_ = add_property_map<Vertex_index, bool>("v:removed", false).first;
-    eremoved_ = add_property_map<Edge_index, bool>("e:removed", false).first;
-    fremoved_ = add_property_map<Face_index, bool>("f:removed", false).first;
+    add_builtin_properties();
 }
 
 
@@ -2157,30 +2062,14 @@ operator=(const Surface_mesh<P>& rhs)
 {
     if (this != &rhs)
     {
-        // deep copy of property containers
+        // deep copy of property containers, the removal flags included
         vprops_ = rhs.vprops_;
         hprops_ = rhs.hprops_;
         eprops_ = rhs.eprops_;
         fprops_ = rhs.fprops_;
 
-        // property handles contain pointers, have to be reassigned
-        vconn_    = property_map<Vertex_index, Vertex_connectivity>("v:connectivity").value();
-        hconn_    = property_map<Halfedge_index, Halfedge_connectivity>("h:connectivity").value();
-        fconn_    = property_map<Face_index, Face_connectivity>("f:connectivity").value();
-        vremoved_ = property_map<Vertex_index, bool>("v:removed").value();
-        eremoved_ = property_map<Edge_index, bool>("e:removed").value();
-        fremoved_ = property_map<Face_index, bool>("f:removed").value();
-        vpoint_   = property_map<Vertex_index, P>("v:point").value();
-
-        // how many elements are removed?
-        removed_vertices_  = rhs.removed_vertices_;
-        removed_edges_     = rhs.removed_edges_;
-        removed_faces_     = rhs.removed_faces_;
-        vertices_freelist_ = rhs.vertices_freelist_;
-        edges_freelist_    = rhs.edges_freelist_;
-        faces_freelist_    = rhs.faces_freelist_;
-        garbage_           = rhs.garbage_;
-        recycle_           = rhs.recycle_;
+        // property maps refer to the properties, they have to be reassigned
+        get_builtin_properties();
         anonymous_property_ = rhs.anonymous_property_;
     }
 
@@ -2196,45 +2085,23 @@ assign(const Surface_mesh<P>& rhs)
 {
     if (this != &rhs)
     {
-        // clear properties
-        vprops_.clear();
-        hprops_.clear();
-        eprops_.clear();
-        fprops_.clear();
+        // keep only the built-in properties, and take the elements of `rhs`,
+        // removed ones included
+        Property_selector<Vertex_index>(this).remove_custom_properties();
+        Property_selector<Halfedge_index>(this).remove_custom_properties();
+        Property_selector<Edge_index>(this).remove_custom_properties();
+        Property_selector<Face_index>(this).remove_custom_properties();
+        vprops_.assign_elements(rhs.vprops_);
+        hprops_.assign_elements(rhs.hprops_);
+        eprops_.assign_elements(rhs.eprops_);
+        fprops_.assign_elements(rhs.fprops_);
 
-        // allocate standard properties
-        vconn_    = add_property_map<Vertex_index, Vertex_connectivity>("v:connectivity").first;
-        hconn_    = add_property_map<Halfedge_index, Halfedge_connectivity>("h:connectivity").first;
-        fconn_    = add_property_map<Face_index, Face_connectivity>("f:connectivity").first;
-        vpoint_   = add_property_map<Vertex_index, P>("v:point").first;
-        vremoved_ = add_property_map<Vertex_index, bool>("v:removed", false).first;
-        eremoved_ = add_property_map<Edge_index, bool>("e:removed", false).first;
-        fremoved_ = add_property_map<Face_index, bool>("f:removed", false).first;
+        // copy the values of the built-in properties
+        std::copy(rhs.vconn_.begin(), rhs.vconn_.end(), vconn_.begin());
+        std::copy(rhs.hconn_.begin(), rhs.hconn_.end(), hconn_.begin());
+        std::copy(rhs.fconn_.begin(), rhs.fconn_.end(), fconn_.begin());
+        std::copy(rhs.vpoint_.begin(), rhs.vpoint_.end(), vpoint_.begin());
 
-        // copy properties from other mesh
-        vconn_.array()     = rhs.vconn_.array();
-        hconn_.array()     = rhs.hconn_.array();
-        fconn_.array()     = rhs.fconn_.array();
-        vpoint_.array()    = rhs.vpoint_.array();
-        vremoved_.array()  = rhs.vremoved_.array();
-        eremoved_.array()  = rhs.eremoved_.array();
-        fremoved_.array()  = rhs.fremoved_.array();
-
-        // resize (needed by property containers)
-        vprops_.resize(rhs.num_vertices());
-        hprops_.resize(rhs.num_halfedges());
-        eprops_.resize(rhs.num_edges());
-        fprops_.resize(rhs.num_faces());
-
-        // how many elements are removed?
-        removed_vertices_  = rhs.removed_vertices_;
-        removed_edges_     = rhs.removed_edges_;
-        removed_faces_     = rhs.removed_faces_;
-        vertices_freelist_ = rhs.vertices_freelist_;
-        edges_freelist_    = rhs.edges_freelist_;
-        faces_freelist_    = rhs.faces_freelist_;
-        garbage_           = rhs.garbage_;
-        recycle_           = rhs.recycle_;
         anonymous_property_ = rhs.anonymous_property_;
     }
 
@@ -2256,20 +2123,17 @@ void
 Surface_mesh<P>::
 clear_without_removing_property_maps()
 {
-  vprops_.resize(0);
-  hprops_.resize(0);
-  eprops_.resize(0);
-  fprops_.resize(0);
+  vprops_.clear();
+  hprops_.clear();
+  eprops_.clear();
+  fprops_.clear();
 
   vprops_.shrink_to_fit();
   hprops_.shrink_to_fit();
   eprops_.shrink_to_fit();
   fprops_.shrink_to_fit();
 
-  removed_vertices_ = removed_edges_ = removed_faces_ = 0;
-  vertices_freelist_ = edges_freelist_ = faces_freelist_ = (std::numeric_limits<size_type>::max)();
-  garbage_ = false;
-  recycle_ = true;
+  set_recycle_garbage(true);
   anonymous_property_ = 0;
 }
 
@@ -2417,6 +2281,70 @@ degree(Face_index f) const
     return count;
 }
 
+template <typename P>
+void
+Surface_mesh<P>::
+collect_garbage(std::vector<std::size_t>& vmap,
+                std::vector<std::size_t>& emap,
+                std::vector<std::size_t>& fmap)
+{
+    // The elements keep their relative order. The halfedges are moved two by
+    // two, as their edges; consecutive moves are merged into runs.
+    vmap = vprops_.collect_garbage(Garbage_collection::KEEP_ORDER);
+    std::vector<typename Property_container<Halfedge_index>::Element_move> hmoves;
+    emap = eprops_.collect_garbage(
+      [&](Edge_index from, Edge_index to) {
+        const std::size_t hfrom = 2 * std::size_t(from), hto = 2 * std::size_t(to);
+        if(!hmoves.empty() && hmoves.back().from + hmoves.back().length == hfrom &&
+           hmoves.back().to + hmoves.back().length == hto)
+          hmoves.back().length += 2;
+        else
+          hmoves.push_back({ hfrom, hto, 2 });
+      },
+      Garbage_collection::KEEP_ORDER);
+    hprops_.move_elements(hmoves, 2 * eprops_.num_indices());
+    fmap = fprops_.collect_garbage(Garbage_collection::KEEP_ORDER);
+
+    auto new_vertex = [&](Vertex_index v) { return Vertex_index(vmap[size_type(v)]); };
+    auto new_halfedge = [&](Halfedge_index h) {
+      const size_type i = size_type(h);
+      return Halfedge_index(size_type(2 * emap[i / 2] + (i & 1)));
+    };
+    auto new_face = [&](Face_index f) { return Face_index(fmap[size_type(f)]); };
+
+    // update vertex connectivity
+    for (size_type i=0; i<num_vertices(); ++i)
+    {
+        Vertex_index v(i);
+        if (!is_isolated(v))
+            set_halfedge(v, new_halfedge(halfedge(v)));
+    }
+
+    // update halfedge connectivity
+    for (size_type i=0; i<num_halfedges(); ++i)
+    {
+        Halfedge_index h(i);
+        if(target(h) != null_vertex()){
+          set_target(h, new_vertex(target(h)));
+        }
+        if(next(h) != null_halfedge()){
+          set_next(h, new_halfedge(next(h)));
+        }
+        if (!is_border(h))
+            set_face(h, new_face(face(h)));
+    }
+
+    // update indices of faces
+    for (size_type i=0; i<num_faces(); ++i)
+    {
+        Face_index f(i);
+        if( halfedge(f) != null_halfedge())
+          set_halfedge(f, new_halfedge(halfedge(f)));
+    }
+
+    shrink_to_fit();
+}
+
 template <typename P> template< typename Visitor>
 void
 Surface_mesh<P>::
@@ -2427,143 +2355,28 @@ collect_garbage(Visitor &visitor)
       return;
     }
 
-    int  i, i0, i1,
-    nV(num_vertices()),
-    nE(num_edges()),
-    nH(num_halfedges()),
-    nF(num_faces());
+    const size_type nV = num_vertices(), nH = num_halfedges(), nF = num_faces();
+    std::vector<std::size_t> vmap, emap, fmap;
+    collect_garbage(vmap, emap, fmap);
 
-    Vertex_index    v;
-    Halfedge_index  h;
-    Face_index      f;
-
-
-    // setup index mapping%
-    Property_map<Vertex_index, Vertex_index>      vmap = add_property_map<Vertex_index, Vertex_index>("v:garbage-collection").first;
-    Property_map<Halfedge_index, Halfedge_index>  hmap = add_property_map<Halfedge_index, Halfedge_index>("h:garbage-collection").first;
-    Property_map<Face_index, Face_index>          fmap = add_property_map<Face_index, Face_index>("f:garbage-collection").first;
-    for (i=0; i<nV; ++i)
-        vmap[Vertex_index(i)] = Vertex_index(i);
-    for (i=0; i<nH; ++i)
-        hmap[Halfedge_index(i)] = Halfedge_index(i);
-    for (i=0; i<nF; ++i)
-        fmap[Face_index(i)] = Face_index(i);
-
-
-
-    // really remove vertices
-    if (nV > 0)
-    {
-        i0=0;  i1=nV-1;
-
-        while (1)
-        {
-            // find first removed and last un-removed
-            while (!vremoved_[Vertex_index(i0)] && i0 < i1)  ++i0;
-            while ( vremoved_[Vertex_index(i1)] && i0 < i1)  --i1;
-            if (i0 >= i1) break;
-
-            // swap
-            vprops_.swap(i0, i1);
-        };
-
-        // remember new size
-        nV = vremoved_[Vertex_index(i0)] ? i0 : i0+1;
-    }
-
-    // really remove edges
-    if (nE > 0)
-    {
-        i0=0;  i1=nE-1;
-
-        while (1)
-        {
-            // find first removed and last un-removed
-            while (!eremoved_[Edge_index(i0)] && i0 < i1) ++i0;
-            while ( eremoved_[Edge_index(i1)] && i0 < i1) --i1;
-            if (i0 >= i1) break;
-
-            // swap
-            eprops_.swap(i0, i1);
-            hprops_.swap(2*i0,   2*i1);
-            hprops_.swap(2*i0+1, 2*i1+1);
-        };
-
-        // remember new size
-        nE = eremoved_[Edge_index(i0)] ? i0 : i0+1;
-        nH = 2*nE;
-    }
-
-
-    // really remove faces
-    if (nF > 0)
-    {
-        i0=0;  i1=nF-1;
-
-        while (1)
-        {
-            // find 1st removed and last un-removed
-            while (!fremoved_[Face_index(i0)] && i0 < i1)  ++i0;
-            while ( fremoved_[Face_index(i1)] && i0 < i1)  --i1;
-            if (i0 >= i1) break;
-
-            // swap
-            fprops_.swap(i0, i1);
-        };
-
-        // remember new size
-        nF = fremoved_[Face_index(i0)] ? i0 : i0+1;
-    }
-
-
-    // update vertex connectivity
-    for (i=0; i<nV; ++i)
-    {
-        v = Vertex_index(i);
-        if (!is_isolated(v))
-            set_halfedge(v, hmap[halfedge(v)]);
-    }
-
-
-    // update halfedge connectivity
-    for (i=0; i<nH; ++i)
-    {
-        h = Halfedge_index(i);
-        if(target(h) != null_vertex()){
-          set_target(h, vmap[target(h)]);
-        }
-        if(next(h) != null_halfedge()){
-          set_next(h, hmap[next(h)]);
-        }
-        if (!is_border(h))
-            set_face(h, fmap[face(h)]);
-    }
-
-
-    // update indices of faces
-    for (i=0; i<nF; ++i)
-    {
-        f = Face_index(i);
-        if( halfedge(f) != null_halfedge())
-          set_halfedge(f, hmap[halfedge(f)]);
-    }
-
-    //apply visitor before invalidating the maps
-    visitor(vmap, hmap, fmap);
-    // remove index maps
-    remove_property_map<Vertex_index>(vmap);
-    remove_property_map<Halfedge_index>(hmap);
-    remove_property_map<Face_index>(fmap);
-
-    // finally resize arrays
-    vprops_.resize(nV); vprops_.shrink_to_fit();
-    hprops_.resize(nH); hprops_.shrink_to_fit();
-    eprops_.resize(nE); eprops_.shrink_to_fit();
-    fprops_.resize(nF); fprops_.shrink_to_fit();
-
-    removed_vertices_ = removed_edges_ = removed_faces_ = 0;
-    vertices_freelist_ = edges_freelist_ = faces_freelist_ = -1;
-    garbage_ = false;
+    // The visitor gets property maps from old to new indices. They are not
+    // properties of `*this`, which only has the new indices.
+    Property_container<Vertex_index> vc(Removal_tracking::OFF);
+    Property_container<Halfedge_index> hc(Removal_tracking::OFF);
+    Property_container<Face_index> fc(Removal_tracking::OFF);
+    Property_map<Vertex_index, Vertex_index> vm(vc.template add_property<Vertex_index>("v:garbage-collection").value());
+    Property_map<Halfedge_index, Halfedge_index> hm(hc.template add_property<Halfedge_index>("h:garbage-collection").value());
+    Property_map<Face_index, Face_index> fm(fc.template add_property<Face_index>("f:garbage-collection").value());
+    vc.resize(nV);
+    hc.resize(nH);
+    fc.resize(nF);
+    for (size_type i=0; i<nV; ++i)
+      vm[Vertex_index(i)] = Vertex_index(size_type(vmap[i]));
+    for (size_type i=0; i<nH; ++i)
+      hm[Halfedge_index(i)] = Halfedge_index(size_type(2 * emap[i / 2] + (i & 1)));
+    for (size_type i=0; i<nF; ++i)
+      fm[Face_index(i)] = Face_index(size_type(fmap[i]));
+    visitor(vm, hm, fm);
 }
 
 #ifndef DOXYGEN_RUNNING
@@ -2582,8 +2395,10 @@ void
 Surface_mesh<P>::
 collect_garbage()
 {
-  collect_garbage_internal::Dummy_visitor visitor;
-  collect_garbage(visitor);
+  if (!has_garbage())
+    return;
+  std::vector<std::size_t> vmap, emap, fmap;
+  collect_garbage(vmap, emap, fmap);
 }
 
 
@@ -2592,7 +2407,9 @@ void
 Surface_mesh<P>::
 set_recycle_garbage(bool b)
 {
-  recycle_ = b;
+  vprops_.set_recycle_garbage(b);
+  eprops_.set_recycle_garbage(b);
+  fprops_.set_recycle_garbage(b);
 }
 
 
@@ -2601,7 +2418,7 @@ bool
 Surface_mesh<P>::
 does_recycle_garbage() const
 {
-  return recycle_;
+  return vprops_.does_recycle_garbage();
 }
 
 
