@@ -72,6 +72,9 @@ namespace internal {
     Point_set_3_index& operator-- () { --value; return *this; }
     Point_set_3_index operator++ (int) { Point_set_3_index tmp(*this); ++value; return tmp; }
     Point_set_3_index operator-- (int) { Point_set_3_index tmp(*this); --value; return tmp; }
+
+    // found by argument-dependent lookup, for `boost::hash`
+    friend std::size_t hash_value(const Point_set_3_index& i) { return static_cast<std::size_t>(i.value); }
 };
 } // namespace internal
 /// \endcond
@@ -83,8 +86,8 @@ namespace internal {
   \brief A collection of points with dynamically associated
   properties.
 
-  An instance of this class stores a set of indices of type `Index`,
-  each representing a point.  Properties can be associated to each
+  An instance of this class stores a set of indices of type
+  \link CGAL::Point_set_3::Index `Index`\endlink, each representing a point.  Properties can be associated to each
   point and can be retrieved using the index of the point.  There are
   two particular properties that are hard coded by this class: the
   coordinates of the points and the normal vectors.
@@ -190,7 +193,15 @@ public:
 
 #ifdef DOXYGEN_RUNNING
    /*!
-  \brief This represents a point with associated properties.
+  \brief type of the index of a point.
+
+  The properties of a point are accessed with its index, for example
+  with `point()` and `normal()`, and iterating over the point set gives
+  the indices of its points. An index converts implicitly from and to
+  `std::size_t`. The index of a point does not change when other points
+  are inserted or removed, only when `collect_garbage()` is called, for
+  example by `join()`.
+
   \cgalModels{::Index,LessThanComparable,Hashable}
   */
   typedef undefined_type Index;
@@ -1416,14 +1427,6 @@ struct Point_set_processing_3_np_helper<Point_set_3<Point, Vector>, NamedParamet
 /// \endcond
 
 } // namespace CGAL
-
-namespace boost {
-template <typename Point, typename Vector>
-std::size_t hash_value(const typename CGAL::internal::Point_set_3_index<Point, Vector>& i)
-{
-  return i;
-}
-} // namespace boost
 
 namespace std {
 template <typename Point, typename Vector>

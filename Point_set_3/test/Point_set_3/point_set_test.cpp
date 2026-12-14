@@ -149,6 +149,13 @@ int main (int, char**)
 
   std::unordered_set<Point_set::Index> std_hash;
   boost::unordered_set<Point_set::Index> boost_hash;
+  for (Point_set::Index idx : point_set)
+  {
+    std_hash.insert (idx);
+    boost_hash.insert (idx);
+  }
+  test (std_hash.size() == point_set.size() && boost_hash.size() == point_set.size(),
+        "indices should be hashable with std::hash and boost::hash.");
 
   test(copy_and_assignment(), "copy and assignment");
 
