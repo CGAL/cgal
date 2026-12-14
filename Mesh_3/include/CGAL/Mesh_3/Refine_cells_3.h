@@ -1091,7 +1091,8 @@ update_star_self(const Vertex_handle& vertex)
         }
         if(treat_needed)
         {
-          this->previous_level.treat_new_facet(Facet(c,i));
+          Facet f(c,i);
+          this->previous_level.treat_new_facet(f);
         }
       }
     }
