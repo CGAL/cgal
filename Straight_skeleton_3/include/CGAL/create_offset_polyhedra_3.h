@@ -58,7 +58,7 @@ struct Output_processor
   static bool process_one(std::size_t result_index,
                           const std::vector<PolyhedronSPtr>& results_p,
                           const std::vector<FT>& offset_times,
-                          const TriangleMeshIn& tmesh,
+                          const std::vector<face_descriptor_in>& input_faces,
                           std::vector<PolygonMeshOut>& results,
                           const NamedParameters& np_out)
   {
@@ -95,8 +95,7 @@ struct Output_processor
     auto def_f2f_pm = boost::make_assoc_property_map(def_f2f);
     auto f2f = choose_parameter(get_parameter(np_out, internal_np::face_to_face_map), def_f2f_pm);
 
-    // input face IDs are the positions of the faces in 'faces(tmesh)'
-    const std::vector<face_descriptor_in> input_faces(faces(tmesh).begin(), faces(tmesh).end());
+    // the facets store the indices of their input faces, see 'input_faces'
     for (face_descriptor_out fo : faces(result_t)) {
       std::size_t index = get(of2fi_pm, fo);
       CGAL_assertion(index < input_faces.size());
@@ -121,17 +120,17 @@ struct Output_processor
   static bool process(std::size_t result_index,
                       const std::vector<PolyhedronSPtr>& results_p,
                       const std::vector<FT>& offset_times,
-                      const TriangleMeshIn& tmesh,
+                      const std::vector<face_descriptor_in>& input_faces,
                       std::vector<PolygonMeshOut>& results)
   {
     if (result_index >= results_p.size())
       return true;
 
     // the variadic was shorter than the number of results, so we use default parameters for the remaining ones
-    if (!process_one(result_index, results_p, offset_times, tmesh, results, parameters::default_values()))
+    if (!process_one(result_index, results_p, offset_times, input_faces, results, parameters::default_values()))
       return false;
 
-    return process(result_index + 1, results_p, offset_times, tmesh, results);
+    return process(result_index + 1, results_p, offset_times, input_faces, results);
   }
 
   // Recursive case: process one result with the first named parameter, then recurse with remaining
@@ -139,7 +138,7 @@ struct Output_processor
   static bool process(std::size_t result_index,
                       const std::vector<PolyhedronSPtr>& results_p,
                       const std::vector<FT>& offset_times,
-                      const TriangleMeshIn& tmesh,
+                      const std::vector<face_descriptor_in>& input_faces,
                       std::vector<PolygonMeshOut>& results,
                       const FirstNP& first_np,
                       const RestNPs&... rest_nps)
@@ -147,11 +146,11 @@ struct Output_processor
     if (result_index >= results_p.size())
       return true;  // All results processed successfully
 
-    if (!process_one(result_index, results_p, offset_times, tmesh, results, first_np))
+    if (!process_one(result_index, results_p, offset_times, input_faces, results, first_np))
       return false;
 
     // the variadic was shorter than the number of results, so we use default parameters for the remaining ones
-    return process(result_index + 1, results_p, offset_times, tmesh, results, rest_nps...);
+    return process(result_index + 1, results_p, offset_times, input_faces, results, rest_nps...);
   }
 };
 
@@ -217,6 +216,12 @@ struct Output_processor
  *      \cgalParamExtra{Face weights must be non-zero, and must all have the same sign.}
  *      \cgalParamExtra{Adjacent coplanar faces must have the same weight.}
  *    \cgalParamNEnd
+ *    \cgalParamNBegin{face_index_map}
+ *      \cgalParamDescription{a property map associating to each face of `tmesh` a unique index between `0` and `num_faces(tmesh) - 1`}
+ *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMeshIn>::%face_descriptor`
+ *                     as key type and `std::size_t` as value type}
+ *      \cgalParamDefault{an automatically indexed internal map}
+ *    \cgalParamNEnd
  * \cond SKIP_IN_MANUAL
  *    \cgalParamNBegin{ss3_config_file_path}
  *      \cgalParamDescription{the path to a configuration file to the algorithm. See the documentation
@@ -280,12 +285,25 @@ bool create_straight_skeleton_and_offset_polyhedra_3(const TriangleMeshIn& tmesh
 {
   namespace SS3i = CGAL::Straight_skeletons_3::internal;
 
+  using parameters::choose_parameter;
+  using parameters::get_parameter;
+
   using Geom_traits = typename GetGeomTraits<TriangleMeshIn, NamedParametersIn>::type;
 
   using FT = typename Geom_traits::FT;
 
   using Polyhedron = SS3i::HDS::Polyhedron<Geom_traits>;
   using PolyhedronSPtr = typename Polyhedron::PolyhedronSPtr;
+
+  using face_descriptor = typename boost::graph_traits<TriangleMeshIn>::face_descriptor;
+
+  // The construction refers to the input faces through their indices. The face index map is created
+  // here if it is not passed, so that the construction and the output processing use the same one.
+  const auto fim = get_initialized_face_index_map(tmesh, np_in);
+  std::vector<face_descriptor> input_faces(num_faces(tmesh));
+  for (face_descriptor f : faces(tmesh)) {
+    input_faces[get(fim, f)] = f;
+  }
 
   // the offset polyhedra are constructed in increasing order of time
   std::vector<FT> sorted_offset_times(offset_times.begin(), offset_times.end());
@@ -309,8 +327,27 @@ bool create_straight_skeleton_and_offset_polyhedra_3(const TriangleMeshIn& tmesh
   std::vector<PolyhedronSPtr> results_p;
   Mesh_collector_visitor visitor(results_p);
 
+  // the parameters of the construction: those of the input, the visitor collecting the offset polyhedra,
+  // and the face index map, shared with the output processing
+  const auto vpm = choose_parameter(get_parameter(np_in, internal_np::vertex_point),
+                                    get_const_property_map(vertex_point, tmesh));
+  const Geom_traits gt = choose_parameter<Geom_traits>(get_parameter(np_in, internal_np::geom_traits));
+  const auto fwm = choose_parameter(get_parameter(np_in, internal_np::face_weight),
+                                    CGAL::Constant_property_map<face_descriptor, FT>(-1));
+  const std::filesystem::path config_path = choose_parameter(get_parameter(np_in, internal_np::ss3_config_file_path),
+                                                             std::filesystem::path());
+  const std::filesystem::path io_path = choose_parameter(get_parameter(np_in, internal_np::io_path),
+                                                         std::filesystem::current_path());
+
   // Main call
-  auto ss_ptr = SS3i::construct_skeleton(tmesh, sorted_offset_times, np_in.visitor(visitor));
+  auto ss_ptr = SS3i::construct_skeleton(tmesh, sorted_offset_times,
+                                         parameters::vertex_point_map(vpm)
+                                                    .geom_traits(gt)
+                                                    .face_weight_map(fwm)
+                                                    .face_index_map(fim)
+                                                    .ss3_config_file_path(config_path)
+                                                    .io_path(io_path)
+                                                    .visitor(visitor));
   if (!ss_ptr) {
     return false;
   }
@@ -324,7 +361,7 @@ bool create_straight_skeleton_and_offset_polyhedra_3(const TriangleMeshIn& tmesh
   std::vector<PolygonMeshOut> offset_meshes;
   offset_meshes.reserve(results_p.size());
   using OutputProcessor = SS3i::Output_processor<TriangleMeshIn, PolygonMeshOut, Geom_traits>;
-  if (!OutputProcessor::process(0, results_p, sorted_offset_times, tmesh, offset_meshes, nps_out...)) {
+  if (!OutputProcessor::process(0, results_p, sorted_offset_times, input_faces, offset_meshes, nps_out...)) {
     return false;
   }
 

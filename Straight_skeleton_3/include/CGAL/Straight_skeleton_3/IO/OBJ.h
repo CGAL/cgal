@@ -29,7 +29,6 @@
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 #include <CGAL/mark_domain_in_triangulation.h>
 #include <CGAL/unordered_flat_map.h>
-#include <CGAL/unordered_flat_set.h>
 
 #include <boost/property_map/property_map.hpp>
 
@@ -297,8 +296,8 @@ bool write_OBJ(const std::filesystem::path& filename,
  * The skeleton is written as traced up to time `time`. The nodes whose time is at most `time`
  * are written as vertices. Each sheet whose part traced up to time `time` has a non-empty interior
  * is triangulated, and its triangles are written as faces.
- * Spokes are not written explicitly: they are edges of the triangulations
- * of the sheets.
+ * Contour sheets, that is the facets of the polyhedron, are written as well.
+ * Spokes are not written explicitly: they are edges of the triangulations of the sheets.
  *
  * If `time` is larger than the maximum time until which the skeleton was constructed, unbounded spokes
  * and sheets are extended up to time `time`, ignoring the events that would have happened after
@@ -336,13 +335,9 @@ bool write_OBJ(std::ostream& os,
   using Vector_3 = typename GeomTraits::Vector_3;
   using Plane_3 = typename GeomTraits::Plane_3;
 
-  using Polyhedron = internal::HDS::Polyhedron<GeomTraits>;
-  using FacetSPtr = typename Polyhedron::FacetSPtr;
-
   using Skeleton = Straight_skeleton_3<GeomTraits>;
   using NodeSPtr = typename Skeleton::NodeSPtr;
   using SpokeSPtr = typename Skeleton::SpokeSPtr;
-  using SheetWPtr = typename Skeleton::SheetWPtr;
   using SheetSPtr = typename Skeleton::SheetSPtr;
 
   using Kernel_wrapper = internal::kernel::Kernel_wrapper<GeomTraits>;
@@ -397,7 +392,6 @@ bool write_OBJ(std::ostream& os,
     CGAL_SS3_IO_TRACE_V(16, "  Sheet # " << sheet->id());
     CGAL_SS3_IO_TRACE_V(16, "  Sheet #nodes " << sheet->nodes().size());
     CGAL_SS3_IO_TRACE_V(16, "  Sheet #spokes " << sheet->spokes().size());
-    CGAL_SS3_IO_TRACE_V(16, "  Sheet #contours " << sheet->contours().size());
 
     const auto& nodes = sheet->nodes();
 
@@ -426,19 +420,6 @@ bool write_OBJ(std::ostream& os,
     PK traits(n);
     PCDT pcdt(traits);
 
-    for (const SpokeSPtr& contour : sheet->contours()) {
-      NodeSPtr v_src = contour->source();
-      NodeSPtr v_tgt = contour->target();
-      try {
-        CGAL_SS3_IO_TRACE_V(64, " Try to add contour segment between " << v_src->point() << " and " << v_tgt->point());
-        pcdt.insert_constraint(v_src->point(), v_tgt->point());
-      } catch(const typename PCDT::Intersection_of_constraints_exception&) {
-        CGAL_SS3_IO_TRACE_V(1, "Error: Intersection of constraints in sheet triangulation");
-        CGAL_warning_msg(false, "Intersections in CDT2 are not allowed");
-        return false;
-      }
-    }
-
     std::vector<Point_3> incomplete_points;
 
     for (const SpokeSPtr& spoke : sheet->spokes()) {
@@ -461,30 +442,7 @@ bool write_OBJ(std::ostream& os,
         } else {
           auto it = incomplete_spoke_to_point.find(spoke);
           if (it == incomplete_spoke_to_point.end()) {
-            std::vector<Plane_3> shifted_planes;
-            shifted_planes.reserve(3);
-
-            // these faces are from the static polyhedron!!
-            // @fixme really ought to fix this static stuff, or distinguish very clearly...
-            CGAL::unordered_flat_set<FacetSPtr> ifs;
-            for (const SheetWPtr& sheet_wptr : spoke->sheets()) {
-              if (const SheetSPtr sheet = sheet_wptr.lock()) {
-                ifs.insert(sheet->get_facet_F());
-                ifs.insert(sheet->get_facet_B());
-              }
-            }
-            CGAL_assertion(ifs.size() == 3);
-
-            for (const FacetSPtr& f : ifs) {
-              CGAL_SS3_DEBUG_SPTR(f);
-              // 'f' is a face in the base polyhedron, it lives at t=0
-              shifted_planes.emplace_back(Transformation::shift_plane(f, time));
-            }
-
-            CGAL_assertion(shifted_planes.size() == 3);
-            const std::optional<Point_3> point = Kernel_wrapper::intersection(shifted_planes[0], shifted_planes[1], shifted_planes[2]);
-            CGAL_assertion(point.has_value());
-            interpolated_point = point.value();
+            interpolated_point = node_src->point() + (time - node_src->time()) * spoke->velocity();
 
             CGAL_assertion_code(auto res_1 =)
               incomplete_spoke_to_point.emplace(spoke, interpolated_point);
@@ -503,7 +461,7 @@ bool write_OBJ(std::ostream& os,
         }
 
         CGAL_SS3_IO_TRACE_V(64, " Add interpolated point from incomplete spoke "<< spoke->id() << ": " << interpolated_point);
-        CGAL_SS3_IO_TRACE_V(64, " using direction: " << spoke->direction());
+        CGAL_SS3_IO_TRACE_V(64, " using velocity: " << spoke->velocity());
 
         incomplete_points.push_back(interpolated_point);
         ap0 = node_src->point();

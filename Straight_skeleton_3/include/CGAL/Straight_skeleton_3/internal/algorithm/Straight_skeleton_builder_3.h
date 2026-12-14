@@ -118,6 +118,7 @@
 #include <CGAL/Straight_skeleton_3/IO/Face_graph_IO.h>
 
 #include <CGAL/assertions.h>
+#include <CGAL/unordered_flat_map.h>
 #ifdef CGAL_SS3_DETECT_EDGE_SPLIT_EVENTS_WITH_BOX_D
 # include <CGAL/box_intersection_d.h>
 #endif
@@ -125,6 +126,7 @@
 # include <CGAL/Real_timer.h>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <limits>
@@ -677,6 +679,11 @@ public:
 
     CGAL_SS3_CORE_TRACE_V(2, "== Straight Skeleton 3D finished ==");
 
+#ifndef CGAL_SS3_NO_SKELETON_DS
+    // removed sheets (merges) leave gaps: identifiers become positions in the lists
+    skeleton_->initialize_all_IDs();
+#endif
+
 #ifdef CGAL_SS3_RUN_TIMERS
     timer.stop();
 #endif
@@ -756,12 +763,9 @@ public:
                  + w0 * (pl1.a() * pl2.b() - pl1.b() * pl2.a());
 
     // above is the result of solving the system at t=0 and t=1, i.e., the velocity of the vertex
-    Vector_3 direction { dir_x / det, dir_y / det, dir_z / det };
+    const Vector_3 velocity { dir_x / det, dir_y / det, dir_z / det };
 
-    // approximate square root, but it doesn't matter for robustness
-    direction /= CGAL::approximate_sqrt(direction.squared_length());
-
-    result = Spoke::create(data->get_node(), direction);
+    result = Spoke::create(data->get_node(), velocity);
     data->set_spoke(result);
     CGAL_SS3_DEBUG_SPTR(result);
 
@@ -769,8 +773,37 @@ public:
   }
 
   /**
+    * Creates the contour sheet of a facet of the polyhedron at time 0,
+    * bounded by the contour spokes of the edges of the facet.
+    */
+  static SheetSPtr create_contour_sheet(const FacetSPtr& facet,
+                                        const CGAL::unordered_flat_map<EdgeSPtr, SpokeSPtr>& contours)
+  {
+    CGAL_SS3_DEBUG_SPTR(facet);
+
+    const FacetSPtr facet_base = Hds_utils::get_facet_origin(facet);
+    CGAL_SS3_DEBUG_SPTR(facet_base);
+
+    SheetSPtr result = Sheet::create();
+    result->set_plane(facet_base->supporting_plane());
+    result->set_facet_B(facet_base);
+    result->set_facet_F(facet_base);
+
+    result->set_input_faces(Hds_utils::get_input_face_ids(facet_base));
+
+    for (const VertexSPtr& vertex : facet->vertices()) {
+      result->add_node(Hds_utils::get_node(vertex));
+    }
+    for (const EdgeSPtr& edge : facet->edges()) {
+      result->add_spoke(contours.at(edge));
+    }
+
+    return result;
+  }
+
+  /**
     * Creates a new sheet for the edge data.
-    * The spokes of the vertices have to be set before.
+    * The spokes of the vertices and the contour sheets of the facets have to be set before.
     */
   static SheetSPtr create_sheet(const EdgeSPtr& edge)
   {
@@ -779,46 +812,31 @@ public:
 
     SheetSPtr result = SheetSPtr();
 
-    FacetSPtr facet_l = edge->get_facet_L();
-    FacetSPtr facet_r = edge->get_facet_R();
-    CGAL_SS3_DEBUG_SPTR(facet_l);
-    CGAL_SS3_DEBUG_SPTR(facet_r);
+    FacetSPtr facet_b = Hds_utils::get_facet_origin(edge->get_facet_L());
+    FacetSPtr facet_f = Hds_utils::get_facet_origin(edge->get_facet_R());
+    CGAL_SS3_DEBUG_SPTR(facet_b);
+    CGAL_SS3_DEBUG_SPTR(facet_f);
 
-    const Plane_3& plane_l = facet_l->supporting_plane();
-    const Plane_3& plane_r = facet_r->supporting_plane();
-    FacetSPtr facet_b = Hds_utils::get_facet_origin(facet_l);
-    FT speed_l = Hds_utils::get_speed(facet_l);
-    FacetSPtr facet_f = Hds_utils::get_facet_origin(facet_r);
-    FT speed_r = Hds_utils::get_speed(facet_r);
-
-    Plane_3 plane_sheet;
-    if (speed_l == speed_r) {
-      if (Hds_utils::is_reflex(edge)) {
-        plane_sheet = Kernel_wrapper::bisector(plane_l.opposite(), plane_r);
-      } else {
-        plane_sheet = Kernel_wrapper::bisector(plane_l, plane_r.opposite());
-      }
-    } else {
-      std::optional<Line_3> line = Kernel_wrapper::intersection(plane_l, plane_r);
-      Plane_3 offset_l = Geom_utils::offset_plane(plane_l, speed_l);
-      Plane_3 offset_r = Geom_utils::offset_plane(plane_r, speed_r);
-      std::optional<Line_3> line_offset = Kernel_wrapper::intersection(offset_l, offset_r);
-      Point_3 point_1 = line->point();
-      Vector_3 direction = line->to_vector();
-      Point_3 point_2 = point_1 + direction;
-      Point_3 point_3 = line_offset->point();
-      // offset_plane() above already took the side into account
-      if (Hds_utils::is_wavefront_reflex(edge)) {
-        plane_sheet = Plane_3 { point_3, point_2, point_1 };
-      } else {
-        plane_sheet = Plane_3 { point_1, point_2, point_3 };
-      }
-    }
+    // The sheet is the set of points reached at the same time by the fronts of both facets.
+    // With f(p) = 0 the equation of the (normalized) plane of a facet at time 0 and w its speed,
+    // the front of the facet reaches p at time f(p) / w, hence the plane
+    //   f_B(p) / w_B - f_F(p) / w_F = 0, multiplied by w_B * w_F > 0 to avoid divisions.
+    // It contains the nodes of the sheet exactly, and the region of B is on its negative side.
+    const Plane_3& plane_b = facet_b->supporting_plane();
+    const Plane_3& plane_f = facet_f->supporting_plane();
+    const FT& speed_b = Hds_utils::get_speed(facet_b);
+    const FT& speed_f = Hds_utils::get_speed(facet_f);
+    const Plane_3 plane_sheet { speed_f * plane_b.a() - speed_b * plane_f.a(),
+                                speed_f * plane_b.b() - speed_b * plane_f.b(),
+                                speed_f * plane_b.c() - speed_b * plane_f.c(),
+                                speed_f * plane_b.d() - speed_b * plane_f.d() };
+    CGAL_postcondition(!plane_sheet.is_degenerate());
 
     result = Sheet::create();
     result->set_plane(plane_sheet);
     result->set_facet_B(facet_b);
     result->set_facet_F(facet_f);
+    result->set_contour_sheets(Hds_utils::get_contour_sheet(facet_b), Hds_utils::get_contour_sheet(facet_f));
 
     set_sheet(edge, result);
 
@@ -962,11 +980,26 @@ public:
     CGAL_postcondition(f->id() != -1);
 
 #ifndef CGAL_SS3_NO_SKELETON_DS
+    // The contour elements: the vertices (nodes created above), edges, and facets of the polyhedron
+    CGAL::unordered_flat_map<EdgeSPtr, SpokeSPtr> contours;
+    for (const EdgeSPtr& edge : polyhedron->edges()) {
+      SpokeSPtr contour = Spoke::create(Hds_utils::get_node(edge->source()), Hds_utils::get_node(edge->target()));
+      skeleton_->add_spoke(contour);
+      contours.emplace(edge, contour);
+    }
+
     for (const VertexSPtr& vertex : polyhedron->vertices()) {
       CGAL_assertion(vertex->degree() == 3);
       SpokeSPtr spoke = create_spoke(vertex);
       CGAL_SS3_DEBUG_SPTR(spoke);
       skeleton_->add_spoke(spoke);
+    }
+
+    for (const FacetSPtr& facet : polyhedron->facets()) {
+      SheetSPtr contour_sheet = create_contour_sheet(facet, contours);
+      CGAL_SS3_DEBUG_SPTR(contour_sheet);
+      skeleton_->add_sheet(contour_sheet);
+      Hds_utils::set_contour_sheet(Hds_utils::get_facet_origin(facet), contour_sheet);
     }
 #endif
 
@@ -979,12 +1012,8 @@ public:
       SheetSPtr sheet = create_sheet(edge);
       CGAL_SS3_DEBUG_SPTR(sheet);
 
-      // Squatting the spoke type, this isn't really a spoke, but a contour edge.
-      // Contours are useful to get a closed polygon (with holes) to draw sheets.
-      SpokeSPtr contour = std::make_shared<Spoke>(Hds_utils::get_node(edge->source()),
-                                              Hds_utils::get_node(edge->target()));
-      skeleton_->index_contour(contour);
-      sheet->add_contour(contour);
+      // the contour spoke of the edge bounds the sheet traced by the edge
+      sheet->add_spoke(contours.at(edge));
 
       skeleton_->add_sheet(sheet);
 #endif

@@ -121,17 +121,21 @@ The polyhedron's combinatorial structure must be updated to represent the newly 
 \cgalFigureCaptionEnd
 
 The straight skeleton is composed of three types of elements: nodes, spokes, and sheets.
-They describe the geometry traced by the moving elements of the input polyhedron:
+They describe the input polyhedron and the geometry traced by its moving elements:
 
 - A <em>node</em> is a 0-dimensional entity. It is either a contour vertex or corresponds to an event.
   It embeds into \f$ \mathbb{R}^3\f$ as a 3D point.
-- A <em>spoke</em> is a 1-dimensional entity, linking two nodes. It embeds into \f$ \mathbb{R}^3\f$
-  as a straight line segment, the trace of a moving polyhedron vertex during offsetting.
-  The supporting line of a spoke is the angular trisector of the three planes supporting the incident
-  contour facets.
-- A <em>sheet</em> is a 2-dimensional entity, a polygonal domain bounded by spokes and contour edges.
-  It is the trace of a moving polyhedron edge during offsetting. A sheet lives on the bisector plane
-  of the two planes supporting the incident contour facets.
+- A <em>spoke</em> is a 1-dimensional entity, linking two nodes. It is either a contour edge,
+  or the trace of a moving polyhedron vertex during offsetting. It embeds into \f$ \mathbb{R}^3\f$
+  as a straight line segment. The supporting line of a contour edge is the intersection of the planes
+  supporting its two incident contour facets, and the supporting line of any other spoke is the angular trisector
+  of the three planes supporting the incident contour facets.
+- A <em>sheet</em> is a 2-dimensional entity, a polygonal domain bounded by spokes. It is either a contour facet,
+  or the trace of a moving polyhedron edge during offsetting. A contour facet lives on its supporting plane,
+  and any other sheet lives on the bisector plane of the two planes supporting the incident contour facets.
+
+The contour vertices, edges, and facets are thus nodes, spokes, and sheets of the straight skeleton,
+called <em>contour</em> nodes, spokes, and sheets.
 
 The interior straight skeleton forms a partition of the interior of the polyhedron into <I>straight skeleton regions</I>,
 corresponding to the monotone volumes traced by the continuous inward offsetting of the contour facets.
@@ -314,7 +318,7 @@ edge split event (right).
 
 In addition, under the hypothesis of general position, the topologies of the polyhedron
 and straight skeleton become simpler: vertices of an (offset) polyhedron have degree 3,
-each spoke is incident to exactly three sheets, and each node that corresponds to an event is incident to four spokes and six sheets.
+each spoke is incident to exactly three sheets, and each node is incident to four spokes and six sheets.
 
 \subsection Straight_skeleton_3GeneralPositionInPractice In Practice: Input Perturbation
 
@@ -343,7 +347,7 @@ The idea is that the effect is invisible as it becomes diluted in the numerical 
 while performing inexact computations, or during input/output manipulations (which almost always
 use limited precision). The nudge value could in theory be set as low as one may wish, yielding
 a polyhedron that is arbitrarily close to the input, but using tiny nudges will lead to more exact
-- slower - computations. In addition, and like most exact computation algorithms, the embedding back
+(slower) computations. In addition, and like most exact computation algorithms, the embedding back
 into real-world coordinates could suffer from self-intersections if there is not enough room
 in the floating point world to embed back exact numbers.
 
@@ -398,6 +402,27 @@ The function `CGAL::create_straight_skeleton_3()` returns a `std::shared_ptr` to
 This class stores the nodes, spokes, and sheets of the straight skeleton (see \cgalFigureRef{SPS3Nomenclature})
 as lists of shared pointers.
 
+The straight skeleton is that of the polyhedron obtained by preprocessing the input mesh: adjacent coplanar
+faces are merged into a single facet (see Section \ref Straight_skeleton_3Input), and the perturbation step
+(see Section \ref Straight_skeleton_3GeneralPositionInPractice) moves the planes of the facets, splits vertices
+of high degree into several vertices of degree 3, and may split a facet into several facets.
+As in the 2D case, this input is part of the structure: its vertices, edges, and facets
+are the <em>contour</em> nodes, spokes, and sheets.
+
+Every element has a function `defining_contour_facets()`, which returns the contour sheets whose regions
+are incident to the element: three for a contour node, four for any other node, two for a contour spoke, three
+for any other spoke, the contour sheet itself for a contour sheet, and two for any other sheet. The region of
+a contour sheet is thus bounded by the contour sheet, and by the sheets of which it is a defining contour facet.
+The supporting plane of a sheet that is not a contour sheet contains the nodes of the sheet, and its normal
+points from the region of the first defining contour facet of the sheet to the region of the second one.
+
+A contour sheet gives the faces of the input mesh that form it with the function `Sheet::input_faces()`,
+as indices given by the named parameter `face_index_map`. A contour sheet formed by merged faces has
+several input faces, and the contour sheets obtained by the split of a facet have the same input faces.
+There is no such correspondence for the vertices and the edges of the input mesh: a vertex inside
+a merged facet has no contour node, and a vertex of high degree corresponds to several contour nodes.
+The incident contour sheets of a contour node or of a contour spoke, and their input faces, describe them instead.
+
 The function `CGAL::create_straight_skeleton_and_offset_polyhedra_3()` appends the offset polyhedra
 to a vector of meshes provided by the user, in increasing order of time.
 Offset polyhedra are triangle meshes and can be represented by any model of the graph concepts of \cgal.
@@ -440,10 +465,12 @@ rather than calling the function once per time.
 \subsection Straight_skeleton_3CreateStraightSkeleton Construction of a Straight Skeleton
 
 The following example constructs the complete interior straight skeleton of a polyhedron,
-using the default weights. It prints the number of nodes, spokes, and sheets, inspects
-one element of each type, walks along the boundary of a sheet, and writes the skeleton
-to the file `interior_skeleton.obj`. It then constructs the exterior straight skeleton of the same polyhedron
-up to a maximum time, using a uniform positive weight, and writes it to the file `exterior_skeleton.obj`.
+using the default weights. It prints the number of elements, the defining contour facets of a node,
+the input faces of a contour sheet, and the number of sheets that bound the region of this contour sheet,
+walks along the boundary of a sheet, and writes the skeleton to the file `interior_skeleton.obj`.
+It then constructs the exterior straight skeleton of the same polyhedron up to a maximum time,
+using a uniform positive weight, computes the position of the vertex of an unbounded spoke at this time,
+and writes the skeleton to the file `exterior_skeleton.obj`.
 
 \cgalExample{Straight_skeleton_3/create_straight_skeleton_3.cpp}
 

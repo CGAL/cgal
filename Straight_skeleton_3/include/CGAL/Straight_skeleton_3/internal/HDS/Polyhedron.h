@@ -29,12 +29,14 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <list>
 #include <map>
 #include <memory>
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace CGAL {
@@ -1521,6 +1523,9 @@ public:
       using FacetWPtr = std::weak_ptr<Facet>;
       using FacetSPtr = std::shared_ptr<Facet>;
 
+      using SheetWPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SheetWPtr;
+      using SheetSPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SheetSPtr;
+
       using FacetDataSPtr = std::shared_ptr<Facet_data>;
       using SkelFacetDataSPtr = std::shared_ptr<Skeleton_facet_data>;
 
@@ -1553,14 +1558,34 @@ public:
         this->facet_origin_ = facet_origin;
       }
 
-      std::size_t get_input_face_id() const
+      // all the input faces merged into the facet
+      const std::vector<std::size_t>& get_input_face_ids() const
       {
-        return this->input_face_id_;
+        return this->input_face_ids_;
       }
 
-      void set_input_face_id(const std::size_t input_face_id)
+      // the contour sheet of a facet of the static polyhedron
+      SheetSPtr get_contour_sheet() const
       {
-        this->input_face_id_ = input_face_id;
+        return this->contour_sheet_.lock();
+      }
+
+      void set_contour_sheet(const SheetSPtr& contour_sheet)
+      {
+        this->contour_sheet_ = contour_sheet;
+      }
+
+      void set_input_face_ids(const std::vector<std::size_t>& input_face_ids)
+      {
+        this->input_face_ids_ = input_face_ids;
+      }
+
+      void add_input_face_ids(const std::vector<std::size_t>& input_face_ids)
+      {
+        std::vector<std::size_t> result;
+        std::set_union(this->input_face_ids_.begin(), this->input_face_ids_.end(),
+                       input_face_ids.begin(), input_face_ids.end(), std::back_inserter(result));
+        this->input_face_ids_ = std::move(result);
       }
 
       const FT& get_speed() const
@@ -1602,7 +1627,10 @@ public:
 
     protected:
       FacetWPtr facet_origin_;
-      std::size_t input_face_id_; // descriptor at std::next(faces(input).begin(), input_face_id_)
+      // indices of the input faces, as given by the face index map of the input mesh; sorted, without duplicates
+      std::vector<std::size_t> input_face_ids_;
+      // weak, as the contour sheet holds the facet
+      SheetWPtr contour_sheet_;
 
       FT speed_;
 

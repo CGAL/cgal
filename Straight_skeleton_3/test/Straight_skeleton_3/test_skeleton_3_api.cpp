@@ -7,6 +7,7 @@
 #include <CGAL/Straight_skeleton_3.h>
 #include <CGAL/Straight_skeleton_3/IO/OBJ.h>
 
+#include <CGAL/Polygon_mesh_processing/compute_normal.h>
 #include <CGAL/Polygon_mesh_processing/connected_components.h>
 #include <CGAL/Polygon_mesh_processing/corefinement.h>
 #include <CGAL/Polygon_mesh_processing/measure.h>
@@ -17,6 +18,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,7 @@ using Polyhedron = CGAL::Polyhedron_3<K>;
 using Straight_skeleton_3 = CGAL::Straight_skeleton_3<K>;
 using NodeSPtr = std::shared_ptr<Straight_skeleton_3::Node>;
 using SpokeSPtr = std::shared_ptr<Straight_skeleton_3::Spoke>;
+using SheetSPtr = std::shared_ptr<Straight_skeleton_3::Sheet>;
 
 bool check(bool b, const std::string& msg)
 {
@@ -252,6 +255,100 @@ bool test_outward_collision(const std::string& filename)
   return ok;
 }
 
+// contour elements, defining contour facets, and correspondence with the faces of the input mesh
+bool test_contour_elements(const std::string& filename)
+{
+  std::cout << "== contour elements" << std::endl;
+  bool ok = true;
+
+  using face_descriptor = boost::graph_traits<Mesh>::face_descriptor;
+
+  const Mesh sm = read_triangle_mesh<Mesh>(filename);
+  const std::size_t nf = num_faces(sm);
+
+  // horizontal faces move four times more slowly
+  std::map<face_descriptor, FT> weights;
+  for (face_descriptor f : faces(sm))
+    weights[f] = (PMP::compute_face_normal(f, sm).z() == 0) ? FT(-1) : FT(-0.25);
+  const auto wm = boost::make_assoc_property_map(weights);
+
+  // the face index map of the second skeleton reverses the order of the faces
+  std::map<face_descriptor, std::size_t> reversed_ids;
+  for (face_descriptor f : faces(sm))
+    reversed_ids[f] = nf - 1 - static_cast<std::size_t>(f);
+
+  auto ss = CGAL::create_straight_skeleton_3(sm, CGAL::parameters::face_weight_map(wm));
+  auto ss_r = CGAL::create_straight_skeleton_3(sm, CGAL::parameters::face_weight_map(wm)
+                                                                    .face_index_map(boost::make_assoc_property_map(reversed_ids)));
+  if (!check(ss != nullptr && ss_r != nullptr, "skeletons with contour elements"))
+    return false;
+
+  auto weight = [&](const SheetSPtr& contour_sheet) {
+    return weights.at(face_descriptor(static_cast<Mesh::size_type>(contour_sheet->input_faces().front())));
+  };
+
+  int id = 0;
+  for (const NodeSPtr& node : ss->nodes()) {
+    ok &= check(node->id() == id++, "node identifiers are positions");
+    ok &= check(node->defining_contour_facets().size() == (node->is_contour() ? 3u : 4u), "contour facets of a node");
+  }
+
+  id = 0;
+  for (const SpokeSPtr& spoke : ss->spokes()) {
+    ok &= check(spoke->id() == id++, "spoke identifiers are positions");
+    ok &= check(spoke->defining_contour_facets().size() == (spoke->is_contour() ? 2u : 3u), "contour facets of a spoke");
+    if (!spoke->is_contour() && spoke->has_target()) {
+      const FT duration = spoke->target()->time() - spoke->source()->time();
+      ok &= check(spoke->source()->point() + duration * spoke->velocity() == spoke->target()->point(), "velocity");
+    }
+  }
+
+  id = 0;
+  for (const SheetSPtr& sheet : ss->sheets()) {
+    ok &= check(sheet->id() == id++, "sheet identifiers are positions");
+    const std::vector<SheetSPtr> facets = sheet->defining_contour_facets();
+    if (sheet->is_contour()) {
+      ok &= check(facets.size() == 1 && facets[0] == sheet, "contour facet of a contour sheet");
+      continue;
+    }
+
+    // the plane of the sheet is f_0 / w_0 - f_1 / w_1 = 0, up to a positive factor
+    if (!check(facets.size() == 2, "contour facets of a sheet")) {
+      continue;
+    }
+    const K::Vector_3 expected = facets[0]->supporting_plane().orthogonal_vector() / weight(facets[0]) -
+                                 facets[1]->supporting_plane().orthogonal_vector() / weight(facets[1]);
+    const K::Vector_3 normal = sheet->supporting_plane().orthogonal_vector();
+    ok &= check(CGAL::cross_product(normal, expected) == CGAL::NULL_VECTOR && normal * expected > 0, "sheet orientation");
+    for (const NodeSPtr& node : sheet->nodes())
+      ok &= check(sheet->supporting_plane().has_on(node->point()), "nodes of a sheet on its plane");
+  }
+
+  // all input faces are faces of contour sheets, and follow the face index map
+  auto input_faces = [&](const Straight_skeleton_3& skeleton, const bool reversed) {
+    std::set<std::vector<std::size_t> > result;
+    for (const SheetSPtr& sheet : skeleton.sheets()) {
+      if (!sheet->is_contour()) {
+        continue;
+      }
+      std::vector<std::size_t> ids;
+      for (std::size_t i : sheet->input_faces())
+        ids.push_back(reversed ? nf - 1 - i : i);
+      std::sort(ids.begin(), ids.end());
+      result.insert(ids);
+    }
+    return result;
+  };
+  const std::set<std::vector<std::size_t> > ids = input_faces(*ss, false);
+  std::set<std::size_t> all_ids;
+  for (const std::vector<std::size_t>& v : ids)
+    all_ids.insert(v.begin(), v.end());
+  ok &= check(all_ids.size() == nf, "input faces of contour sheets");
+  ok &= check(ids == input_faces(*ss_r, true), "input faces and face index map");
+
+  return ok;
+}
+
 int main(int argc, char** argv)
 {
   const std::string cube_filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/cube.off");
@@ -266,6 +363,7 @@ int main(int argc, char** argv)
   ok &= test_time_and_weights(cube);
   ok &= test_outward_collision("data/events_old/EdgeSplitEvent_outward.off");
   ok &= test_outward_collision("data/events_old/PierceEvent_outward.off");
+  ok &= test_contour_elements(cube_filename);
 
   std::cout << (ok ? "Done" : "FAILED") << std::endl;
   return ok ? EXIT_SUCCESS : EXIT_FAILURE;

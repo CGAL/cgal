@@ -16,6 +16,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace PMP = CGAL::Polygon_mesh_processing;
 
@@ -31,7 +32,6 @@ using NodeSPtr = Straight_skeleton_3::NodeSPtr;
 using SpokeSPtr = Straight_skeleton_3::SpokeSPtr;
 using SheetSPtr = Straight_skeleton_3::SheetSPtr;
 using SpokeWPtr = Straight_skeleton_3::SpokeWPtr;
-using SheetWPtr = Straight_skeleton_3::SheetWPtr;
 
 int main(int argc, char** argv)
 {
@@ -67,16 +67,20 @@ int main(int argc, char** argv)
     return EXIT_FAILURE;
   }
 
-  std::cout << "Interior straight skeleton with " << straight_skeleton->nodes().size() << " nodes, "
-                                                  << straight_skeleton->spokes().size() << " spokes, and "
-                                                  << straight_skeleton->sheets().size() << " sheets" << std::endl;
+  // The vertices, edges, and facets of the polyhedron are the contour nodes, spokes, and sheets
+  auto is_contour = [](const auto& element) { return element->is_contour(); };
+  std::cout << "Interior straight skeleton with "
+            << straight_skeleton->nodes().size() << " nodes, "
+            << straight_skeleton->spokes().size() << " spokes, and "
+            << straight_skeleton->sheets().size() << " sheets, of which "
+            << std::count_if(straight_skeleton->nodes().begin(), straight_skeleton->nodes().end(), is_contour) << ", "
+            << std::count_if(straight_skeleton->spokes().begin(), straight_skeleton->spokes().end(), is_contour) << ", and "
+            << std::count_if(straight_skeleton->sheets().begin(), straight_skeleton->sheets().end(), is_contour)
+            << " are contour elements" << std::endl;
 
-  if (straight_skeleton->sheets().empty()) {
-    std::cerr << "Error: empty straight skeleton." << std::endl;
-    return EXIT_FAILURE;
-  }
-
-  const NodeSPtr& node = straight_skeleton->nodes().front();
+  // The node of the last event, where the fronts of four contour sheets meet
+  const NodeSPtr& node = *std::max_element(straight_skeleton->nodes().begin(), straight_skeleton->nodes().end(),
+                                           [](const NodeSPtr& lhs, const NodeSPtr& rhs) { return lhs->time() < rhs->time(); });
   std::cout << "Node " << node->id() << " at time " << node->time() << " @ " << node->point() << std::endl;
   std::cout << "  incident spokes:";
   for (const SpokeWPtr& spoke_wptr : node->spokes()) {
@@ -84,57 +88,63 @@ int main(int argc, char** argv)
       std::cout << " " << spoke->id();
     }
   }
-  std::cout << std::endl;
-
-  const SpokeSPtr& spoke = straight_skeleton->spokes().front();
-  std::cout << "Spoke " << spoke->id() << " from node " << spoke->source()->id();
-  if (spoke->has_target()) {
-    std::cout << " to node " << spoke->target()->id();
-  } else {
-    std::cout << " (unbounded)";
+  std::cout << std::endl << "  defining contour sheets:";
+  for (const SheetSPtr& s : node->defining_contour_facets()) {
+    std::cout << " " << s->id();
   }
   std::cout << std::endl;
-  std::cout << "  incident sheets:";
-  for (const SheetWPtr& sheet_wptr : spoke->sheets()) {
-    if (SheetSPtr sheet = sheet_wptr.lock()) {
-      std::cout << " " << sheet->id();
+
+  // A contour sheet is a facet of the polyhedron: adjacent coplanar faces of the input mesh form a single facet.
+  // The faces are given by their indices, here the indices of the faces of the Surface_mesh.
+  const SheetSPtr contour_sheet = node->defining_contour_facets().front();
+  std::cout << "Contour sheet " << contour_sheet->id() << " formed by the input faces";
+  for (std::size_t i : contour_sheet->input_faces()) {
+    std::cout << " " << face_descriptor(static_cast<Mesh::size_type>(i));
+  }
+  std::cout << std::endl;
+
+  // The region of a contour sheet is bounded by the contour sheet, and by the sheets between this region
+  // and the region of another contour sheet. The normal of the supporting plane of a sheet points
+  // out of the region of its first defining contour sheet.
+  std::size_t region_sheets = 0;
+  for (const SheetSPtr& s : straight_skeleton->sheets()) {
+    if (s->is_contour()) {
+      continue;
+    }
+    const std::vector<SheetSPtr> facets = s->defining_contour_facets();
+    if (facets[0] == contour_sheet || facets[1] == contour_sheet) {
+      ++region_sheets;
     }
   }
-  std::cout << std::endl;
+  std::cout << "The region of contour sheet " << contour_sheet->id() << " is bounded by "
+            << region_sheets + 1 << " sheets" << std::endl;
 
-  // Walking along the boundary of a sheet.
-  // The spokes of a sheet are neither ordered nor consistently oriented, and the contours of the sheet
-  // (edges of the input polyhedron) are not spokes: starting from an endpoint of a contour,
-  // we follow the spokes of the sheet until reaching the endpoint of a contour.
-  // In a skeleton constructed up to a maximum time, the walk must also stop at unbounded spokes.
-  const SheetSPtr& sheet = straight_skeleton->sheets().front();
-  std::cout << "Sheet " << sheet->id() << " with " << sheet->nodes().size() << " nodes, "
-                                       << sheet->spokes().size() << " spokes, and "
-                                       << sheet->contours().size() << " contour(s)" << std::endl;
+  // Walking along the boundary of a sheet. The spokes of a sheet are neither ordered nor consistently oriented.
+  // In a complete skeleton, the walk is a cycle; in a skeleton constructed up to a maximum time,
+  // the walk can end at an unbounded spoke.
+  const SheetSPtr& sheet = *std::find_if_not(straight_skeleton->sheets().begin(),
+                                             straight_skeleton->sheets().end(), is_contour);
+  std::cout << "Sheet " << sheet->id() << " between the regions of contour sheets "
+            << sheet->defining_contour_facets()[0]->id() << " and "
+            << sheet->defining_contour_facets()[1]->id() << ", with "
+            << sheet->spokes().size() << " spokes" << std::endl;
 
-  NodeSPtr current_node = sheet->contours().front()->source();
-  SpokeSPtr current_spoke;
-  for (const SpokeSPtr& s : sheet->spokes()) {
-    if (s->source() == current_node || s->target() == current_node) {
-      current_spoke = s;
-      break;
-    }
-  }
-
+  const SpokeSPtr first_spoke = sheet->spokes().front();
+  SpokeSPtr current_spoke = first_spoke;
+  NodeSPtr current_node = first_spoke->source();
   std::cout << "  walk from node " << current_node->id() << std::endl;
-  while (current_spoke) {
+  do {
     current_node = current_spoke->other(current_node);
-    std::cout << "  along spoke " << current_spoke->id() << " to node " << current_node->id() << std::endl;
-
-    // returns a null pointer when 'current_node' is the endpoint of a contour
+    if (!current_node) {
+      break; // unbounded spoke
+    }
+    std::cout << "  along " << (current_spoke->is_contour() ? "contour spoke " : "spoke ") << current_spoke->id()
+              << " to node " << current_node->id() << std::endl;
     current_spoke = current_spoke->next(sheet, current_node);
-  }
+  } while (current_spoke && current_spoke != first_spoke);
 
   // the skeleton is written up to a given time: the time of its last node, to write the complete skeleton
-  FT last_time = 0;
-  for (const NodeSPtr& n : straight_skeleton->nodes()) {
-    last_time = (std::max)(last_time, n->time());
-  }
+  const FT last_time = node->time();
 
   if (!CGAL::Straight_skeletons_3::IO::write_OBJ("interior_skeleton.obj", *straight_skeleton, last_time,
                                                  CGAL::parameters::stream_precision(17))) {
@@ -156,6 +166,17 @@ int main(int argc, char** argv)
   std::cout << "Exterior straight skeleton with " << exterior_skeleton->nodes().size() << " nodes, "
                                                   << exterior_skeleton->spokes().size() << " spokes, and "
                                                   << exterior_skeleton->sheets().size() << " sheets" << std::endl;
+
+  // The velocity of a spoke gives the position of its vertex at any time, here at the maximum time
+  // for an unbounded spoke
+  for (const SpokeSPtr& spoke : exterior_skeleton->spokes()) {
+    if (!spoke->is_contour() && !spoke->has_target()) {
+      std::cout << "Unbounded spoke " << spoke->id() << " from node " << spoke->source()->id()
+                << ", at time " << max_time << " @ "
+                << spoke->source()->point() + (max_time - spoke->source()->time()) * spoke->velocity() << std::endl;
+      break;
+    }
+  }
 
   if (!CGAL::Straight_skeletons_3::IO::write_OBJ("exterior_skeleton.obj", *exterior_skeleton, max_time,
                                                  CGAL::parameters::stream_precision(17))) {

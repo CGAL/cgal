@@ -22,6 +22,7 @@
 #include <CGAL/assertions.h>
 
 #include <memory>
+#include <vector>
 
 namespace CGAL {
 namespace Straight_skeletons_3 {
@@ -357,23 +358,33 @@ public:
     data->set_facet_origin(facet_origin);
   }
 
-  static std::size_t get_input_face_id(const FacetSPtr& facet)
+  static const std::vector<std::size_t>& get_input_face_ids(const FacetSPtr& facet)
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
     auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
-    return data->get_input_face_id();
+    return data->get_input_face_ids();
   }
 
-  static void set_input_face_id(const FacetSPtr& facet,
-                                const std::size_t input_face_id)
+  static SheetSPtr get_contour_sheet(const FacetSPtr& facet)
   {
     CGAL_SS3_DEBUG_SPTR(facet);
     CGAL_precondition(facet->has_data());
     auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
     CGAL_SS3_DEBUG_SPTR(data);
-    data->set_input_face_id(input_face_id);
+    return data->get_contour_sheet();
+  }
+
+  static void set_contour_sheet(const FacetSPtr& facet,
+                                const SheetSPtr& contour_sheet)
+  {
+    CGAL_SS3_DEBUG_SPTR(facet);
+    CGAL_SS3_DEBUG_SPTR(contour_sheet);
+    CGAL_precondition(facet->has_data());
+    auto* data = dynamic_cast<Skeleton_facet_data*>(facet->get_data().get());
+    CGAL_SS3_DEBUG_SPTR(data);
+    data->set_contour_sheet(contour_sheet);
   }
 
   static const Plane_3& get_base_plane(const FacetSPtr& facet)

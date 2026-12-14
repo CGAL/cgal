@@ -37,6 +37,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace CGAL {
 
@@ -62,20 +63,21 @@ class Polyhedron_transformation;
  *
  * A 3D straight skeleton is composed of nodes, spokes, and sheets.
  *
- * - Nodes are either vertices of the input polyhedron, or points at which topological changes (events)
- *   have occurred during the propagation of the faces of the polyhedron.
- * - Spokes connect two nodes, and represent the trace of a vertex of the polyhedron during
- *   the propagation of the faces of the polyhedron. The vertex spawns at the source of the spoke,
- *   and disappears at the target of the spoke.
- * - Sheets are 2D surfaces connecting spokes and nodes, representing the trace of the edges
- *   of the polyhedron during the propagation of the faces.
+ * - Nodes are either vertices of the polyhedron, or points at which topological changes (events)
+ *   have occurred during the propagation of the facets of the polyhedron.
+ * - Spokes connect two nodes, and are either edges of the polyhedron, or traces of the vertices
+ *   of the polyhedron during the propagation of the facets of the polyhedron. Such a vertex spawns
+ *   at the source of the spoke, and disappears at the target of the spoke.
+ * - Sheets are 2D surfaces bounded by spokes, and are either facets of the polyhedron, or traces
+ *   of the edges of the polyhedron during the propagation of the facets of the polyhedron.
+ *
+ * The polyhedron is the input mesh *after* preprocessing (see Section \ref Straight_skeleton_3Output).
+ * Its vertices, edges, and facets are the <em>contour</em> nodes, spokes, and sheets, which are identified
+ * by the functions `is_contour()`.
  *
  * If the skeleton was only constructed up to a maximum time (this is necessarily the case
  * for an exterior skeleton), the straight skeleton may be partial, i.e., some spokes
  * and sheets may be unbounded.
- *
- * Each element of a straight skeleton returned by a function of this package has a non-negative
- * identifier, which is unique among the elements of the same type.
  *
  * \tparam GeomTraits must be a model of `Kernel` and be the same type as the one used to
  *         construct the straight skeleton.
@@ -112,8 +114,9 @@ public:
 public:
   /*!
   * The class `Node` represents a node of the straight skeleton, i.e., a combinatorial entity
-  * representing either a vertex of the input polyhedron, or a point in 3D space at which an event
-  * has occurred during the propagation of the faces of the polyhedron.
+  * representing either a vertex of the polyhedron (a contour node), or a point in 3D space
+  * at which an event has occurred during the propagation of the facets of the polyhedron
+  * (a skeleton node).
   *
   * A node stores its 3D position, the time at which it was created, and the incident spokes and sheets.
   *
@@ -171,12 +174,19 @@ public:
 
     /*!
     * returns the time at which the node was created.
-    * The nodes corresponding to the vertices of the input polyhedron have time `0`,
-    * and skeleton nodes have positive time.
+    * Contour nodes have time `0`, and skeleton nodes have positive time.
     */
     const FT& time() const
     {
       return time_;
+    }
+
+    /*!
+    * returns whether the node is a contour node, i.e., if it is a vertex of the polyhedron.
+    */
+    bool is_contour() const
+    {
+      return CGAL::is_zero(time_);
     }
 
     void set_time(const FT& time)
@@ -339,6 +349,27 @@ public:
     }
 
     /*!
+    * returns the contour sheets whose regions are incident to the node:
+    * three for a contour node, and four for a skeleton node.
+    *
+    * \sa `Sheet::defining_contour_facets()`
+    */
+    std::vector<std::shared_ptr<Sheet> > defining_contour_facets() const
+    {
+      std::vector<SheetSPtr> result;
+      for (const SheetWPtr& sheet_wptr : sheets_) {
+        if (SheetSPtr sheet = sheet_wptr.lock()) {
+          for (const SheetSPtr& contour_sheet : sheet->defining_contour_facets()) {
+            result.push_back(contour_sheet);
+          }
+        }
+      }
+      std::sort(result.begin(), result.end(), [](const SheetSPtr& l, const SheetSPtr& r) { return l->id() < r->id(); });
+      result.erase(std::unique(result.begin(), result.end()), result.end());
+      return result;
+    }
+
+    /*!
     * returns the number of spokes incident to the node.
     */
     unsigned int degree() const
@@ -359,7 +390,7 @@ public:
     */
     std::string to_string() const
     {
-      std::string result("Node(");
+      std::string result(is_contour() ? "Node[*](" : "Node(");
       if (id_ != -1) {
         result += "id=" + String_factory::fromInteger(id_) + ", ";
       } else {
@@ -367,7 +398,7 @@ public:
       }
       result += "<" + String_factory::fromDouble(CGAL::to_double(point().x())) + " ";
       result += String_factory::fromDouble(CGAL::to_double(point().y())) + " ";
-      result += String_factory::fromDouble(CGAL::to_double(point().z())) + ">, ";
+      result += String_factory::fromDouble(CGAL::to_double(point().z())) + ">";
       result += ", spokes={";
       bool first = true;
       for (const SpokeWPtr& spoke_wptr : spokes_) {
@@ -407,11 +438,13 @@ public:
 
 public:
   /*!
-  * The class `Spoke` represents a spoke of the straight skeleton, i.e., a connection between two nodes.
+  * The class `Spoke` represents a spoke of the straight skeleton, i.e., a connection between two nodes,
+  * which is either an edge of the polyhedron (a contour spoke), or the trace of a vertex of the polyhedron
+  * (a skeleton spoke).
   *
   * If the skeleton is partial because the propagation was interrupted, some spokes may be unbounded
-  * and have only a source node. In this case, the direction of the spoke gives the direction
-  * in which the corresponding vertex of the polyhedron moves.
+  * and have only a source node. In this case, the velocity of the spoke gives the position
+  * of the corresponding vertex of the polyhedron at any time after the time of the source.
   *
   * \sa `CGAL::Straight_skeleton_3`
   * \sa `CGAL::Straight_skeleton_3::Node`
@@ -422,7 +455,7 @@ public:
   {
   public:
     /*!
-    * the vector type used for the direction of the spoke.
+    * the vector type used for the velocity of the spoke.
     */
     using Vector_3 = typename Geom_traits::Vector_3;
     /*!
@@ -442,10 +475,10 @@ public:
     using SheetSPtr = std::shared_ptr<Sheet>;
 
   public:
-    Spoke(const NodeSPtr& node_src, const Vector_3& direction)
+    Spoke(const NodeSPtr& node_src, const Vector_3& velocity)
     {
       node_src_ = node_src;
-      direction_ = direction;
+      velocity_ = velocity;
       id_ = -1;
     }
 
@@ -459,13 +492,13 @@ public:
     ~Spoke() {
       node_src_.reset();
       node_tgt_.reset();
-      direction_.reset();
+      velocity_.reset();
       sheets_.clear();
     }
 
-    static SpokeSPtr create(const NodeSPtr& node_src, const Vector_3& direction)
+    static SpokeSPtr create(const NodeSPtr& node_src, const Vector_3& velocity)
     {
-      SpokeSPtr result = std::make_shared<Spoke>(node_src, direction);
+      SpokeSPtr result = std::make_shared<Spoke>(node_src, velocity);
       node_src->add_spoke(result);
       return result;
     }
@@ -476,6 +509,15 @@ public:
       node_src->add_spoke(result);
       node_tgt->add_spoke(result);
       return result;
+    }
+
+    /*!
+    * returns whether the spoke is a contour spoke, i.e., if it is an edge of the polyhedron,
+    * whose source and target are contour nodes.
+    */
+    bool is_contour() const
+    {
+      return node_tgt_ && node_src_->is_contour() && node_tgt_->is_contour();
     }
 
     /*!
@@ -569,27 +611,15 @@ public:
     }
 
     /*!
-    * returns whether the spoke stores a direction, see `direction()`.
-    */
-    bool has_direction() const
-    {
-      return this->direction_.has_value();
-    }
-
-    /*!
-    * returns the normalized direction of the spoke, i.e., the direction in which the vertex
-    * of the polyhedron is moving.
+    * returns the velocity of the vertex of the polyhedron that traces the spoke, i.e.,
+    * its displacement per unit of time.
     *
-    * \pre `has_direction()`
+    * \pre `!is_contour()`
     */
-    const Vector_3& direction() const
+    const Vector_3& velocity() const
     {
-      return *(this->direction_);
-    }
-
-    void set_direction(const Vector_3& direction)
-    {
-      this->direction_ = direction;
+      CGAL_precondition(!is_contour());
+      return *(this->velocity_);
     }
 
     StraightSkeletonSPtr get_skeleton() const
@@ -670,6 +700,27 @@ public:
     }
 
     /*!
+    * returns the contour sheets whose regions are incident to the spoke:
+    * two for a contour spoke, and three for a skeleton spoke.
+    *
+    * \sa `Sheet::defining_contour_facets()`
+    */
+    std::vector<std::shared_ptr<Sheet> > defining_contour_facets() const
+    {
+      std::vector<SheetSPtr> result;
+      for (const SheetWPtr& sheet_wptr : sheets_) {
+        if (SheetSPtr sheet = sheet_wptr.lock()) {
+          for (const SheetSPtr& contour_sheet : sheet->defining_contour_facets()) {
+            result.push_back(contour_sheet);
+          }
+        }
+      }
+      std::sort(result.begin(), result.end(), [](const SheetSPtr& l, const SheetSPtr& r) { return l->id() < r->id(); });
+      result.erase(std::unique(result.begin(), result.end()), result.end());
+      return result;
+    }
+
+    /*!
     * returns the other spoke incident to `node` in the given `sheet`, or a null pointer if there is
     * no such spoke.
     * \pre `sheet` contains this spoke, and `node` is either the source or target of this spoke.
@@ -706,8 +757,8 @@ public:
       Line_3 result;
       if (node_tgt_) {
         result = { node_src_->point(), node_tgt_->point() };
-      } else if (direction_.has_value()) {
-        result = { node_src_->point(), *direction_ };
+      } else if (velocity_.has_value()) {
+        result = { node_src_->point(), *velocity_ };
       }
       return result;
     }
@@ -717,7 +768,7 @@ public:
     */
     std::string to_string() const
     {
-      std::string result("Spoke(");
+      std::string result(is_contour() ? "Spoke[*](" : "Spoke(");
       // Spoke ID
       if (id_ != -1) {
         result += "id=" + String_factory::fromInteger(id_) + ", ";
@@ -758,7 +809,7 @@ public:
     typename std::list<SpokeWPtr>::iterator node_src_list_it_;
     NodeSPtr node_tgt_;
     typename std::list<SpokeWPtr>::iterator tgt_list_it_;
-    std::optional<Vector_3> direction_;
+    std::optional<Vector_3> velocity_; // no velocity for contour spokes
     typename std::list<SheetWPtr> sheets_; // every spoke has 3 sheets
     StraightSkeletonWPtr skel_;
 
@@ -769,12 +820,9 @@ public:
 
 public:
   /*!
-  * The class `Sheet` represents a sheet of the straight skeleton, i.e., a 2D surface
-  * bounded by spokes and nodes.
-  *
-  * A special type of spokes, called *contours*, are also stored in the sheet. Contours are not
-  * skeleton spokes per se, but rather correspond to the edges of the input polyhedron,
-  * which are needed for the union of spokes to form a closed polygon (when the sheet is bounded).
+  * The class `Sheet` represents a sheet of the straight skeleton, i.e., a 2D surface bounded by spokes,
+  * which is either a facet of the polyhedron (a contour sheet), or the trace of an edge of the polyhedron
+  * (a skeleton sheet).
   *
   * In the case of a partial straight skeleton, the sheet may be unbounded.
   *
@@ -817,6 +865,59 @@ public:
     static SheetSPtr create()
     {
       return std::make_shared<Sheet>();
+    }
+
+    /*!
+    * returns whether the sheet is a contour sheet, i.e., if it is a facet of the polyhedron.
+    */
+    bool is_contour() const
+    {
+      return !input_faces_.empty();
+    }
+
+    /*!
+    * returns the contour sheets whose regions are incident to the sheet:
+    * the sheet itself for a contour sheet, and otherwise the two contour sheets whose fronts meet
+    * along the sheet, ordered such that the normal of `supporting_plane()` points from
+    * the region of the first one to the region of the second one.
+    */
+    std::vector<std::shared_ptr<Sheet> > defining_contour_facets() const
+    {
+      if (is_contour()) {
+        return { std::const_pointer_cast<Sheet>(this->shared_from_this()) };
+      }
+      CGAL_precondition(contour_sheets_[0] && contour_sheets_[1]);
+      CGAL_assertion(contour_sheets_[0] != contour_sheets_[1]);
+      return { contour_sheets_[0], contour_sheets_[1] };
+    }
+
+    void set_contour_sheets(const SheetSPtr& contour_sheet_b,
+                            const SheetSPtr& contour_sheet_f)
+    {
+      CGAL_precondition(!is_contour());
+      contour_sheets_ = { contour_sheet_b, contour_sheet_f };
+    }
+
+    /*!
+    * returns the indices of the faces of the input mesh that form the contour sheet.
+    *
+    * The correspondence is with the input mesh *before* preprocessing: the indices of the faces
+    * are taken from the named parameter `face_index_map` of `CGAL::create_straight_skeleton_3()`.
+    * Adjacent coplanar faces of the input mesh form a single facet of the polyhedron, and the
+    * perturbation step can split a facet into several facets, which then have the same input faces.
+    *
+    * \pre `is_contour()`
+    */
+    const std::vector<std::size_t>& input_faces() const
+    {
+      CGAL_precondition(is_contour());
+      return input_faces_;
+    }
+
+    void set_input_faces(const std::vector<std::size_t>& input_faces)
+    {
+      CGAL_precondition(!input_faces.empty());
+      input_faces_ = input_faces;
     }
 
     FacetSPtr get_facet_B() const
@@ -944,13 +1045,6 @@ public:
       return result;
     }
 
-    void add_contour(const SpokeSPtr& contour)
-    {
-      CGAL_SS3_DEBUG_SPTR(contour);
-      /*std::list<SpokeSPtr>::iterator it =*/ contours_.insert(contours_.end(), contour);
-      contour->add_sheet(this->weak_from_this());
-    }
-
     // merge 'sheet' into this sheet.
     void merge(const SheetSPtr& sheet)
     {
@@ -966,13 +1060,6 @@ public:
         }
       }
 
-      // copy all contours that do not yet exist in the sheet
-      for (const SpokeSPtr& contour : sheet->contours()) {
-        if (std::find(contours_.begin(), contours_.end(), contour) == contours_.end()) {
-          add_contour(contour);
-        }
-      }
-
       // copy all nodes that do not yet exist in the sheet
       for (const NodeSPtr& node : sheet->nodes()) {
         if (std::find(nodes_.begin(), nodes_.end(), node) == nodes_.end()) {
@@ -984,7 +1071,7 @@ public:
     /*!
     * returns the list of spokes of the sheet.
     * \note The spokes are neither ordered along the boundary of the sheet nor consistently oriented:
-    * use `Spoke::next()` to walk along the boundary of the sheet.
+    *       use `Spoke::next()` to walk along the boundary of the sheet.
     */
     std::list<std::shared_ptr<Spoke> >& spokes()
     {
@@ -993,28 +1080,12 @@ public:
 
     /*!
     * returns the list of spokes of the sheet.
+    * \note The spokes are neither ordered along the boundary of the sheet nor consistently oriented:
+    *       use `Spoke::next()` to walk along the boundary of the sheet.
     */
     const std::list<std::shared_ptr<Spoke> >& spokes() const
     {
       return this->spokes_;
-    }
-
-    /*!
-    * returns the list of contours of the sheet.
-    * \note this returns a list of spokes, as a sheet might be incident to multiple input edges.
-    * \note Contours are not stored in the incidence lists of their endpoints (see `Node::spokes()`).
-    */
-    std::list<std::shared_ptr<Spoke> >& contours()
-    {
-      return this->contours_;
-    }
-
-    /*!
-    * returns the list of contours of the sheet.
-    */
-    const std::list<std::shared_ptr<Spoke> >& contours() const
-    {
-      return this->contours_;
     }
 
     /*!
@@ -1039,7 +1110,7 @@ public:
     std::string to_string() const
     {
       std::stringstream result;
-      result << "Sheet(";
+      result << (is_contour() ? "Sheet[*](" : "Sheet(");
       if (id_ != -1) {
         result << "id=" << String_factory::fromInteger(id_) << ", ";
       } else {
@@ -1052,16 +1123,6 @@ public:
       for (const NodeSPtr& node : nodes_) {
         if (!first) result << ", ";
         result << String_factory::fromInteger(node->id());
-        first = false;
-      }
-      result << "}, ";
-
-      // contour IDs
-      result << "contours={";
-      first = true;
-      for (const SpokeSPtr& contour : contours_) {
-        if (!first) result << ", ";
-        result << String_factory::fromInteger(contour->id());
         first = false;
       }
       result << "}, ";
@@ -1081,24 +1142,27 @@ public:
     }
 
   protected:
-    // facets of the static polyhedron
+    // Facets of the **static** polyhedron.
+    // Twice the same facet for a contour sheet.
     FacetSPtr facet_b_;
     FacetSPtr facet_f_;
 
-    std::list<SpokeSPtr> spokes_;
-    // Squatting the spoke type for contours, which are edges of the static polyhedron.
-    // Contours are needed to generate a closed polygon (with holes) when drawing sheets.
-    std::list<SpokeSPtr> contours_;
-    std::list<NodeSPtr> nodes_;
-    StraightSkeletonWPtr skel_;
+    // for a skeleton sheet, the contour sheets of `facet_b_` and `facet_f_`
+    std::array<SheetSPtr, 2> contour_sheets_;
+    // for a contour sheet, the indices of its input faces (empty for other sheets)
+    std::vector<std::size_t> input_faces_;
 
-    typename std::list<SheetSPtr>::iterator list_it_;
+    Id id_;
+    Plane_3 plane_;
 
     // these are edges of the *mutable* polyhedron, whose active movement traces the sheet
     std::list<EdgeWPtr> edges_;
 
-    Id id_;
-    Plane_3 plane_;
+    std::list<SpokeSPtr> spokes_;
+    std::list<NodeSPtr> nodes_;
+    StraightSkeletonWPtr skel_;
+
+    typename std::list<SheetSPtr>::iterator list_it_;
   };
 
 public:
@@ -1183,14 +1247,6 @@ public:
     typename std::list<SheetSPtr>::iterator it = sheets_.insert(sheets_.end(), sheet);
     sheet->set_skeleton(this->weak_from_this());
     sheet->set_list_it(it);
-  }
-
-  // Contours are not skeleton spokes and are not stored in `spokes_`,
-  // but they share the spoke ID space.
-  void index_contour(const SpokeSPtr& contour)
-  {
-    if (contour->id() == -1)
-      contour->set_id(next_spoke_id_++);
   }
 
   bool remove_sheet(SheetSPtr sheet)
@@ -1280,23 +1336,24 @@ public:
   }
 
 public:
-  void reset_all_IDs()
+  // sets the identifiers of the elements to their positions in the lists
+  void initialize_all_IDs()
   {
-    typename std::list<SheetSPtr>::iterator it_s = sheets_.begin();
-    while (it_s != sheets_.end()) {
-      const SheetSPtr& sheet = *it_s++;
-      sheet->set_id(-1);
+    int id = 0;
+    for (const SheetSPtr& sheet : sheets_) {
+      sheet->set_id(id++);
     }
-    typename std::list<SpokeSPtr>::iterator it_a = spokes_.begin();
-    while (it_a != spokes_.end()) {
-      const SpokeSPtr& spoke = *it_a++;
-      spoke->set_id(-1);
+    id = 0;
+    for (const SpokeSPtr& spoke : spokes_) {
+      spoke->set_id(id++);
     }
-    typename std::list<NodeSPtr>::iterator it_n = nodes_.begin();
-    while (it_n != nodes_.end()) {
-      const NodeSPtr& node = *it_n++;
-      node->set_id(-1);
+    id = 0;
+    for (const NodeSPtr& node : nodes_) {
+      node->set_id(id++);
     }
+    next_sheet_id_ = static_cast<typename Sheet::Id>(sheets_.size());
+    next_spoke_id_ = static_cast<typename Spoke::Id>(spokes_.size());
+    next_node_id_ = static_cast<typename Node::Id>(nodes_.size());
   }
 
   bool is_consistent(bool no_unbounded_elements = false) const
@@ -1441,6 +1498,36 @@ public:
           break;
         }
       }
+
+      // In general position, a node is incident to four spokes and six sheets,
+      // among which three contour spokes and three contour sheets for a contour node
+      unsigned int num_spokes = 0, num_contour_spokes = 0;
+      for (const SpokeWPtr& spoke_wptr : node->spokes()) {
+        if (SpokeSPtr spoke = spoke_wptr.lock()) {
+          ++num_spokes;
+          if (spoke->is_contour()) {
+            ++num_contour_spokes;
+          }
+        }
+      }
+      unsigned int num_sheets = 0, num_contour_sheets = 0;
+      for (const SheetWPtr& sheet_wptr : node->sheets()) {
+        if (SheetSPtr sheet = sheet_wptr.lock()) {
+          ++num_sheets;
+          if (sheet->is_contour()) {
+            ++num_contour_sheets;
+          }
+        }
+      }
+      const unsigned int num_contours = node->is_contour() ? 3 : 0;
+      if (num_spokes != 4 || num_sheets != 6 || num_contour_spokes != num_contours || num_contour_sheets != num_contours) {
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid number of incident spokes or sheets of node");
+        CGAL_SS3_SKEL_DS_TRACE_V(1, node->to_string());
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "spokes: " << num_spokes << " (" << num_contour_spokes << " contour), "
+                                    "sheets: " << num_sheets << " (" << num_contour_sheets << " contour)");
+        result = false;
+        break;
+      }
     }
 
     typename std::list<SpokeSPtr>::const_iterator it_a = spokes_.begin();
@@ -1499,15 +1586,9 @@ public:
           CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke does not have target (full skeleton)");
           result = false;
           break;
-        } else {
-          if (!spoke->has_direction()) {
-            CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: spoke has neither target nor direction");
-            result = false;
-            break;
-          }
         }
       }
-      unsigned int num_sheets = 0;
+      unsigned int num_sheets = 0, num_contour_sheets = 0;
       typename std::list<SheetWPtr>::const_iterator it_s = spoke->sheets().begin();
       while (it_s != spoke->sheets().end()) {
         const SheetWPtr& sheet_wptr = *it_s++;
@@ -1529,6 +1610,9 @@ public:
         }
 
         ++num_sheets;
+        if (sheet->is_contour()) {
+          ++num_contour_sheets;
+        }
 
         const std::list<SpokeSPtr>& spokes = sheet->spokes();
         if (spokes.end() == std::find(spokes.begin(), spokes.end(), spoke)) {
@@ -1540,10 +1624,11 @@ public:
         }
       }
 
-      if (num_sheets != 3) {
-        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: Spoke does not have 3 sheets.");
+      // a spoke is incident to three sheets, among which two contour sheets for a contour spoke
+      if (num_sheets != 3 || num_contour_sheets != (spoke->is_contour() ? 2 : 0)) {
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid number of incident sheets of spoke");
         CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
-        CGAL_SS3_SKEL_DS_TRACE_V(1, "num_sheets = " << num_sheets);
+        CGAL_SS3_SKEL_DS_TRACE_V(1, "sheets: " << num_sheets << " (" << num_contour_sheets << " contour)");
         result = false;
         break;
       }
@@ -1642,48 +1727,30 @@ public:
         }
       }
 
-      // Contour checks
-      for (const SpokeSPtr& contour : sheet->contours()) {
-        // Check that contour has exactly one incident sheet (the current sheet)
-        int sheet_count = 0;
-        for (const SheetWPtr& contour_sheet_wptr : contour->sheets()) {
-          SheetSPtr contour_sheet = contour_sheet_wptr.lock();
-          if (contour_sheet == sheet) {
-            ++sheet_count;
+      // A contour sheet is bounded by contour spokes, and another sheet lies between the regions
+      // of two distinct contour sheets of the skeleton
+      if (sheet->is_contour()) {
+        for (const SpokeSPtr& spoke : sheet->spokes()) {
+          if (!spoke->is_contour()) {
+            CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour sheet has a spoke that is not a contour");
+            CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
+            CGAL_SS3_SKEL_DS_TRACE_V(1, spoke->to_string());
+            result = false;
+            break;
           }
         }
-        if (sheet_count != 1) {
-          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour spoke does not have exactly one incident sheet (should be the current sheet)");
-          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
-          CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
-          result = false;
-          break;
-        }
-
-        // Check that contour has two valid, distinct incident nodes
-        NodeSPtr node_src = contour->source();
-        NodeSPtr node_tgt = contour->target();
-        if (!node_src || !node_tgt) {
-          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour does not have two valid incident nodes");
-          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
-          result = false;
-          break;
-        }
-
-        // Check that both nodes appear in the sheet's node list
-        const auto& sheet_nodes = sheet->nodes();
-        if (std::find(sheet_nodes.begin(), sheet_nodes.end(), node_src) == sheet_nodes.end() ||
-            std::find(sheet_nodes.begin(), sheet_nodes.end(), node_tgt) == sheet_nodes.end()) {
-          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: contour's nodes do not appear in sheet's node list");
-          CGAL_SS3_SKEL_DS_TRACE_V(1, contour->to_string());
+      } else {
+        const std::vector<SheetSPtr> contour_sheets = sheet->defining_contour_facets();
+        if (contour_sheets.size() != 2 || contour_sheets[0] == contour_sheets[1] ||
+            !contour_sheets[0]->is_contour() || !contour_sheets[1]->is_contour() ||
+            contour_sheets[0]->get_skeleton().get() != this || contour_sheets[1]->get_skeleton().get() != this) {
+          CGAL_SS3_SKEL_DS_TRACE_V(1, "Error: invalid contour sheets of sheet");
           CGAL_SS3_SKEL_DS_TRACE_V(1, sheet->to_string());
           result = false;
           break;
         }
       }
     }
-
-    // @todo check contours
 
     return result;
   }
@@ -1721,10 +1788,9 @@ public:
     nodes_out.close();
   }
 
-  // dumps skeleton spokes in a CGAL polylines format
-  // If the skeleton isn't complete, partial spokes are drawn using the current direction
-  // of the subtending trisector, and, if `time` is chosen too large, might overshoot
-  // the real spoke of the complete skeleton.
+  // dumps spokes in a CGAL polylines format
+  // If the skeleton isn't complete, partial spokes are drawn using their velocity,
+  // and, if `time` is chosen too large, might overshoot the real spoke of the complete skeleton.
   void dump_spokes(const std::string& filename,
                  const FT& time) const
   {
@@ -1741,28 +1807,7 @@ public:
       if (spoke->has_target() && spoke->target()->time() <= time) {
         spokes_out << spoke->target()->point() << "\n";
       } else {
-        CGAL::unordered_flat_set<FacetSPtr> incident_faces;
-        CGAL_assertion(spoke->sheets().size() == 3);
-        for (const SheetWPtr& sheet_wptr : spoke->sheets()) {
-          if (SheetSPtr sheet = sheet_wptr.lock()) {
-            incident_faces.insert(sheet->get_facet_B());
-            incident_faces.insert(sheet->get_facet_F());
-          }
-        }
-
-        CGAL_assertion(incident_faces.size() == 3);
-
-        std::array<Plane_3, 3> offset_planes;
-        unsigned int i = 0;
-        for (const FacetSPtr& inc_f : incident_faces) {
-          // 'inc_f' is a face in the base polyhedron, it lives at t=0
-          offset_planes[i++] = Transformation::shift_plane(inc_f, time);
-        }
-
-        std::optional<Point_3> res = Kernel_wrapper::intersection(offset_planes[0], offset_planes[1], offset_planes[2]);
-        CGAL_assertion(res.has_value());
-
-        spokes_out << *res << "\n";
+        spokes_out << spoke->source()->point() + (time - spoke->source()->time()) * spoke->velocity() << "\n";
       }
     }
     spokes_out.close();

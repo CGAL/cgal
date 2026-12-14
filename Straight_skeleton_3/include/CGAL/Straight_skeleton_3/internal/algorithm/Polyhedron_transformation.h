@@ -285,6 +285,16 @@ public:
     polyhedron->remove_edge(edge);
 
     facet_into->merge(facet_from);
+
+    // the merged facet stems from the input faces of both facets
+    if (facet_into->has_data() && facet_from->has_data()) {
+      auto* data_into = dynamic_cast<Skeleton_facet_data*>(facet_into->get_data().get());
+      const auto* data_from = dynamic_cast<const Skeleton_facet_data*>(facet_from->get_data().get());
+      if (data_into && data_from) {
+        data_into->add_input_face_ids(data_from->get_input_face_ids());
+      }
+    }
+
     polyhedron->remove_facet(facet_from);
   }
 
@@ -1366,8 +1376,8 @@ public:
     // Speed of the subdivided facet is applied to all the subfacets
     const FT& parent_speed = Hds_utils::get_speed(facet);
 
-    // Carry over the ID of the input
-    const std::size_t input_face_id = Hds_utils::get_input_face_id(facet);
+    // Carry over the IDs of the input faces
+    const std::vector<std::size_t> input_face_ids = Hds_utils::get_input_face_ids(facet);
 
     polyhedron->remove_facet(facet);
 
@@ -1390,7 +1400,7 @@ public:
 
       SkelFacetDataSPtr new_data = Skeleton_facet_data::create(new_facet);
       new_data->set_speed(parent_speed);
-      new_data->set_input_face_id(input_face_id);
+      new_data->set_input_face_ids(input_face_ids);
       polyhedron->add_facet(new_facet);
       created_facets.push_back(new_facet);
     }

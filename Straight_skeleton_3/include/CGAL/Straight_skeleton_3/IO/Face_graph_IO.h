@@ -25,6 +25,7 @@
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 #include <CGAL/mark_domain_in_triangulation.h>
 #include <CGAL/property_map.h>
+#include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/Polygon_mesh_processing/compute_normal.h>
 #include <CGAL/Polygon_mesh_processing/polygon_soup_to_polygon_mesh.h>
 #include <CGAL/Polygon_mesh_processing/orient_polygon_soup_extension.h>
@@ -171,6 +172,8 @@ public:
     auto weight_pmap = choose_parameter(get_parameter(np, CGAL::internal_np::face_weight),
                                         CGAL::Constant_property_map<face_descriptor, FT>(-1));
 
+    const auto fim = CGAL::get_initialized_face_index_map(tmesh, np);
+
     int facet_id_new = -1;
     for (face_descriptor fd : faces(tmesh)) {
       ++facet_id_new;
@@ -215,7 +218,7 @@ public:
 
       SkelFacetDataSPtr data = Skeleton_facet_data::create(facet);
       data->set_speed(weight);
-      data->set_input_face_id(facet_id_new);
+      data->set_input_face_ids({ static_cast<std::size_t>(get(fim, fd)) });
     }
 
     for (const EdgeSPtr& edge : result->edges()) {
@@ -452,7 +455,10 @@ public:
       CGAL_assertion(facet->edges().size() >= 3);
 
       FT speed = Hds_utils::get_speed(facet);
-      std::size_t input_face_id = Hds_utils::get_input_face_id(facet);
+
+      // arbitrary choice for the F2F map
+      // @todo should it be a range of input face ids instead of just one?
+      std::size_t input_face_id = Hds_utils::get_input_face_ids(facet).front();
       CGAL_SS3_IO_TRACE_V(32, "Saving facet " << facet->id() << " with speed " << speed << " and input face id " << input_face_id);
 
       Vector_3 n = facet->supporting_plane().orthogonal_vector();

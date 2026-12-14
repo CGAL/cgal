@@ -95,7 +95,6 @@ construct_skeleton(const TriangleMesh& tmesh,
   namespace PMP = CGAL::Polygon_mesh_processing;
 
   using parameters::choose_parameter;
-  using parameters::is_default_parameter;
   using parameters::get_parameter;
   using parameters::get_parameter_reference;
 
@@ -116,8 +115,9 @@ construct_skeleton(const TriangleMesh& tmesh,
   SS3::ConfigurationSPtr config = SS3::Configuration::get_instance();
   config->load_default_values();
 
-  if constexpr (!parameters::is_default_parameter<NamedParameters, internal_np::ss3_config_file_path_t>::value) {
-    std::filesystem::path config_path = parameters::get_parameter(np, internal_np::ss3_config_file_path);
+  const std::filesystem::path config_path = choose_parameter(get_parameter(np, internal_np::ss3_config_file_path),
+                                                             std::filesystem::path());
+  if (!config_path.empty()) {
     if (std::filesystem::exists(config_path) && std::filesystem::is_regular_file(config_path)) {
       CGAL_SS3_IO_TRACE_V(1, "Loading configuration from file: " << config_path);
       if (!config->load(config_path)) {
@@ -228,6 +228,12 @@ construct_skeleton(const TriangleMesh& tmesh,
  *      \cgalParamDefault{a constant property map with uniform weight `-1` for all faces}
  *      \cgalParamExtra{Face weights must be non-zero, and must all have the same sign.}
  *      \cgalParamExtra{Adjacent coplanar faces must have the same weight.}
+ *    \cgalParamNEnd
+ *    \cgalParamNBegin{face_index_map}
+ *      \cgalParamDescription{a property map associating to each face of `tmesh` a unique index between `0` and `num_faces(tmesh) - 1`}
+ *      \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%face_descriptor`
+ *                     as key type and `std::size_t` as value type}
+ *      \cgalParamDefault{an automatically indexed internal map}
  *    \cgalParamNEnd
  * \cond SKIP_IN_MANUAL
  *    \cgalParamNBegin{ss3_config_file_path}
