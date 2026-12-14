@@ -54,6 +54,12 @@ Release date: December 2026
   explicitly instantiates these criteria classes must be updated accordingly.
   `CGAL::Mesh_criteria_3` also uses `C3T3` as its template parameter, but
   continues to accept the triangulation type for backward compatibility.
+- Added a new facet criterion, which bounds the angle between the normals of two neighbor surface facets
+  sharing an edge that is not in the 1D complex. It is set with the named parameter `facet_normal_angle`
+  of `CGAL::Mesh_criteria_3`, or with the new parameter `normal_angle_bound` of the constructor of `CGAL::Mesh_facet_criteria_3`.
+- When meshing with the named parameter `manifold()` or `manifold_with_boundary()`,
+  edges and vertices of the 1D complex (protected features) are now allowed to be non-manifold,
+  and are no longer refined to enforce manifoldness.
 
 ### [3D Triangulations](https://doc.cgal.org/6.3/Manual/packages.html#PkgTriangulation3)
 - **Breaking change** Removed the class template `Regular_triangulation_euclidean_traits_3` which was deprecated  since CGAL-4.10
