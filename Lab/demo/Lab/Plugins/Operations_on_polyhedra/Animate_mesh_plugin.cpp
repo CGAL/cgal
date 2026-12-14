@@ -237,7 +237,7 @@ public Q_SLOTS:
     for(std::size_t id = 0; id<initial_points.size();++id)
     {
       sm_item->face_graph()->points()[SMesh::Vertex_index(
-            static_cast<CGAL::SM_Index<CGAL::SM_Vertex_index>::size_type>(id))]//not size_t on windows.
+            static_cast<boost::graph_traits<SMesh>::vertices_size_type>(id))]//not size_t on windows.
           =initial_points[id];
     }
     sm_item->invalidateOpenGLBuffers();
