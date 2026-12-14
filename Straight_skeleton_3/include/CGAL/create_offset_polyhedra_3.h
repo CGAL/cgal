@@ -71,8 +71,8 @@ struct Output_processor
 
     const bool do_not_triangulate = choose_parameter(get_parameter(np_out, internal_np::do_not_triangulate_faces), false);
 
-    CGAL::unordered_flat_map<face_descriptor_out, std::size_t> of2fi;
-    auto of2fi_pm = boost::make_assoc_property_map(of2fi);
+    CGAL::unordered_flat_map<face_descriptor_out, std::vector<std::size_t>> of2fis;
+    auto of2fis_pm = boost::make_assoc_property_map(of2fis);
 
     CGAL_SS3_TRACE_V(2, "Post processing of result @ time: " << offset_time)
 
@@ -85,21 +85,24 @@ struct Output_processor
     PolygonMeshOut result_t;
     bool success = FaceGraphIO::save(result_p, result_t,
                                       CGAL::parameters::do_not_triangulate_faces(do_not_triangulate)
-                                                       .face_to_face_map(of2fi_pm));
+                                                       .face_to_faces_map(of2fis_pm));
     if (!success) {
       CGAL_SS3_TRACE_V(1, "Error: failed to convert back to Facegraph");
       return false;
     }
 
-    CGAL::unordered_flat_map<face_descriptor_out, face_descriptor_in> def_f2f;
-    auto def_f2f_pm = boost::make_assoc_property_map(def_f2f);
-    auto f2f = choose_parameter(get_parameter(np_out, internal_np::face_to_face_map), def_f2f_pm);
+    if constexpr (!is_default_parameter<NamedParameters, internal_np::face_to_faces_map_t>::value) {
+      auto f2fs = get_parameter(np_out, internal_np::face_to_faces_map);
 
-    // the facets store the indices of their input faces, see 'input_faces'
-    for (face_descriptor_out fo : faces(result_t)) {
-      std::size_t index = get(of2fi_pm, fo);
-      CGAL_assertion(index < input_faces.size());
-      put(f2f, fo, input_faces[index]);
+      // the facets store the indices of their input faces, see 'input_faces'
+      for (face_descriptor_out fo : faces(result_t)) {
+        std::vector<face_descriptor_in> fis;
+        for (std::size_t index : get(of2fis_pm, fo)) {
+          CGAL_assertion(index < input_faces.size());
+          fis.push_back(input_faces[index]);
+        }
+        put(f2fs, fo, fis);
+      }
     }
 
     CGAL_postcondition(is_valid_face_graph(result_t));
@@ -247,15 +250,16 @@ struct Output_processor
  *                     a halfedge data structure, for example faces with holes.}
  *    \cgalParamNEnd
  * \endcond
- *    \cgalParamNBegin{face_to_face_map}
+ *    \cgalParamNBegin{face_to_faces_map}
  *     \cgalParamDescription{a property map filled by this function, associating to an output face
- *                           its corresponding input face}
+ *                           the input faces it originates from}
  *     \cgalParamType{a class model of `WritablePropertyMap` with `boost::graph_traits<PolygonMeshOut>::%face_descriptor`
- *                    as key type and `boost::graph_traits<TriangleMeshIn>::%face_descriptor` as value type}
+ *                    as key type and `std::vector<boost::graph_traits<TriangleMeshIn>::%face_descriptor>` as value type}
  *     \cgalParamDefault{unused}
  *     \cgalParamExtra{Adjacent coplanar input faces are merged into a single facet before the construction
- *                     (see Section \ref Straight_skeleton_3Input). For an output face originating
- *                     from such merged faces, the associated input face is one of them.}
+ *                     (see Section \ref Straight_skeleton_3Input): an output face originating
+ *                     from such a facet is associated with all the merged faces, as for
+ *                     `CGAL::Straight_skeleton_3::Sheet::input_faces()`.}
  *   \cgalParamNEnd
  *    \cgalParamNBegin{vertex_point_map}
  *      \cgalParamDescription{a property map associating points to the vertices of the offset polyhedron}

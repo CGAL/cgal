@@ -433,7 +433,7 @@ public:
     std::vector<Point> points;
     std::vector<std::vector<std::size_t>> soup_faces;
     std::vector<FT> face_speeds;
-    std::vector<std::size_t> face_input_ids;
+    std::vector<std::vector<std::size_t>> face_input_ids;
 
     CGAL::unordered_flat_map<VertexSPtr, std::size_t> v_index_map;
     std::size_t vidx = 0;
@@ -446,9 +446,9 @@ public:
     auto weight_pmap = choose_parameter(get_parameter(np, CGAL::internal_np::face_weight),
                                         CGAL::Constant_property_map<face_descriptor, FT>(1));
 
-    CGAL::unordered_flat_map<face_descriptor, std::size_t> default_f2i;
-    auto f2i = choose_parameter(get_parameter(np, internal_np::face_to_face_map),
-                                boost::make_assoc_property_map(default_f2i));
+    CGAL::unordered_flat_map<face_descriptor, std::vector<std::size_t>> default_f2is;
+    auto f2is = choose_parameter(get_parameter(np, internal_np::face_to_faces_map),
+                                 boost::make_assoc_property_map(default_f2is));
 
     for (const FacetSPtr& facet : polyhedron->facets()) {
       CGAL_assertion(facet->id() != -1);
@@ -456,10 +456,9 @@ public:
 
       FT speed = Hds_utils::get_speed(facet);
 
-      // arbitrary choice for the F2F map
-      // @todo should it be a range of input face ids instead of just one?
-      std::size_t input_face_id = Hds_utils::get_input_face_ids(facet).front();
-      CGAL_SS3_IO_TRACE_V(32, "Saving facet " << facet->id() << " with speed " << speed << " and input face id " << input_face_id);
+      const std::vector<std::size_t>& input_face_ids = Hds_utils::get_input_face_ids(facet);
+      CGAL_SS3_IO_TRACE_V(32, "Saving facet " << facet->id() << " with speed " << speed
+                                << " and " << input_face_ids.size() << " input face(s)");
 
       Vector_3 n = facet->supporting_plane().orthogonal_vector();
       CGAL_assertion(n != CGAL::NULL_VECTOR);
@@ -529,7 +528,7 @@ public:
         tri[2] = v_index_map[fh->vertex(2)->info()];
         soup_faces.emplace_back(std::move(tri));
         face_speeds.emplace_back(speed);
-        face_input_ids.emplace_back(input_face_id);
+        face_input_ids.emplace_back(input_face_ids);
       }
     }
 
@@ -553,8 +552,8 @@ public:
     for (const face_descriptor& f : faces(pmesh)) {
       if (fi >= face_speeds.size()) break;
       put(weight_pmap, f, face_speeds[fi]);
-      if constexpr (!is_default_parameter<NamedParameters, internal_np::face_to_face_map_t>::value)
-        put(f2i, f, face_input_ids[fi]);
+      if constexpr (!is_default_parameter<NamedParameters, internal_np::face_to_faces_map_t>::value)
+        put(f2is, f, face_input_ids[fi]);
       ++fi;
     }
 

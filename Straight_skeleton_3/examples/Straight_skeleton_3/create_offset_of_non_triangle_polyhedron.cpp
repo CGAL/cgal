@@ -102,15 +102,15 @@ int main(int argc, char** argv)
   timer.start();
 
   // correspondence maps from output faces to input faces, one per offset time
-  std::vector<CGAL::unordered_flat_map<face_descriptor, face_descriptor>> offset_faces_to_input_faces(offset_times.size());
+  std::vector<CGAL::unordered_flat_map<face_descriptor, std::vector<face_descriptor>>> offset_faces_to_input_faces(offset_times.size());
 
   // Main call
   bool success = CGAL::create_straight_skeleton_and_offset_polyhedra_3(
     sm, offset_times, results,
     CGAL::parameters::face_weight_map(face_weight_map),
-    CGAL::parameters::face_to_face_map(boost::make_assoc_property_map(offset_faces_to_input_faces[0])),
-    CGAL::parameters::face_to_face_map(boost::make_assoc_property_map(offset_faces_to_input_faces[1])),
-    CGAL::parameters::face_to_face_map(boost::make_assoc_property_map(offset_faces_to_input_faces[2])));
+    CGAL::parameters::face_to_faces_map(boost::make_assoc_property_map(offset_faces_to_input_faces[0])),
+    CGAL::parameters::face_to_faces_map(boost::make_assoc_property_map(offset_faces_to_input_faces[1])),
+    CGAL::parameters::face_to_faces_map(boost::make_assoc_property_map(offset_faces_to_input_faces[2])));
 
   timer.stop();
   std::cout << "Elapsed: " << timer.time() << std::endl;
@@ -128,10 +128,11 @@ int main(int argc, char** argv)
     std::cout << "Offset polyhedron @ " << offset_time << ": " << vertices(result_sm).size() << " vertices, "
                                                                 << faces(result_sm).size() << " faces (triangulated)" << std::endl;
 
-    // Create a color property map for this result using the F2F map
+    // Create a color property map for this result using the face to faces map.
+    // An output face can originate from several coplanar input faces: we use the color of the first one.
     auto result_color_map = get(CGAL::dynamic_face_property_t<CGAL::IO::Color>(), result_sm);
     for (face_descriptor f : faces(result_sm))
-      put(result_color_map, f, get(input_color_map, offset_faces_to_input_faces[i][f]));
+      put(result_color_map, f, get(input_color_map, offset_faces_to_input_faces[i][f].front()));
 
     std::stringstream out_ss;
     out_ss << "result_" << offset_time << ".off";
@@ -146,8 +147,8 @@ int main(int argc, char** argv)
     // Now, let's simplify the mesh to go back to the original (non-triangulated) faces.
     //
     // We proceed by flooding the output mesh, assigning the same region ID to faces that
-    // are edge-adjacent and that have the same input face as ancestor (using the F2F map).
-    // Note that an input face can thus correspond to several regions in the output.
+    // are edge-adjacent and that have the same input faces as ancestors (using the face to faces map).
+    // Note that input faces can thus correspond to several regions in the output.
     std::vector<std::size_t> region_ids(num_faces(result_sm));
     std::vector<face_descriptor> region_to_input_face;
     std::vector<bool> visited(num_faces(result_sm), false);
@@ -156,8 +157,8 @@ int main(int argc, char** argv)
         continue;
 
       const std::size_t current_region_id = region_to_input_face.size();
-      const face_descriptor input_face = offset_faces_to_input_faces[i][f];
-      region_to_input_face.push_back(input_face);
+      const std::vector<face_descriptor>& input_faces = offset_faces_to_input_faces[i][f];
+      region_to_input_face.push_back(input_faces.front());
 
       std::vector<face_descriptor> stack = { f };
       while (!stack.empty()) {
@@ -170,7 +171,7 @@ int main(int argc, char** argv)
         for (halfedge_descriptor h : halfedges_around_face(halfedge(current, result_sm), result_sm)) {
           face_descriptor neighbor = face(opposite(h, result_sm), result_sm);
           if (neighbor != Mesh::null_face() && !visited[neighbor] &&
-              offset_faces_to_input_faces[i][neighbor] == input_face)
+              offset_faces_to_input_faces[i][neighbor] == input_faces)
             stack.push_back(neighbor);
         }
       }

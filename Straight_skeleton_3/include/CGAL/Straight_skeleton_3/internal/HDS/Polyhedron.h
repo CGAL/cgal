@@ -796,6 +796,8 @@ public:
       using FacetWPtr = std::weak_ptr<Facet>;
       using FacetSPtr = std::shared_ptr<Facet>;
 
+      using SpokeWPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SpokeWPtr;
+      using SpokeSPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SpokeSPtr;
       using SheetWPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SheetWPtr;
       using SheetSPtr = typename CGAL::Straight_skeleton_3<Geom_traits>::SheetSPtr;
 

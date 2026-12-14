@@ -15,10 +15,12 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/property_map.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -103,15 +105,20 @@ bool test_polyhedron_3(const std::string& filename)
 
   std::vector<Polyhedron> results_poly;
   std::map<boost::graph_traits<Polyhedron>::face_descriptor,
-           boost::graph_traits<Polyhedron>::face_descriptor> f2f;
+           std::vector<boost::graph_traits<Polyhedron>::face_descriptor> > f2fs;
   ok &= check(CGAL::create_straight_skeleton_and_offset_polyhedra_3(poly, times, results_poly,
                                                                     CGAL::parameters::face_weight_map(weights),
-                                                                    CGAL::parameters::face_to_face_map(boost::make_assoc_property_map(f2f))),
+                                                                    CGAL::parameters::face_to_faces_map(boost::make_assoc_property_map(f2fs))),
               "offset of a Polyhedron_3");
 
   if (!results_sm.empty() && !results_poly.empty()) {
     ok &= check(PMP::volume(results_sm[0]) == PMP::volume(results_poly[0]), "same offset for Surface_mesh and Polyhedron_3");
-    ok &= check(f2f.size() == num_faces(results_poly[0]), "face_to_face_map filled for every output face");
+    ok &= check(f2fs.size() == num_faces(results_poly[0]), "face_to_faces_map filled for every output face");
+    // the quadrangular base of the pyramid is formed by two coplanar input triangles
+    std::size_t max_size = 0;
+    for (const auto& [fo, fis] : f2fs)
+      max_size = (std::max)(max_size, fis.size());
+    ok &= check(max_size == 2, "face_to_faces_map gives the merged faces");
   }
 
   return ok;

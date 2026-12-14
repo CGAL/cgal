@@ -427,8 +427,9 @@ The function `CGAL::create_straight_skeleton_and_offset_polyhedra_3()` appends t
 to a vector of meshes provided by the user, in increasing order of time.
 Offset polyhedra are triangle meshes and can be represented by any model of the graph concepts of \cgal.
 An offset polyhedron at a time beyond which the polyhedron has entirely vanished is an empty mesh.
-The named parameter `face_to_face_map` gives, for each face of an offset polyhedron,
-the face of the input mesh from which it originates.
+The named parameter `face_to_faces_map` gives, for each face of an offset polyhedron,
+the faces of the input mesh from which it originates: as for contour sheets, these are several faces
+if the face of the offset polyhedron originates from merged faces.
 
 \subsection Straight_skeleton_3TraitsChoice Kernel Choice
 
@@ -492,8 +493,8 @@ horizontal faces move inward four times more slowly than the other faces
 \subsection Straight_skeleton_3FaceCorrespondence Tracking Input Faces
 
 The following example triangulates an input with polygonal faces, constructs outward offset polyhedra
-using a uniform positive weight, and uses the named parameter `face_to_face_map` to find,
-for each face of an offset polyhedron, the input face it originates from.
+using a uniform positive weight, and uses the named parameter `face_to_faces_map` to find,
+for each face of an offset polyhedron, the input faces it originates from.
 This correspondence is used to transfer face colors from the input to the offset polyhedra,
 and to recover the polygonal faces of the offset polyhedra with
 `CGAL::Polygon_mesh_processing::remesh_almost_planar_patches()`.
