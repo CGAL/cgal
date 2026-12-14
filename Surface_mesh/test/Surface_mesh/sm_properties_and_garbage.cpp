@@ -8,10 +8,6 @@
 // the state of a moved-from mesh, and the names of the properties behind dynamic
 // property maps.
 
-// `Surface_mesh::assign()` uses `Property_map_base::array()`, which is private
-// unless CGAL_TEST_SURFACE_MESH is defined: without it, `assign()` does not compile.
-#define CGAL_TEST_SURFACE_MESH
-
 #include <CGAL/Simple_cartesian.h>
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/boost/graph/properties.h>
