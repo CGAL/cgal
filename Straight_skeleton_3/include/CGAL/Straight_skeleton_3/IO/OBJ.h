@@ -297,6 +297,8 @@ bool write_OBJ(const std::filesystem::path& filename,
  * are written as vertices. Each sheet whose part traced up to time `time` has a non-empty interior
  * is triangulated, and its triangles are written as faces.
  * Contour sheets, that is the facets of the polyhedron, are written as well.
+ * The triangles of a sheet form a group, named `contour_sheet_<id>` or `sheet_<id>` with `<id>`
+ * the identifier of the sheet.
  * In particular, if `time` is `0`, only the contour is written: this is a way to obtain the polyhedron
  * whose straight skeleton was constructed, that is the input after the merge of its coplanar faces
  * and the perturbation step (see Section \ref Straight_skeleton_3GeneralPositionInPractice).
@@ -533,6 +535,7 @@ bool write_OBJ(std::ostream& os,
     boost::associative_property_map<CGAL::unordered_flat_map<PCDT_FH, bool>> in_domain(in_domain_map);
     CGAL::mark_domain_in_triangulation(pcdt, in_domain);
 
+    oss << "g " << (sheet->is_contour() ? "contour_sheet_" : "sheet_") << sheet->id() << "\n";
     for (auto fh : pcdt.finite_face_handles()) {
       if (!get(in_domain, fh)) {
         continue;
