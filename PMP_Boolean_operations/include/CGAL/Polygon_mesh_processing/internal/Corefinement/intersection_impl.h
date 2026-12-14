@@ -29,6 +29,7 @@
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/concurrent_vector.h>
+#include <tbb/task_group.h>
 #endif
 
 #include <boost/dynamic_bitset.hpp>
