@@ -64,8 +64,9 @@
 //#define CGAL_AUTOREFINE_DEBUG_COUNTERS
 //#define CGAL_AUTOREF_DEBUG_DEPTH
 
-#if defined(CGAL_AUTOREFINE_DEBUG_COUNTERS) || defined(CGAL_AUTOREF_USE_DEBUG_PARALLEL_TIMERS) || defined(CGAL_BO3_AABB_TIMERS)
+#if defined(CGAL_AUTOREFINE_DEBUG_COUNTERS) || defined(CGAL_AUTOREF_USE_DEBUG_PARALLEL_TIMERS) || defined(CGAL_AUTOREF_AABB_TIMERS)
 #include <CGAL/Real_timer.h>
+#include <iostream>
 #endif
 
 namespace CGAL {
@@ -991,9 +992,10 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
                                 std::size_t split_id, std::vector<Pair_of_triangle_ids>& si_pairs,
                                 const PointMap& pm)
 {
-#ifdef CGAL_BO3_AABB_TIMERS
-  Real_timer t;
+#ifdef CGAL_AUTOREF_AABB_TIMERS
+  Real_timer t, t_total;
   t.start();
+  t_total.start();
 #endif
   using VPM = internal::Property_map_for_soup<PointRange, PointMap>;
   using AABB_tree_helper = CGAL::Polygon_mesh_processing::internal::AABB_tree_soup_helper<PointRange, PolygonRange, Kernel, VPM>;
@@ -1034,8 +1036,9 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
   Compute_bbox compute_bbox(bb_map);
   Split_primitives split_primitives(rp_map);
 
-#ifdef CGAL_BO3_AABB_TIMERS
+#ifdef CGAL_AUTOREF_AABB_TIMERS
   std::cout << t.time() << " sec. to prepare bbox and reference point\n";
+  t.reset();
 #endif
 
   Bbox_3 b1 = bbox_3(bb_vector.begin(), bb_vector.begin()+split_id);
@@ -1055,8 +1058,9 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
     if(do_overlap(bb_vector[i], bb12))
       tm2_faces_intersecting_bb.push_back(i);
 
-#ifdef CGAL_BO3_AABB_TIMERS
+#ifdef CGAL_AUTOREF_AABB_TIMERS
   std::cout << t.time() << " sec. to select faces in the bbox\n";
+  t.reset();
 #endif
 
   // If one set is empty, no intersection
@@ -1083,8 +1087,9 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
     tree2.custom_build(compute_bbox, split_primitives);
   }
 
-#ifdef CGAL_BO3_AABB_TIMERS
+#ifdef CGAL_AUTOREF_AABB_TIMERS
   std::cout << t.time() << " sec. to build trees\n";
+  t.reset();
 #endif
 
 #ifdef CGAL_LINKED_WITH_TBB
@@ -1099,8 +1104,10 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
   {
     CGAL::AABB_trees::all_pairs_of_intersecting_primitives(tree1, tree2, std::back_inserter(si_pairs));
   }
-#ifdef CGAL_BO3_AABB_TIMERS
+#ifdef CGAL_AUTOREF_AABB_TIMERS
   std::cout << t.time() << " sec. traversal time\n";
+  t.reset();
+  std::cout << "compute_intersecting_pairs took " <<  t_total.time() << "sec.\n";
 #endif
 
 }
