@@ -83,9 +83,12 @@ struct Output_processor
                       << " vertices and " << result_p->facets().size() << " faces");
 
     PolygonMeshOut result_t;
+    const auto vpm = choose_parameter(get_parameter(np_out, internal_np::vertex_point),
+                                      get_property_map(CGAL::vertex_point, result_t));
     bool success = FaceGraphIO::save(result_p, result_t,
                                       CGAL::parameters::do_not_triangulate_faces(do_not_triangulate)
-                                                       .face_to_faces_map(of2fis_pm));
+                                                       .face_to_faces_map(of2fis_pm)
+                                                       .vertex_point_map(vpm));
     if (!success) {
       CGAL_SS3_TRACE_V(1, "Error: failed to convert back to Facegraph");
       return false;
@@ -108,8 +111,8 @@ struct Output_processor
     CGAL_postcondition(is_valid_face_graph(result_t));
     CGAL_postcondition(CGAL::is_closed(result_t));
     CGAL_postcondition(CGAL::is_triangle_mesh(result_t));
-    CGAL_postcondition(!CGAL::Polygon_mesh_processing::has_degenerate_faces(result_t));
-    CGAL_postcondition(!CGAL::Polygon_mesh_processing::does_self_intersect(result_t));
+    CGAL_postcondition(!CGAL::Polygon_mesh_processing::has_degenerate_faces(result_t, CGAL::parameters::vertex_point_map(vpm)));
+    CGAL_postcondition(!CGAL::Polygon_mesh_processing::does_self_intersect(result_t, CGAL::parameters::vertex_point_map(vpm)));
 
     CGAL_SS3_TRACE_V(2, "At time: " << offset_time << ", Facegraph with " << num_vertices(result_t)
                       << " vertices and " << num_faces(result_t) << " faces");
