@@ -59,6 +59,7 @@ Release date: December 2026
 - **Breaking change** Removed the class template `Regular_triangulation_euclidean_traits_3` which was deprecated  since CGAL-4.10
 - **Breaking change** Removed the member function `vertices_in_conflict()` of the Delaunay and the regular triangulation  which were deprecated  since CGAL-3.8
 - Removed the concept `WeightedPoint`
+- Added the function `edges(const Facet&)` to the class `Triangulation_3` and to the concept `TriangulationDataStructure_3`, which returns the three edges of a facet.
 
 ### [Polygon Mesh Processing - Mesh Repair](https://doc.cgal.org/6.3/Manual/packages.html#PkgPMPMeshRepair)
 - **Breaking change**: Removed the function `CGAL::Polygon_mesh_processing::smooth_mesh()` which was deprecated since CGAL-5.5.
