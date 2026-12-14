@@ -101,6 +101,9 @@ int main(int argc, char** argv)
                                                          .collapse_length_threshold(threshold_lgth)
                                                          .flip_triangle_height_threshold(threshold_lgth));
 
+    // the removal leaves garbage, while vertex, edge and face indices are used below to index vectors
+    result_sm.collect_garbage();
+
     std::stringstream out_css;
     out_css << "cleaned_result_" << offset_time << ".off";
     if (!CGAL::IO::write_OFF(out_css.str(), result_sm, CGAL::parameters::stream_precision(17))) {
