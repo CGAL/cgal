@@ -1013,7 +1013,7 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
   Ref_point_map rp_map = make_property_map(rp_vector);
 
 #ifdef CGAL_LINKED_WITH_TBB
-  if constexpr(std::is_same_v<Concurrency_tag, Parallel_tag>)
+  if constexpr (Concurrency_tag::is_parallel)
   {
     tbb::parallel_for(std::size_t(0), triangles.size(), [&](std::size_t i){
       put(bb_map, i, get(pm, points[triangles[i][0]]).bbox() +
@@ -1070,7 +1070,7 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
   Tree tree2(tm2_faces_intersecting_bb.begin(), tm2_faces_intersecting_bb.end(), points, triangles, pm);
 
 #ifdef CGAL_LINKED_WITH_TBB
-  if constexpr(std::is_same_v<Concurrency_tag, Parallel_tag>)
+  if constexpr (Concurrency_tag::is_parallel)
   {
     tbb::task_group task_group;
     task_group.run([&]() {
@@ -1092,7 +1092,7 @@ void compute_intersecting_pairs(const PointRange& points, const PolygonRange& tr
 #endif
 
 #ifdef CGAL_LINKED_WITH_TBB
-  if constexpr(std::is_same_v<Concurrency_tag, Parallel_tag>)
+  if constexpr (Concurrency_tag::is_parallel)
   {
     tbb::concurrent_vector<Pair_of_triangle_ids> inter;
     CGAL::AABB_trees::all_pairs_of_intersecting_primitives(tree1, tree2, std::back_inserter(inter), parameters::concurrency_tag(Concurrency_tag()));
@@ -1147,7 +1147,7 @@ bool autorefine_triangle_soup(PointRange& soup_points,
   > ::type Visitor;
   Visitor visitor(choose_parameter<Visitor>(get_parameter(np, internal_np::visitor)));
 
-  constexpr bool parallel_execution = std::is_same_v<Parallel_tag, Concurrency_tag>;
+  constexpr bool parallel_execution = Concurrency_tag::is_parallel;
 
 #ifndef CGAL_LINKED_WITH_TBB
   static_assert (!parallel_execution,
