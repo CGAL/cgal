@@ -339,7 +339,9 @@ The nudge is pseudo-random but deterministic: the random number generator is see
 the same value at each call, so that a given input always yields the same output.
 Note that the straight skeleton and the offset polyhedra are those of the perturbed polyhedron,
 not of the input: in particular, the vertices of an offset polyhedron do not lie exactly
-on the offset planes of the input faces.
+on the offset planes of the input faces. The perturbed polyhedron is the contour of the straight skeleton,
+and can be obtained by writing the straight skeleton at time \f$0\f$ using
+`CGAL::Straight_skeletons_3::IO::write_OBJ()`.
 
 The magnitude of the nudge affects the closeness to the input. By default, the (normalized)
 plane coefficients are nudged by a random relative amount of the order of \f$10^{-10}\f$.

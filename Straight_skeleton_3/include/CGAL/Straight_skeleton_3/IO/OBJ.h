@@ -297,6 +297,9 @@ bool write_OBJ(const std::filesystem::path& filename,
  * are written as vertices. Each sheet whose part traced up to time `time` has a non-empty interior
  * is triangulated, and its triangles are written as faces.
  * Contour sheets, that is the facets of the polyhedron, are written as well.
+ * In particular, if `time` is `0`, only the contour is written: this is a way to obtain the polyhedron
+ * whose straight skeleton was constructed, that is the input after the merge of its coplanar faces
+ * and the perturbation step (see Section \ref Straight_skeleton_3GeneralPositionInPractice).
  * Spokes are not written explicitly: they are edges of the triangulations of the sheets.
  *
  * If `time` is larger than the maximum time until which the skeleton was constructed, unbounded spokes
@@ -321,7 +324,7 @@ bool write_OBJ(const std::filesystem::path& filename,
  *
  * \returns `true` if the writing was successful, `false` otherwise.
  *
- * \pre `time > 0`
+ * \pre `time >= 0`
  */
 template <typename GeomTraits,
           typename CGAL_NP_TEMPLATE_PARAMETERS>
@@ -359,7 +362,7 @@ bool write_OBJ(std::ostream& os,
   CGAL_SS3_IO_TRACE_V(8, skeleton.nodes().size() << " NN, " << skeleton.sheets().size() << " NS");
   CGAL_SS3_IO_TRACE_V(8, "Time = " << time);
 
-  CGAL_precondition(time > 0);
+  CGAL_precondition(time >= 0);
 
   std::stringstream oss;
   oss.precision(os.precision());
@@ -425,7 +428,8 @@ bool write_OBJ(std::ostream& os,
     for (const SpokeSPtr& spoke : sheet->spokes()) {
       Point_3 ap0, ap1;
       NodeSPtr node_src = spoke->source();
-      if (node_src->time() >= time) {
+      // a spoke starting at the requested time contributes nothing, unless it is a contour spoke (time 0)
+      if (node_src->time() >= time && !spoke->is_contour()) {
         continue;
       }
 
@@ -567,7 +571,7 @@ bool write_OBJ(std::ostream& os,
  *
  * \returns `true` if the writing was successful, `false` otherwise.
  *
- * \pre `time > 0`
+ * \pre `time >= 0`
  */
 template <typename GeomTraits,
           typename CGAL_NP_TEMPLATE_PARAMETERS>

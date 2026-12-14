@@ -7,6 +7,8 @@
 #include <CGAL/Straight_skeleton_3.h>
 #include <CGAL/Straight_skeleton_3/IO/OBJ.h>
 
+#include <CGAL/boost/graph/IO/OBJ.h>
+
 #include <CGAL/Polygon_mesh_processing/compute_normal.h>
 #include <CGAL/Polygon_mesh_processing/connected_components.h>
 #include <CGAL/Polygon_mesh_processing/corefinement.h>
@@ -352,6 +354,13 @@ bool test_contour_elements(const std::string& filename)
     all_ids.insert(v.begin(), v.end());
   ok &= check(all_ids.size() == nf, "input faces of contour sheets");
   ok &= check(ids == input_faces(*ss_r, true), "input faces and face index map");
+
+  // at time 0, only the contour is written: the perturbed polyhedron
+  std::stringstream contour_obj;
+  Mesh contour;
+  ok &= check(CGAL::Straight_skeletons_3::IO::write_OBJ(contour_obj, *ss, FT(0), CGAL::parameters::stream_precision(17)) &&
+              CGAL::IO::read_OBJ(contour_obj, contour) && CGAL::is_closed(contour) &&
+              is_close(PMP::volume(contour), PMP::volume(sm)), "write_OBJ at time 0");
 
   return ok;
 }
