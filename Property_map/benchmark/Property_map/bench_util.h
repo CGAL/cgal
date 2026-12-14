@@ -11,8 +11,8 @@
 //   Surface_mesh adds. Its vertices have two more arrays: the connectivity and
 //   the removal flags "v:removed".
 //   Before Surface_mesh switched to Property_container, this column measured its
-//   own container, CGAL/Surface_mesh/Properties.h, with the free lists in
-//   Surface_mesh.h; the design document has those numbers.
+//   own container, with the free lists in Surface_mesh.h; the design document
+//   has those numbers.
 //
 // The programs print Markdown tables. Times are in milliseconds, the best of
 // several runs, each run on a freshly built data structure.
