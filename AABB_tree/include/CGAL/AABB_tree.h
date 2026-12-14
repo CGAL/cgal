@@ -33,7 +33,7 @@
 #endif
 
 #ifdef CGAL_LINKED_WITH_TBB
-#include <tbb/tbb.h>
+#include <tbb/task_group.h>
 #endif
 
 /// \file AABB_tree.h
@@ -855,7 +855,7 @@ public:
       if constexpr(ConcurrencyTag::is_parallel)
       {
         if(range > cutoff_parallel_call){
-          oneapi::tbb::task_group tg;
+          tbb::task_group tg;
           tg.run([&]{
                   expand<ConcurrencyTag>(node.left_child(), node_index+1, first, first + new_range, new_range, compute_bbox, split_primitives); }
                 );
@@ -1018,7 +1018,7 @@ public:
       if constexpr(ConcurrencyTag::is_parallel)
       {
         if(range > cutoff_parallel_call){
-          oneapi::tbb::task_group tg;
+          tbb::task_group tg;
           tg.run([&]{
                   partial_expand<ConcurrencyTag>(node.left_child(), node_index+1, first, first + new_range, new_range, cutoff, compute_bbox, split_primitives); }
                 );

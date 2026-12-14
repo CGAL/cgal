@@ -49,6 +49,7 @@
 #endif
 #include <tbb/concurrent_map.h>
 #include <tbb/parallel_for.h>
+#include <tbb/task_group.h>
 #endif
 
 // Thingi10K/raw_meshes/101633.stl is getting a huge speed up when switched on

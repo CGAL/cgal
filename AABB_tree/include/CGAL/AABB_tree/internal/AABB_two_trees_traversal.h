@@ -95,7 +95,7 @@ void two_trees_traversal(const ::CGAL::AABB_node<AABBTraits_A>& node_A,
          nb_primitives_A > Two_trees_traversal_parallel_cutoff::value &&
          nb_primitives_B > Two_trees_traversal_parallel_cutoff::value)
       {
-        oneapi::tbb::task_group tg;
+        tbb::task_group tg;
         tg.run([&]{
                 recursive_call(node_A.left_child(), node_B, nb_primitives_A/2, nb_primitives_B, traversal_traits);}
               );
@@ -170,7 +170,7 @@ void one_tree_traversal(const ::CGAL::AABB_node<AABBTraits>& node,
     {
       if(nb_primitives > Two_trees_traversal_parallel_cutoff::value)
       {
-        oneapi::tbb::task_group tg;
+        tbb::task_group tg;
         if(traversal_traits.do_intersect(node.left_child(), node.right_child())){
           tg.run([&]{
                   two_trees_traversal<true, ConcurrencyTag>(node.left_child(), node.right_child(), nb_primitives/2, nb_primitives - nb_primitives/2, traversal_traits);}
@@ -262,7 +262,7 @@ void two_trees_partial_traversal(const ::CGAL::AABB_node<AABBTraits_A>& node_A,
          nb_primitives_A > Two_trees_traversal_parallel_cutoff::value &&
          nb_primitives_B > Two_trees_traversal_parallel_cutoff::value)
       {
-        oneapi::tbb::task_group tg;
+        tbb::task_group tg;
         tg.run([&]{
                 recursive_call(node_B, node_A.left_child(), nb_primitives_B, nb_primitives_A/2, traversal_traits);
               });
