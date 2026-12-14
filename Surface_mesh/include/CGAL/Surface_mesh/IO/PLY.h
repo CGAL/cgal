@@ -464,32 +464,38 @@ bool fill_simplex_specific_header(std::ostream& os,
       printers.push_back(new Property_printer<VIndex, decltype(fvpm)>(fvpm));
     }
 
+    // normals provided via the named parameter are written once, right after the points
+    if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
+    {
+      auto vnm = get_parameter(np, internal_np::vertex_normal_map);
+      typedef decltype(vnm) Normal_map;
+      typedef typename Kernel_traits<typename boost::property_traits<Normal_map>::value_type>::Kernel::FT FloatDouble;
+      if constexpr (std::is_same<FloatDouble, float>::value)
+      {
+        os << "property float nx" << std::endl
+           << "property float ny" << std::endl
+           << "property float nz" << std::endl;
+        printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
+      }
+      else
+      {
+        os << "property double nx" << std::endl
+           << "property double ny" << std::endl
+           << "property double nz" << std::endl;
+        auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
+        printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
+      }
+    }
+
     return true;
   }
 
+  // the internal normal map is overridden by the named parameter
   if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
   {
-    auto vnm = get_parameter(np, internal_np::vertex_normal_map);
-    typedef decltype(vnm) Normal_map;
-    typedef typename Kernel_traits<typename Normal_map::value_type>::Kernel::FT FloatDouble;
-    if constexpr (std::is_same<FloatDouble, float>::value)
-    {
-      os << "property float nx" << std::endl
-         << "property float ny" << std::endl
-         << "property float nz" << std::endl;
-      printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
-    }
-    else
-    {
-      os << "property double nx" << std::endl
-         << "property double ny" << std::endl
-         << "property double nz" << std::endl;
-      auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
-      printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
-    }
-    return true;
+    if(prop == "v:normal")
+      return true;
   }
-
   else if(prop == "v:normal")
   {
     auto pmap = sm.template property_map<VIndex, Vector>(prop);
