@@ -106,8 +106,9 @@ public:
     \param min_radius_bound is a uniform lower bound for the radius of
     the surface Delaunay balls. Only facets with a radius larger than that
     bound will be refined.
-    \param normal_angle_bound is an upper bound, in degrees, between the normal vectors of two neighbor
-    facets of the complex, separated by a an edge that is not in the 1D complex
+    \param normal_angle_bound is an upper bound, in degrees, for the angle between the normal vectors
+    of two neighbor surface facets that share an edge that is not in the 1D complex.
+    A facet is refined if this angle is larger than the bound for one of its neighbors.
 
     @note If one parameter is set to 0, then its corresponding
     criterion is ignored.
