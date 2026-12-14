@@ -342,11 +342,13 @@ void refine_with_plane(PolygonMesh& pm,
   if (throw_on_self_intersection && !is_triangle_mesh(pm))
     throw_on_self_intersection = false;
 
+#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_AABB_TREE
   typedef typename internal_np::Lookup_named_param_def <
     internal_np::concurrency_tag_t,
     NamedParameters,
     Sequential_tag
   > ::type Concurrency_tag;
+#endif
 
   // constexpr bool parallel_execution = std::is_same_v<Parallel_tag, Concurrency_tag>;
 
@@ -477,8 +479,10 @@ void refine_with_plane(PolygonMesh& pm,
     std::sort(test_faces.begin(), test_faces.end());
     auto last = std::unique(test_faces.begin(), test_faces.end());
     test_faces.erase(last, test_faces.end());
+#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_AABB_TREE
     if (does_self_intersect<Concurrency_tag>(test_faces, pm, np))
       throw Corefinement::Self_intersection_exception();
+#endif
   }
 
   //TODO: parallel for
