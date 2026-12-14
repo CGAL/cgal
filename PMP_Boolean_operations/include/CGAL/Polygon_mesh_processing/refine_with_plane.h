@@ -338,7 +338,7 @@ void refine_with_plane(PolygonMesh& pm,
   if (triangulate && !is_triangle_mesh(pm))
     triangulate = false;
 
-  bool throw_on_self_intersection = choose_parameter(get_parameter(np, internal_np::use_compact_clipper), false);
+  bool throw_on_self_intersection = choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
   if (throw_on_self_intersection && !is_triangle_mesh(pm))
     throw_on_self_intersection = false;
 

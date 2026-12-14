@@ -4,6 +4,8 @@
 #include <CGAL/Polygon_mesh_processing/refine_with_plane.h>
 #include <CGAL/Surface_mesh.h>
 
+#include <fstream>
+
 namespace PMP = CGAL::Polygon_mesh_processing;
 namespace params = CGAL::parameters;
 
