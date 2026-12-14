@@ -1,11 +1,10 @@
 Manual
 Kernel_23
 STL_Extension
-Algebraic_foundations
-Circulator
 Stream_support
 BGL
 Polygon_mesh_processing
+PMP_Mesh_repair
 PMP_Remeshing
 Polyhedron
 Surface_mesh

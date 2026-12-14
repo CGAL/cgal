@@ -79,8 +79,8 @@ class Polyhedron_transformation;
  * for an exterior skeleton), the straight skeleton may be partial, i.e., some spokes
  * and sheets may be unbounded.
  *
- * \tparam GeomTraits must be a model of `Kernel` and be the same type as the one used to
- *         construct the straight skeleton.
+ * \tparam GeomTraits must be a model of `Kernel` providing exact constructions, and be the same type
+ *         as the one used to construct the straight skeleton.
  */
 template <typename GeomTraits>
 class Straight_skeleton_3

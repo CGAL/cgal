@@ -197,19 +197,18 @@ and vertical facets (right).
 \cgalFigureCaptionEnd
 
 A significant change from unweighted straight skeletons of polyhedra is that the sheets of a weighted
-straight skeleton of a polyhedron with holes are no longer necessarily simply connected surfaces:
-for example, a sheet can completely encompass a set of sheets incident to a hole, resulting in the
-topology of a ball with a void.
+straight skeleton of a polyhedron with tunnels are no longer necessarily simply connected surfaces:
+for example, a sheet can completely surround a set of sheets incident to a tunnel, and thus have a hole.
 
 \section Straight_skeleton_3PolyhedronOffsetting Polyhedron Offsetting
 
 The straight skeleton is defined by the trace of moving polyhedral elements, but the polyhedron
-surface during translation (and modification) of its faces is itself of interest.
+surface during translation (and modification) of its facets is itself of interest.
 We call the surface modified by events up to time \f$t\f$ the <I>offset polyhedron</I> at time \f$t\f$.
 It is an <em>inward</em> or an <em>outward</em> offset polyhedron, depending on the direction
 in which the contour facets move, i.e., on the sign of their weights.
 
-An offset polyhedron can have fewer, the same number of, or more faces than its source polyhedron;
+An offset polyhedron can have fewer, the same number of, or more facets than its source polyhedron;
 it can even consist of multiple connected components. Its topology can also change in other ways:
 an inward offset may gain tunnels (e.g., when a thin wall vanishes, see \cgalFigureRef{SPS3PierceEvent}),
 and voids of the source polyhedron may grow and eventually open to the outside, or disappear.
@@ -267,8 +266,8 @@ When handling the event of an edge collapsing, there may be multiple valid treat
 With degenerate inputs, the split of a high-degree vertex becomes much more complex: firstly,
 some of the vertices spawned by a shift may remain high-degree, that is the output is not necessarily
 a tree of degree 3 vertices. Worse, the graph of vertices after any arbitrarily small shift
-may no longer form a single connected component (i.e., it is a forest), as depicted in the figure
-below.
+may no longer form a single connected component (i.e., it is a forest), as depicted
+in \cgalFigureRef{SPS3VertexSplitForest}.
 
 \cgalFigureAnchor{SPS3VertexSplitForest}
 <center>
@@ -281,7 +280,7 @@ even creating multiple disconnected edge graphs (Figure from \cgalCite{cgal:b-mb
 
 Finally, the main difference, which results from the previous vertex behavior observations,
 is that possible topological changes for an arbitrary polyhedron input can be arbitrarily complex:
-sections of parallel faces may collide, vertices may pierce in the direction of an edge, etc.
+sections of parallel facets may collide, vertices may pierce in the direction of an edge, etc.
 Some complex changes can also happen in 2D, for example partial edge merges of polygons,
 but such degenerate events can be decomposed into a series of simple events, followed by a geometric
 merge of identical positions, and an untangling of the skeleton. In 3D, a similar approach is, at
@@ -304,7 +303,7 @@ decompose the construction of a 3D straight skeleton in a succession of events c
 These events are direct extensions of the 2D straight skeleton events, and can be regrouped in two categories:
 <em>vanish events</em> and <em>contact events</em>. Vanish events are local combinatorial changes
 stemming from the collapse of edges (thus akin to the edge event in 2D); contact events are interactions
-with non-local elements of the polyhedron such as a vertex piercing a face (thus akin to split events in 2D).
+with non-local elements of the polyhedron such as a vertex piercing a facet (thus akin to split events in 2D).
 We refer to \cgalCite{cgal:w-sspp-15} and \cgalCite{cgal:aw-ssmonp-16} for the complete description.
 
 \cgalFigureAnchor{SPS3Events}
@@ -324,7 +323,7 @@ each spoke is incident to exactly three sheets, and each node is incident to fou
 
 The hypothesis stipulated in the previous section makes it possible to use an event-based approach,
 but in practice very few polyhedra actually satisfy such a demanding requirement.
-For example, an input as simple as the unit cube is not in general position (parallel faces).
+For example, an input as simple as the unit cube is not in general position (parallel facets).
 Most real-world polyhedra also have high-degree vertices, which automatically make the input violate
 the hypothesis since by definition this means that more than three planes go through a point.
 
@@ -347,9 +346,9 @@ The magnitude of the nudge affects the closeness to the input. By default, the (
 plane coefficients are nudged by a random relative amount of the order of \f$10^{-10}\f$.
 The idea is that the effect is invisible as it becomes diluted in the numerical errors that arise
 while performing inexact computations, or during input/output manipulations (which almost always
-use limited precision). The nudge value could in theory be set as low as one may wish, yielding
-a polyhedron that is arbitrarily close to the input, but using tiny nudges will lead to more exact
-(slower) computations. In addition, and like most exact computation algorithms, the embedding back
+use limited precision). In theory, the nudge could be arbitrarily small, yielding a polyhedron
+arbitrarily close to the input, but tiny nudges lead to more expensive exact computations.
+In addition, and like most exact computation algorithms, the embedding back
 into real-world coordinates could suffer from self-intersections if there is not enough room
 in the floating point world to embed back exact numbers.
 
@@ -375,7 +374,7 @@ The sign of the weights gives the direction of the offsetting, as described
 in Section \ref Straight_skeleton_3WeightedStraightSkeletonDef.
 By default, all weights are equal to \f$-1\f$, which corresponds to the interior straight
 skeleton and to inward offsetting.
-Regardless of the direction, times are always positive and time \f$0\f$ corresponds to the input polyhedron.
+Regardless of the direction, times are always positive and time \f$0\f$ corresponds to the perturbed polyhedron.
 As the exterior straight skeleton is unbounded, a maximum time must also be provided when weights are positive:
 it is the argument `max_time` of `CGAL::create_straight_skeleton_3()`, and the largest offset time
 for `CGAL::create_straight_skeleton_and_offset_polyhedra_3()`. When weights are negative,
@@ -390,13 +389,16 @@ in contrast with the term <em>polyhedron</em> defined in Section \ref Straight_s
 
 The input must be a non-empty, closed, outward-oriented, and self-intersection-free triangle mesh.
 Inputs with non-triangular faces must be triangulated beforehand, for example using
-`CGAL::Polygon_mesh_processing::triangulate_faces()`.
+`CGAL::Polygon_mesh_processing::triangulate_faces()`. A closed and self-intersection-free triangle mesh
+can be oriented using `CGAL::Polygon_mesh_processing::orient_to_bound_a_volume()`, which orients
+the components bounding voids as well.
 
 Before the construction, another preprocessing step is performed: adjacent coplanar faces
 of the input mesh are merged into a single contour facet, which may be non-convex and have holes:
 this recovers the polyhedron defined in Section \ref Straight_skeleton_3PolyhedronDef.
-As a consequence, adjacent coplanar faces must have the same weight, and a contour facet
-may correspond to several faces of the input mesh.
+Consequently, a contour facet may correspond to several faces of the input mesh,
+and the straight skeleton has one region per contour facet, and not necessarily one per face
+of the input mesh.
 
 \subsection Straight_skeleton_3Output Output
 
