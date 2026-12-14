@@ -19,7 +19,7 @@
 #include <CGAL/Polygon_mesh_processing/connected_components.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Self_intersection_exception.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
-#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_BOX_INTERSECTION_D
+#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_AABB_TREE
 #include <CGAL/Polygon_mesh_processing/self_intersections.h>
 #endif
 #include <boost/mpl/has_xxx.hpp>
