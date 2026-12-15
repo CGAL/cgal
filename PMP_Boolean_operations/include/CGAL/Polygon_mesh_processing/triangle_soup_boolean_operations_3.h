@@ -689,7 +689,6 @@ select(const std::vector<Exact_point>& points,
       // at a vertex or an edge we use a special intersection predicate.
       // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
       // if the 2D ray (pt.x(), pt.y()) + (1,0) intersect only one edge of the triangle.
-      // That way a "true" crossing will count only for one triangle, while ray tangency be either 0 or 2.
       // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignored so outward/inward
       // orientation of the solid shall be handled.
       int nb_crossings=0;
