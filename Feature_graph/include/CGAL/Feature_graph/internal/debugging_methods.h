@@ -182,9 +182,9 @@ void output_feature_graph_properties(
   const std::string& filename,
   const FeatureGraph& graph,
   const VertexPointMap& vertex_point_map,
-  const VertexRedMap& vertex_red_map,
-  const VertexGreenMap& vertex_green_map,
-  const VertexBlueMap& vertex_blue_map,
+  const VertexRedMap& vertex_red_map = boost::make_static_property_map<int>(0),
+  const VertexGreenMap& vertex_green_map = boost::make_static_property_map<int>(0),
+  const VertexBlueMap& vertex_blue_map = boost::make_static_property_map<int>(0),
   const RedOperator& red_operator = RedOperator(),
   const GreenOperator& green_operator = GreenOperator(),
   const BlueOperator& blue_operator = BlueOperator()

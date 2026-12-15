@@ -112,25 +112,25 @@ struct Similar_normal_predicate
 
   using Vertex = typename SH::SCell;
 
-  RealVector base_normal;
-  RealVectors normals;
-  const std::map<Vertex, std::size_t>* surfel_scell_index;
-  double cos_angle_threshold;
+  const RealVector* base_normal = nullptr;
+  const RealVectors* normals = nullptr;
+  const std::map<Vertex, std::size_t>* surfel_scell_index = nullptr;
+  const double* cos_angle_threshold = nullptr;
 
   Similar_normal_predicate(const double &cos_angle_threshold,
-    const RealVector &base_normal,
-    const RealVectors &normals,
-    const std::map<Vertex, std::size_t> &surfel_scell_index)
-    : cos_angle_threshold(cos_angle_threshold), base_normal(base_normal), normals(normals),
+    const RealVector& base_normal,
+    const RealVectors& normals,
+    const std::map<Vertex, std::size_t>& surfel_scell_index)
+    : cos_angle_threshold(&cos_angle_threshold), base_normal(&base_normal), normals(&normals),
       surfel_scell_index(&surfel_scell_index)
   {}
 
   bool operator()(const Vertex &surfel) const
   {
-    const std::size_t &surfel_id = surfel_scell_index->at(surfel);
-    const RealVector &surfel_normal = normals[surfel_id];
-    const double cos_normal_angle = base_normal.dot(surfel_normal);
-    return cos_normal_angle > cos_angle_threshold;
+    const std::size_t& surfel_id = surfel_scell_index->at(surfel);
+    const RealVector& surfel_normal = (*normals)[surfel_id];
+    const double& cos_normal_angle = base_normal->dot(surfel_normal);
+    return cos_normal_angle > *cos_angle_threshold;
   }
 };
 

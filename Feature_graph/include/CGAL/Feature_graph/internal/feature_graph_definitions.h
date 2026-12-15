@@ -40,7 +40,7 @@ using Polyline = std::vector<Line<Vertex> >;
 // feature graph type returned by detect_sharp_features. Optimized for fast iterations.
 template <typename K>
 using Feature_graph =
-  boost::adjacency_list<boost::listS, boost::vecS, boost::undirectedS, typename K::Point_3>;
+  boost::adjacency_list<boost::vecS, boost::vecS, boost::undirectedS, typename K::Point_3>;
 
 // feature graph type used for at the creation.
 // Optimized for fast addition and removal of elements, but do not store points.

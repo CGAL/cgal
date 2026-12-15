@@ -6,7 +6,6 @@
 #define CGAL_FEATURE_GRAPH_BENCHMARK
 // Debugging
 #define CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
-#include <CGAL/Feature_graph/internal/debugging_methods.h>
 
 #include <filesystem>
 

@@ -217,13 +217,9 @@ void thin_feature_graph_with_priority(
   NextToHolePropertyMap& next_to_hole_property_map)
 {
   using Graph = Construction_feature_graph;
-  Graph_thinner<Graph,
-                PriorityValuePropertyMap, IsthmusProtectedPropertyMap, ProtectedPropertyMap,
-                NextToHolePropertyMap>
-    thinner(graph,
-            priority_value_property_map, isthmus_protected_property_map, protected_vertices,
-            next_to_hole_property_map);
-  thinner.run();
+  Graph_thinner(
+    graph, priority_value_property_map, isthmus_protected_property_map, protected_vertices,
+    next_to_hole_property_map).run();
 }
 
 } /* namespace internal */

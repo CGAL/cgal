@@ -42,7 +42,8 @@ void remove_border_elements(
   const InputPointMap& input_point_map,
   const IsBorderMap& is_border_map,
   OutputGraph& output_border_graph,
-  const OutputPointMap& output_point_map)
+  const OutputPointMap& output_point_map,
+  std::size_t& next_vertex_index)
 {
   using Input_vertex = typename boost::graph_traits<InputGraph>::vertex_descriptor;
   using Output_vertex = typename boost::graph_traits<OutputGraph>::vertex_descriptor;
@@ -58,7 +59,7 @@ void remove_border_elements(
     if (!get(is_border_map, input_vertex))
       continue;
     // Copy the border vertex to the output graph
-    auto output_vertex = add_vertex(num_vertices(output_border_graph), output_border_graph);
+    auto output_vertex = add_vertex(next_vertex_index++, output_border_graph);
     put(output_point_map, output_vertex, get(input_point_map, input_vertex));
     put(output_vertex_to_input_vertex_map, output_vertex, input_vertex);
     input_vertex_to_output_vertex_map[input_vertex] = output_vertex;
