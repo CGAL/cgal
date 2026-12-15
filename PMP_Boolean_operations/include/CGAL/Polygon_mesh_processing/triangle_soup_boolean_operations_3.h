@@ -624,7 +624,11 @@ select(const std::vector<Exact_point>& points,
     {
       if (!cc_handled[cc])
       {
-        points_and_cc.emplace_back(points[triangles[one_triangle_per_cc[cc]][0]], cc);
+        std::size_t ref_tid = one_triangle_per_cc[cc];
+        // take the centroid to deal with shared vertex
+        points_and_cc.emplace_back(
+          centroid(points[triangles[ref_tid][0]], points[triangles[ref_tid][1]], points[triangles[ref_tid][2]]),
+          cc);
       }
     }
 
