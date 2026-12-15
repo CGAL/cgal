@@ -19,10 +19,14 @@ jobs:
           const payload = context.payload;
           const actor = payload.sender;
           const pages = payload.pages;
-          // Page titles are chosen by wiki editors. The backslash is escaped too,
-          // because send_email.yml expands backslash escapes (printf %b).
-          const escape = (s) => String(s).replace(/[&<>"'\\]/g, (c) => `&#${c.charCodeAt(0)};`);
-          let messages = "Subject:Updates to CGAL Wiki \nContent-Type: text/html\n";
+          const escape = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          }[c]));
+          let messages = "Subject: Updates to CGAL Wiki\nContent-Type: text/html\n\n";
           messages += "<html><body>";
           messages += `<p>The following CGAL Wiki page were modified by <a href="${escape(actor.html_url)}">"${escape(actor.login)}"</a>:</p><ul>\n`
           for (const page of pages){
@@ -43,3 +47,4 @@ jobs:
       private_key: ${{ secrets.CGAL_SEND_WIKI_EMAIL_SSH_PRIVATE_KEY }}
       user: ${{ secrets.CGAL_SEND_WIKI_EMAIL_SSH_USER }}
       host: ${{ secrets.CGAL_SEND_WIKI_EMAIL_SSH_HOST }}
+      known_hosts: ${{ secrets.CGAL_SEND_WIKI_EMAIL_SSH_KNOWN_HOSTS }}

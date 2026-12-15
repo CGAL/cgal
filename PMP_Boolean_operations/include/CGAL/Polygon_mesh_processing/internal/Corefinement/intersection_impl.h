@@ -867,7 +867,8 @@ class Intersection_of_triangle_meshes
                                               const VPM2& vpm2,
                                               const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
                                               const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                                              std::map<vertex_descriptor, Node_id>* vids1=nullptr)
+                                              std::map<vertex_descriptor, Node_id>* vids=nullptr,
+                                              bool vids_for_tm1=false)
   {
     CGAL_assertion( &tm1 < &tm2 || &tm1==&tm2 );
 
@@ -934,10 +935,15 @@ class Intersection_of_triangle_meshes
           switch(ipt.type_2){
           case ON_VERTEX:
           {
-            if (vids1!=nullptr)
+            if (vids!=nullptr)
             {
               if (is_new_node)
-                vids1->emplace(target(ipt.info_1, tm1), node_id);
+              {
+                if (vids_for_tm1)
+                  vids->emplace(target(ipt.info_1, tm1), node_id);
+                else
+                  vids->emplace(target(ipt.info_2, tm2), node_id);
+              }
             }
 
             handle_coplanar_case_VERTEX_VERTEX(ipt.info_1,ipt.info_2,tm1,tm2,nm_features_map_1,nm_features_map_2,node_id,is_new_node);
@@ -2040,9 +2046,9 @@ public:
     //first handle coplanar triangles
     std::map<vertex_descriptor, Node_id> vids1;
     if (&tm1<&tm2)
-      compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1);
+      compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1, true);
     else
-      compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, nullptr);
+      compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, &vids1, false);
 
     // look for border halfedges of common faces
     for (auto [h1, h2] : identical_patches)

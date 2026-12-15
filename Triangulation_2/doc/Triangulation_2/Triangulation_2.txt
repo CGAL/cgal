@@ -500,6 +500,7 @@ as geometric traits class and the default triangulation data structure.
 The input points are read from a file
 and inserted in the triangulation.
 Finally points on the convex hull are written to <TT>cout</TT>.
+
 \cgalExample{Triangulation_2/triangulation_prog1.cpp}
 
 \subsection Triangulation2Draw Draw a 2D Triangulation
@@ -640,6 +641,7 @@ The following code computes the edges of Voronoi diagram
 of a set of data points
 and counts the number of finite edges and the number of rays
 of this diagram
+
 \cgalExample{Triangulation_2/voronoi.cpp}
 
 \subsection Subsection_2D_Triangulations_Cropped_Voronoi Example: Print Voronoi Diagram Edges Restricted to a Rectangle
@@ -1221,6 +1223,7 @@ for the standard use of a triangulation hierarchy
 to enhance the efficiency
 of a Delaunay triangulation. The program outputs the number of vertices
 at the different levels of the hierarchy.
+
 \cgalExample{Triangulation_2/hierarchy.cpp}
 
 The following program shows how to use
@@ -1340,6 +1343,7 @@ of the corresponding point given in the range.
 
 Each point and its information are gathered into a pair. We provide
 the `insert()` function of the triangulation with a range of such pairs.
+
 \cgalExample{Triangulation_2/info_insert_with_pair_iterator_2.cpp}
 
 \subsection Triangulation_2UsingtheBoostZipIterator Using the Boost Zip Iterator
@@ -1355,6 +1359,7 @@ We define a functor `Auto_count` used together with
 <A HREF="https://www.boost.org/doc/libs/latest/libs/iterator/doc/transform_iterator.html">`boost::transform_iterator`</A> to set the order of each point
 in the range. Note that this is correct because the iterator
 is dereferenced only once per point during the insertion.
+
 \cgalExample{Triangulation_2/info_insert_with_transform_iterator_2.cpp}
 
 \section Triangulation_2Design Design and Implementation History
