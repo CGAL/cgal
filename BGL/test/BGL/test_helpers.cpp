@@ -174,7 +174,7 @@ void test_generators()
     // c.min() -> c.vertex(3), along the y-axis
     K::Iso_cuboid_3 ic(a, cc);
     hd = CGAL::make_hexahedron(ic,m,np_hex);
-    check_hex(hd, ic.min(), ic.vertex(3), quads ? ic.vertex(2) : ic.vertex(1));
+    check_hex(hd, (ic.min)(), ic.vertex(3), quads ? ic.vertex(2) : ic.vertex(1));
 
     // (xmax,ymin,zmin) -> (xmin,ymin,zmin), along the x-axis
     hd = CGAL::make_hexahedron(CGAL::Bbox_3(0,0,0,1,1,1),m,np_hex);
