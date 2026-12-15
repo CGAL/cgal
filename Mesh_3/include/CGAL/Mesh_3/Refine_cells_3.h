@@ -994,7 +994,17 @@ update_star_self(const Vertex_handle& vertex)
   {
     if(p == q)
       return false;
-    return std::nullopt != r_oracle_.do_intersect_surface_object()(construct_segment(p, q));
+
+    const auto seg_pq = construct_segment(p, q);
+#ifdef CGAL_MESH_3_NO_LONGER_CALLS_DO_INTERSECT_3
+    auto intersection = r_oracle_.construct_intersection_object()(seg_pq);
+    if(std::get<2>(intersection) != 0) {
+#else
+    if(r_domain_.do_intersect_surface_object()(seg_pq)) {
+#endif
+      return true;
+    }
+    return false;
   };
 
   Restricted_boundary_facets& rbf = local_restricted_boundary_facets();
