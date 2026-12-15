@@ -31,6 +31,7 @@
 #include <CGAL/Meshes/Filtered_multimap_container.h>
 #include <CGAL/Meshes/Double_map_container.h>
 #include <CGAL/Bbox_3.h>
+#include <CGAL/CC_safe_handle.h>
 
 #ifdef CGAL_MESH_3_PROFILING
   #include <CGAL/Mesh_3/Profiling_tools.h>
@@ -59,7 +60,7 @@ struct Has_bbox_queryable_aabb_tree : std::false_type {};
 // true if md.aabb_tree().do_intersect(Bbox_3) compiles
 template <typename MD>
 struct Has_bbox_queryable_aabb_tree<MD,
-  std::void_t<decltype(std::declval<const MD&>().aabb_tree().do_intersect(std::declval<const Bbox_3&>()))> >
+  std::void_t<decltype(std::declval<const MD&>().aabb_tree().do_intersect(std::declval<const CGAL::Bbox_3&>()))> >
   : std::true_type {};
 
 // AABB tree traversal traits that list the primitives intersected by the query,
