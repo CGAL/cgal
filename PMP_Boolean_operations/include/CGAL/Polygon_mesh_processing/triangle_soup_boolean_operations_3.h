@@ -16,6 +16,7 @@
 #include <CGAL/license/Polygon_mesh_processing/autorefinement.h>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
+#include <CGAL/Projection_traits_xy_3.h>
 #include <CGAL/Polygon_mesh_processing/autorefinement.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/predicates.h>
 #include <CGAL/Union_find.h>
@@ -616,7 +617,7 @@ select(const std::vector<Exact_point>& points,
 
   if (nb_cc!=nb_handled)
   {
-    std::vector< std::vector<std::size_t> > triangles_of_intersect_per_cc(nb_cc);
+    std::vector< std::vector<std::size_t> > triangles_of_interest_per_cc(nb_cc);
     std::vector< std::pair<Exact_point, std::size_t> > points_and_cc;
     points_and_cc.reserve(nb_cc-nb_handled);
     for (std::size_t cc=0; cc<nb_cc; ++cc)
@@ -641,12 +642,12 @@ select(const std::vector<Exact_point>& points,
       {
         if (input_ids[tid]==input_ids[one_triangle_per_cc[cc]]) continue;
 
-        //TODO: we might choose a direction depending on the bbox extents (true choose should be based on the number of triangles)
+        //TODO: we might choose a direction depending on the bbox extents (true choice should be based on the number of triangles)
         //      for now we will consider a ray from the point toward z = +infinity
         if (t_bbox.xmin() > pt.x() || t_bbox.xmax() < pt.x() ||
             t_bbox.ymin() > pt.y() || t_bbox.ymax() < pt.y() ||
             t_bbox.zmax() < pt.z() ) continue;
-        triangles_of_intersect_per_cc[cc].push_back(tid);
+        triangles_of_interest_per_cc[cc].push_back(tid);
       }
     }
 
@@ -659,7 +660,7 @@ select(const std::vector<Exact_point>& points,
         bool all_disjoint = true;
         for(std::size_t other_cc=0; other_cc<nb_cc; ++other_cc)
         {
-          if (cc!=other_cc && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]])
+          if (cc!=other_cc/*  && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]] */)
           {
             if (do_overlap(bb_per_cc[cc], bb_per_cc[other_cc]))
             {
@@ -672,48 +673,60 @@ select(const std::vector<Exact_point>& points,
       }
     }
 
-
     for (std::size_t cc=0; cc<nb_cc; ++cc)
     {
       if (!cc_handled[cc])
       {
-        // TODO: this is a bit naive but works. To begin with, we can use a better do-intersect + use bbox to filter distances
-        std::vector<std::size_t>& subtri=triangles_of_intersect_per_cc[cc];
+        std::vector<std::size_t>& subtri=triangles_of_interest_per_cc[cc];
         const Exact_point& pt = points[triangles[one_triangle_per_cc[cc]][0]];
-        Exact_predicates_exact_constructions_kernel::Ray_3 ray(pt, Exact_predicates_exact_constructions_kernel::Vector_3(0.,0.,1.));
-        using T3 = Exact_predicates_exact_constructions_kernel::Triangle_3;
-        std::vector<std::pair<std::size_t,Exact_point>> to_sort;
+        using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
+        const auto orientation_2 = PT().orientation_2_object();
+
+        // Even-odd rule: we should a ray from pt -> pt + (0,0,1) and we count the number of triangles
+        // intersected by the ray. Since we need to be able to handle cases when the ray cross a triangle
+        // at a vertex or an edge we use a special intersection predicate.
+        // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
+        // if the 2D ray (pt.x(), pt.y()) + (0,1) intersect only one edge of the triangle.
+        // That way a "true" crossing will count only for one triangle, while ray tangency be either 0 or 2.
+        // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignore so outward/inward
+        // orientation of the solid shall be handled.
+        int nb_crossings=0;
         for (std::size_t tid : subtri)
         {
-          T3 tr(points[triangles[tid][0]],points[triangles[tid][1]],points[triangles[tid][2]]);
-          auto intersection_result = intersection(ray, tr);
-          if (intersection_result)
+          const Exact_point& a = points[triangles[tid][0]],
+                           & b = points[triangles[tid][1]],
+                           & c = points[triangles[tid][2]];
+          auto crosses = [&](Exact_point p, Exact_point q)
           {
-            if (const Exact_point* p = std::get_if<Exact_point>(&*intersection_result))
-              to_sort.emplace_back(tid, *p);
-            // segments are skipt in the orientation test below
+            // ignore horizontal edge and edges that does not contain the y projection of pt
+            if ((p.y() > pt.y()) == (q.y() > pt.y())) return 0;
+            if (q.y() < p.y()) std::swap(p, q);
+            return orientation_2(p, q, pt) == CGAL::LEFT_TURN ? 1 : 0;
+          };
+
+          if ((crosses(a, b) + crosses(b, c) + crosses(c, a)) % 2 == 0)
+          {
+            // does not fall in the triangle (only one oriented edge should have the left_turn)
+            continue;
           }
-        }
 
-        std::sort(to_sort.begin(), to_sort.end(),
-                  [&pt](const std::pair<std::size_t, Exact_point>& p1, const std::pair<std::size_t, Exact_point>& p2)
-                  {
-                    return compare_distance(pt, p1.second, p2.second) == CGAL::SMALLER;
-                  }
-        );
-
-        bool is_outside = true;
-        for (const std::pair<std::size_t, Exact_point>& p : to_sort)
-        {
-          CGAL::Orientation ori = orientation(points[triangles[p.first][0]], points[triangles[p.first][1]], points[triangles[p.first][2]], pt);
-          if (ori == CGAL::COPLANAR) continue;
-          is_outside = (ori == POSITIVE);
-          break;
+          // odd => face not vertical and its projection contains src: keep it iff src is below its plane
+          if (CGAL::orientation(a, b, c, pt) == CGAL::opposite(orientation_2(a, b, c)))
+            ++nb_crossings;
         }
+        bool is_outside = (nb_crossings % 2 == 0); // TODO: should depend on the global outward oriented flag
+
+        // outward/inward status is not taken into account.
+        // If we want to, then ++nb_crossings shall become a push_back in a container. Then we compute the intersection
+        // point of the ray pt -> (0,0,1) with all triangles in that container, and sort the intersection points along z
+        // to identical intersection points shall be ignored, and the first triangle with a unique intersection point
+        // then become the reference triangle with which we can decide on the orientation.
+        // But in the case of disjoint components, a global outward/inward flag would be needed and the current code
+        // could still be updated to take into account that flag.
 
         cc_handled[cc]=true;
         if (!is_outside)
-          // TODO: clearly working only for 2 meshes
+          // TODO: clearly working only for 2 meshes (but easy to adapt by having nb_crossings solid_id dependent)
           cc_is_inside_per_mesh[ (input_ids[one_triangle_per_cc[cc]]+1)%2 ][cc]=true;
       }
     }
