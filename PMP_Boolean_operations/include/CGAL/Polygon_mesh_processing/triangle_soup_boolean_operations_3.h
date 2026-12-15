@@ -633,6 +633,7 @@ select(const std::vector<Exact_point>& points,
     }
 
     //TODO: we can also filter using
+    std::vector<CGAL::Bbox_3> input_bboxes(nb_meshes);
     std::vector<CGAL::Bbox_3> bb_per_cc(nb_cc);
     for (std::size_t tid=0; tid<triangles.size(); ++tid)
     {
@@ -640,6 +641,7 @@ select(const std::vector<Exact_point>& points,
       t_bbox+=points[triangles[tid][0]].bbox();
       t_bbox+=points[triangles[tid][1]].bbox();
       t_bbox+=points[triangles[tid][2]].bbox();
+      input_bboxes[input_ids[tid]]+=t_bbox;
       bb_per_cc[ccids[tid]]+=t_bbox;
 
       for (const auto& [pt, cc] : points_and_cc)
@@ -662,15 +664,12 @@ select(const std::vector<Exact_point>& points,
       if (!cc_handled[cc])
       {
         bool all_disjoint = true;
-        for(std::size_t other_cc=0; other_cc<nb_cc; ++other_cc)
+        for(unsigned int iid=0; iid<nb_meshes; ++iid)
         {
-          if (cc!=other_cc && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]])
+          if (input_ids[one_triangle_per_cc[cc]]!=iid && do_overlap(bb_per_cc[cc],input_bboxes[iid]))
           {
-            if (do_overlap(bb_per_cc[cc], bb_per_cc[other_cc]))
-            {
-              all_disjoint=false;
-              break;
-            }
+            all_disjoint=false;
+            break;
           }
         }
         if (all_disjoint) cc_handled[cc]=true;
@@ -679,6 +678,8 @@ select(const std::vector<Exact_point>& points,
 
     for (const auto& [pt, cc] : points_and_cc)
     {
+      if (cc_handled[cc]) continue;
+
       std::vector<std::size_t>& subtri=triangles_of_interest_per_cc[cc];
       using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
       const auto orientation_2 = PT().orientation_2_object();
