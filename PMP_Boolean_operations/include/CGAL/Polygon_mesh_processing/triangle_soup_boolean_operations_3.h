@@ -686,11 +686,11 @@ select(const std::vector<Exact_point>& points,
         using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
         const auto orientation_2 = PT().orientation_2_object();
 
-        // Even-odd rule: we should a ray from pt -> pt + (0,0,1) and we count the number of triangles
+        // Even-odd rule: we shoot a ray from pt -> pt + (0,0,1) and we count the number of triangles
         // intersected by the ray. Since we need to be able to handle cases when the ray cross a triangle
         // at a vertex or an edge we use a special intersection predicate.
         // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
-        // if the 2D ray (pt.x(), pt.y()) + (0,1) intersect only one edge of the triangle.
+        // if the 2D ray (pt.x(), pt.y()) + (1,0) intersect only one edge of the triangle.
         // That way a "true" crossing will count only for one triangle, while ray tangency be either 0 or 2.
         // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignore so outward/inward
         // orientation of the solid shall be handled.
@@ -714,7 +714,7 @@ select(const std::vector<Exact_point>& points,
             continue;
           }
 
-          // odd => face not vertical and its projection contains src: keep it iff src is below its plane
+          // odd => face not vertical and its projection contains pt: keep it iff pt is below its plane
           if (CGAL::orientation(a, b, c, pt) == CGAL::opposite(orientation_2(a, b, c)))
             ++nb_crossings;
         }
