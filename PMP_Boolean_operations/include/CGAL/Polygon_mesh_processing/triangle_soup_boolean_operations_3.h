@@ -660,7 +660,7 @@ select(const std::vector<Exact_point>& points,
         bool all_disjoint = true;
         for(std::size_t other_cc=0; other_cc<nb_cc; ++other_cc)
         {
-          if (cc!=other_cc/*  && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]] */)
+          if (cc!=other_cc && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]])
           {
             if (do_overlap(bb_per_cc[cc], bb_per_cc[other_cc]))
             {
