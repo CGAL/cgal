@@ -1000,7 +1000,7 @@ update_star_self(const Vertex_handle& vertex)
     auto intersection = r_oracle_.construct_intersection_object()(seg_pq);
     if(std::get<2>(intersection) != 0) {
 #else
-    if(r_domain_.do_intersect_surface_object()(seg_pq)) {
+    if(r_oracle_.do_intersect_surface_object()(seg_pq)) {
 #endif
       return true;
     }
