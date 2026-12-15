@@ -56,7 +56,7 @@ public:
 
     void init()
     {
-        combi_.resize(k_);
+        CGAL_assertion(combi_.size()==k_);
         for( int i = 0; i < k_; ++i )
             element(i) = min_ + i;
     }
