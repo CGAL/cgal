@@ -780,8 +780,8 @@ private:
         // UV positions
         vertex_descriptor vpi = source(hd, mesh);
         vertex_descriptor vpj = target(hd, mesh);
-        const Point_2& uvpi = get(uvmap, vpi);
-        const Point_2& uvpj = get(uvmap, vpj);
+        const Point_2 uvpi = get(uvmap, vpi);
+        const Point_2 uvpj = get(uvmap, vpj);
         NT diff_x = uvpi.x() - uvpj.x();
         NT diff_y = uvpi.y() - uvpj.y();
 //        CGAL_warning(diff_x == 0. && diff_y == 0.);
@@ -1088,7 +1088,7 @@ private:
           return status;
       } else { // fixed vertices
         int index = get(vimap, vd);
-        const Point_2& uv = get(uvmap, vd);
+        const Point_2 uv = get(uvmap, vd);
         Bu.set(index, uv.x());
         Bv.set(index, uv.y());
       }
@@ -1176,8 +1176,8 @@ private:
       // UV positions
       vertex_descriptor vpi = source(hd, mesh);
       vertex_descriptor vpj = target(hd, mesh);
-      const Point_2& pi = get(uvmap, vpi);
-      const Point_2& pj = get(uvmap, vpj);
+      const Point_2 pi = get(uvmap, vpi);
+      const Point_2 pj = get(uvmap, vpj);
       NT diff_x = pi.x() - pj.x();
       NT diff_y = pi.y() - pj.y();
 

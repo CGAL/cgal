@@ -64,7 +64,7 @@ bool read_OFF(std::istream& in,
   using parameters::get_parameter;
   using parameters::is_default_parameter;
 
-  const bool verbose = choose_parameter(get_parameter(np, internal_np::verbose), true);
+  const bool verbose = choose_parameter(get_parameter(np, internal_np::verbose), false);
 
   if(!(is_default_parameter<CGAL_NP_CLASS, internal_np::vertex_color_map_t>::value) ||
      !(is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value) ||

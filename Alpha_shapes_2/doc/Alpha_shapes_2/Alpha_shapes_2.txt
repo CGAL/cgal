@@ -181,6 +181,7 @@ Note that `Triangulation_vertex_base_2<Gt>` and `Triangulation_face_base_2<Gt>`
 are the default parameters for `Vb` and `Fb` in the classes
 `Alpha_shape_vertex_base_2<Gt, Vb>` and `Alpha_shape_face_base_2<Gt,Fb>`. They
 are thus omitted in the code below.
+
 \cgalExample{Alpha_shapes_2/ex_alpha_shapes_2.cpp}
 
 \subsection I1_SectWeightedAS2D Example for Weighted Alpha Shapes
@@ -196,6 +197,7 @@ must be models of the concepts `RegularTriangulationVertexBase_2` and
 Note that there is no special weighted alpha shape class.
 
 The example below illustrates how to construct a weighted alpha shape.
+
 \cgalExample{Alpha_shapes_2/ex_weighted_alpha_shapes_2.cpp}
 
 \subsection AlphaShape_2DExampleForPeriodicAlphaShapes Example for Periodic Alpha Shapes

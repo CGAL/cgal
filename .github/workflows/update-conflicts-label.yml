@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  pull-requests: write
-  issues: write
+  pull-requests: write # to read pull requests and update their labels
 
 jobs:
   update-conflicts-label:
+    if: github.repository == 'CGAL/cgal'
     runs-on: ubuntu-latest
     steps:
       - name: Update Conflicts label
