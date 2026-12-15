@@ -1014,7 +1014,7 @@ update_star_self(const Vertex_handle& vertex)
     const auto& [neighbor_cell, neighb_k] = mirror_f;
 
     bool recompute = false;
-    if ( neighbor_cell->is_facet_on_surface(neighb_k) )
+    if ( r_c3t3_.is_in_complex(mirror_f) )
     {
       // Facet(c,k) is on surface
       auto it = std::find_if(rbf.begin(), rbf.end(),
@@ -1028,14 +1028,7 @@ update_star_self(const Vertex_handle& vertex)
       if(!recompute)
       {
         // unchanged data
-        c->set_surface_patch_index(
-          k,neighbor_cell->surface_patch_index(neighb_k));
-
-        c->set_facet_surface_center(
-          k,neighbor_cell->get_facet_surface_center(neighb_k));
-
-        c->set_facet_surface_center_index(
-          k,neighbor_cell->get_facet_surface_center_index(neighb_k));
+        r_c3t3_.set_surface_info(c, k, r_c3t3_.surface_info(mirror_f));
       }
     }
     // else : f was not restricted before insertion, so it is unchanged
