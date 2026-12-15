@@ -158,18 +158,20 @@ OutputIterator range_search(Dt& delau,
 
   Bounded_side_2  test;
 
-  if (delau.number_of_vertices() == 0) {
-  return res;
-}
+  if (delau.number_of_vertices() == 0) return res;
+  if (delau.number_of_vertices() == 1)
+  {
+       // get the one vertex ...
+       Vertex_iterator vit = delau.finite_vertices_begin();
+       Point p = vit->point();
 
-if (delau.number_of_vertices() == 1) {
-  Vertex_iterator vit = delau.finite_vertices_begin();
-  if (test(C, vit->point()) != ON_UNBOUNDED_SIDE)
-    *res++ = vit;
-  return res;
-}
-  
-  // normal case ...
+       if (! (test(C, p) == ON_UNBOUNDED_SIDE)){
+        *res= vit; res++;
+       }
+       return res;
+   }
+
+   // normal case ...
    Point p = Construct_center_2()(C);
    Vertex_handle v = lookup(delau, p);
    bool new_v = false;
@@ -304,14 +306,21 @@ OutputIterator range_search(Dt& delau,
   Bounded_side_2  test;
 
   if (delau.number_of_vertices() == 0) return res;
-  if (delau.number_of_vertices() == 1) {
-    Vertex_iterator vit = delau.finite_vertices_begin();
-    bool found = test(C, vit->point()) != ON_UNBOUNDED_SIDE
-                 && pred(vit->point());
-    if (found) *res++ = vit;
-    pred.set_result(found);
-    return res;
-  }
+  if (delau.number_of_vertices() == 1)
+  {
+       // get the one vertex ...
+       Vertex_iterator vit = delau.finite_vertices_begin();
+       Point p = vit->point();
+
+       bool found = (test(C, p) != ON_UNBOUNDED_SIDE) && pred(p);
+       if (found){
+        *res= vit; res++;
+       }
+
+       pred.set_result(found);
+
+       return res;
+   }
 
    // normal case ...
    Point p = Construct_center_2()(C);
