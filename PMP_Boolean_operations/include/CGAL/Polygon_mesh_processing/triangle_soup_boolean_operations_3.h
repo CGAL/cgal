@@ -642,7 +642,7 @@ select(const std::vector<Exact_point>& points,
       t_bbox+=points[triangles[tid][2]].bbox();
       bb_per_cc[ccids[tid]]+=t_bbox;
 
-      for (auto [pt, cc] : points_and_cc)
+      for (const auto& [pt, cc] : points_and_cc)
       {
         if (input_ids[tid]==input_ids[one_triangle_per_cc[cc]]) continue;
 
@@ -677,62 +677,58 @@ select(const std::vector<Exact_point>& points,
       }
     }
 
-    for (std::size_t cc=0; cc<nb_cc; ++cc)
+    for (const auto& [pt, cc] : points_and_cc)
     {
-      if (!cc_handled[cc])
+      std::vector<std::size_t>& subtri=triangles_of_interest_per_cc[cc];
+      using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
+      const auto orientation_2 = PT().orientation_2_object();
+
+      // Even-odd rule: we shoot a ray from pt -> pt + (0,0,1) and we count the number of triangles
+      // intersected by the ray. Since we need to be able to handle cases when the ray cross a triangle
+      // at a vertex or an edge we use a special intersection predicate.
+      // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
+      // if the 2D ray (pt.x(), pt.y()) + (1,0) intersect only one edge of the triangle.
+      // That way a "true" crossing will count only for one triangle, while ray tangency be either 0 or 2.
+      // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignored so outward/inward
+      // orientation of the solid shall be handled.
+      int nb_crossings=0;
+      for (std::size_t tid : subtri)
       {
-        std::vector<std::size_t>& subtri=triangles_of_interest_per_cc[cc];
-        const Exact_point& pt = points[triangles[one_triangle_per_cc[cc]][0]];
-        using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
-        const auto orientation_2 = PT().orientation_2_object();
-
-        // Even-odd rule: we shoot a ray from pt -> pt + (0,0,1) and we count the number of triangles
-        // intersected by the ray. Since we need to be able to handle cases when the ray cross a triangle
-        // at a vertex or an edge we use a special intersection predicate.
-        // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
-        // if the 2D ray (pt.x(), pt.y()) + (1,0) intersect only one edge of the triangle.
-        // That way a "true" crossing will count only for one triangle, while ray tangency be either 0 or 2.
-        // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignore so outward/inward
-        // orientation of the solid shall be handled.
-        int nb_crossings=0;
-        for (std::size_t tid : subtri)
+        const Exact_point& a = points[triangles[tid][0]],
+                         & b = points[triangles[tid][1]],
+                         & c = points[triangles[tid][2]];
+        auto crosses = [&](Exact_point p, Exact_point q)
         {
-          const Exact_point& a = points[triangles[tid][0]],
-                           & b = points[triangles[tid][1]],
-                           & c = points[triangles[tid][2]];
-          auto crosses = [&](Exact_point p, Exact_point q)
-          {
-            // ignore horizontal edge and edges that does not contain the y projection of pt
-            if ((p.y() > pt.y()) == (q.y() > pt.y())) return 0;
-            if (q.y() < p.y()) std::swap(p, q);
-            return orientation_2(p, q, pt) == CGAL::LEFT_TURN ? 1 : 0;
-          };
+          // ignore horizontal edge and edges that does not contain the y projection of pt
+          if ((p.y() > pt.y()) == (q.y() > pt.y())) return 0;
+          if (q.y() < p.y()) std::swap(p, q);
+          return orientation_2(p, q, pt) == CGAL::LEFT_TURN ? 1 : 0;
+        };
 
-          if ((crosses(a, b) + crosses(b, c) + crosses(c, a)) % 2 == 0)
-          {
-            // does not fall in the triangle (only one oriented edge should have the left_turn)
-            continue;
-          }
-
-          // odd => face not vertical and its projection contains pt: keep it iff pt is below its plane
-          if (CGAL::orientation(a, b, c, pt) == CGAL::opposite(orientation_2(a, b, c)))
-            ++nb_crossings;
+        if ((crosses(a, b) + crosses(b, c) + crosses(c, a)) % 2 == 0)
+        {
+          // does not fall in the triangle (only one oriented edge should have the left_turn)
+          continue;
         }
-        bool is_outside = (nb_crossings % 2 == 0); // TODO: should depend on the global outward oriented flag
 
-        // outward/inward status is not taken into account.
-        // If we want to, then ++nb_crossings shall become a push_back in a container. Then we compute the intersection
-        // point of the ray pt -> (0,0,1) with all triangles in that container, and sort the intersection points along z
-        // to identical intersection points shall be ignored, and the first triangle with a unique intersection point
-        // then become the reference triangle with which we can decide on the orientation.
-        // But in the case of disjoint components, a global outward/inward flag would be needed and the current code
-        // could still be updated to take into account that flag.
-
-        cc_handled[cc]=true;
-        if (!is_outside)
-          // TODO: clearly working only for 2 meshes (but easy to adapt by having nb_crossings solid_id dependent)
-          cc_is_inside_per_mesh[ (input_ids[one_triangle_per_cc[cc]]+1)%2 ][cc]=true;
+        // odd => face not vertical and its projection contains pt: keep it iff pt is below its plane
+        if (CGAL::orientation(a, b, c, pt) == CGAL::opposite(orientation_2(a, b, c)))
+          ++nb_crossings;
       }
+      bool is_outside = (nb_crossings % 2 == 0); // TODO: should depend on the global outward oriented flag
+
+      // outward/inward status is not taken into account.
+      // If we want to, then ++nb_crossings shall become a push_back in a container. Then we compute the intersection
+      // point of the ray pt -> (0,0,1) with all triangles in that container, and sort the intersection points along z
+      // to identical intersection points shall be ignored, and the first triangle with a unique intersection point
+      // then become the reference triangle with which we can decide on the orientation.
+      // But in the case of disjoint components, a global outward/inward flag would be needed and the current code
+      // could still be updated to take into account that flag.
+
+      cc_handled[cc]=true;
+      if (!is_outside)
+        // TODO: clearly working only for 2 meshes (but easy to adapt by having nb_crossings solid_id dependent)
+        cc_is_inside_per_mesh[ (input_ids[one_triangle_per_cc[cc]]+1)%2 ][cc]=true;
     }
   }
 
