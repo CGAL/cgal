@@ -1,7 +1,7 @@
 #include <CGAL/config.h>
 
 #include <CGAL/Epick_d.h>
-#include <CGAL/Triangulation/internal/Combination_enumerator.h>
+#include <CGAL/Combination_enumerator.h>
 #include <CGAL/point_generators_d.h>
 #include <CGAL/Delaunay_triangulation.h>
 #include <CGAL/algorithm.h>
@@ -38,15 +38,15 @@ void test(const int D, const int d, const int N, bool no_transform)
     points.clear();
 
     int k = (d == 0) ? 1 : d;
-    CGAL::internal::Combination_enumerator combi(k, 0, D-1);
+    CGAL::Combination_enumerator<int> combi(k, 0, D-1);
     if( no_transform )
     {   // choose a random set of axes:
         int nb = rand() % 1000;
         for( int i = 0; i < nb; ++i )
         {
             ++combi;
-            if( combi.end() )
-                combi.init();
+            if( combi.finished() )
+                combi.reset();
         }
     }
     vector<vector<int> > aff;
