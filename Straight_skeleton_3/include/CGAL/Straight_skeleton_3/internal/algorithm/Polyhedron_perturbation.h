@@ -20,6 +20,7 @@
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_self_intersection.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Combinatorial_vertex_splitter.h>
+#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Search_vertex_splitter.h>
 
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Modifiable_priority_queue.h>
@@ -1960,6 +1961,14 @@ public:
       CGAL_SS3_TRANSF_TRACE_V(8, ++vtsc << " / " << vertices_to_split.size() << " Splitting " << vertex->to_string());
 
       vertex->sort();
+
+      // the arrangement below is only needed if the search of a valid split gives up
+      if (algorithm::Search_vertex_splitter<GeomTraits>::split_vertex(vertex)) {
+        CGAL_postcondition(polyhedron->is_consistent());
+        continue;
+      } else {
+        std::exit(1);
+      }
 
       // soup to be used in the arrangement
       std::vector<Point_3> points;

@@ -20,6 +20,7 @@
 #include <CGAL/license/Straight_skeleton_3.h>
 
 #include <CGAL/Straight_skeleton_3/internal/HDS/Polyhedron.h>
+#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Abstract_vertex_splitter.h>
 #include <CGAL/Straight_skeleton_3.h>
 
 #include <boost/shared_array.hpp>
@@ -341,6 +342,25 @@ public:
     return result;
   }
 
+  // The facets around the vertex, in the order of their indices in the combinations (see split_vertex()),
+  // and the edges of the vertex: edges[i] is the edge between facets[i-1] and facets[i]
+  static void facets_and_edges_around(const VertexSPtr& vertex,
+                                      std::vector<FacetSPtr>& facets,
+                                      std::vector<EdgeSPtr>& edges)
+  {
+    facets.clear();
+    edges.clear();
+    FacetSPtr facet = vertex->first_facet();
+    const EdgeSPtr edge_first = vertex->find_edge(facet);
+    EdgeSPtr edge = edge_first;
+    do {
+      facets.push_back(facet);
+      edges.push_back(edge);
+      edge = edge->next(vertex);
+      facet = edge->other(facet);
+    } while (edge != edge_first);
+  }
+
   static PolyhedronSPtr split_vertex(const VertexSPtr& vertex,
                                      const combi& combination)
   {
@@ -351,17 +371,8 @@ public:
     vertices_tosplit.push_back(vertex);
 
     std::vector<FacetSPtr> facets;
-    FacetSPtr facet = vertex->first_facet();
-    EdgeSPtr edge_first = vertex->find_edge(facet);
-    EdgeSPtr edge;
-    while (edge != edge_first) {
-      if (!edge) {
-        edge = edge_first;
-      }
-      facets.push_back(facet);
-      edge = edge->next(vertex);
-      facet = edge->other(facet);
-    }
+    std::vector<EdgeSPtr> edges;
+    facets_and_edges_around(vertex, facets, edges);
 
     std::list<EdgeSPtr> edges_to_remove;
     for (unsigned int i = 0; i < combination.size(); ++i) {
