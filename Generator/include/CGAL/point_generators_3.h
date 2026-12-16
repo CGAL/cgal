@@ -575,7 +575,7 @@ class Random_points_in_tetrahedral_mesh_boundary_3
   : public Generic_random_point_generator<
              typename C3t3::Triangulation::Facet,
              internal::Triangle_from_c3t3_facet<C3t3>,
-             Random_points_in_triangle_3<typename C3t3::Triangulation::Point_3>,
+             Random_points_in_triangle_3<typename C3t3::Triangulation::Point_3, Creator>,
              typename C3t3::Triangulation::Point_3>
 {
   typedef Random_points_in_tetrahedral_mesh_boundary_3<C3t3, Creator> This;
@@ -630,7 +630,7 @@ class Random_points_in_tetrahedral_mesh_3
              typename C3t3::Triangulation::Cell_handle,
              internal::Tetrahedron_from_c3t3_cell<C3t3>,
              Random_points_in_tetrahedron_3<
-               typename C3t3::Triangulation::Point_3>,
+               typename C3t3::Triangulation::Point_3, Creator>,
              typename C3t3::Triangulation::Point_3>
 {
   typedef Random_points_in_tetrahedral_mesh_3<C3t3, Creator>         This;
@@ -681,7 +681,7 @@ template <class Point_3,
 struct Random_points_in_triangles_3
     : public Generic_random_point_generator<const Triangle_3*,
                                             internal::Deref<Triangle_3>,
-                                            Random_points_in_triangle_3<Point_3>,
+                                            Random_points_in_triangle_3<Point_3, Creator>,
                                             Point_3>
 {
   typedef Generic_random_point_generator<const Triangle_3*,
@@ -721,12 +721,12 @@ template <class PointRange,
 struct Random_points_in_triangle_soup_3
     : public Generic_random_point_generator<std::size_t,
                                             internal::Triangle_3_from_soup<PointRange,TriangleRange>,
-                                            Random_points_in_triangle_3<typename PointRange::value_type>,
+                                            Random_points_in_triangle_3<typename PointRange::value_type, Creator>,
                                             typename PointRange::value_type>
 {
   typedef Generic_random_point_generator<std::size_t,
                                          internal::Triangle_3_from_soup<PointRange,TriangleRange>,
-                                         Random_points_in_triangle_3<typename PointRange::value_type>,
+                                         Random_points_in_triangle_3<typename PointRange::value_type, Creator>,
                                          typename PointRange::value_type> Base;
   typedef typename PointRange::value_type                                 Point_3;
   typedef typename Kernel_traits<Point_3>::Kernel                         Kernel;
