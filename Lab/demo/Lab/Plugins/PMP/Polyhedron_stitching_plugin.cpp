@@ -110,7 +110,7 @@ void CGAL_Lab_polyhedron_stitching_plugin::on_actionDetectBorders_triggered(Scen
         }
       else
         {
-          new_item->setName(tr("Boundary of %1").arg(item->name()));
+          new_item->setName(tr("Border of %1").arg(item->name()));
           new_item->setColor(Qt::red);
           scene->addItem(new_item);
           new_item->invalidateOpenGLBuffers();

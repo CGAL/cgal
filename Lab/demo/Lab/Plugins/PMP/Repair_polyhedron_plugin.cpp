@@ -55,7 +55,7 @@ public:
     actionStitchCloseBorderHalfedges = new QAction(tr("Stitch Close Border Halfedges"), mw);
     actionDuplicateNMVertices = new QAction(tr("Duplicate Non-Manifold Vertices"), mw);
     actionExtractNMVertices = new QAction(tr("Extract Non-Manifold Vertices"), mw);
-    actionMergeDuplicatedVerticesOnBoundaryCycles = new QAction(tr("Merge Duplicated Vertices on Boundary Cycles"), mw);
+    actionMergeDuplicatedVerticesOnBoundaryCycles = new QAction(tr("Merge Duplicated Vertices on Border Cycles"), mw);
     actionAutorefine = new QAction(tr("Autorefine Mesh (Deprecated)"), mw);
     actionNewAutorefine = new QAction(tr("Autorefine"), mw);
     actionAutorefineAndRMSelfIntersections = new QAction(tr("Autorefine and Remove Self-Intersections (Deprecated)"), mw);

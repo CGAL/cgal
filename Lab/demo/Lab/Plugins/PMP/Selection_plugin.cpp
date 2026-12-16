@@ -268,7 +268,7 @@ public:
       "Expand Face Selection to Remain Manifold After Removal"   ,
       "Select Edges Incident to Selected Facets"        ,
       "Select Vertices Incident to Selected Edges"         ,
-      "Select Edges on the Boundary of Regions of Selected Facets",
+      "Select Edges on the Border of Regions of Selected Facets",
       "Select Vertices of Selected Facets",
       "Add Triangle Face from Selected Vertices"
     };

@@ -623,8 +623,8 @@ void Mesh_3_plugin::mesh_3(const Mesh_type mesh_type,
   connect(ui.buttonBox, SIGNAL(rejected()), &dialog, SLOT(reject()));
 
   using Item = std::pair<QString, Protection_flags>;
-  const Item sharp_and_boundary{"Sharp and Boundary edges", FEATURES};
-  const Item boundary_only{"Boundary edges only", BORDERS};
+  const Item sharp_and_boundary{"Sharp and Border edges", FEATURES};
+  const Item boundary_only{"Border edges only", BORDERS};
   const Item sharp_edges{"Sharp edges", FEATURES};
   const Item input_polylines{"Input polylines only", Protection_flags{}};
   const Item on_cube{"Polylines on cube", BORDERS};

@@ -39,11 +39,11 @@ public:
   {
     mw = mainWindow;
     scene = scene_interface;
-    QAction *actionDegenFaces = new QAction(tr("Select Degenerate Faces and Their Boundary Edges"), mw);
+    QAction *actionDegenFaces = new QAction(tr("Select Degenerate Faces and Their Border Edges"), mw);
     actionDegenFaces->setProperty("subMenuName", "Polygon Mesh Processing");
     connect(actionDegenFaces, SIGNAL(triggered()), this, SLOT(on_actionDegenFaces_triggered()));
 
-    QAction *actionDegenEdges = new QAction(tr("Select Degenerate Edges and Their Boundary Vertices"), mw);
+    QAction *actionDegenEdges = new QAction(tr("Select Degenerate Edges and Their Border Vertices"), mw);
     actionDegenEdges->setProperty("subMenuName", "Polygon Mesh Processing");
     connect(actionDegenEdges, SIGNAL(triggered()), this, SLOT(on_actionDegenEdges_triggered()));
 

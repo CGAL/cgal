@@ -2580,7 +2580,7 @@ CGAL::Three::Scene_item::Header_data Scene_polyhedron_selection_item::header() c
 
   //titles
   data.titles.append(QString("#Connected Components"));
-  data.titles.append(QString("#Connected Components of the Boundary"));
+  data.titles.append(QString("#Connected Components of the Border"));
   data.titles.append(QString("Genus"));
   data.titles.append(QString("Pure Triangle"));
   data.titles.append(QString("Pure Quad"));

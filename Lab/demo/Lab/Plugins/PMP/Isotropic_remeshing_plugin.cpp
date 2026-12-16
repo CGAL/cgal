@@ -347,7 +347,7 @@ public:
       }
     }
     else
-      std::cout << "No selected or boundary edges to be split" << std::endl;
+      std::cout << "No selected or border edges to be split" << std::endl;
   }
 
 public Q_SLOTS:
