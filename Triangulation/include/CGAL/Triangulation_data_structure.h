@@ -759,7 +759,7 @@ Triangulation_data_structure<Dim, Vb, Fcb>
         for( int i = 0; i <= current_dimension(); ++i )
             sorted_idx[i] = (*s)->index(vertices[i]);
         // init state for enumerating all candidate faces:
-        Combination_enumerator<int> f_idx(dim, v_idx + 1, current_dimension());
+        Combination_enumerator<int> f_idx(dim, v_idx + 1, current_dimension()+1);
         Face f(*s);
         f.set_index(0, sorted_idx[v_idx]);
         while( ! f_idx.finished() )
