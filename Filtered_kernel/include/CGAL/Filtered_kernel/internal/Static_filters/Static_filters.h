@@ -29,6 +29,7 @@
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Orientation_2.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Orientation_3.h>
+#include <CGAL/Filtered_kernel/internal/Static_filters/Collinear_2.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Collinear_3.h>
 
 // for static filters added nov./dec. 2011
@@ -117,6 +118,7 @@ public:
   typedef Static_filters_predicates::Orientation_3<K_base>                  Orientation_3;
 #ifndef CGAL_NO_ANGLE_3_STATIC_FILTERS
 
+  typedef Static_filters_predicates::Collinear_2<K_base>                    Collinear_2;
   typedef Static_filters_predicates::Collinear_3<K_base>                    Collinear_3;
 
   typedef Static_filters_predicates::Angle_3<K_base>                        Angle_3;
