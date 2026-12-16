@@ -191,6 +191,16 @@ FT alpha = 0,
 Mode m = REGULARIZED);
 
 /*!
+Builds an alpha shape of mode `m`
+from the triangulation `dt`, which is moved from.
+Same as the constructor above, but it also accepts a temporary
+or a triangulation passed with `std::move()`.
+*/
+Alpha_shape_3(Dt&& dt,
+FT alpha = 0,
+Mode m = REGULARIZED);
+
+/*!
 Builds an alpha shape of mode `m` for the points in the range
 `[first,last)` and  set the current alpha value to `alpha`.
 \tparam InputIterator must be an input iterator with value type `Point` (the point type of the underlying triangulation.)
