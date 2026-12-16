@@ -1022,7 +1022,6 @@ update_star_self(const Vertex_handle& vertex)
     // Restore surface
     const int k = c->index(vertex);
     const Facet mirror_f = mirror_facet(c, k);
-    const auto& [neighbor_cell, neighb_k] = mirror_f;
 
     bool recompute = false;
     if ( r_c3t3_.is_in_complex(mirror_f) )
@@ -1030,8 +1029,8 @@ update_star_self(const Vertex_handle& vertex)
       // Facet(c,k) is on surface
       auto it = std::find_if(rbf.begin(), rbf.end(),
                              [&](const Restricted_boundary_facet& r) {
-                               return r.outer_cell == neighbor_cell &&
-                                      r.outer_index == neighb_k; });
+                               return r.outer_cell == mirror_f.first &&
+                                      r.outer_index == mirror_f.second; });
       CGAL_assertion(it != rbf.end());
 
       // check whether the segment [cc(c_new), cc(c_in)] intersects the surface
