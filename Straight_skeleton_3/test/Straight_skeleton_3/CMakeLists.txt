@@ -5,14 +5,6 @@ include_directories(BEFORE include)
 
 find_package(CGAL REQUIRED)
 
-find_package(ortools CONFIG)
-include(CGAL_ortools_support)
-
-if (NOT TARGET CGAL::ortools_support)
-  message(STATUS "NOTICE: The OR-Tools library was not found, and the tests will not be compiled.")
-  return()
-endif()
-
 find_package(Eigen3 QUIET)
 include(CGAL_Eigen3_support)
 
@@ -29,5 +21,5 @@ file(
 foreach(cppfile ${cppfiles})
   get_filename_component(target ${cppfile} NAME_WE)
   create_single_source_cgal_program("${cppfile}")
-  target_link_libraries("${target}" PRIVATE CGAL::ortools_support CGAL::Eigen3_support)
+  target_link_libraries("${target}" PRIVATE CGAL::Eigen3_support)
 endforeach()
