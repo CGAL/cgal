@@ -697,15 +697,15 @@ select(const std::vector<Exact_point>& points,
         const Exact_point& a = points[triangles[tid][0]],
                          & b = points[triangles[tid][1]],
                          & c = points[triangles[tid][2]];
-        auto crosses = [&](Exact_point p, Exact_point q)
+        auto crosses = [orientation_2](Exact_point p, Exact_point q, const Exact_point& ref)
         {
           // ignore horizontal edge and edges that does not contain the y projection of pt
-          if ((p.y() > pt.y()) == (q.y() > pt.y())) return 0;
+          if ((p.y() > ref.y()) == (q.y() > ref.y())) return 0;
           if (q.y() < p.y()) std::swap(p, q);
-          return orientation_2(p, q, pt) == CGAL::LEFT_TURN ? 1 : 0;
+          return orientation_2(p, q, ref) == CGAL::LEFT_TURN ? 1 : 0;
         };
 
-        if ((crosses(a, b) + crosses(b, c) + crosses(c, a)) % 2 == 0)
+        if ((crosses(a, b, pt) + crosses(b, c, pt) + crosses(c, a, pt)) % 2 == 0)
         {
           // does not fall in the triangle (only one oriented edge should have the left_turn)
           continue;
