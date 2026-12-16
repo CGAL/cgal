@@ -20,10 +20,7 @@ Kernel_23
 Kernel_d
 Modular_arithmetic
 Number_types
-PMP_Boolean_operations
 PMP_Mesh_repair
-PMP_Remeshing
-Polygon
 Polygon_mesh_processing
 Principal_component_analysis
 Principal_component_analysis_LGPL
@@ -39,8 +36,5 @@ Straight_skeleton_3
 Stream_support
 Surface_mesh
 TDS_2
-TDS_3
 Triangulation_2
-Triangulation_3
 Union_find
-Weights
