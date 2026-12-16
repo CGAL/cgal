@@ -56,16 +56,17 @@ template < class P, class Creator >
 void
 Random_points_in_sphere_3<P,Creator>::
 generate_point() {
-  // A strip between z and z+dz has an area independent of z
+  // Generate a point uniformly on the unit sphere (a strip between z and z+dz
+  // has an area independent of z), and scale its three coordinates
     typedef typename Creator::argument_type T;
     double alpha = this->_rnd.get_double() * 2.0 * CGAL_PI;
     double z     = 2 * this->_rnd.get_double() - 1.0;
     double r     = std::sqrt( 1 - z * z);
-    r *= std::pow( this->_rnd.get_double() , 1.0/3.0 );
+    double scale = this->d_range * std::cbrt( this->_rnd.get_double());
     Creator creator;
-    this->d_item = creator( T(this->d_range * r * std::cos(alpha)),
-                            T(this->d_range * r * std::sin(alpha)),
-                            T(this->d_range * z));
+    this->d_item = creator( T(scale * r * std::cos(alpha)),
+                            T(scale * r * std::sin(alpha)),
+                            T(scale * z));
 }
 
 
