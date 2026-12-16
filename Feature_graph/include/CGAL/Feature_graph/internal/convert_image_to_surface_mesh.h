@@ -216,14 +216,22 @@ struct Get_surfel_points_and_image_indices
         const std::size_t j_vertex = j_base + u * u_axis[1] + v * v_axis[1];
         const std::size_t k_vertex = k_base + u * u_axis[2] + v * v_axis[2];
         const std::size_t vertex_index = k_vertex*xydim_p + j_vertex *xdim_p + i_vertex;
-        const Point_3 world_pointel =
-          Point_3(i_vertex * vx + tx, j_vertex * vy + ty, k_vertex * vz + tz);
+        const Point_3 world_pointel(
+          i_vertex * vx + tx,
+          j_vertex * vy + ty,
+          k_vertex * vz + tz
+        );
         image_indices[surfel_vertices_index] = vertex_index;
         points[surfel_vertices_index] = world_pointel;
       }
   }
 };
 
+// Convert a labelled image to a polygon soup representation for each mesh domain.
+// This method process the image coordinate as a grid with voxel shifted by (.5,.5,.5)*voxel_size
+// to be consistent with the Khalimsky grid alignment.
+// It does not shift the points by half a voxel like in other methods,
+// nor does it clamp the points within the image bounds.
 template <typename K, typename Image,
           typename GetMeshDomainsAndOrientationsFromSurfel>
 void convert_labelled_image_to_polygon_soup(
@@ -333,6 +341,26 @@ void convert_labelled_image_to_polygon_soup(
       }
 }
 
+// Collect non-manifold vertices and their duplicates
+template <typename Polygons>
+struct Collect_non_manifold_vertices_visitor : public CGAL::Polygon_mesh_processing::Default_orientation_visitor
+{
+  const Polygons& polygons;
+  std::unordered_set<std::size_t>& nm_vertices;
+
+  Collect_non_manifold_vertices_visitor(const Polygons& polygons,
+          std::unordered_set<std::size_t>& nm_vertices)
+    : polygons(polygons), nm_vertices(nm_vertices)
+  {}
+
+  // called for each non-manifold vertex (whether part of a non-manifold edge or not).
+  void duplicated_vertex(std::size_t input_id, std::size_t new_id)
+  {
+    nm_vertices.insert(input_id);
+    nm_vertices.insert(new_id);
+  }
+};
+
 // constructs one or more surface mesh from the labelled image.
 //   The parameters enable the user to create a mesh per surface,
 //   a mesh per domain, or a more complex scenario
@@ -348,6 +376,7 @@ void convert_labelled_image_to_face_graphs(
   /*Output*/
   std::vector<PolygonMesh>& meshes,
   std::vector<typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain>& mesh_domains,
+  std::set<typename boost::graph_traits<PolygonMesh>::vertex_descriptor>& non_manifold_vertices,
   /*Operators*/
   GetMeshDomainsAndOrientationsFromSurfel get_mesh_domains_and_orientation_from_surfel =
     GetMeshDomainsAndOrientationsFromSurfel(),
@@ -356,7 +385,8 @@ void convert_labelled_image_to_face_graphs(
 {
   using Mesh_domain = typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain;
   using Point_3 = typename K::Point_3;
-  using Fccmap = typename boost::property_map<PolygonMesh, CGAL::dynamic_face_property_t<std::size_t> >::type;
+  using Mesh_vertex = typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
+  // using Fccmap = typename boost::property_map<PolygonMesh, CGAL::dynamic_face_property_t<std::size_t> >::type;
 
   namespace PMP = CGAL::Polygon_mesh_processing;
 
@@ -369,19 +399,42 @@ void convert_labelled_image_to_face_graphs(
   meshes.reserve(image_polygon_soups.size());
   mesh_domains.reserve(image_polygon_soups.size());
 
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  std::size_t debug_mesh_index = 0;
+#endif
   for (auto& image_polygon_soup : image_polygon_soups)
   {
     auto& points = image_polygon_soup.points();
     auto& polygon_soup = image_polygon_soup.polygons();
     mesh_domains.push_back(image_polygon_soup.domain());
 
-    PMP::orient_polygon_soup(points, polygon_soup);
+    std::unordered_set<std::size_t> nm_vertices;
+    Collect_non_manifold_vertices_visitor visitor(polygon_soup, nm_vertices);
+    PMP::orient_polygon_soup(points, polygon_soup, CGAL::parameters::visitor(visitor));
+
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+    {
+      std::ofstream nm_vertices_file(debug::debug_output_file_prefix + "mesh_" + std::to_string(debug_mesh_index) + "_nm_vertices.ply");
+      nm_vertices_file << "ply\nformat ascii 1.0\n"
+                       << "element vertex " << nm_vertices.size() << "\n"
+                       << "property double x\nproperty double y\nproperty double z\n"
+                       << "end_header\n";
+      for (const auto& vertex : nm_vertices)
+        nm_vertices_file << points[vertex].x() << " " << points[vertex].y() << " " << points[vertex].z() << "\n";
+      nm_vertices_file.close();
+      debug_mesh_index++;
+    }
+#endif
     // PMP::duplicate_non_manifold_edges_in_polygon_soup(points, polygon_soup);
     meshes.resize(meshes.size()+1);
     PolygonMesh& polygon_mesh = meshes.back();
-    PMP::polygon_soup_to_polygon_mesh(points, polygon_soup, polygon_mesh);
+    std::unordered_map<std::size_t, Mesh_vertex> point_to_vertex_map_pairs;
+    PMP::polygon_soup_to_polygon_mesh(points, polygon_soup, polygon_mesh,
+      CGAL::parameters::point_to_vertex_output_iterator(std::inserter(point_to_vertex_map_pairs, point_to_vertex_map_pairs.end())));
     // Fccmap fccmap = get(CGAL::dynamic_face_property_t<std::size_t>(), polygon_mesh);
     // PMP::merge_reversible_connected_components(polygon_mesh);
+    for (const std::size_t& vertex : nm_vertices)
+      non_manifold_vertices.insert(point_to_vertex_map_pairs.at(vertex));
   }
 }
 

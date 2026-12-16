@@ -59,13 +59,13 @@ namespace internal
 //   (i.e. a face that is not sharp).
 // VertexBorderPropertyMap assigns true to each feature graph element that is border element of the surface.
 template <typename K,
-  typename PolygonMesh, typename MeshPointPropertyMap,
+  typename PolygonMesh, typename MeshPointPropertyMap, typename MeshIsNonManifoldVertexMap,
   typename SharpnessEstimator, typename ElementAndDomainTranslator,
   typename VertexPointMap, typename VertexDimensionPropertyMap,
   typename VertexToMeshElementPropertyMap, typename VertexSharpnessPropertyMap,
   typename VertexNextToHolePropertyMap, typename VertexBorderPropertyMap>
 void make_initial_feature_graph(
-  const PolygonMesh& pmesh, const MeshPointPropertyMap& points,
+  const PolygonMesh& pmesh, const MeshPointPropertyMap& points, const MeshIsNonManifoldVertexMap& is_non_manifold_vertex_map,
   const SharpnessEstimator& sharpness_estimator,
   const ElementAndDomainTranslator& element_and_domain_translator,
   Construction_feature_graph& feature_graph,
@@ -92,6 +92,7 @@ void make_initial_feature_graph(
   std::map<vertex_descriptor, Feature_graph_element> vertex_to_element;
   std::map<edge_descriptor, Feature_graph_element> edge_to_element;
   std::vector<face_descriptor> smooth_faces;
+  std::set<edge_descriptor> boundary_edges;
   // for each face
   for (const face_descriptor& face : faces(pmesh))
   {
@@ -183,11 +184,8 @@ void make_initial_feature_graph(
       }
       else
         feature_graph_edge = current_edge_element_it->second;
-      if (is_edge_border) // Set border map here to check every incident edges (logical OR)
-      {
-        put(vertex_is_border_map, feature_graph_source_vertex, true);
-        put(vertex_is_border_map, feature_graph_edge, true);
-      }
+      if (is_edge_border)
+        boundary_edges.insert(current_as_edge); // also collect non-manifold edges, they are filtered later
       // make links
       add_edge(face_element, feature_graph_edge, feature_graph);
       add_edge(face_element, feature_graph_source_vertex, feature_graph);
@@ -210,6 +208,30 @@ void make_initial_feature_graph(
     if (number_of_edges > 0 &&
       (!first_source_vertex_already_created || !previous_graph_edge_already_created))
       add_edge(first_feature_graph_source_vertex, previous_graph_edge, feature_graph);
+  }
+  // mark elements as border only if they are manifold
+  // (done in two loops since vertices are adjacent to multiple edges, vertices are marked as border only if all incident edges are manifold)
+  for (const edge_descriptor& edge : boundary_edges)
+  {
+    const vertex_descriptor& source_vertex = source(edge, pmesh);
+    const vertex_descriptor& target_vertex = target(edge, pmesh);
+    put(vertex_is_border_map, vertex_to_element.at(source_vertex), true);
+    put(vertex_is_border_map, vertex_to_element.at(target_vertex), true);
+    put(vertex_is_border_map, edge_to_element.at(edge), true);
+  }
+  for (const edge_descriptor& edge : boundary_edges)
+  {
+    const vertex_descriptor& source_vertex = source(edge, pmesh);
+    const vertex_descriptor& target_vertex = target(edge, pmesh);
+    bool is_source_vertex_non_manifold = get(is_non_manifold_vertex_map, source_vertex);
+    bool is_target_vertex_non_manifold = get(is_non_manifold_vertex_map, target_vertex);
+    bool is_edge_non_manifold = is_source_vertex_non_manifold && is_target_vertex_non_manifold;
+    if (is_source_vertex_non_manifold)
+      put(vertex_is_border_map, vertex_to_element.at(source_vertex), false);
+    if (is_target_vertex_non_manifold)
+      put(vertex_is_border_map, vertex_to_element.at(target_vertex), false);
+    if (is_edge_non_manifold)
+      put(vertex_is_border_map, edge_to_element.at(edge), false);
   }
   // update "next_to_hole" property of elements for all feature graph element adjacent to smooth faces
   for (const face_descriptor& face : smooth_faces)

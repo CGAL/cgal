@@ -113,7 +113,7 @@ int main(int argc, char* argv[])
   double sizing_default = diag * 0.05;
 
   /// [Mesh criteria]
-  /// Note that `edge_size` is needed with 1D-features
+  /// Note that `edge_size` is needed with 1D-features, and should be larger than min(vx, vy, vz)
   Mesh_criteria criteria(params::edge_size = sizing_default,
     params::facet_angle = 30,
     params::facet_size = sizing_default,

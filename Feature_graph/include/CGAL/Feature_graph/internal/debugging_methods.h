@@ -24,6 +24,7 @@
 
 #include <boost/graph/graph_traits.hpp>
 #include <boost/range/iterator_range.hpp>
+#include <boost/property_map/property_map.hpp>
 
 #include <CGAL/Dimension.h>
 #include <CGAL/Kernel/global_functions_3.h>
@@ -40,7 +41,7 @@ namespace internal
 namespace debug
 {
 
-std::string debug_output_file_prefix = "";
+std::string debug_output_file_prefix = "output_files/";
 
 template <typename K,
   typename PolygonMesh, typename MeshPointPropertyMap,
@@ -176,15 +177,17 @@ struct ScaleOperator
 
 // Outputs the feature graph as a point set, with properties red, green, and blue color values (from 0 to 1)
 template <typename FeatureGraph, typename VertexPointMap,
-          typename VertexRedMap, typename VertexGreenMap, typename VertexBlueMap,
+          typename VertexRedMap = boost::static_property_map<int>,
+          typename VertexGreenMap = boost::static_property_map<int>,
+          typename VertexBlueMap = boost::static_property_map<int>,
           typename RedOperator = ToDoubleOperator, typename GreenOperator = ToDoubleOperator, typename BlueOperator = ToDoubleOperator>
 void output_feature_graph_properties(
   const std::string& filename,
   const FeatureGraph& graph,
   const VertexPointMap& vertex_point_map,
-  const VertexRedMap& vertex_red_map = boost::make_static_property_map<int>(0),
-  const VertexGreenMap& vertex_green_map = boost::make_static_property_map<int>(0),
-  const VertexBlueMap& vertex_blue_map = boost::make_static_property_map<int>(0),
+  const VertexRedMap& vertex_red_map = VertexRedMap(0),
+  const VertexGreenMap& vertex_green_map = VertexGreenMap(0),
+  const VertexBlueMap& vertex_blue_map = VertexBlueMap(0),
   const RedOperator& red_operator = RedOperator(),
   const GreenOperator& green_operator = GreenOperator(),
   const BlueOperator& blue_operator = BlueOperator()

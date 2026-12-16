@@ -321,8 +321,6 @@ sharpen_face_normals(
     if (maximum_change < minimum_value_change)
       break;
   }
-  // DEBUG
-  std::cout << "Normal sharpening completed in " << iteration << " / " << maximum_iterations << " iterations." << std::endl;
 
   std::unordered_map<Vertex, Vector> result;
   for (Vertex vertex : faces_to_sharpen)
