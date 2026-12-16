@@ -171,6 +171,7 @@ Point_set_processing_3Properties_io).
 The following example reads a point set from an input file and writes
 it to a file, both in the XYZ format. Positions and normals are stored
 in pairs and accessed through property maps.
+
 \cgalExample{Point_set_processing_3/read_write_xyz_point_set_example.cpp}
 
 \subsection Point_set_processing_3Properties_io Points With Properties
@@ -242,6 +243,7 @@ such as output mesh sizing for surface reconstruction.
 The following example reads a point set in the `xyz` format and
 computes the average spacing. Index, position and color are stored in
 a tuple and accessed through property maps.
+
 \cgalExample{Point_set_processing_3/average_spacing_example.cpp}
 
 Note that other functions such as centroid or bounding volumes are
@@ -328,6 +330,7 @@ one point set w.r.t. another and directly aligns it to it.
 
 The following example reads two point sets and aligns them using the
 \ref thirdpartyOpenGR library, using the Super4PCS algorithm:
+
 \cgalExample{Point_set_processing_3/registration_with_OpenGR.cpp}
 
 \cgalFigureRef{Point_set_processing_3tableRegistrationRegistration_visualization_table} demonstrates
@@ -413,6 +416,7 @@ randomly, it is recommended to use a large time value to explore the whole space
 The following example reads two point sets and aligns them using the
 \ref thirdpartylibpointmatcher library, using the ICP algorithm. It also shows how
 to customize ICP algorithm by using possible configurations:
+
 \cgalExample{Point_set_processing_3/registration_with_pointmatcher.cpp}
 
 \cgalFigureRef{Point_set_processing_3tableRegistrationRegistration_visualization_table} demonstrates
@@ -513,6 +517,7 @@ The following example reads two point sets and aligns them by using both
 It depicts a use case where a coarse estimation of a registration transformation
 is done using the Super4PCS algorithm. Then, a fine registration from this coarse
 registration using the ICP algorithm.
+
 \cgalExample{Point_set_processing_3/registration_with_opengr_pointmatcher_pipeline.cpp}
 
 \cgalFigureRef{Point_set_processing_3tableRegistrationRegistration_visualization_table} demonstrates
@@ -645,6 +650,7 @@ The following example reads a point set and removes 5% of the
 points. It uses the `Identity_property_map<Point_3>` property
 map (optional as it is the default position property map of all
 functions in this component.)
+
 \cgalExample{Point_set_processing_3/remove_outliers_example.cpp}
 
 \section Point_set_processing_3Simplification Simplification
@@ -684,6 +690,7 @@ a subset of the input points with Poisson disk property. This is an implementati
 The following example reads a point set and simplifies it by
 clustering. To filter out outliers, at least 3 points must lie in a
 cell so that a point from this cell is kept.
+
 \cgalExample{Point_set_processing_3/grid_simplification_example.cpp}
 
 \cgalFigureBegin{Point_set_processing_3figgrid_simplification,grid_simplification.jpg}
@@ -817,11 +824,13 @@ nearest neighbors or a fixed spherical neighborhood radius.
 
 The following example generates a set of 9 points close to the `xy`
 plane and smooths them using 8 nearest neighbors:
+
 \cgalExample{Point_set_processing_3/jet_smoothing_example.cpp}
 
 \subsection Point_set_processing_3Example_bilateral_smoothing Bilateral Smoothing Example
 
 The following example reads a set of points with normals and smooths them via bilateral smoothing:
+
 \cgalExample{Point_set_processing_3/bilateral_smooth_point_set_example.cpp}
 
 \cgalFigureBegin{Point_set_processing_3figsmoothing_comparison, smoothing_comparison.jpg}
@@ -890,6 +899,7 @@ The following example reads a point set from a file, estimates the
 normals through PCA (either over the 18 nearest neighbors or using a
 spherical neighborhood radius of twice the average spacing) and
 orients the normals:
+
 \cgalExample{Point_set_processing_3/normals_example.cpp}
 
 \subsection Point_set_processing_3Scanline_orient_normals Scanline
@@ -966,6 +976,7 @@ is greater than a given threshold.
 
 The following example reads a point set from a file, estimates the
 points that are on sharp edges:
+
 \cgalExample{Point_set_processing_3/edges_example.cpp}
 
 
@@ -1018,6 +1029,7 @@ each corresponds to a primitive index.
 
 The following example applies shape detection followed by structuring to a
 point set:
+
 \cgalExample{Point_set_processing_3/structuring_example.cpp}
 
 

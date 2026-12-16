@@ -23,6 +23,7 @@ Variational shape approximation on two models with the \f$ \mathcal{L}^{2,1} \f$
 \cgalFigureEnd
 
 This package offers both the approximation and mesh construction functionalities, through the free function `CGAL::Surface_mesh_approximation::approximate_triangle_mesh()` which runs a fully automated version of the algorithm:
+
 \cgalExample{Surface_mesh_approximation/vsa_simple_approximation_example.cpp}
 
 A class interface is also provided for advanced users, in which a series of pliant operators offer interactive capabilities during clustering and customization in terms of error and proxies.

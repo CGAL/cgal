@@ -106,6 +106,12 @@ _test_cls_plane_3(const R& )
  assert( xy_pl_eq.has_on( xy_pl_eq.projection( pp1 ) )  );
  assert( pl1.has_on( pl1.projection( pp0 ) )  );
  assert( pl1.has_on( pl1.projection( pp1 ) )  );
+ // exact projections of a point with a homogeneous weight different from 1,
+ // also on a plane that does not contain the origin
+ assert( xy_pl_eq.projection( pp1 ) == CGAL::Point_3<R>( RT(2), RT(3), RT(0) ) );
+ CGAL::Plane_3<R> z1_pl( RT(0), RT(0), RT(2), RT(-2) );
+ assert( z1_pl.projection( pp1 ) == CGAL::Point_3<R>( RT(2), RT(3), RT(1) ) );
+ assert( z1_pl.has_on( z1_pl.projection( pp1 ) ) );
 
  assert( plc.has_on(plc.point()) );
  assert( plc.orthogonal_direction() == pla.orthogonal_direction() );
