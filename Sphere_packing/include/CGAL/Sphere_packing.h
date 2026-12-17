@@ -195,26 +195,32 @@ private:
  *
  * \cgalNamedParamsBegin
  *
- *   \cgalParamNBegin{number_of_spheres}
+ *   \cgalParamNBegin{target_number_of_spheres}
  *     \cgalParamDescription{target number of spheres to be packed into `tm`.}
  *     \cgalParamType{unsigned int}
  *     \cgalParamDefault{1,000}
- *     \cgalParamExtra{May be exceeded as one packing of iteration may insert many spheres.
+ *     \cgalParamExtra{May be exceeded as one packing iteration may insert many spheres.
  *         May also not be reached if `target_coverage` is attained first or no further spheres satisfying `minimum_radius` can be inserted.}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{target_coverage}
  *     \cgalParamDescription{ratio of the volume of `tm` to be covered by spheres.}
- *     \cgalParamType{float}
+ *     \cgalParamType{double}
  *     \cgalParamDefault{0.92}
- *     \cgalParamExtra{May be exceeded as one packing of iteration may insert many spheres.
- *         May also not be reached if `number_of_target_spheres` is attained first or no further spheres satisfying `minimum_radius` can be inserted.}
+ *     \cgalParamExtra{May be exceeded as one packing iteration may insert many spheres.
+ *         May also not be reached if `target_number_of_spheres` is attained first or no further spheres satisfying `minimum_radius` can be inserted.}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{minimum_radius}
- *     \cgalParamDescription{minimum radius of packed spheres}
- *     \cgalParamType{float}
+ *     \cgalParamDescription{minimum radius of packed spheres.}
+ *     \cgalParamType{double}
  *     \cgalParamDefault{0}
+ *   \cgalParamNEnd
+ *
+ *   \cgalParamNBegin{maximum_radius}
+ *     \cgalParamDescription{maximum radius of packed spheres.}
+ *     \cgalParamType{double}
+ *     \cgalParamDefault{unbounded}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{initial_grid_resolution}
@@ -274,7 +280,7 @@ OutputIterator pack_spheres(const TriangleMesh& tm, OutputIterator out, const Na
   Geom_traits gt = choose_parameter<Geom_traits>(get_parameter(np, internal_np::geom_traits));
 
   // named parameters
-  const unsigned int number_of_spheres = parameters::choose_parameter(parameters::get_parameter(np, internal_np::number_of_spheres), 1000u);
+  const unsigned int target_number_of_spheres = parameters::choose_parameter(parameters::get_parameter(np, internal_np::target_number_of_spheres), 1000u);
   const unsigned int initial_grid_resolution = parameters::choose_parameter(parameters::get_parameter(np, internal_np::initial_grid_resolution), 2u);
   const unsigned int maximum_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::maximum_splits), 3u);
   const unsigned int iterations_between_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::iterations_between_splits), 30u);
@@ -317,12 +323,19 @@ OutputIterator pack_spheres(const TriangleMesh& tm, OutputIterator out, const Na
   params->setNumCellsOnLongestSide(initial_grid_resolution);
   params->setMaxSplits(maximum_splits);
   params->setMaxIterations(iterations_between_splits);
-  params->setMinRadius(static_cast<float>(minimum_radius));
+  if (!parameters::is_default_parameter<NamedParameters, internal_np::minimum_radius_t>::value) {
+    params->setMinRadius(static_cast<float>(minimum_radius));
+  }
+  if (!parameters::is_default_parameter<NamedParameters, internal_np::maximum_radius_t>::value) {
+    const double maximum_radius = parameters::choose_parameter(parameters::get_parameter(np, internal_np::maximum_radius), 0.0);
+    CGAL_precondition(maximum_radius > 0.0 && maximum_radius >= minimum_radius);
+    params->setMaxRadius(static_cast<float>(maximum_radius));
+  }
   params->setExpImpSplitGap(2);
   params->setSplitGapGrowthFactor(2.0f);
 
   // create the gridmanager that will take care of the grid
-  ProtoSphere::GridManager pGridManager(ProtoSphere::GTHybridGrid, params.release(), number_of_spheres);
+  ProtoSphere::GridManager pGridManager(ProtoSphere::GTHybridGrid, params.release(), target_number_of_spheres);
   pGridManager.setMinVolumeDiffPerSphere(1.26f);
   pGridManager.setMaxVolumeDiffPerSphere(8.0f);
   pGridManager.setMinVolumeDiffPerStep(0.02f);

@@ -201,7 +201,7 @@ CGAL_add_named_parameter(erase_all_duplicates_t, erase_all_duplicates, erase_all
 #endif // CGAL_NO_DEPRECATED_CODE
 
 // List of named parameters that we use in the package 'Sphere packing'
-CGAL_add_named_parameter(number_of_spheres_t, number_of_spheres, number_of_spheres)
+CGAL_add_named_parameter(target_number_of_spheres_t, target_number_of_spheres, target_number_of_spheres)
 CGAL_add_named_parameter(target_coverage_t, target_coverage, target_coverage)
 CGAL_add_named_parameter(iterations_between_splits_t, iterations_between_splits, iterations_between_splits)
 CGAL_add_named_parameter(maximum_splits_t, maximum_splits, maximum_splits)
