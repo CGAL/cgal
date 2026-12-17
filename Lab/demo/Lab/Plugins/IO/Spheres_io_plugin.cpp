@@ -38,7 +38,7 @@ public:
 
     }
   QString name() const override{ return "spheres_io_plugin"; }
-  QString nameFilters() const override{ return "Spheres files (*.spheres.txt)"; }
+  QString nameFilters() const override{ return "Spheres files (*.spheres *.spheres.txt)"; }
   bool canLoad(QFileInfo fileinfo) const override;
   QList<Scene_item*> load(QFileInfo fileinfo, bool& ok, bool add_to_scene=true) override;
 
