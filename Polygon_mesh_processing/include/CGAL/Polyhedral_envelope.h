@@ -526,9 +526,12 @@ public:
     std::unordered_set<face_descriptor> deg_faces;
     for(face_descriptor f : face_range){
       typename boost::graph_traits<TriangleMesh>::halfedge_descriptor h = halfedge(f, tmesh);
-      const Point_3& p = get(vpm, source(h, tmesh));
-      const Point_3& q = get(vpm, target(h, tmesh));
-      const Point_3& r = get(vpm, target(next(h, tmesh), tmesh));
+      vertex_descriptor vp = source(h, tmesh);
+      vertex_descriptor vq = target(h, tmesh);
+      vertex_descriptor vr = target(next(h, tmesh), tmesh);
+      const Point_3& p = get(vpm, vp);
+      const Point_3& q = get(vpm, vq);
+      const Point_3& r = get(vpm, vr);
       if(!is_degenerate_triangle(p, q, r, gt)){
         int i = get_vid(source(h, tmesh));
         int j = get_vid(target(h, tmesh));
