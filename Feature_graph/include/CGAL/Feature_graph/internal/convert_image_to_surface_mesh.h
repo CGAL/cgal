@@ -414,7 +414,7 @@ void convert_labelled_image_to_face_graphs(
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
     {
-      std::ofstream nm_vertices_file(debug::debug_output_file_prefix + "mesh_" + std::to_string(debug_mesh_index) + "_nm_vertices.ply");
+      std::ofstream nm_vertices_file(/* debug::debug_output_file_prefix + */ "mesh_" + std::to_string(debug_mesh_index) + "_nm_vertices.ply");
       nm_vertices_file << "ply\nformat ascii 1.0\n"
                        << "element vertex " << nm_vertices.size() << "\n"
                        << "property double x\nproperty double y\nproperty double z\n"

@@ -656,7 +656,7 @@ Feature_graph<K> detect_sharp_features(
 
   // make output feature_graph
   internal::Feature_graph<K> output_feature_graph;
-  auto& output_vertex_point_map = boost::get(boost::vertex_bundle, output_feature_graph);
+  auto output_vertex_point_map = boost::get(boost::vertex_bundle, output_feature_graph);
   auto copy_property_maps = [&](const auto& construction_vertex, const auto& output_vertex) {
     put(output_vertex_point_map, output_vertex, get(vertex_point_map, construction_vertex));
     Mesh_element mesh_element = get(vertex_to_mesh_element_map, construction_vertex);
@@ -886,7 +886,7 @@ struct Detect_sharp_features_on_labeled_image
     {
       Feature_graph& sharp_feature_graph = sharp_features_for_meshes[mesh_index];
       auto& vertex_to_mesh_element_map = vertex_to_mesh_element_maps[mesh_index];
-      auto& vertex_point_map = get(boost::vertex_bundle, sharp_feature_graph);
+      auto vertex_point_map = get(boost::vertex_bundle, sharp_feature_graph);
       auto copy_vertex_to_mesh_property = [&](const Feature_vertex& v1, const Construction_feature_vertex& v2)
       {
         put(output_construction_vertex_index_map, v2, output_next_vertex_index++);
@@ -908,7 +908,7 @@ struct Detect_sharp_features_on_labeled_image
     }
     // Finally copy into the output feature graph
     internal::Feature_graph<K> output_feature_graph;
-    auto& output_vertex_point_map = boost::get(boost::vertex_bundle, output_feature_graph);
+    auto output_vertex_point_map = boost::get(boost::vertex_bundle, output_feature_graph);
     // CGAL images are centered on voxel and has the surface clamped within the image bounds
     // This is done after feature extraction as to ensure correct Khalimsky grid alignment
     auto snap_point_to_image_surface = [&](Point_3& point)
