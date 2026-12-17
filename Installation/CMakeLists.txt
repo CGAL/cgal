@@ -4,7 +4,7 @@
 # ${CGAL_SOURCE_DIR} and to the root binary directory of the project as
 # ${CGAL_BINARY_DIR} or ${CGAL_BINARY_DIR}.
 if(NOT PROJECT_NAME)
-  cmake_minimum_required(VERSION 3.15...3.31) # CMake>=3.15 message(VERBOSE...)
+  cmake_minimum_required(VERSION 3.15...4.4) # CMake>=3.15 message(VERBOSE...)
   project(CGAL CXX C)
 endif()
 
@@ -708,7 +708,7 @@ if(NOT TARGET ALL_CGAL_TARGETS)
 endif()
 
 function(CGAL_add_subdirectories subdir name ON_OFF)
-  cmake_minimum_required(VERSION 3.14)
+  cmake_minimum_required(VERSION 3.14...4.4)
   # CMake>=3.14 for `if(DEFINED CACHE{...})`
   #   see https://cmake.org/cmake/help/v3.31/command/if.html#defined
 
@@ -830,6 +830,7 @@ if(CGAL_BRANCH_BUILD)
     find_package(GMP REQUIRED)
     find_package(Doxygen REQUIRED)
     find_package(Eigen3 REQUIRED)
+    get_target_property(CGAL_EIGEN_3_INCLUDE_DIRS Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
     find_package(Qt6 COMPONENTS Core Widgets OpenGL Gui REQUIRED)
     set(CMAKE_POLICY_DEFAULT_CMP0167 NEW)
     find_package(VTK COMPONENTS ImagingGeneral IOImage NO_MODULE)
@@ -918,6 +919,7 @@ You must disable CGAL_ENABLE_CHECK_HEADERS.")
     endforeach()
     foreach(
       incdir
+      ${CGAL_EIGEN_3_INCLUDE_DIRS}
       ${VTK_INCLUDE_DIRS}
       ${LEDA_INCLUDE_DIR}
       ${OPENMESH_INCLUDE_DIR}

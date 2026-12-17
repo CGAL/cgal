@@ -28,7 +28,7 @@ namespace params = CGAL::parameters;
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 template <typename Mesh>
-void test_stitch_boundary_cycles(const std::string fname,
+void test_stitch_boundary_cycles(const std::filesystem::path fname,
                                  const std::size_t expected_n)
 {
   typedef typename boost::graph_traits<Mesh>::halfedge_descriptor     halfedge_descriptor;
@@ -100,7 +100,7 @@ typename boost::graph_traits<Mesh>::halfedge_descriptor get_border_halfedge(cons
 }
 
 template <typename Mesh>
-void test_stitch_borders(const std::string fname,
+void test_stitch_borders(const std::filesystem::path fname,
                          const std::size_t expected_n,
                          const bool per_cc = false,
                          std::set<int> unconstrained_edge_ids = { }, // constrained edges must appear in the output
@@ -235,7 +235,7 @@ int main()
   std::cout << "--- Test EPICK Polyhedron" << std::endl;
   test<CGAL::Polyhedron_3<EPICK> >();
 
-  // Disabled because it takes too long for some test plateforms
+  // Disabled because it takes too long for some test platforms
 //  typedef CGAL::Exact_predicates_exact_constructions_kernel       EPECK;
 
 //  std::cout << "--- Test EPECK SM" << std::endl;

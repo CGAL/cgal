@@ -194,6 +194,7 @@ In the following example, we show how we can use alternative property maps.
 For practical performance however we recommend relying upon
 the former examples instead, as using a `std::map`
 to access indices increases the complexity from constant to logarithmic.
+
 \cgalExample{Surface_mesh_deformation/deform_polyhedron_with_custom_pmap_example.cpp}
 
 \subsubsection SModelingExample_4 Using a Custom Edge Weighting Scheme

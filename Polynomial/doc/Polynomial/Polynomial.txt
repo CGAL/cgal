@@ -144,6 +144,7 @@ algebraic expressions. The most elegant way to construct a certain variable is
 
 The following example illustrates different ways to construct a
 bivariate polynomial:
+
 \cgalExample{Polynomial/construction.cpp}
 
 \section PolynomialCoefficient Coefficient Access
@@ -172,6 +173,7 @@ See also `PolynomialTraits_d::DegreeVector`.
 
 The following example illustrates the application of the functors
 discussed above:
+
 \cgalExample{Polynomial/coefficient_access.cpp}
 
 \section PolynomialDegree Degree, Total Degree and Degree Vector
@@ -198,6 +200,7 @@ variable. See also `PolynomialTraits_d::InnermostLeadingCoefficient`.
 
 The following example illustrates the application of the functors discussed
 above:
+
 \cgalExample{Polynomial/degree.cpp}
 
 \section PolynomialChanging Changing the Order of Variables
@@ -224,6 +227,7 @@ variables, namely `PolynomialTraits_d::Permute`.
 
 The following example illustrates the application of the functors discussed
 above:
+
 \cgalExample{Polynomial/swap_move.cpp}
 
 \section PolynomialGCD GCD and More
@@ -295,6 +299,7 @@ The concepts for the related functors are:
 
 The following example illustrates the application of some functors
 discussed above:
+
 \cgalExample{Polynomial/gcd_up_to_constant_factor.cpp}
 
 \section PolynomialEvaluation Evaluation and Substitution
@@ -342,6 +347,7 @@ than their equivalent implementation using substitution:
 
 The following example illustrates the application of some functors
 discussed above:
+
 \cgalExample{Polynomial/substitute.cpp}
 
 \section PolynomialResultants Resultants, Subresultants and Sturm-Habicht Sequences
