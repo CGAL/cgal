@@ -457,9 +457,8 @@ void isotropic_remeshing(const FaceRange& faces
 *     \cgalParamDefault{a default property map where no edge is constrained}
 *     \cgalParamExtra{A constrained edge can be split and the property map is kept up-to-date.}
 *   \cgalParamNEnd
-* \cgalNamedParamsEnd
 *
-* \cgalParamNBegin{edge_is_protected_map}
+*   \cgalParamNBegin{edge_is_protected_map}
 *     \cgalParamDescription{a property map containing the protected-or-not status of each edge of `pmesh`}
 *     \cgalParamType{a class model of `ReadPropertyMap`
 *                    with `boost::graph_traits<PolygonMesh>::%edge_descriptor`
