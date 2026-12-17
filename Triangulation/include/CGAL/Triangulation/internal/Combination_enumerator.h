@@ -56,7 +56,7 @@ public:
 
     void init()
     {
-        CGAL_assertion(combi_.size()==k_);
+        CGAL_assertion(combi_.size()==static_cast<std::size_t>(k_));
         for( int i = 0; i < k_; ++i )
             element(i) = min_ + i;
     }
