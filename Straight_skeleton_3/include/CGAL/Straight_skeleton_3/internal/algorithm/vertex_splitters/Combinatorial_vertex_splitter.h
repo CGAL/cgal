@@ -596,7 +596,7 @@ public:
       }
     }
 
-    CGAL_SS3_SPLITTER_TRACE_V(16, "Valid split-combination #: " << combinations_valid.size());
+    CGAL_SS3_SPLITTER_TRACE_V(16, combinations_valid.size() << " valid split-combinations");
 
     if (combinations_valid.empty()) {
       CGAL_SS3_SPLITTER_TRACE_V(1, "Error: No valid split-combination found!");

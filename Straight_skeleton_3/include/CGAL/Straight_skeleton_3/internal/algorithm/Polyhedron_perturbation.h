@@ -1824,7 +1824,7 @@ public:
     // -- PART 2 --
     // The perturbation planes are now set up, split high-degree vertices
 
-    CGAL_SS3_TRANSF_TRACE_V(8, "Part 2: split high-degree vertices");
+    CGAL_SS3_TRANSF_TRACE_V(4, "Part 2: split high-degree vertices");
 
     const Abstract_vertex_splitter_sptr vertex_splitter = create_vertex_splitter();
 
@@ -1835,8 +1835,8 @@ public:
       }
     }
 
-    CGAL_SS3_TRANSF_TRACE_V(8, vertices_to_split.size() << " vertices to split");
-    CGAL_SS3_TRANSF_TRACE_V(8, "Using " << vertex_splitter->to_string() << " to split vertices.");
+    CGAL_SS3_TRANSF_TRACE_V(4, vertices_to_split.size() << " vertices to split");
+    CGAL_SS3_TRANSF_TRACE_V(4, "Using " << vertex_splitter->to_string() << " to split vertices.");
     CGAL_SS3_TRANSF_TRACE_CODE(unsigned int vtsc = 0;)
 
     for (const VertexSPtr& vertex : vertices_to_split) {
@@ -1875,10 +1875,13 @@ public:
     ConfigurationSPtr config = Configuration::get_instance();
     std::string s_vertex_splitter = config->get_string("Algorithm", "vertex_splitter");
     if (s_vertex_splitter.compare("Search_vertex_splitter") == 0) {
+      CGAL_SS3_SPLITTER_TRACE_V(4, "Using 'Search_vertex_splitter'.");
       return Search_vertex_splitter::create();
     } else if (s_vertex_splitter.compare("Combi_vertex_splitter") == 0) {
+      CGAL_SS3_SPLITTER_TRACE_V(4, "Using 'Combi_vertex_splitter'.");
       return Combi_vertex_splitter::create();
     } else if (s_vertex_splitter.compare("Convex_vertex_splitter") == 0) {
+      CGAL_SS3_SPLITTER_TRACE_V(4, "Using 'Convex_vertex_splitter'.");
       return Convex_vertex_splitter::create();
     } else {
       CGAL_SS3_SPLITTER_TRACE_V(1, "Warning: option '" << s_vertex_splitter << "' not found.");
