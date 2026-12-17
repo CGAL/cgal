@@ -29,6 +29,7 @@
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/concurrent_vector.h>
+#include <tbb/task_group.h>
 #endif
 
 #include <boost/dynamic_bitset.hpp>
@@ -345,7 +346,7 @@ class Intersection_of_triangle_meshes
 #ifdef CGAL_LINKED_WITH_TBB
       if constexpr(ConcurrencyTag::is_parallel)
       {
-        oneapi::tbb::task_group tg;
+        tbb::task_group tg;
         tg.run([&]{ helper_1.template build<ConcurrencyTag>(tm1_faces_intersecting_bb, tree1, tm1, vpm1); });
         helper_2.template build<ConcurrencyTag>(tm2_faces_intersecting_bb, tree2, tm2, vpm2);
         tg.wait();

@@ -25,10 +25,6 @@
 
 #include <CGAL/FPU.h>
 
-#ifdef CGAL_LINKED_WITH_TBB
-#include <tbb/tbb.h>
-#endif
-
 /// \file AABB_trees/intersection.h
 
 namespace CGAL {
