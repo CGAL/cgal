@@ -177,20 +177,30 @@ private:
 
 /**
  * \ingroup PkgSpherePackingAlgorithms
- * \brief Packs spheres into a closed mesh.
- * Computes a packing of spheres into a closed and self-intersection free triangle mesh. The possible range of radii of spheres can be chosen; large spheres are preferred during the packing.
- * The optimal solution is not guaranteed as it has NP-hard complexity.
+ * \brief packs non-overlapping spheres into a closed triangle mesh.
  *
- * Note that the precision of the method is limited by the precision of the GPU, i.e., non-exact arithmetic with 32-bit floating point numbers is used.
+ * Computes a greedy packing of non-overlapping spheres inside a closed, outward-oriented,
+ * self-intersection-free triangle mesh. The allowed range of sphere radii can be constrained
+ * via `minimum_radius` and `maximum_radius`; larger spheres are preferred during the packing.
+ * An optimal packing is not guaranteed as the general problem is NP-hard.
  *
- * \tparam TriangleMesh a model of `HalfedgeListGraph`, `FaceListGraph`, and `MutableFaceGraph`
+ * \note This function requires the \ref thirdpartyProtoSphere library and is only available
+ * if `CGAL_LINKED_WITH_PROTOSPHERE` is defined (for example, by linking against the CMake
+ * target `CGAL::ProtoSphere_support`).
+ * \note The computation runs on the GPU using 32-bit single-precision floating-point arithmetic,
+ * so exact containment and disjointness hold only up to floating-point precision.
+ * \note Because \protosphere relies on global GPU/logging singletons, this function is not
+ * thread-safe.
  *
- * \tparam OutputIterator must be an output iterator accepting variables of type `geom_traits::Sphere_3`.
+ * \tparam TriangleMesh a model of `VertexListGraph` and `FaceListGraph`
+ *
+ * \tparam OutputIterator a model of `OutputIterator` accepting objects of type `geom_traits::Sphere_3`
  *
  * \tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
  *
- * \param tm the input tm to pack spheres into. It has to be a closed triangle mesh and may not have self-intersections.
- * \param out output iterator into which the packed spheres are written.
+ * \param tm the input triangle mesh to pack spheres into. It must be closed, outward-oriented,
+ *           and must not have self-intersections.
+ * \param out output iterator into which the packed spheres are written
  * \param np an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
  *
  * \cgalNamedParamsBegin
@@ -198,53 +208,61 @@ private:
  *   \cgalParamNBegin{target_number_of_spheres}
  *     \cgalParamDescription{target number of spheres to be packed into `tm`.}
  *     \cgalParamType{unsigned int}
- *     \cgalParamDefault{1,000}
+ *     \cgalParamDefault{`1000`}
  *     \cgalParamExtra{May be exceeded as one packing iteration may insert many spheres.
- *         May also not be reached if `target_coverage` is attained first or no further spheres satisfying `minimum_radius` can be inserted.}
+ *         May also not be reached if `target_coverage` is attained first or no further spheres
+ *         satisfying `minimum_radius` can be inserted.}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{target_coverage}
- *     \cgalParamDescription{ratio of the volume of `tm` to be covered by spheres.}
+ *     \cgalParamDescription{target ratio of the volume of `tm` to be covered by spheres, in `(0, 1]`.}
  *     \cgalParamType{double}
- *     \cgalParamDefault{0.92}
+ *     \cgalParamDefault{`0.92`}
  *     \cgalParamExtra{May be exceeded as one packing iteration may insert many spheres.
- *         May also not be reached if `target_number_of_spheres` is attained first or no further spheres satisfying `minimum_radius` can be inserted.}
+ *         May also not be reached if `target_number_of_spheres` is attained first or no further spheres
+ *         satisfying `minimum_radius` can be inserted.}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{minimum_radius}
- *     \cgalParamDescription{minimum radius of packed spheres.}
+ *     \cgalParamDescription{minimum radius of packed spheres (`>= 0`).}
  *     \cgalParamType{double}
- *     \cgalParamDefault{0}
+ *     \cgalParamDefault{`0` (disabled)}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{maximum_radius}
- *     \cgalParamDescription{maximum radius of packed spheres.}
+ *     \cgalParamDescription{maximum radius of packed spheres (`> 0` and `>= minimum_radius`).}
  *     \cgalParamType{double}
  *     \cgalParamDefault{unbounded}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{initial_grid_resolution}
- *     \cgalParamDescription{number of grid cells for the longest side of the bounding box. Grid cells are cubic.}
+ *     \cgalParamDescription{number of grid cells along the longest side of the bounding box (`>= 1`). Grid cells are cubic.}
  *     \cgalParamType{unsigned int}
- *     \cgalParamDefault{2}
+ *     \cgalParamDefault{`2`}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{maximum_splits}
- *     \cgalParamDescription{how often the grid is subdivided at most.}
+ *     \cgalParamDescription{maximum number of times the grid is subdivided (`0` disables splitting).}
  *     \cgalParamType{unsigned int}
- *     \cgalParamDefault{3}
+ *     \cgalParamDefault{`3`}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{iterations_between_splits}
- *     \cgalParamDescription{iterations of placing spheres between splitting the grid into a higher resolution.}
+ *     \cgalParamDescription{number of sphere placement iterations between grid splits (after the initial split at 6 iterations).}
  *     \cgalParamType{unsigned int}
- *     \cgalParamDefault{30}
+ *     \cgalParamDefault{`30`}
+ *   \cgalParamNEnd
+ *
+ *   \cgalParamNBegin{verbose}
+ *     \cgalParamDescription{if `true`, enables \protosphere logging and profiling output.}
+ *     \cgalParamType{bool}
+ *     \cgalParamDefault{`false`}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{vertex_point_map}
  *     \cgalParamDescription{a property map associating points to the vertices of `tm`}
  *     \cgalParamType{a class model of `ReadablePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
- *                    as key type and `%Point_3` as value type}
+ *                    as key type and `geom_traits::Point_3` as value type}
  *     \cgalParamDefault{`boost::get(CGAL::vertex_point, tm)`}
  *     \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
  *                     must be available in `TriangleMesh`.}
@@ -259,7 +277,14 @@ private:
  *
  * \cgalNamedParamsEnd
  *
- * \return `out`, the output iterator
+ * \pre `CGAL::is_triangle_mesh(tm)`
+ * \pre `CGAL::is_closed(tm)`
+ * \pre `!CGAL::Polygon_mesh_processing::does_self_intersect(tm)`
+ * \pre `tm` is outward-oriented (bounds a positive volume).
+ * \pre `minimum_radius >= 0`, `0 < target_coverage <= 1`, and `initial_grid_resolution > 0`.
+ * \pre If provided, `maximum_radius > 0` and `maximum_radius >= minimum_radius`.
+ *
+ * \return `out`, the past-the-end output iterator
  */
 
 

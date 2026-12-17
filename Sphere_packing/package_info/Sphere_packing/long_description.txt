@@ -1,1 +1,1 @@
-Computes the sphere packing for a triangle mesh or a point set delimiting a volume
+Computes a dense packing of non-overlapping spheres inside a closed triangle mesh using GPU-accelerated ProtoSphere.

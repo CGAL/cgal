@@ -1,1 +1,1 @@
-Computes the sphere packing for a triangle mesh or a point set delimiting a volume
+Computes a sphere packing inside a closed triangle mesh

@@ -29,7 +29,7 @@
 
 #    ifdef CGAL_LICENSE_ERROR
 #      error "Your commercial license for CGAL does not cover this release \
-              of the Sphere Packings package. \
+              of the Sphere Packing package. \
               You get this error, as you defined CGAL_LICENSE_ERROR."
 #    endif // CGAL_LICENSE_ERROR
 
@@ -39,13 +39,13 @@
 
 #  if defined(CGAL_LICENSE_WARNING)
      CGAL_pragma_warning("\nThe macro CGAL_SPHERE_PACKING_COMMERCIAL_LICENSE is not defined."
-                          "\nYou use the CGAL Sphere Packings package under "
+                          "\nYou use the CGAL Sphere Packing package under "
                           "the terms of the GPLv3+.")
 #  endif // CGAL_LICENSE_WARNING
 
 #  ifdef CGAL_LICENSE_ERROR
 #    error "The macro CGAL_SPHERE_PACKING_COMMERCIAL_LICENSE is not defined.\
-            You use the CGAL Sphere Packings package under the terms of \
+            You use the CGAL Sphere Packing package under the terms of \
             the GPLv3+. You get this error, as you defined CGAL_LICENSE_ERROR."
 #  endif // CGAL_LICENSE_ERROR
 
