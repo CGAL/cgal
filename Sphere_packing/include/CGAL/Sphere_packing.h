@@ -11,109 +11,148 @@
 // Author(s) : Rene Weller, Sven Oesau
 //
 
-#ifndef CGAL_SPHERE_PACKING_H_
-#define CGAL_SPHERE_PACKING_H_
-
-#if defined(CGAL_LINKED_WITH_PROTOSPHERE)
+#ifndef CGAL_SPHERE_PACKING_H
+#define CGAL_SPHERE_PACKING_H
 
 #include <CGAL/license/Sphere_packing.h>
 
 #include <CGAL/disable_warnings.h>
+
+#include <CGAL/assertions.h>
 #include <CGAL/Named_function_parameters.h>
+#include <CGAL/number_utils.h>
 
 #include <CGAL/boost/graph/helpers.h>
+#include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/Polygon_mesh_processing/compute_normal.h>
 #include <CGAL/Polygon_mesh_processing/measure.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <unordered_map>
+#include <vector>
+
+#if defined(CGAL_LINKED_WITH_PROTOSPHERE) || defined(DOXYGEN_RUNNING)
+
+#ifndef DOXYGEN_RUNNING
+#ifdef _MSC_VER
 #pragma warning( push )
 #pragma warning( disable : 4251 )
-#include "ProtoSphereExtended.h"
+#endif
+#include <ProtoSphereExtended.h>
+#ifdef _MSC_VER
 #pragma warning( pop )
+#endif
+#endif // DOXYGEN_RUNNING
 
 namespace CGAL {
 
+#ifndef DOXYGEN_RUNNING
+namespace Sphere_packing {
 namespace internal {
 
-template<typename TriangleMesh, typename VertexPointMap>
-class FaceGraphWrapper : public ProtoSphere::ITriMesh {
+template<typename TriangleMesh, typename VertexPointMap, typename GeomTraits>
+class Face_graph_wrapper : public ProtoSphere::ITriMesh {
 public:
   using uint4 = ProtoSphere::uint4;
   using float3 = ProtoSphere::float3;
   using float4 = ProtoSphere::float4;
+  using vertex_descriptor = typename boost::graph_traits<TriangleMesh>::vertex_descriptor;
 
-  FaceGraphWrapper(const TriangleMesh& tm, const VertexPointMap vpm) : mesh(tm), vpm(vpm) {
+  Face_graph_wrapper(const TriangleMesh& tm, const VertexPointMap& vpm, const GeomTraits& gt)
+    : mesh(tm), vpm(vpm), gt(gt)
+  {
     aabb_min = { (std::numeric_limits<float>::max)(), (std::numeric_limits<float>::max)(), (std::numeric_limits<float>::max)() };
     aabb_max = { -(std::numeric_limits<float>::max)(), -(std::numeric_limits<float>::max)(), -(std::numeric_limits<float>::max)() };
 
+    std::unordered_map<vertex_descriptor, unsigned int> vertex_to_index;
+    points.reserve(num_vertices(mesh));
+    vertex_to_index.reserve(num_vertices(mesh));
+
+    unsigned int v_idx = 0;
     for (const auto& v : vertices(mesh)) {
-      auto p = get(vpm, v);
-      aabb_min.x = (std::min<float>)(aabb_min.x, float(p.x()));
-      aabb_min.y = (std::min<float>)(aabb_min.y, float(p.y()));
-      aabb_min.z = (std::min<float>)(aabb_min.z, float(p.z()));
-      aabb_max.x = (std::max<float>)(aabb_max.x, float(p.x()));
-      aabb_max.y = (std::max<float>)(aabb_max.y, float(p.y()));
-      aabb_max.z = (std::max<float>)(aabb_max.z, float(p.z()));
+      const auto p = get(vpm, v);
+      const float x = static_cast<float>(CGAL::to_double(p.x()));
+      const float y = static_cast<float>(CGAL::to_double(p.y()));
+      const float z = static_cast<float>(CGAL::to_double(p.z()));
+      aabb_min.x = (std::min)(aabb_min.x, x);
+      aabb_min.y = (std::min)(aabb_min.y, y);
+      aabb_min.z = (std::min)(aabb_min.z, z);
+      aabb_max.x = (std::max)(aabb_max.x, x);
+      aabb_max.y = (std::max)(aabb_max.y, y);
+      aabb_max.z = (std::max)(aabb_max.z, z);
+      points.push_back(float4{x, y, z, 1.0f});
+      vertex_to_index.emplace(v, v_idx++);
     }
 
-    float3 center = { (aabb_min.x + aabb_max.x) / 2.0f, (aabb_min.y + aabb_max.y) / 2.0f, (aabb_min.z + aabb_max.z) / 2.0f };
-
-    points.reserve(vertices(mesh).size());
-    for (const auto& v : vertices(mesh)) {
-      auto p = get(vpm, v);
-      points.push_back(float4{float(p.x()), float(p.y()), float(p.z()), 1.0f});
+    indices.reserve(num_faces(mesh));
+    for (const auto& f : faces(mesh)) {
+      const auto h = halfedge(f, mesh);
+      indices.push_back(uint4{
+        vertex_to_index.at(target(h, mesh)),
+        vertex_to_index.at(target(next(h, mesh), mesh)),
+        vertex_to_index.at(target(next(next(h, mesh), mesh), mesh)),
+        0});
     }
   }
-  ~FaceGraphWrapper() {}
 
-  virtual float getVolume()  const {
-    return static_cast<float>(Polygon_mesh_processing::volume(mesh));
+  ~Face_graph_wrapper() override = default;
+
+  float getVolume() const override {
+    return static_cast<float>(CGAL::to_double(
+      Polygon_mesh_processing::volume(mesh, CGAL::parameters::vertex_point_map(vpm).geom_traits(gt))));
   }
 
-  virtual float3 const getAABBMin() const { return aabb_min; }
-  virtual float3 const getAABBMax() const { return aabb_max; }
+  float3 const getAABBMin() const override { return aabb_min; }
+  float3 const getAABBMax() const override { return aabb_max; }
 
-  virtual unsigned int getNumVertices() const {
-    return static_cast<unsigned int>(vertices(mesh).size());
+  unsigned int getNumVertices() const override {
+    return static_cast<unsigned int>(points.size());
   }
 
-  virtual unsigned int getNumTriangles() const {
-    return static_cast<unsigned int>(faces(mesh).size());
+  unsigned int getNumTriangles() const override {
+    return static_cast<unsigned int>(indices.size());
   }
 
-  virtual std::vector<uint4> const& getIndices() const {
-    if (indices.empty()) {
-      indices.reserve(faces(mesh).size() * 3);
-      for (const auto& f : faces(mesh)) {
-        auto h = halfedge(f, mesh);
-        indices.push_back(uint4{target(h, mesh), target(next(h, mesh), mesh),
-          target(next(next(h, mesh), mesh), mesh), 0});
-      }
-    }
+  std::vector<uint4> const& getIndices() const override {
     return indices;
   }
 
-  virtual std::vector<float4>  const& getVertices() const { return points; }
+  std::vector<float4> const& getVertices() const override { return points; }
 
-  virtual std::vector<uint4>  const& getNormalIndices()  const {
-    return getIndices();
+  std::vector<uint4> const& getNormalIndices() const override {
+    if (normal_indices.empty() && !indices.empty()) {
+      normal_indices.reserve(indices.size());
+      for (unsigned int i = 0; i < static_cast<unsigned int>(indices.size()); ++i) {
+        normal_indices.push_back(uint4{i, i, i, 0});
+      }
+    }
+    return normal_indices;
   }
 
-  virtual std::vector<float4>  const& getNormals()  const {
+  std::vector<float4> const& getNormals() const override {
     if (normals.empty()) {
-      normals.reserve(faces(mesh).size());
+      normals.reserve(indices.size());
       for (const auto& f : faces(mesh)) {
-        auto n = Polygon_mesh_processing::compute_face_normal(f, mesh, CGAL::parameters::vertex_point_map(vpm));
-        normals.push_back(float4{float(n.x()), float(n.y()), float(n.z()), 0.0f});
+        const auto n = Polygon_mesh_processing::compute_face_normal(
+          f, mesh, CGAL::parameters::vertex_point_map(vpm).geom_traits(gt));
+        normals.push_back(float4{
+          static_cast<float>(CGAL::to_double(n.x())),
+          static_cast<float>(CGAL::to_double(n.y())),
+          static_cast<float>(CGAL::to_double(n.z())),
+          0.0f});
       }
     }
 
     return normals;
   }
 
-  virtual void moveToCenter(const float cellSize) {
-    std::cout << "moveToCenter(" << cellSize << ") called" << std::endl;
+  void moveToCenter(const float cellSize) override {
     if (!points.empty()) {
-      for (float4 &v : points) {
+      for (float4& v : points) {
         v.x += cellSize;
         v.y += cellSize;
         v.z += cellSize;
@@ -123,13 +162,18 @@ public:
 
 private:
   float3 aabb_min, aabb_max;
-  const TriangleMesh &mesh;
+  const TriangleMesh& mesh;
   const VertexPointMap vpm;
-  mutable std::vector<uint4> indices;
+  const GeomTraits& gt;
+  std::vector<uint4> indices;
+  mutable std::vector<uint4> normal_indices;
   std::vector<float4> points;
   mutable std::vector<float4> normals;
 };
-} //namespace internal
+
+} // namespace internal
+} // namespace Sphere_packing
+#endif // DOXYGEN_RUNNING
 
 /**
  * \ingroup PkgSpherePackingAlgorithms
@@ -218,83 +262,109 @@ OutputIterator pack_spheres(const TriangleMesh& tm, OutputIterator out, const Na
   using parameters::choose_parameter;
   using parameters::get_parameter;
 
-  if (faces(tm).size() == 0)
+  if (CGAL::is_empty(tm))
     return out;
+
+  CGAL_precondition(CGAL::is_triangle_mesh(tm));
+  CGAL_precondition(CGAL::is_closed(tm));
 
   using VPM = typename GetVertexPointMap<TriangleMesh, NamedParameters>::const_type;
   VPM vpm = choose_parameter(get_parameter(np, internal_np::vertex_point), get_const_property_map(CGAL::vertex_point, tm));
   using Geom_traits = typename GetGeomTraits<TriangleMesh, NamedParameters>::type;
-  using Point_3 = typename Geom_traits::Point_3;
-  using Sphere_3 = typename Geom_traits::Sphere_3;
+  Geom_traits gt = choose_parameter<Geom_traits>(get_parameter(np, internal_np::geom_traits));
 
   // named parameters
-  const unsigned int number_of_spheres = parameters::choose_parameter(parameters::get_parameter(np, internal_np::number_of_spheres), 1000);
-  const unsigned int initial_grid_resolution = parameters::choose_parameter(parameters::get_parameter(np, internal_np::initial_grid_resolution), 2);
-  const unsigned int maximum_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::maximum_splits), 3);
-  const unsigned int iterations_between_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::iterations_between_splits), 30);
-  const float minimum_radius = parameters::choose_parameter(parameters::get_parameter(np, internal_np::minimum_radius), 0.0f);
-  const float target_coverage = parameters::choose_parameter(parameters::get_parameter(np, internal_np::target_coverage), 0.92f);
+  const unsigned int number_of_spheres = parameters::choose_parameter(parameters::get_parameter(np, internal_np::number_of_spheres), 1000u);
+  const unsigned int initial_grid_resolution = parameters::choose_parameter(parameters::get_parameter(np, internal_np::initial_grid_resolution), 2u);
+  const unsigned int maximum_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::maximum_splits), 3u);
+  const unsigned int iterations_between_splits = parameters::choose_parameter(parameters::get_parameter(np, internal_np::iterations_between_splits), 30u);
+  const double minimum_radius = parameters::choose_parameter(parameters::get_parameter(np, internal_np::minimum_radius), 0.0);
+  const double target_coverage = parameters::choose_parameter(parameters::get_parameter(np, internal_np::target_coverage), 0.92);
   const bool verbose = parameters::choose_parameter(parameters::get_parameter(np, internal_np::verbose), false);
 
-  ProtoSphere::Profiler::getProfilerPtr()->disable(true);
+  CGAL_precondition(minimum_radius >= 0.0);
+  CGAL_precondition(target_coverage > 0.0 && target_coverage <= 1.0);
+  CGAL_precondition(initial_grid_resolution > 0u);
 
-  internal::FaceGraphWrapper<TriangleMesh, VPM> wrapper(tm, vpm);
+  ProtoSphere::Profiler::getProfilerPtr()->disable(!verbose);
 
-  if (!verbose) {
-    ProtoSphere::Log::getLog("ProtoSphere", false).setSilentMode(true);
-    ProtoSphere::Log::getLog("Profiler", false).setSilentMode(true);
-  }
+  Sphere_packing::internal::Face_graph_wrapper<TriangleMesh, VPM, Geom_traits> wrapper(tm, vpm, gt);
+
+  ProtoSphere::Log::getLog("ProtoSphere", false).setSilentMode(!verbose);
+  ProtoSphere::Log::getLog("Profiler", false).setSilentMode(!verbose);
 
   if (!ProtoSphere::GPUWrapper::init()) {
-    std::cout << "GPUWrapper initialization failed!\n";
+    if (verbose)
+      std::cerr << "GPUWrapper initialization failed!\n";
     return out;
   }
 
 #ifdef USE_OPENCL
-  if (ProtoSphere::GPUWrapper::getSingletonPtr()->getType() == GPOpenCL)
+  if (ProtoSphere::GPUWrapper::getSingletonPtr()->getType() == ProtoSphere::GPOpenCL) {
+#ifdef CGAL_PROTOSPHERE_OPENCL_KERNEL_DIR
+    ProtoSphere::GPUWrapper::getSingletonPtr()->getRawOpenCL()->setKernelFolder(CGAL_PROTOSPHERE_OPENCL_KERNEL_DIR);
+#else
     ProtoSphere::GPUWrapper::getSingletonPtr()->getRawOpenCL()->setKernelFolder("../oclKernels/");
+#endif
+  }
 #endif // USE_OPENCL
 
   if (verbose)
     ProtoSphere::Profiler::getProfilerPtr()->startProfiling();
 
-  // Allocate memory for the parameters. The memory is freed by the GridManager.
-  ProtoSphere::HybridGridParameters *params = new ProtoSphere::HybridGridParameters;
+  // Allocate memory for the parameters. Ownership is transferred to GridManager.
+  auto params = std::make_unique<ProtoSphere::HybridGridParameters>();
   params->setNumCellsOnLongestSide(initial_grid_resolution);
   params->setMaxSplits(maximum_splits);
   params->setMaxIterations(iterations_between_splits);
+  params->setMinRadius(static_cast<float>(minimum_radius));
   params->setExpImpSplitGap(2);
   params->setSplitGapGrowthFactor(2.0f);
 
   // create the gridmanager that will take care of the grid
-  ProtoSphere::GridManager pGridManager(ProtoSphere::GTHybridGrid, params, number_of_spheres);
+  ProtoSphere::GridManager pGridManager(ProtoSphere::GTHybridGrid, params.release(), number_of_spheres);
   pGridManager.setMinVolumeDiffPerSphere(1.26f);
   pGridManager.setMaxVolumeDiffPerSphere(8.0f);
   pGridManager.setMinVolumeDiffPerStep(0.02f);
   pGridManager.setMaxVolumeDiffPerStep(0.25f);
-  pGridManager.setTargetVolumeCovered(target_coverage * 100.0f);
+  pGridManager.setTargetVolumeCovered(static_cast<float>(target_coverage * 100.0));
 
   // initialize the grid with the data from the loaded object
-  if (!pGridManager.init(&wrapper))
+  if (!pGridManager.init(&wrapper)) {
+    if (verbose)
+      ProtoSphere::Profiler::getProfilerPtr()->stopProfiling();
     return out;
+  }
 
   pGridManager.setIterationFileExport(false);
 
   // start the stepping of the grid
   pGridManager.run();
 
-  ProtoSphere::float4* pSpheres = static_cast<ProtoSphere::float4*>(pGridManager.getSpheres());
+  if (verbose)
+    ProtoSphere::Profiler::getProfilerPtr()->stopProfiling();
 
-  for (std::size_t i = 0;i < pGridManager.getCurrentNumberOfSpheres(); i++)
-    out++ = Sphere_3(Point_3(pSpheres[i].x, pSpheres[i].y, pSpheres[i].z), pSpheres[i].w * pSpheres[i].w);
+  using FT = typename Geom_traits::FT;
+  ProtoSphere::float4* pSpheres = static_cast<ProtoSphere::float4*>(pGridManager.getSpheres());
+  auto construct_point = gt.construct_point_3_object();
+  auto construct_sphere = gt.construct_sphere_3_object();
+
+  for (std::size_t i = 0; i < pGridManager.getCurrentNumberOfSpheres(); ++i) {
+    const double r = static_cast<double>(pSpheres[i].w);
+    *out++ = construct_sphere(
+      construct_point(static_cast<FT>(static_cast<double>(pSpheres[i].x)),
+                      static_cast<FT>(static_cast<double>(pSpheres[i].y)),
+                      static_cast<FT>(static_cast<double>(pSpheres[i].z))),
+      static_cast<FT>(r * r));
+  }
 
   return out;
 }
 
-} //namespace CGAL
+} // namespace CGAL
+
+#endif // #if defined(CGAL_LINKED_WITH_PROTOSPHERE) || defined(DOXYGEN_RUNNING)
 
 #include <CGAL/enable_warnings.h>
 
-#endif // #if defined(CGAL_LINKED_WITH_PROTOSPHERE)
-
-#endif // CGAL_SPHERE_PACKING_H_
+#endif // CGAL_SPHERE_PACKING_H

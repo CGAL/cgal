@@ -28,7 +28,7 @@ In addition the following parameters can be provided, but have useful default va
 - `maximum_splits`: The maximum number of possible splits. Splitting the grid allows the placement of more spheres in parallel. However, the computational effort and the memory requirement grow cubic. The splitting is performed the first time after 6 iterations and afterwards every 30 iterations until `maximum_splits` is attained or the packing has terminated. The default value is 3 splits at maximum.
 - `iterations_between_splits`: This parameter specifies the number of iterations of the sphere packing before the grid is split. The first split is fixed at 6 iterations as the grid resolution is very low at the start. The default value is 30 iterations.
 
-\subsection Convex_decomposition_3ACD_Performance Performance
+\subsection secSpherePackingPerformance Performance
 
 The method is demonstrated at the dino model as it possesses some compact and some fine parts, see \cgalFigureRef{Sphere_packing_dino_fig}. Choosing a lower number of spheres, e.g., 100 or 1000 spheres, leads to a sparse coverage in legs and arms. A coverage of at least 98% is achieved with 58.3k spheres.
 
