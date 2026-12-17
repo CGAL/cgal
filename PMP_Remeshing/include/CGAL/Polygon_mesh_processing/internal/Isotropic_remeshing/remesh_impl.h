@@ -261,19 +261,20 @@ namespace internal {
   {
     using face_descriptor = typename boost::graph_traits<Mesh>::face_descriptor;
     using halfedge_descriptor = typename boost::graph_traits<Mesh>::halfedge_descriptor;
+    using edge_descriptor = typename boost::graph_traits<Mesh>::edge_descriptor;
 
     const Mesh& m_mesh;
-    std::unordered_set<halfedge_descriptor>& m_created_halfedges;
     std::unordered_set<face_descriptor>& m_created_faces;
+    std::unordered_set<edge_descriptor>& m_created_edges;
 
     std::unordered_set<halfedge_descriptor> m_face_halfedges;
 
     Triangulate_face_visitor(const Mesh& mesh,
                              std::unordered_set<face_descriptor>& created_faces,
-                             std::unordered_set<halfedge_descriptor>& created_halfedges)
+                             std::unordered_set<edge_descriptor>& created_edges)
       : m_mesh(mesh)
       , m_created_faces(created_faces)
-      , m_created_halfedges(created_halfedges)
+      , m_created_edges(created_edges)
       {}
 
     void before_subface_creations(face_descriptor f)
@@ -287,7 +288,7 @@ namespace internal {
       {
         for(halfedge_descriptor h : halfedges_around_face(halfedge(f, m_mesh), m_mesh))
           if(m_face_halfedges.count(h) == 0)
-            m_created_halfedges.insert(h);
+            m_created_edges.insert(edge(h, m_mesh));
       }
     }
     void after_subface_created(face_descriptor f)
@@ -663,8 +664,8 @@ namespace internal {
           const Halfedge_status snew = is_on_mesh(he) ? MESH : PATCH;
 
           std::unordered_set<face_descriptor> created_faces;
-          std::unordered_set<halfedge_descriptor> created_halfedges;
-          Triangulate_face_visitor<PM> visitor(mesh_, created_faces, created_halfedges);
+          std::unordered_set<edge_descriptor> created_edges;
+          Triangulate_face_visitor<PM> visitor(mesh_, created_faces, created_edges);
           CGAL::Polygon_mesh_processing::triangulate_face(face(he, mesh_),
                                                           mesh_,
                                                           parameters::visitor(visitor)
@@ -674,10 +675,11 @@ namespace internal {
           for(auto f : created_faces)
             set_patch_id(f, patch_id);
 
-          for(auto hnew2 : created_halfedges)
+          for(edge_descriptor enew : created_edges)
           {
-            put(ecmap_, edge(hnew2, mesh_), false);
+            put(ecmap_, enew, false);
 
+            const halfedge_descriptor hnew2 = halfedge(enew, mesh_);
             halfedge_added(hnew2, snew);
             halfedge_added(opposite(hnew2, mesh_), snew);
 
