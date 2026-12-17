@@ -667,7 +667,7 @@ template <class Point_2,
 struct Random_points_in_triangles_2
   : public Generic_random_point_generator<const Triangle_2*,
                                           internal::Deref<Triangle_2>,
-                                          Random_points_in_triangle_2<Point_2>,
+                                          Random_points_in_triangle_2<Point_2, Creator>,
                                           Point_2>
 {
   typedef Generic_random_point_generator<const Triangle_2*,
