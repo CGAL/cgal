@@ -14,6 +14,7 @@
 #include <CGAL/license/Straight_skeleton_3.h>
 
 #include <CGAL/Straight_skeleton_3/internal/HDS/Polyhedron.h>
+#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Abstract_vertex_splitter.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Combinatorial_vertex_splitter.h>
 #include <CGAL/Straight_skeleton_3/internal/kernel/Straight_skeleton_traits_3.h>
 
@@ -26,6 +27,7 @@
 #include <array>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -523,7 +525,10 @@ private:
 
 template <typename GeomTraits>
 class Search_vertex_splitter
+  : public Abstract_vertex_splitter<GeomTraits>
 {
+  using Base = Abstract_vertex_splitter<GeomTraits>;
+
   using Point_3 = typename GeomTraits::Point_3;
   using Vector_3 = typename GeomTraits::Vector_3;
   using Plane_3 = typename GeomTraits::Plane_3;
@@ -591,11 +596,26 @@ public:
   // the search of a split gives up after trying this many triangles
   static constexpr std::size_t max_candidates_n = 1e6;
 
+  Search_vertex_splitter()
+    : Base(Base::SEARCH_VERTEX_SPLITTER)
+  { }
+
+  static std::shared_ptr<Search_vertex_splitter> create()
+  {
+    return std::make_shared<Search_vertex_splitter>();
+  }
+
   // Splits the vertex into degree-3 vertices such that the surface stays embedded. The planes of
   // the facets of the vertex must be in general position. Returns 'false' if the search of a valid
   // split gives up.
-  static bool split_vertex(const VertexSPtr& vertex)
+  bool split_vertex(const VertexSPtr& vertex) override
   {
+    CGAL_SS3_DEBUG_SPTR(vertex);
+    if (vertex->degree() <= 3) {
+      return true;
+    }
+    vertex->sort();
+
     PolyhedronSPtr poly_c = Combi_vertex_splitter::copy_vertex(vertex);
     const VertexSPtr vertex_c = poly_c->vertices().front();
 

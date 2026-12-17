@@ -78,17 +78,17 @@ using ConfigurationSPtr = std::shared_ptr<Configuration>;
  *                               general position. The value is used to nudge the coefficients of the planes.
  *                               %Default is `1e-10`.
  * - **`check_degenerate_configuration`:** Boolean to enable or disable checking if the result of the
- *                                         perturbation mechanism is indeed a valid polyhedron (and try again
- *                                         in the extremely unlikely event that the perturbation
+ *                                         perturbation mechanism is indeed a valid polyhedron (the construction
+ *                                         fails in the extremely unlikely event that the perturbation
  *                                         created a degenerate configuration).
  *                                         %Default is `FALSE`.
  * - **`seed`:** Non-negative integer used to seed the random number generator of the perturbation.
  *               %Default is `0`.
  *
  * [Algorithm]
- * - **`vertex_splitter`:** String to choose the high-degree vertex splitting strategy. Available options:
- *                          `Combi_vertex_splitter`, `Convex_vertex_splitter`.
- *                           %Default is `Combi_vertex_splitter`.
+ * - **`vertex_splitter`:** String to choose the high-degree vertex splitting strategy, used after the perturbation.
+ *                          Available options: `Search_vertex_splitter`, `Combi_vertex_splitter`, `Convex_vertex_splitter`.
+ *                          %Default is `Search_vertex_splitter`.
  * - **`selected_combinatorial_split`:** Non-negative index of the valid combinatorial split combination
  *                                       to use, when `Combi_vertex_splitter` is selected.
  *                                       %Default is `0`.
@@ -182,7 +182,7 @@ public:
     properties_["Preprocessing.check_degenerate_configuration"] = "FALSE";
     properties_["Preprocessing.seed"] = "0";
 
-    properties_["Algorithm.vertex_splitter"] = "Combi_vertex_splitter";
+    properties_["Algorithm.vertex_splitter"] = "Search_vertex_splitter";
     properties_["Algorithm.selected_combinatorial_split"] = "0";
     properties_["Algorithm.convex_split_optimization"] = "max";
     properties_["Algorithm.edge_event"] = "convex";

@@ -19,7 +19,6 @@
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_transformation.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_self_intersection.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters.h>
-#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Search_vertex_splitter.h>
 
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Modifiable_priority_queue.h>
@@ -35,7 +34,9 @@
 #include <iterator>
 #include <limits>
 #include <list>
+#include <memory>
 #include <random>
+#include <string>
 
 namespace CGAL {
 namespace Straight_skeletons_3 {
@@ -74,6 +75,12 @@ private:
   using Hds_utils = algorithm::Hds_utils<GeomTraits>;
   using Transformation = algorithm::Polyhedron_transformation<GeomTraits>;
   using Self_intersection = algorithm::Self_intersection<GeomTraits>;
+
+  using Abstract_vertex_splitter = algorithm::Abstract_vertex_splitter<GeomTraits>;
+  using Abstract_vertex_splitter_sptr = std::shared_ptr<Abstract_vertex_splitter>;
+  using Combi_vertex_splitter = algorithm::Combi_vertex_splitter<GeomTraits>;
+  using Convex_vertex_splitter = algorithm::Convex_vertex_splitter<GeomTraits>;
+  using Search_vertex_splitter = algorithm::Search_vertex_splitter<GeomTraits>;
 
 private:
   using Mesh = CGAL::Surface_mesh<Point_3>;
@@ -880,17 +887,17 @@ public:
   // - Translate all facets a little bit to ensure that all triplets of plane intersect
   //   in unique points (since vertices are stable from part 1, we can always reduce
   //   the translation if we lose stability).
-  // - Split high-degree vertices into degree-3 vertices such that the surface stays embedded.
+  // - Split high-degree vertices into degree-3 vertices such that the surface stays embedded,
+  //   with the vertex splitter of the configuration.
   //
-  static bool apply_plane_perturbation_V4(const PolyhedronSPtr& polyhedron)
+  static bool apply_plane_perturbation(const PolyhedronSPtr& polyhedron)
   {
-
-    CGAL_SS3_TRANSF_TRACE_V(4, "Plane Perturbation (v4)");
+    CGAL_SS3_TRANSF_TRACE_V(4, "Plane perturbation");
 
     CGAL_SS3_DEBUG_SPTR(polyhedron);
 
 #ifdef CGAL_SS3_DUMP_FILES
-    IO::write_OBJ("results/V4_input.obj", polyhedron, parameters::do_not_triangulate_faces(true));
+    IO::write_OBJ("results/perturbation_input.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
     CGAL_precondition_code(for (const FacetSPtr& f : polyhedron->facets()))
@@ -1114,7 +1121,7 @@ public:
       }
 
 #ifdef CGAL_SS3_DUMP_FILES
-        IO::write_OBJ("results/v4_preprocessed.obj", polyhedron, parameters::do_not_triangulate_faces(true));
+        IO::write_OBJ("results/perturbation_preprocessed.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
       // Freezing and anchoring
@@ -1669,8 +1676,8 @@ public:
                                       << " [" << f->supporting_plane() << "]");
 
 #ifdef CGAL_SS3_DUMP_FILES
-        IO::write_OBJ("results/V4_general_position.obj", polyhedron, parameters::do_not_triangulate_faces(true));
-        IO::write_OBJ("results/V4_general_position-triangulated.obj", polyhedron, parameters::do_not_triangulate_faces(false));
+        IO::write_OBJ("results/perturbation_general_position.obj", polyhedron, parameters::do_not_triangulate_faces(true));
+        IO::write_OBJ("results/perturbation_general_position-triangulated.obj", polyhedron, parameters::do_not_triangulate_faces(false));
 #endif
         CGAL_postcondition(are_planes_in_general_position(polyhedron));
 
@@ -1794,7 +1801,7 @@ public:
       }
 
 #ifdef CGAL_SS3_DUMP_FILES
-        IO::write_OBJ("results/V4_anchored.obj", polyhedron, parameters::do_not_triangulate_faces(true));
+        IO::write_OBJ("results/perturbation_anchored.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
       CGAL_SS3_TRANSF_TRACE_CODE(for (const VertexSPtr& v : polyhedron->vertices()))
@@ -1815,9 +1822,11 @@ public:
     }
 
     // -- PART 2 --
-    // The perturbation planes are now set up, split high-degree vertices (see Search_vertex_splitter)
+    // The perturbation planes are now set up, split high-degree vertices
 
     CGAL_SS3_TRANSF_TRACE_V(8, "Part 2: split high-degree vertices");
+
+    const Abstract_vertex_splitter_sptr vertex_splitter = create_vertex_splitter();
 
     std::list<VertexSPtr> vertices_to_split;
     for (const VertexSPtr& v : polyhedron->vertices()) {
@@ -1827,14 +1836,13 @@ public:
     }
 
     CGAL_SS3_TRANSF_TRACE_V(8, vertices_to_split.size() << " vertices to split");
+    CGAL_SS3_TRANSF_TRACE_V(8, "Using " << vertex_splitter->to_string() << " to split vertices.");
     CGAL_SS3_TRANSF_TRACE_CODE(unsigned int vtsc = 0;)
 
     for (const VertexSPtr& vertex : vertices_to_split) {
       CGAL_SS3_TRANSF_TRACE_V(8, ++vtsc << " / " << vertices_to_split.size() << " Splitting " << vertex->to_string());
 
-      vertex->sort();
-
-      if (!algorithm::Search_vertex_splitter<GeomTraits>::split_vertex(vertex)) {
+      if (!vertex_splitter->split_vertex(vertex)) {
         CGAL_SS3_TRANSF_TRACE_V(1, "Warning: failed to split " << vertex->to_string());
         return false;
       }
@@ -1852,7 +1860,7 @@ public:
     }
 
 #ifdef CGAL_SS3_DUMP_FILES
-    IO::write_OBJ("results/V4_final.obj", polyhedron, parameters::do_not_triangulate_faces(true));
+    IO::write_OBJ("results/perturbation_final.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
     CGAL_postcondition(success);
@@ -1861,9 +1869,27 @@ public:
     return true;
   }
 
+  // The vertex splitter of the configuration
+  static Abstract_vertex_splitter_sptr create_vertex_splitter()
+  {
+    ConfigurationSPtr config = Configuration::get_instance();
+    std::string s_vertex_splitter = config->get_string("Algorithm", "vertex_splitter");
+    if (s_vertex_splitter.compare("Search_vertex_splitter") == 0) {
+      return Search_vertex_splitter::create();
+    } else if (s_vertex_splitter.compare("Combi_vertex_splitter") == 0) {
+      return Combi_vertex_splitter::create();
+    } else if (s_vertex_splitter.compare("Convex_vertex_splitter") == 0) {
+      return Convex_vertex_splitter::create();
+    } else {
+      CGAL_SS3_SPLITTER_TRACE_V(1, "Warning: option '" << s_vertex_splitter << "' not found.");
+      CGAL_SS3_SPLITTER_TRACE_V(1, "Using 'Search_vertex_splitter'.");
+      return Search_vertex_splitter::create();
+    }
+  }
+
   // Perturbation to ensure generic configuration.
   // We always need to ensure that points are exactly on the planes of their incident facets.
-  static void apply_rand_perturbation(PolyhedronSPtr& polyhedron)
+  static bool apply_rand_perturbation(const PolyhedronSPtr& polyhedron)
   {
     CGAL_SS3_TRANSF_TRACE_V(4, "Applying random perturbations to the polyhedron...");
 
@@ -1877,48 +1903,33 @@ public:
     CGAL_SS3_TRANSF_TRACE_V(4, "Seed to: " << seed);
     gen().seed(seed);
 
-    PolyhedronSPtr p_mem = polyhedron->clone();
-
 #ifdef CGAL_SS3_RUN_TIMERS
     CGAL::Real_timer timer;
     timer.start();
 #endif
 
-    bool ok = apply_plane_perturbation_V4(polyhedron);
+    const bool ok = apply_plane_perturbation(polyhedron);
 
 #ifdef CGAL_SS3_RUN_TIMERS
     timer.stop();
     CGAL_SS3_TRANSF_TRACE_V(4, "Perturbation time: " << timer.time());
 #endif
 
-    if (!ok || safe_mode) {
-      CGAL_SS3_TRANSF_TRACE_V(8, "Safe mode is enabled, checking validity of the last perturbation...");
+    if (!ok) {
+      CGAL_SS3_TRANSF_TRACE_V(1, "Error: perturbation failed");
+      return false;
+    }
 
-      for (;;) {
-#ifdef CGAL_SS3_DUMP_FILES
-        IO::write_OBJ("results/last_perturbation.obj", polyhedron,
-                      parameters::stream_precision(17).do_not_triangulate_faces(true));
-#endif
+    if (safe_mode) {
+      CGAL_SS3_TRANSF_TRACE_V(8, "Safe mode is enabled, checking validity of the perturbation...");
 
-        // @todo do not use a Surface_mesh
-        using G = CGAL::Surface_mesh<Point_3>;
+      // @todo do not use a Surface_mesh
+      using G = CGAL::Surface_mesh<Point_3>;
 
-        if (ok &&
-            are_planes_in_general_position(polyhedron) &&
-            !Self_intersection::template has_self_intersecting_triangulated_surface<G>(polyhedron)) {
-          CGAL_SS3_TRANSF_TRACE_V(8, "Successful perturbation");
-          break;
-        }
-
-        CGAL_SS3_TRANSF_TRACE_V(4, "Warning: perturbation failed, retrying...");
-
-        polyhedron = p_mem->clone();
-        if (!is_triangle_polyhedron(polyhedron)) {
-          Transformation::triangulate_facets(polyhedron);
-          p_mem = polyhedron->clone();
-        }
-
-        ok = rand_move_points(polyhedron);
+      if (!are_planes_in_general_position(polyhedron) ||
+          Self_intersection::template has_self_intersecting_triangulated_surface<G>(polyhedron)) {
+        CGAL_SS3_TRANSF_TRACE_V(1, "Error: the perturbation created a degenerate configuration");
+        return false;
       }
     } else {
       CGAL_postcondition(are_planes_in_general_position(polyhedron));
@@ -1928,6 +1939,8 @@ public:
 #ifdef CGAL_SS3_DUMP_FILES
     IO::write_OBJ("results/perturbed.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
+
+    return true;
   }
 };
 

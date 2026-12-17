@@ -45,12 +45,13 @@ private:
 
 public:
   // static const int ANGLE_VERTEX_SPLITTER = -1;  // does not work
+  static const int SEARCH_VERTEX_SPLITTER = 0;
   static const int COMBI_VERTEX_SPLITTER = 1;
   static const int CONVEX_VERTEX_SPLITTER = 2;
   // static const int VOLUME_VERTEX_SPLITTER = 3;
   // static const int WEIGHT_VERTEX_SPLITTER = 4;
   // static const int SPHERE_VERTEX_SPLITTER = 5;
-  static const int ARR_VERTEX_SPLITTER = 6;
+  // static const int ARR_VERTEX_SPLITTER = 6;
 
 public:
   Abstract_vertex_splitter(int type = 0)
@@ -71,7 +72,12 @@ public:
     CGAL_SS3_DEBUG_SPTR(polyhedron);
     bool result = false;
     PolyhedronSPtr polyhedron_cpy = polyhedron->clone();
-    result = Transformation::shift_facets_deg1(polyhedron_cpy, 1.0);
+
+    // '0' here because splitters are called after the random plane nudge,
+    // which leaves the polyhedron in a state where planes are correct and embedded,
+    // but we need to recovery the combinatorial structure.
+
+    result = Transformation::shift_facets_deg1(polyhedron_cpy, 0.);
 #if 0//def CGAL_SS3_DUMP_FILES
     static unsigned int id = -1;
     IO::write_OBJ("results/shift_"+std::to_string(++id)+".obj", polyhedron_cpy, parameters::do_not_triangulate_faces(true));
@@ -84,6 +90,9 @@ public:
   {
     std::string result;
     switch (getType()) {
+      case SEARCH_VERTEX_SPLITTER:
+        result = "Search_vertex_splitter";
+        break;
       case COMBI_VERTEX_SPLITTER:
         result = "Combi_vertex_splitter";
         break;

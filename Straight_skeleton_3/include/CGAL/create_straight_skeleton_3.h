@@ -153,7 +153,11 @@ construct_skeleton(const TriangleMesh& tmesh,
   CGAL_SS3_DEBUG_SPTR(p);
   CGAL_SS3_TRACE_V(2, "Post conversion: " << p->vertices().size() << " NV " << p->facets().size() << " NF");
 
-  Perturbation::apply_rand_perturbation(p);
+  // Apply a random perturbation to put 'p' in general position
+  if (!Perturbation::apply_rand_perturbation(p)) {
+    CGAL_SS3_TRACE_V(1, "Error: the preprocessing of the polyhedron failed");
+    return { };
+  }
   CGAL_SS3_TRACE_V(2, "Post perturbation: " << p->vertices().size() << " NV " << p->facets().size() << " NF");
 
   using Default_visitor = SS3i::algorithm::Default_mesh_offset_visitor<Geom_traits>;

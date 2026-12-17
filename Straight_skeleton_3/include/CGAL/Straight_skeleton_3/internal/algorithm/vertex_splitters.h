@@ -14,6 +14,7 @@
 #include <CGAL/license/Straight_skeleton_3.h>
 
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Abstract_vertex_splitter.h>
+#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Search_vertex_splitter.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Combinatorial_vertex_splitter.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters/Convex_vertex_splitter.h>
 

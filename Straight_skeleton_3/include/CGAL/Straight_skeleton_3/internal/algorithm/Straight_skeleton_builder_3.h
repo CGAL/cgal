@@ -108,7 +108,6 @@
 #include <CGAL/Straight_skeleton_3/internal/HDS/Polyhedron.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Geom_utils.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/HDS_utils.h>
-#include <CGAL/Straight_skeleton_3/internal/algorithm/vertex_splitters.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/events.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_transformation.h>
 #include <CGAL/Straight_skeleton_3/internal/algorithm/Polyhedron_perturbation.h>
@@ -229,13 +228,6 @@ private:
   using SheetSPtr = typename Straight_skeleton_3::SheetSPtr;
 
 private:
-  // Vertex Splitters
-  using Abstract_vertex_splitter = algorithm::Abstract_vertex_splitter<GeomTraits>;
-  using Abstract_vertex_splitter_sptr = std::shared_ptr<Abstract_vertex_splitter>;
-  using Combi_vertex_splitter = algorithm::Combi_vertex_splitter<GeomTraits>;
-  using Convex_vertex_splitter = algorithm::Convex_vertex_splitter<GeomTraits>;
-
-private:
   // Events
   using Abstract_event = algorithm::Abstract_event<GeomTraits>;
   using Abstract_event_sptr = std::shared_ptr<Abstract_event>;
@@ -300,7 +292,6 @@ public:
       save_path_(std::filesystem::current_path()),
       skeleton_(Straight_skeleton_3::create())
   {
-    init_vertex_splitter();
     init_edge_event();
   }
 
@@ -314,14 +305,12 @@ public:
   {
     std::sort(save_times_.begin(), save_times_.end());
 
-    init_vertex_splitter();
     init_edge_event();
   }
 
   ~Straight_skeleton_builder_3()
   {
     polyhedron_.reset();
-    vertex_splitter_.reset();
     events_.clear();
     skeleton_.reset();
   }
@@ -350,21 +339,6 @@ public:
   void set_visitor(Base_mesh_offset_visitor<GeomTraits>* visitor)
   {
     visitor_ = visitor;
-  }
-
-  void init_vertex_splitter()
-  {
-    ConfigurationSPtr config = Configuration::get_instance();
-    std::string s_vertex_splitter = config->get_string("Algorithm", "vertex_splitter");
-    if (s_vertex_splitter.compare("Combi_vertex_splitter") == 0) {
-      vertex_splitter_ = Combi_vertex_splitter::create();
-    } else if (s_vertex_splitter.compare("Convex_vertex_splitter") == 0) {
-      vertex_splitter_ = Convex_vertex_splitter::create();
-    } else {
-      CGAL_SS3_SPLITTER_TRACE_V(1, "Warning: option '" << s_vertex_splitter << "' not found.");
-      CGAL_SS3_SPLITTER_TRACE_V(1, "Using 'Combi_vertex_splitter'.");
-      vertex_splitter_ = Combi_vertex_splitter::create();
-    }
   }
 
   void init_edge_event()
@@ -461,7 +435,7 @@ public:
     // store base plane coefficients
     cache_base_planes(polyhedron);
 
-    if (!init(polyhedron, vertex_splitter_)) {
+    if (!init(polyhedron)) {
       CGAL_SS3_CORE_TRACE_V(1, "Error: failed to initialize polyhedron");
       return false;
     }
@@ -921,55 +895,28 @@ public:
   }
 
   /**
-    * Split all vertices with degree > 3 and
     * initializes the data variables of all edges and vertices.
+    * The polyhedron is preprocessed (see Polyhedron_perturbation): its vertices have degree 3.
     */
-  bool init(const PolyhedronSPtr& polyhedron,
-            Abstract_vertex_splitter_sptr vertex_splitter)
+  bool init(const PolyhedronSPtr& polyhedron)
   {
     CGAL_SS3_DEBUG_SPTR(polyhedron);
 
     CGAL_SS3_CORE_TRACE_V(2, "Input: " << polyhedron->vertices().size() << " NV " << polyhedron->facets().size() << " NF");
 
     for (const VertexSPtr& vertex : polyhedron->vertices()) {
-      CGAL_precondition(vertex->degree() >= 3);
+      CGAL_precondition(vertex->degree() == 3);
       if (!vertex->has_data()) {
         Skeleton_vertex_data::create(vertex);
       }
     }
 
-    // vertex splitting
-    std::list<VertexSPtr> vertices_tosplit;
-
-    for (const VertexSPtr& vertex : polyhedron->vertices()) {
 #ifndef CGAL_SS3_NO_SKELETON_DS
+    for (const VertexSPtr& vertex : polyhedron->vertices()) {
       NodeSPtr node = create_node(vertex);
       CGAL_SS3_DEBUG_SPTR(node);
       skeleton_->add_node(node);
-#endif
-
-      if (vertex->degree() > 3) {
-        vertices_tosplit.push_back(vertex);
-      }
     }
-
-    CGAL_SS3_CORE_TRACE_V(2, vertices_tosplit.size() << " vertices to split");
-    CGAL_SS3_CORE_TRACE_V(2, "Using " << vertex_splitter->to_string() << " to split vertices.");
-
-    for (const VertexSPtr& vertex : vertices_tosplit) {
-      CGAL_SS3_SPLITTER_TRACE_V(4, "Generic split vertex:\n" << vertex->to_string());
-      if (vertex->degree() > 15) {
-        CGAL_SS3_SPLITTER_TRACE_V(1, "Warning: degree of vertex (" << vertex->degree() << ") at "
-                                        << vertex->point() << " is extremely high!");
-      }
-      if (!vertex_splitter->split_vertex(vertex)) {
-        CGAL_SS3_CORE_TRACE_V(1, "Error: failed to split vertex at " << vertex->point());
-        return false;
-      }
-    }
-
-#ifdef CGAL_SS3_DUMP_FILES
-    IO::write_OBJ("results/post_split.obj", polyhedron, parameters::do_not_triangulate_faces(true));
 #endif
 
     CGAL_postcondition_code(for (const auto& v : polyhedron->vertices()))
@@ -6856,7 +6803,6 @@ private:
 
 private:
   PolyhedronSPtr polyhedron_;
-  Abstract_vertex_splitter_sptr vertex_splitter_;
   int edge_event_;
 
   Base_mesh_offset_visitor<GeomTraits>* visitor_ = nullptr;
