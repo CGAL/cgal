@@ -589,6 +589,8 @@ namespace internal {
 
       while (!long_edges.empty())
       {
+        std::unordered_set<halfedge_descriptor> to_triangulate;
+
         // split existing long edges until there is none left,
         // as splitting an edge can leave remaining "half-length" long edges
         while(!long_edges.empty())
@@ -627,6 +629,12 @@ namespace internal {
           halfedge_added(hnew, status(he));
           halfedge_added(hnew_opp, status(opposite(he, mesh_)));
 
+          //faces outside the patch, incident to a split patch border edge
+          if(is_on_mesh(hnew))
+            to_triangulate.insert(hnew);
+          if(is_on_mesh(hnew_opp))
+            to_triangulate.insert(hnew_opp);
+
           //update sizing field with the new point
           sizing.register_split_vertex(vnew, mesh_);
 
@@ -637,8 +645,7 @@ namespace internal {
 
         } // end while long_edges
 
-        // triangulate faces that have a long edge on their border, and update long_edges
-        std::unordered_set<halfedge_descriptor> to_triangulate;
+        // triangulate faces that have a split edge on their border, and update long_edges
         for(halfedge_descriptor he : halfedges(mesh_))
         {
           if(is_on_border(he) || is_triangle(he, mesh_))
@@ -653,6 +660,7 @@ namespace internal {
           to_triangulate.erase(he);
 
           const Patch_id patch_id = get_patch_id(face(he, mesh_));
+          const Halfedge_status snew = is_on_mesh(he) ? MESH : PATCH;
 
           std::unordered_set<face_descriptor> created_faces;
           std::unordered_set<halfedge_descriptor> created_halfedges;
@@ -670,13 +678,12 @@ namespace internal {
           {
             put(ecmap_, edge(hnew2, mesh_), false);
 
-            // update status : it must be PATCH because we only split faces that have a long edge
-            // on their border, and border edges are PATCH or PATCH_BORDER
-            halfedge_added(hnew2, PATCH);
-            halfedge_added(opposite(hnew2, mesh_), PATCH);
+            halfedge_added(hnew2, snew);
+            halfedge_added(opposite(hnew2, mesh_), snew);
 
             // put new edges in long_edges if needed
-            emplace_if_too_long(hnew2);
+            if(snew == PATCH)
+              emplace_if_too_long(hnew2);
           }
         }
       }
