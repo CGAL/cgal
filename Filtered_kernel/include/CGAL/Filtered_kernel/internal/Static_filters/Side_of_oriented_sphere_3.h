@@ -16,6 +16,7 @@
 #include <CGAL/Profile_counter.h>
 #include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
+#include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
 

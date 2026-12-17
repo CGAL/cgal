@@ -28,7 +28,6 @@ class Collinear_2
   typedef typename K_base::Boolean    Boolean;
   typedef typename K_base::Point_2    Point_2;
 
-  typedef typename K_base::Collinear_2 Base;
   typedef typename SFK::Orientation_2 Orientation_2;
 
 public:

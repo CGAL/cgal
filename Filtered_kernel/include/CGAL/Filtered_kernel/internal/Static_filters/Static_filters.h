@@ -114,15 +114,17 @@ public:
 #ifndef CGAL_NO_IS_DEGENERATE_3_STATIC_FILTERS
   typedef Static_filters_predicates::Is_degenerate_3<K_base, Self>          Is_degenerate_3;
 #endif // NOT CGAL_NO_IS_DEGENERATE_3_STATIC_FILTERS
+
   typedef Static_filters_predicates::Orientation_2<K_base>                  Orientation_2;
   typedef Static_filters_predicates::Orientation_3<K_base>                  Orientation_3;
-#ifndef CGAL_NO_ANGLE_3_STATIC_FILTERS
 
-  typedef Static_filters_predicates::Collinear_2<K_base>                    Collinear_2;
+  typedef Static_filters_predicates::Collinear_2<K_base,Self>               Collinear_2;
   typedef Static_filters_predicates::Collinear_3<K_base>                    Collinear_3;
 
+#ifndef CGAL_NO_ANGLE_3_STATIC_FILTERS
   typedef Static_filters_predicates::Angle_3<K_base>                        Angle_3;
 #endif // NOT CGAL_NO_ANGLE_3_STATIC_FILTERS
+
   typedef Static_filters_predicates::Side_of_oriented_circle_2<K_base>      Side_of_oriented_circle_2;
   typedef Static_filters_predicates::Side_of_oriented_sphere_3<K_base>      Side_of_oriented_sphere_3;
   typedef Static_filters_predicates::Compare_squared_radius_3<K_base>       Compare_squared_radius_3;
