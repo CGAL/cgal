@@ -215,8 +215,7 @@ approximation (with respect to the given metric) for \f$ \mathcal{P}\f$
 with at most \f$ p\f$ points.
 
 computes rectilinear `p`-centers for the point set described by
-the range [`f`, `l`), sets `r` to the corresponding
-\f$ p\f$-radius, writes the at most `p` center points to `o` and
+the range [`f`, `l`), sets `r` to the bounding square side length (twice the \f$ p\f$-radius), writes the at most `p` center points to `o` and
 returns the past-the-end iterator of this sequence.
 
 \pre 2 \f$ \le\f$ `p` \f$ \le\f$ 4.
