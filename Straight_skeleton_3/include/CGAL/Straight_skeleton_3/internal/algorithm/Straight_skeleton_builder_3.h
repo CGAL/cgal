@@ -2287,7 +2287,6 @@ public:
 
       Vanish_event_sptr event = Vanish_event::create();
       event->set_time(*event_time);
-      event->set_point(vanish_point(edge));
       event->set_edge(edge);
 
       push_event(event, queue);
