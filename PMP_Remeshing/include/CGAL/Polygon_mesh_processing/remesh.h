@@ -468,9 +468,10 @@ void isotropic_remeshing(const FaceRange& faces
 *   \cgalParamNEnd
 *
 *   \cgalParamNBegin{do_not_triangulate_faces}
-*    \cgalParamDescription{If `true`, the faces created by splitting are not triangulated.}
-*    \cgalParamType{`bool`}
-*    \cgalParamDefault{`false`}
+*     \cgalParamDescription{If `true`, the faces incident to split edges are not triangulated,
+*                           and become polygonal faces.}
+*     \cgalParamType{Boolean}
+*     \cgalParamDefault{`false`}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *

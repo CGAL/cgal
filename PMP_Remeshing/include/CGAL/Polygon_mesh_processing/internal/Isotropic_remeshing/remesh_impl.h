@@ -553,6 +553,7 @@ namespace internal {
     // "visits all edges of the mesh
     //if an edge is longer than the given threshold `high`, the edge
     //is split at its midpoint and the two adjacent triangles are bisected (2-4 split)"
+    // Here, all long edges are split first, then the resulting polygonal faces are triangulated.
     template<typename SizingFunction>
     void split_long_edges(SizingFunction& sizing)
     {
