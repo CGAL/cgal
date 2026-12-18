@@ -92,18 +92,49 @@ public:
     CGAL_assertion(Kernel_wrapper::has_normalized_plane(plane_2));
     CGAL_assertion(Kernel_wrapper::has_normalized_plane(plane_3));
 
-    FT den = (-a0*b1*c2*w3 + a0*b1*c3*w2 + a0*b2*c1*w3 - a0*b2*c3*w1 - a0*b3*c1*w2 + a0*b3*c2*w1 + a1*b0*c2*w3 - a1*b0*c3*w2 - a1*b2*c0*w3 + a1*b2*c3*w0 + a1*b3*c0*w2 - a1*b3*c2*w0 - a2*b0*c1*w3 + a2*b0*c3*w1 + a2*b1*c0*w3 - a2*b1*c3*w0 - a2*b3*c0*w1 + a2*b3*c1*w0 + a3*b0*c1*w2 - a3*b0*c2*w1 - a3*b1*c0*w2 + a3*b1*c2*w0 + a3*b2*c0*w1 - a3*b2*c1*w0);
+    const FT bc01 = b0*c1 - b1*c0,
+             bc02 = b0*c2 - b2*c0,
+             bc03 = b0*c3 - b3*c0;
+    const FT bc12 = b1*c2 - b2*c1,
+             bc13 = b1*c3 - b3*c1,
+             bc23 = b2*c3 - b3*c2;
+    const FT C0 = a1*bc23 - a2*bc13 + a3*bc12;
+    const FT C1 = a0*bc23 - a2*bc03 + a3*bc02;
+    const FT C2 = a0*bc13 - a1*bc03 + a3*bc01;
+    const FT C3 = a0*bc12 - a1*bc02 + a2*bc01;
+
+    FT den = w0*C0 - w1*C1 + w2*C2 - w3*C3;
 
     // @fixme abusing the fact that we should never be there if the event time has not been OK
     // but it should probably return an optional still? Anyway, get rid of all point computations...
     CGAL_assertion(den != 0);
 
     // note that below is only valid for normalized coefficients
-    FT x = (b0*c1*d2*w3 - b0*c1*d3*w2 - b0*c2*d1*w3 + b0*c2*d3*w1 + b0*c3*d1*w2 - b0*c3*d2*w1 - b1*c0*d2*w3 + b1*c0*d3*w2 + b1*c2*d0*w3 - b1*c2*d3*w0 - b1*c3*d0*w2 + b1*c3*d2*w0 + b2*c0*d1*w3 - b2*c0*d3*w1 - b2*c1*d0*w3 + b2*c1*d3*w0 + b2*c3*d0*w1 - b2*c3*d1*w0 - b3*c0*d1*w2 + b3*c0*d2*w1 + b3*c1*d0*w2 - b3*c1*d2*w0 - b3*c2*d0*w1 + b3*c2*d1*w0) / den;
 
-    FT y = (-a0*c1*d2*w3 + a0*c1*d3*w2 + a0*c2*d1*w3 - a0*c2*d3*w1 - a0*c3*d1*w2 + a0*c3*d2*w1 + a1*c0*d2*w3 - a1*c0*d3*w2 - a1*c2*d0*w3 + a1*c2*d3*w0 + a1*c3*d0*w2 - a1*c3*d2*w0 - a2*c0*d1*w3 + a2*c0*d3*w1 + a2*c1*d0*w3 - a2*c1*d3*w0 - a2*c3*d0*w1 + a2*c3*d1*w0 + a3*c0*d1*w2 - a3*c0*d2*w1 - a3*c1*d0*w2 + a3*c1*d2*w0 + a3*c2*d0*w1 - a3*c2*d1*w0) / den;
+    // the numerators are 4x4 determinants with the columns d and w: Laplace expansion along these two columns,
+    // with the 2x2 minors of the same pairs of rows (dw01 = d0*w1 - d1*w0, etc.)
+    const FT dw01 = d0*w1 - d1*w0,
+             dw02 = d0*w2 - d2*w0,
+             dw03 = d0*w3 - d3*w0;
+    const FT dw12 = d1*w2 - d2*w1,
+             dw13 = d1*w3 - d3*w1,
+             dw23 = d2*w3 - d3*w2;
+    const FT ac01 = a0*c1 - a1*c0,
+             ac02 = a0*c2 - a2*c0,
+             ac03 = a0*c3 - a3*c0;
+    const FT ac12 = a1*c2 - a2*c1,
+             ac13 = a1*c3 - a3*c1,
+             ac23 = a2*c3 - a3*c2;
+    const FT ab01 = a0*b1 - a1*b0,
+             ab02 = a0*b2 - a2*b0,
+             ab03 = a0*b3 - a3*b0;
+    const FT ab12 = a1*b2 - a2*b1,
+             ab13 = a1*b3 - a3*b1,
+             ab23 = a2*b3 - a3*b2;
 
-    FT z = (a0*b1*d2*w3 - a0*b1*d3*w2 - a0*b2*d1*w3 + a0*b2*d3*w1 + a0*b3*d1*w2 - a0*b3*d2*w1 - a1*b0*d2*w3 + a1*b0*d3*w2 + a1*b2*d0*w3 - a1*b2*d3*w0 - a1*b3*d0*w2 + a1*b3*d2*w0 + a2*b0*d1*w3 - a2*b0*d3*w1 - a2*b1*d0*w3 + a2*b1*d3*w0 + a2*b3*d0*w1 - a2*b3*d1*w0 - a3*b0*d1*w2 + a3*b0*d2*w1 + a3*b1*d0*w2 - a3*b1*d2*w0 - a3*b2*d0*w1 + a3*b2*d1*w0) / den;
+    FT x = (bc01*dw23 + bc03*dw12 + bc12*dw03 + bc23*dw01 - bc02*dw13 - bc13*dw02) / den;
+    FT y = (ac02*dw13 + ac13*dw02 - ac01*dw23 - ac03*dw12 - ac12*dw03 - ac23*dw01) / den;
+    FT z = (ab01*dw23 + ab03*dw12 + ab12*dw03 + ab23*dw01 - ab02*dw13 - ab13*dw02) / den;
 
     return Point_3{ x, y, z };
   }
