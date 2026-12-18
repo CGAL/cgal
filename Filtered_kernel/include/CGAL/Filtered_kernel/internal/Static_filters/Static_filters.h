@@ -146,6 +146,10 @@ public:
   orientation_3_object() const
   { return Orientation_3(); }
 
+  Collinear_2
+  collinear_2_object() const
+  { return Collinear_2(); }
+
   Collinear_3
   collinear_3_object() const
   { return Collinear_3(); }
