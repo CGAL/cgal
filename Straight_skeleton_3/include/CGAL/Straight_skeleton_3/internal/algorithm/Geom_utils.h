@@ -145,13 +145,25 @@ public:
     CGAL_assertion(Kernel_wrapper::has_normalized_plane(plane_2));
     CGAL_assertion(Kernel_wrapper::has_normalized_plane(plane_3));
 
-    FT den = (-a0*b1*c2*w3 + a0*b1*c3*w2 + a0*b2*c1*w3 - a0*b2*c3*w1 - a0*b3*c1*w2 + a0*b3*c2*w1 + a1*b0*c2*w3 - a1*b0*c3*w2 - a1*b2*c0*w3 + a1*b2*c3*w0 + a1*b3*c0*w2 - a1*b3*c2*w0 - a2*b0*c1*w3 + a2*b0*c3*w1 + a2*b1*c0*w3 - a2*b1*c3*w0 - a2*b3*c0*w1 + a2*b3*c1*w0 + a3*b0*c1*w2 - a3*b0*c2*w1 - a3*b1*c0*w2 + a3*b1*c2*w0 + a3*b2*c0*w1 - a3*b2*c1*w0);
+    // both the numerator and denominator detemrinants share the three first columns (a, b, c):
+    const FT bc01 = b0*c1 - b1*c0,
+             bc02 = b0*c2 - b2*c0,
+             bc03 = b0*c3 - b3*c0;
+    const FT bc12 = b1*c2 - b2*c1,
+             bc13 = b1*c3 - b3*c1,
+             bc23 = b2*c3 - b3*c2;
+    const FT C0 = a1*bc23 - a2*bc13 + a3*bc12;
+    const FT C1 = a0*bc23 - a2*bc03 + a3*bc02;
+    const FT C2 = a0*bc13 - a1*bc03 + a3*bc01;
+    const FT C3 = a0*bc12 - a1*bc02 + a2*bc01;
+
+    FT den = w0*C0 - w1*C1 + w2*C2 - w3*C3;
 
     if (is_zero(den)) {
       return std::nullopt;
     }
 
-    FT tn = (-a0*b1*c2*d3 + a0*b1*c3*d2 + a0*b2*c1*d3 - a0*b2*c3*d1 - a0*b3*c1*d2 + a0*b3*c2*d1 + a1*b0*c2*d3 - a1*b0*c3*d2 - a1*b2*c0*d3 + a1*b2*c3*d0 + a1*b3*c0*d2 - a1*b3*c2*d0 - a2*b0*c1*d3 + a2*b0*c3*d1 + a2*b1*c0*d3 - a2*b1*c3*d0 - a2*b3*c0*d1 + a2*b3*c1*d0 + a3*b0*c1*d2 - a3*b0*c2*d1 - a3*b1*c0*d2 + a3*b1*c2*d0 + a3*b2*c0*d1 - a3*b2*c1*d0);
+    FT tn = d0*C0 - d1*C1 + d2*C2 - d3*C3;
 
     return FT{tn / den};
   }
