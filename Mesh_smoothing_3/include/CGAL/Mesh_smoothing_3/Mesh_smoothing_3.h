@@ -351,7 +351,7 @@ public:
     /*!
         Set the weight on the boundary term of the energy.
         Default is 1. 10 will strongly enforce the boundary matching, 1e-3 will only have a slight effect, favoring the inside meshing.
-        Warning: large value can lead to convergence issues if the boundary is not initialized on its contraint.
+        Warning: large value can lead to convergence issues if the boundary is not initialized on its constraint.
     */
     void set_boundary_weight(double weight); // large values can lead to convergence issues
 
@@ -477,7 +477,7 @@ private:
     void initialize_boundary();
     void initialize_curve_network();
     void create_compress_sorted_data();
-    void initialise_point_targets();
+    void initialize_point_targets();
     Eigen::VectorXd _compressed_coords;
     std::vector<bool> _compressed_locks;
     Vertex_descriptor_map<unsigned> _vertex_original_to_compressed;
@@ -502,7 +502,7 @@ private:
     std::vector<std::vector<Point_3>> _boundary_batch_info_polygons;
     std::vector<Plane> _boundary_batch_planes;
 
-    void initialise_boundary_query(Tetrahedral_mesh_smoother &);
+    void initialize_boundary_query(Tetrahedral_mesh_smoother &);
 
 
     std::vector<std::array<unsigned, 2>> _curve_edges;
@@ -517,7 +517,7 @@ private:
     std::vector<std::array<Point_3, 2>> _curve_batch_info_edges;
     std::vector<Curve_tangent> _curve_batch_tangents;
 
-    void initialise_curve_queries(Tetrahedral_mesh_smoother &);
+    void initialize_curve_queries(Tetrahedral_mesh_smoother &);
 
 
     std::vector<std::tuple<unsigned, Eigen::Vector3d, double>> _point_targets;
@@ -550,40 +550,7 @@ private:
     unsigned _nb_lbfgs_iterations = 0;
     unsigned _nb_predicates_invalid_steps = 0;
 
-    void initialise_smoother(Tetrahedral_mesh_smoother &);
-};
-
-
-using cgal_types::C3t3_wrapper;
-
-
-/*!
-* \ingroup pkgMeshSmoothing3Classes
-*
-* \brief smooth a c3t3 mesh structure
-*
-* The class `C3t3_smoother` provides a wrapper around `Mesh_smoother` to use it with a CGAL `C3t3` mesh structure.
-* Facets of the `C3t3` mesh structure are defined as boundary, and edges of the `C3t3` mesh structure are used as curve network.
-* It is still required to define the wished boundary queries.
-*
-* \tparam C3t3 Type of the input mesh complex, model of `MeshComplex_3InTriangulation_3`
-*
-* \sa `CGAL::Mesh_smoothing_3::Mesh_smoother`
-*
-*/
-template<
-    typename C3t3,
-    typename ConcurrencyTag = Mesh_smoothing_3::Parallel_if_available_tag
->
-class C3t3_smoother : public Mesh_smoother <C3t3_wrapper<C3t3>, C3t3_wrapper<C3t3>, C3t3_wrapper<C3t3>, ConcurrencyTag> {
-private:
-    C3t3_wrapper<C3t3> mesh_wrapper;
-
-public:
-    C3t3_smoother(C3t3 &c3t3)
-    : Mesh_smoother<C3t3_wrapper<C3t3>, C3t3_wrapper<C3t3>, C3t3_wrapper<C3t3>, ConcurrencyTag>(mesh_wrapper, mesh_wrapper, mesh_wrapper)
-    , mesh_wrapper(c3t3)
-    {}
+    void initialize_smoother(Tetrahedral_mesh_smoother &);
 };
 
 

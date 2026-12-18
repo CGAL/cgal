@@ -661,7 +661,7 @@ public:
     Isolated_vertex_const_iterator isolated_vertices_end() const
     { return DIso_vertex_const_iter(Base::isolated_vertices_end()); }
 
-    /// \name These functions are kept for Arrangement_2 compatibility:
+    /// \name These functions are kept for Arrangement_2 compatibility
     //@{
 
     /*! checks whether the face has an outer CCB.
@@ -768,7 +768,7 @@ private:
   void _free_points_and_curves();
 
 public:
-  /// \name Constructors.
+  /// \name Constructors
   //@{
 
   /*! constructs default. */
@@ -787,7 +787,7 @@ public:
   Arrangement_on_surface_2(const Geometry_traits_2* geom_traits);
   //@}
 
-  /// \name Assignment functions.
+  /// \name Assignment functions
   //@{
 
   /*! assigns. */
@@ -797,7 +797,7 @@ public:
   void assign(const Self& arr);
   //@}
 
-  /// \name Destruction functions.
+  /// \name Destruction functions
   //@{
 
   /*! destructs. */
@@ -810,7 +810,7 @@ public:
   /*! sets the sweep mode (see `clean_inner_ccbs_after_sweep()`). */
   void set_sweep_mode(bool mode) { m_sweep_mode = mode; }
 
-  /// \name Access the traits-class objects.
+  /// \name Access the traits-class objects
   //@{
 
   /*! obtains the geometry-traits adaptor. */
@@ -832,7 +832,7 @@ public:
   const Topology_traits* topology_traits() const { return &m_topol_traits; }
   //@}
 
-  /// \name Access the arrangement dimensions.
+  /// \name Access the arrangement dimensions
   //@{
 
   /*! checks whether the arrangement is empty. */
@@ -864,7 +864,7 @@ public:
   { return static_cast<Size>(std::distance(unbounded_faces_begin(), unbounded_faces_end())); }
   //@}
 
-  /// \name Traversal functions for the arrangement vertices.
+  /// \name Traversal functions for the arrangement vertices
   //@{
 
   /*! obtains an iterator for the first vertex in the arrangement. */
@@ -898,7 +898,7 @@ public:
 
   //@}
 
-  /// \name Traversal functions for the arrangement halfedges.
+  /// \name Traversal functions for the arrangement halfedges
   //@{
 
   /*! obtains an iterator for the first halfedge in the arrangement. */
@@ -935,7 +935,7 @@ public:
   { return make_prevent_deref_range(halfedges_begin(), halfedges_end()); }
   //@}
 
-  /// \name Traversal functions for the arrangement edges.
+  /// \name Traversal functions for the arrangement edges
   //@{
 
   /*! obtains an iterator for the first edge in the arrangement. */
@@ -965,7 +965,7 @@ public:
   { return make_prevent_deref_range(edges_begin(), edges_end()); }
   //@}
 
-  /// \name Traversal functions for the arrangement faces.
+  /// \name Traversal functions for the arrangement faces
   //@{
 
   /*! obtains an iterator for the first face in the arrangement. */
@@ -1010,7 +1010,7 @@ public:
 
   //@}
 
-  /// \name Traversal functions for the unbounded faces of the arrangement.
+  /// \name Traversal functions for the unbounded faces of the arrangement
   //@{
 
   /*! obtains an iterator for the first unbounded face in the arrangement. */
@@ -1045,7 +1045,7 @@ public:
   Face_const_handle fictitious_face() const { return DFace_const_iter(this->topology_traits()->initial_face()); }
   //@}
 
-  /// \name Casting away constness for handle types.
+  /// \name Casting away constness for handle types
   //@{
   Vertex_handle non_const_handle(Vertex_const_handle vh) { return Vertex_handle(const_cast<DVertex*>(_vertex(vh))); }
 
@@ -1055,7 +1055,7 @@ public:
   Face_handle non_const_handle(Face_const_handle fh) { return Face_handle(const_cast<DFace*>(_face(fh))); }
   //@}
 
-  /// \name Specialized insertion functions.
+  /// \name Specilaized insertion functions
   //@{
 
   /*! inserts a point that forms an isolated vertex in the interior of a given face.
@@ -1160,7 +1160,7 @@ public:
 
   //@}
 
-  /// \name Vertex manipulation functions.
+  /// \name Vertex manipulation functions
   //@{
 
   /*! replaces the point associated with the given vertex.
@@ -1180,7 +1180,7 @@ public:
 
   ///@}
 
-  /// \name Halfedge manipulation functions.
+  /// \name Halfedge manipulation functions
   //@{
 
   /*! replaces the `x`-monotone curve associated with the given edge.
@@ -1252,7 +1252,7 @@ public:
   }
 
 protected:
-  /// \name Determining the boundary-side conditions.
+  /// \name Determining the boundary-side conditions
   //@{
 
   /*! determines whether a boundary-side category indicates an open side.
@@ -1284,7 +1284,7 @@ protected:
   bool is_identified(Arr_identified_side_tag) const { return true; }
   //@}
 
-  /// \name Allocating and de-allocating points and curves.
+  /// \name Allocating and de-allocating points and curves
   //@{
 
   /*! allocates a new point. */
@@ -1316,7 +1316,7 @@ protected:
   }
   //@}
 
-  /// \name Converting handles to pointers (for the arrangement accessor).
+  /// \name Converting handles to pointers (for the arrangement accessor)
   //@{
 
   /*! obtains the \dcel (non-const version). */
@@ -1345,7 +1345,7 @@ protected:
 
   //@}
 
-  /// \name Converting pointers to handles (for the arrangement accessor).
+  /// \name Converting pointers to handles (for the arrangement accessor)
   //@{
 
   /*! converts a pointer to a \dcel vertex to a vertex handle. */
@@ -1368,7 +1368,7 @@ protected:
 
   //@}
 
-  /// \name Auxiliary (protected) functions.
+  /// \name Auxiliary (protected) functions
   //@{
 
   /*! determines whether the vertex incident to a given halfedge
@@ -1852,7 +1852,7 @@ protected:
   void _remove_isolated_vertex(DVertex* v);
   //@}
 
-  /// \name Auxiliary (protected) functions for validity checking.
+  /// \name Auxiliary (protected) functions for validity checking
   //@{
 
   /*! checks the validity of a given vertex. */
@@ -1880,7 +1880,7 @@ protected:
   //@}
 
 protected:
-  /// \name Managing and notifying the arrangement observers.
+  /// \name Managing and notifying the arrangement observers
   //@{
 
   /*! registers a new observer (so it starts receiving notifications).

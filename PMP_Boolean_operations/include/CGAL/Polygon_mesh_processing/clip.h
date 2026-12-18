@@ -21,7 +21,6 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
-#include <CGAL/Polygon_mesh_processing/repair.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Generic_clip_output_builder.h>
 
@@ -820,6 +819,13 @@ struct Visitor_wrapper_for_triangulate_face
   *
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *     \cgalParamExtra{`np_tm` only}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm` (resp. `clipper`)}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -938,7 +944,7 @@ clip(TriangleMesh& tm,
   * \cgalNamedParamsBegin
   *
   *   \cgalParamNBegin{concurrency_tag}
-  *     \cgalParamDescription{a tag indicating if the task should be performed using one or several threads.}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
   *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
   *     \cgalParamDefault{`CGAL::Sequential_tag`}
   *   \cgalParamNEnd
@@ -1039,6 +1045,7 @@ bool clip(PolygonMesh& pm,
   using parameters::choose_parameter;
   using parameters::get_parameter;
   using parameters::get_parameter_reference;
+  using parameters::is_default_parameter;
 
   bool use_convex_specialization = choose_parameter(get_parameter(np, internal_np::use_convex_specialization), false);
   if(use_convex_specialization){
@@ -1072,14 +1079,13 @@ bool clip(PolygonMesh& pm,
     choose_parameter(get_parameter(np, internal_np::clip_volume), false);
   bool use_compact_clipper =
     choose_parameter(get_parameter(np, internal_np::use_compact_clipper), true);
-  const bool throw_on_self_intersection =
-    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
   const bool allow_self_intersections =
     choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
+    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
   constexpr bool traits_supports_cdt2 = !internal::Has_member_Does_not_support_CDT2<GT>::value;
-  auto vos = get(dynamic_vertex_property_t<Oriented_side>(), pm);
-
   using Default_ecm = Static_boolean_property_map<edge_descriptor, false>;
   auto ecm = choose_parameter<Default_ecm>(get_parameter(np, internal_np::edge_is_constrained));
   auto edge_is_marked_map = get(dynamic_edge_property_t<bool>(), pm, false);
@@ -1089,14 +1095,26 @@ bool clip(PolygonMesh& pm,
   if (traits_supports_cdt2 && triangulate && !is_triangle_mesh(pm))
     triangulate = false;
 
+  static constexpr bool use_default_vosm =
+    is_default_parameter<NamedParameters, internal_np::vertex_oriented_side_map_t>::value;
+
+  using V_os_tag = dynamic_vertex_property_t<Oriented_side>;
+  using Vertex_oriented_side_map =
+    std::conditional_t<use_default_vosm,
+                       typename boost::property_map<PolygonMesh, V_os_tag>::type,
+                       typename internal_np::Get_param<typename NamedParameters::base,
+                                                       internal_np::vertex_oriented_side_map_t>::type>;
+
+  Vertex_oriented_side_map vos =
+    choose_parameter(get_parameter(np, internal_np::vertex_oriented_side_map), V_os_tag(), pm);
+
   refine_with_plane(pm, plane, parameters::vertex_oriented_side_map(vos)
                                           .edge_is_marked_map(edge_is_marked_map)
                                           .edge_is_constrained_map(ecm)
                                           .vertex_point_map(vpm)
                                           .geom_traits(traits)
                                           .do_not_triangulate_faces(!triangulate)
-                                          .throw_on_self_intersection(!allow_self_intersections &&
-                                                                      throw_on_self_intersection)
+                                          .throw_on_self_intersection(throw_on_self_intersection)
                                           .visitor(std::ref(visitor))
                                           .concurrency_tag(Concurrency_tag()));
 
@@ -1179,6 +1197,12 @@ bool clip(PolygonMesh& pm,
   * @param np an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm`}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%vertex_descriptor`
@@ -1291,6 +1315,13 @@ bool clip(TriangleMesh& tm,
   * @param np_s an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *     \cgalParamExtra{`np_tm` only}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm` (`splitter`)}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -1342,6 +1373,12 @@ void split(TriangleMesh& tm,
   using parameters::get_parameter;
   using parameters::choose_parameter;
 
+  typedef typename internal_np::Lookup_named_param_def <
+    internal_np::concurrency_tag_t,
+    NamedParameters1,
+    Sequential_tag
+  > ::type Concurrency_tag;
+
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters1>::type VPM1;
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters2>::type VPM2;
 
@@ -1368,7 +1405,7 @@ void split(TriangleMesh& tm,
   const bool do_not_modify_splitter = choose_parameter(get_parameter(np_s, internal_np::do_not_modify), false);
 
   PMP::corefine(tm, splitter,
-                CGAL::parameters::vertex_point_map(vpm_tm).edge_is_marked_map(ecm).visitor(uv),
+                CGAL::parameters::vertex_point_map(vpm_tm).edge_is_marked_map(ecm).visitor(uv).concurrency_tag(Concurrency_tag()),
                 CGAL::parameters::vertex_point_map(vpm_s).do_not_modify(do_not_modify_splitter));
 
   //split mesh along marked edges
@@ -1450,6 +1487,7 @@ void split(PolygonMesh& pm,
   using parameters::choose_parameter;
   using parameters::get_parameter;
   using parameters::get_parameter_reference;
+  using parameters::is_default_parameter;
 
   using GT = typename GetGeomTraits<PolygonMesh, NamedParameters>::type;
   GT traits = choose_parameter<GT>(get_parameter(np, internal_np::geom_traits));
@@ -1463,12 +1501,27 @@ void split(PolygonMesh& pm,
   > ::type Concurrency_tag;
 
   // config flags
-  const bool throw_on_self_intersection =
+  const bool allow_self_intersections =
+    choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
     choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
 
-  auto vos = get(dynamic_vertex_property_t<Oriented_side>(), pm);
   auto ecm = get(dynamic_edge_property_t<bool>(), pm, false);
+
+  static constexpr bool use_default_vosm =
+    is_default_parameter<NamedParameters, internal_np::vertex_oriented_side_map_t>::value;
+
+  using V_os_tag = dynamic_vertex_property_t<Oriented_side>;
+  using Vertex_oriented_side_map =
+    std::conditional_t<use_default_vosm,
+                       typename boost::property_map<PolygonMesh, V_os_tag>::type,
+                       typename internal_np::Get_param<typename NamedParameters::base,
+                                                       internal_np::vertex_oriented_side_map_t>::type>;
+
+  Vertex_oriented_side_map vos =
+    choose_parameter(get_parameter(np, internal_np::vertex_oriented_side_map), V_os_tag(), pm);
 
   if (triangulate && !is_triangle_mesh(pm))
     triangulate = false;
@@ -1479,9 +1532,11 @@ void split(PolygonMesh& pm,
   Visitor_ref visitor = choose_parameter(get_parameter_reference(np, internal_np::visitor), default_visitor);
 
   refine_with_plane(pm, plane, parameters::vertex_oriented_side_map(vos)
+                                          .read_vertex_oriented_side_map(!use_default_vosm)
                                           .edge_is_marked_map(ecm)
                                           .vertex_point_map(vpm)
                                           .geom_traits(traits)
+                                          .do_not_mark_intersection_polylines(true)
                                           .do_not_triangulate_faces(!triangulate)
                                           .throw_on_self_intersection(throw_on_self_intersection)
                                           .concurrency_tag(Concurrency_tag())
@@ -1511,6 +1566,12 @@ void split(PolygonMesh& pm,
   * @param np an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm`}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -1587,8 +1648,7 @@ void split(TriangleMesh& tm,
 
   make_hexahedron(iso_cuboid[0], iso_cuboid[1], iso_cuboid[2], iso_cuboid[3],
                   iso_cuboid[4], iso_cuboid[5], iso_cuboid[6], iso_cuboid[7],
-                  splitter);
-  triangulate_faces(splitter);
+                  splitter, parameters::do_not_triangulate_faces(false));
   const bool do_not_modify = choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
   return split(tm, splitter, np, params::do_not_modify(do_not_modify));
 }

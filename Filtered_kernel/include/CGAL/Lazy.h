@@ -971,7 +971,10 @@ public :
     return z;
   }
 
-  Self_rep * ptr() const { return (Self_rep*) PTR; }
+  Self_rep * ptr() const {
+    CGAL_assume(PTR != nullptr);
+    return static_cast<Self_rep*>(PTR);
+  }
 };
 
 template <typename LK, typename AC, typename EC>

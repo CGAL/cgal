@@ -56,16 +56,17 @@ template < class P, class Creator >
 void
 Random_points_in_sphere_3<P,Creator>::
 generate_point() {
-  // A strip between z and z+dz has an area independent of z
+  // Generate a point uniformly on the unit sphere (a strip between z and z+dz
+  // has an area independent of z), and scale its three coordinates
     typedef typename Creator::argument_type T;
     double alpha = this->_rnd.get_double() * 2.0 * CGAL_PI;
     double z     = 2 * this->_rnd.get_double() - 1.0;
     double r     = std::sqrt( 1 - z * z);
-    r *= std::pow( this->_rnd.get_double() , 1.0/3.0 );
+    double scale = this->d_range * std::cbrt( this->_rnd.get_double());
     Creator creator;
-    this->d_item = creator( T(this->d_range * r * std::cos(alpha)),
-                            T(this->d_range * r * std::sin(alpha)),
-                            T(this->d_range * z));
+    this->d_item = creator( T(scale * r * std::cos(alpha)),
+                            T(scale * r * std::sin(alpha)),
+                            T(scale * z));
 }
 
 
@@ -189,7 +190,7 @@ points_on_cube_grid_3( double a, std::size_t n, OutputIterator o)
 {
     typedef std::iterator_traits<OutputIterator> ITraits;
     typedef typename ITraits::value_type         P;
-    return points_on_square_grid_3(a, n, o,
+    return points_on_cube_grid_3(a, n, o,
                  Creator_uniform_3<typename Kernel_traits<P>::Kernel::RT,P>());
 }
 
@@ -575,7 +576,7 @@ class Random_points_in_tetrahedral_mesh_boundary_3
   : public Generic_random_point_generator<
              typename C3t3::Triangulation::Facet,
              internal::Triangle_from_c3t3_facet<C3t3>,
-             Random_points_in_triangle_3<typename C3t3::Triangulation::Point_3>,
+             Random_points_in_triangle_3<typename C3t3::Triangulation::Point_3, Creator>,
              typename C3t3::Triangulation::Point_3>
 {
   typedef Random_points_in_tetrahedral_mesh_boundary_3<C3t3, Creator> This;
@@ -630,7 +631,7 @@ class Random_points_in_tetrahedral_mesh_3
              typename C3t3::Triangulation::Cell_handle,
              internal::Tetrahedron_from_c3t3_cell<C3t3>,
              Random_points_in_tetrahedron_3<
-               typename C3t3::Triangulation::Point_3>,
+               typename C3t3::Triangulation::Point_3, Creator>,
              typename C3t3::Triangulation::Point_3>
 {
   typedef Random_points_in_tetrahedral_mesh_3<C3t3, Creator>         This;
@@ -681,7 +682,7 @@ template <class Point_3,
 struct Random_points_in_triangles_3
     : public Generic_random_point_generator<const Triangle_3*,
                                             internal::Deref<Triangle_3>,
-                                            Random_points_in_triangle_3<Point_3>,
+                                            Random_points_in_triangle_3<Point_3, Creator>,
                                             Point_3>
 {
   typedef Generic_random_point_generator<const Triangle_3*,
@@ -721,12 +722,12 @@ template <class PointRange,
 struct Random_points_in_triangle_soup_3
     : public Generic_random_point_generator<std::size_t,
                                             internal::Triangle_3_from_soup<PointRange,TriangleRange>,
-                                            Random_points_in_triangle_3<typename PointRange::value_type>,
+                                            Random_points_in_triangle_3<typename PointRange::value_type, Creator>,
                                             typename PointRange::value_type>
 {
   typedef Generic_random_point_generator<std::size_t,
                                          internal::Triangle_3_from_soup<PointRange,TriangleRange>,
-                                         Random_points_in_triangle_3<typename PointRange::value_type>,
+                                         Random_points_in_triangle_3<typename PointRange::value_type, Creator>,
                                          typename PointRange::value_type> Base;
   typedef typename PointRange::value_type                                 Point_3;
   typedef typename Kernel_traits<Point_3>::Kernel                         Kernel;

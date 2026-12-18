@@ -11,6 +11,10 @@
 #include <CGAL/AABB_trees/intersection.h>
 #include <CGAL/IO/polygon_mesh_io.h>
 
+#ifdef CGAL_LINKED_WITH_TBB
+#include <tbb/concurrent_vector.h>
+#endif
+
 using Epick = CGAL::Exact_predicates_inexact_constructions_kernel;
 using Epeck = CGAL::Exact_predicates_exact_constructions_kernel;
 using SCD = CGAL::Simple_cartesian<double>;
