@@ -610,6 +610,16 @@ namespace internal {
           if(has_protected_edges() && !is_longest_on_faces(edge(he, mesh_)))
             continue;
 
+          //degenerate triangles are split right away towards their opposite vertex,
+          //because triangulate_face() cannot handle them
+          auto is_degenerate_triangle = [&](halfedge_descriptor h) {
+            return !is_border(h, mesh_) && is_triangle(h, mesh_)
+                && is_degenerate_triangle_face(face(h, mesh_), mesh_,
+                     parameters::vertex_point_map(vpmap_).geom_traits(gt_));
+          };
+          const bool split_degenerate_face = is_degenerate_triangle(he);
+          const bool split_degenerate_face_opp = is_degenerate_triangle(opposite(he, mesh_));
+
           //split edge
           Point refinement_point = sizing.split_placement(he, mesh_);
           halfedge_descriptor hnew = CGAL::Euler::split_edge(he, mesh_);
@@ -643,6 +653,26 @@ namespace internal {
           const halfedge_descriptor hnext = next(hnew, mesh_);
           emplace_if_too_long(hnew);
           emplace_if_too_long(hnext);
+
+          // `hs` is the split halfedge incident to the face that is split by (h1, h2)
+          auto split_face_and_update = [&](halfedge_descriptor hs,
+                                           halfedge_descriptor h1,
+                                           halfedge_descriptor h2) {
+            const Patch_id patch_id = get_patch_id(face(hs, mesh_));
+            const Halfedge_status snew = is_on_mesh(hs) ? MESH : PATCH;
+            halfedge_descriptor hnew2 = CGAL::Euler::split_face(h1, h2, mesh_);
+            put(ecmap_, edge(hnew2, mesh_), false);
+            halfedge_added(hnew2, snew);
+            halfedge_added(opposite(hnew2, mesh_), snew);
+            set_patch_id(face(hnew2, mesh_), patch_id);
+            set_patch_id(face(opposite(hnew2, mesh_), mesh_), patch_id);
+            if(snew == PATCH)
+              emplace_if_too_long(hnew2);
+          };
+          if(split_degenerate_face)
+            split_face_and_update(hnew, hnew, next(next(hnew, mesh_), mesh_));
+          if(split_degenerate_face_opp)
+            split_face_and_update(hnew_opp, prev(hnew_opp, mesh_), next(hnew_opp, mesh_));
 
         } // end while long_edges
 
