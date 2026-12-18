@@ -136,7 +136,13 @@ struct Dynamic_with_index
     : m_values()
   {}
 
-  Dynamic_with_index(std::size_t num_features, Value default_value = Value())
+  template <typename V = Value,
+            typename = std::enable_if_t<std::is_default_constructible_v<V>>>
+  Dynamic_with_index(std::size_t num_features)
+    : m_values( new std::vector<value_type>(num_features) )
+  {}
+
+  Dynamic_with_index(std::size_t num_features, Value default_value)
     : m_values( new std::vector<value_type>(num_features, default_value) )
   {}
 
@@ -148,6 +154,11 @@ struct Dynamic_with_index
   friend void put(const Dynamic_with_index& m, const key_type& k, const value_type& v)
   {
     (*m.m_values)[k.idx()]=v;
+  }
+
+  friend void put(const Dynamic_with_index& m, const key_type& k, value_type&& v)
+  {
+    (*m.m_values)[k.idx()]=std::move(v);
   }
 
   std::shared_ptr<std::vector<value_type> > m_values;
