@@ -690,11 +690,14 @@ namespace internal {
           std::unordered_set<face_descriptor> created_faces;
           std::unordered_set<edge_descriptor> created_edges;
           Triangulate_face_visitor<PM> visitor(mesh_, created_faces, created_edges);
+
+          CGAL_assertion_code(bool ok = )
           CGAL::Polygon_mesh_processing::triangulate_face(face(he, mesh_),
                                                           mesh_,
                                                           parameters::visitor(visitor)
                                                           .geom_traits(gt_)
                                                           .vertex_point_map(vpmap_));
+          CGAL_assertion(ok);
 
           for(auto f : created_faces)
             set_patch_id(f, patch_id);
