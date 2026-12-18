@@ -192,9 +192,9 @@ Mode m = REGULARIZED);
 
 /*!
 Builds an alpha shape of mode `m`
-from the triangulation `dt`, which is moved from.
-Same as the constructor above, but it also accepts a temporary
-or a triangulation passed with `std::move()`.
+from the triangulation `dt`, which is moved from,
+and sets the current alpha value to `alpha`.
+\attention This operation destroys the triangulation `dt`.
 */
 Alpha_shape_3(Dt&& dt,
 FT alpha = 0,
