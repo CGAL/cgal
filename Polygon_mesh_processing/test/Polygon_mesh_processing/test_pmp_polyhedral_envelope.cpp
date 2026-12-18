@@ -129,9 +129,96 @@ void cube_test()
   assert(!envelope(P(0,0,0.2), P(1,0,0.2), P(1,1,0.2)));
 }
 
+template <typename K>
+void test_degenerate_triangles_for_kernel()
+{
+  typedef typename K::Point_3 P;
+
+  // Triangle soup containing collinear and duplicate-vertex faces
+  std::vector<P> points = {
+    P(0, 0, 0), P(1, 0, 0), P(0, 1, 0), P(0.5, 0, 0)
+  };
+  std::vector<std::array<int, 3> > triangles = {
+    {0, 3, 1}, // collinear
+    {0, 0, 1}, // duplicate vertex
+    {0, 1, 2}  // valid
+  };
+
+  {
+    CGAL::Polyhedral_envelope<K> envelope(points, triangles, 0.05);
+    assert(!envelope.is_empty());
+    assert(envelope(P(0.25, 0.25, 0.0)));
+    assert(!envelope(P(5.0, 5.0, 5.0)));
+  }
+
+  // Verify face_epsilon_map indexing stays aligned after skipping degenerate faces
+  {
+    std::vector<double> eps = { 1e-6, 1e-6, 0.5 };
+    CGAL::Polyhedral_envelope<K> envelope(
+      points, triangles, 0.0,
+      CGAL::parameters::face_epsilon_map(CGAL::make_property_map(eps)));
+    assert(!envelope.is_empty());
+    assert(envelope(P(0.25, 0.25, 0.1)));
+    assert(!envelope(P(0.25, 0.25, 1.0)));
+  }
+
+  // All-degenerate soup yields an empty envelope
+  {
+    std::vector<std::array<int, 3> > deg_only = { {0, 3, 1}, {0, 0, 1} };
+    CGAL::Polyhedral_envelope<K> envelope(points, deg_only, 0.05);
+    assert(envelope.is_empty());
+    assert(!envelope(P(0.5, 0.0, 0.0)));
+    assert(!envelope(P(0.0, 0.0, 0.0), P(1.0, 0.0, 0.0)));
+    assert(!envelope(P(0.0, 0.0, 0.0), P(1.0, 0.0, 0.0), P(0.0, 1.0, 0.0)));
+  }
+
+  // Non-collinear triangle whose cross product squared norm underflows to 0
+  {
+    std::vector<P> tiny_pts = {
+      P(0, 0, 0), P(1e-160, 0, 0), P(0, 1e-160, 0),
+      P(0, 0, 0), P(1, 0, 0), P(0, 1, 0)
+    };
+    std::vector<std::array<int, 3> > tiny_tris = {
+      {0, 1, 2},
+      {3, 4, 5}
+    };
+
+    CGAL::Polyhedral_envelope<K> env_soup(tiny_pts, tiny_tris, 0.05);
+    assert(!env_soup.is_empty());
+    assert(env_soup(P(0.25, 0.25, 0.0)));
+
+    CGAL::Surface_mesh<P> sm;
+    auto v0 = sm.add_vertex(tiny_pts[0]);
+    auto v1 = sm.add_vertex(tiny_pts[1]);
+    auto v2 = sm.add_vertex(tiny_pts[2]);
+    auto v3 = sm.add_vertex(tiny_pts[3]);
+    auto v4 = sm.add_vertex(tiny_pts[4]);
+    auto v5 = sm.add_vertex(tiny_pts[5]);
+    auto f0 = sm.add_face(v0, v1, v2);
+    auto f1 = sm.add_face(v3, v4, v5);
+
+    CGAL::Polyhedral_envelope<K> env_sm(sm, 0.05);
+    assert(!env_sm.is_empty());
+    assert(env_sm(P(0.25, 0.25, 0.0)));
+
+    std::vector<typename CGAL::Surface_mesh<P>::Face_index> fr = { f0, f1 };
+    CGAL::Polyhedral_envelope<K> env_fr(fr, sm, 0.05);
+    assert(!env_fr.is_empty());
+    assert(env_fr(P(0.25, 0.25, 0.0)));
+  }
+}
+
+void test_degenerate_triangles()
+{
+  std::cout << "---- test_degenerate_triangles() ----\n";
+  test_degenerate_triangles_for_kernel<EPIC>();
+  test_degenerate_triangles_for_kernel<EPEC>();
+}
+
 int main()
 {
   test_remove_si();
   test_API();
   cube_test();
+  test_degenerate_triangles();
 }
