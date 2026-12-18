@@ -457,15 +457,21 @@ void isotropic_remeshing(const FaceRange& faces
 *     \cgalParamDefault{a default property map where no edge is constrained}
 *     \cgalParamExtra{A constrained edge can be split and the property map is kept up-to-date.}
 *   \cgalParamNEnd
-* \cgalNamedParamsEnd
 *
-* \cgalParamNBegin{edge_is_protected_map}
+*   \cgalParamNBegin{edge_is_protected_map}
 *     \cgalParamDescription{a property map containing the protected-or-not status of each edge of `pmesh`}
 *     \cgalParamType{a class model of `ReadPropertyMap`
 *                    with `boost::graph_traits<PolygonMesh>::%edge_descriptor`
 *                    as key type and `bool` as value type.}
 *     \cgalParamDefault{a default property map where no edge is protected}
 *     \cgalParamExtra{A protected edge cannot be split.}
+*   \cgalParamNEnd
+*
+*   \cgalParamNBegin{do_not_triangulate_faces}
+*     \cgalParamDescription{If `true`, the faces incident to split edges are not triangulated,
+*                           and become polygonal faces.}
+*     \cgalParamType{Boolean}
+*     \cgalParamDefault{`false`}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
@@ -525,6 +531,9 @@ void split_long_edges(const EdgeRange& edges
     get_parameter(np, internal_np::face_patch),
     internal::Connected_components_pmap<PM, FIMap>(faces(pmesh), pmesh, ecmap, fimap, false));
 
+  const bool do_not_triangulate
+    = choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
+
   typename internal::Incremental_remesher<PM, VPMap, GT, ECMap, EPMap,
     Static_boolean_property_map<vertex_descriptor, false>, // no vertex constraint pmap
     FPMap,FIMap
@@ -537,7 +546,7 @@ void split_long_edges(const EdgeRange& edges
              fimap,
              false/*need aabb_tree*/);
 
-     remesher.split_long_edges(edges, sizing);
+  remesher.split_long_edges(edges, sizing, do_not_triangulate);
 }
 
 // Convenience overload when using max_length for sizing
