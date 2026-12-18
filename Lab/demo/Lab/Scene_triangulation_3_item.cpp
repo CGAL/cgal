@@ -9,6 +9,8 @@
 #include <QColor>
 #include <QPixmap>
 #include <QApplication>
+#include <QClipboard>
+#include <QRegularExpression>
 #include <QPainter>
 #include <QtCore/qglobal.h>
 #include <QGuiApplication>
@@ -1325,6 +1327,18 @@ QMenu* Scene_triangulation_3_item::contextMenu()
     connect(actionToggleCutEdges, SIGNAL(toggled(bool)),
             this, SLOT(set_cut_edge(bool)));
 
+    QAction* actionCopyCutPlane =
+        menu->addAction(tr("Copy cut plane"));
+    actionCopyCutPlane->setObjectName("actionCopyCutPlane");
+    connect(actionCopyCutPlane, &QAction::triggered,
+            this, &Scene_triangulation_3_item::copy_cut_plane);
+
+    QAction* actionPasteCutPlane =
+        menu->addAction(tr("Paste cut plane"));
+    actionPasteCutPlane->setObjectName("actionPasteCutPlane");
+    connect(actionPasteCutPlane, &QAction::triggered,
+            this, &Scene_triangulation_3_item::paste_cut_plane);
+
     menu->setProperty(prop_name, true);
   }
   return menu;
@@ -1740,6 +1754,62 @@ void Scene_triangulation_3_item::copyProperties(Scene_item *item)
   show_grid(t3_item->has_grid());
   int value = t3_item->alphaSlider()->value();
   alphaSlider()->setValue(value);
+}
+
+void Scene_triangulation_3_item::copy_cut_plane()
+{
+  if(!d || !d->frame)
+    return;
+  const CGAL::qglviewer::Vec offset = Three::mainViewer()->offset();
+  const CGAL::qglviewer::Vec pos = d->frame->position() - offset;
+  const CGAL::qglviewer::Quaternion q = d->frame->orientation();
+
+  const QString text = QString("%1 %2 %3 %4 %5 %6 %7")
+      .arg(pos.x, 0, 'g', 17)
+      .arg(pos.y, 0, 'g', 17)
+      .arg(pos.z, 0, 'g', 17)
+      .arg(q[0], 0, 'g', 17)
+      .arg(q[1], 0, 'g', 17)
+      .arg(q[2], 0, 'g', 17)
+      .arg(q[3], 0, 'g', 17);
+
+  QApplication::clipboard()->setText(text);
+  CGAL::Three::Three::information(tr("Cut plane coordinates copied to clipboard."));
+}
+
+void Scene_triangulation_3_item::paste_cut_plane()
+{
+  if(!d || !d->frame)
+    return;
+  const QString text = QApplication::clipboard()->text().trimmed();
+  const QStringList parts = text.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts);
+  if(parts.size() != 7)
+  {
+    CGAL::Three::Three::warning(tr("Clipboard does not contain valid cut plane coordinates (expected 7 values)."));
+    return;
+  }
+
+  double vals[7];
+  for(int i = 0; i < 7; ++i)
+  {
+    bool ok = false;
+    vals[i] = parts[i].toDouble(&ok);
+    if(!ok)
+    {
+      CGAL::Three::Three::warning(tr("Clipboard contains non-numeric cut plane coordinates."));
+      return;
+    }
+  }
+
+  const CGAL::qglviewer::Vec offset = Three::mainViewer()->offset();
+  d->frame->setPositionAndOrientation(
+      CGAL::qglviewer::Vec(vals[0], vals[1], vals[2]) + offset,
+      CGAL::qglviewer::Quaternion(vals[3], vals[4], vals[5], vals[6]));
+  changed();
+  computeIntersection();
+  invalidateOpenGLBuffers();
+  Q_EMIT itemChanged();
+  CGAL::Three::Three::information(tr("Cut plane coordinates pasted from clipboard."));
 }
 
 float Scene_triangulation_3_item::getShrinkFactor() const
