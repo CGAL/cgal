@@ -73,7 +73,7 @@ using ConfigurationSPtr = std::shared_ptr<Configuration>;
  *                              a region if all their vertices are within a distance of
  *                              `coplanarity_epsilon` times the length of the diagonal of the bounding box
  *                              of the input from the supporting plane of the region.
- *                              %Default is `1e-7`.
+ *                              %Default is `0`.
  * - **`perturbation_epsilon`:** Positive floating-point value used to create the perturbation to ensure
  *                               general position. The value is used to nudge the coefficients of the planes.
  *                               %Default is `1e-10`.
@@ -177,7 +177,7 @@ public:
     properties_.clear();
     properties_["Preprocessing.translate_and_scale_polyhedron"] = "FALSE";
     properties_["Preprocessing.merge_coplanar_faces"] = "TRUE";
-    properties_["Preprocessing.coplanarity_epsilon"] = "1e-7";
+    properties_["Preprocessing.coplanarity_epsilon"] = "0";
     properties_["Preprocessing.perturbation_epsilon"] = "1e-10";
     properties_["Preprocessing.check_degenerate_configuration"] = "FALSE";
     properties_["Preprocessing.seed"] = "0";
