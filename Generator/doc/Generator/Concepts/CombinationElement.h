@@ -22,6 +22,11 @@ public:
 /// @{
 
 /*!
+Default constructor
+*/
+CombinationElement();
+
+/*!
 Copy constructor
 */
 CombinationElement(const CombinationElement & e2);
@@ -70,8 +75,14 @@ Equivalent to calling `--(*this)` `-i` times if i is negative.
 CombinationElement operator+(int i);
 
 /*!
-Equivalent to calling ++(*this) `i` times if i is positive.
-Equivalent to calling --(*this) `-i` times if i is negative.
+Equivalent to calling `--(*this)` `i` times if i is positive.
+Equivalent to calling `++(*this)` `-i` times if i is negative.
+*/
+CombinationElement operator-(int i);
+
+/*!
+returns the signed number of times `e2` must be incremented to be equal to `*this`.
+The returned type must be convertible to `int`.
 */
 int operator-(const CombinationElement & e2);
 
