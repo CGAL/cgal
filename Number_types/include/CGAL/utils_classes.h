@@ -133,31 +133,19 @@ template <>
 struct Max<double> :public CGAL::cpp98::binary_function< double, double, double > {
  Max() {}
 
- double operator()( const double& x, const double& y) const
+ double operator()( double x, double y) const
     {
-#ifdef CGAL_USE_SSE2_MAX
       return max_double(x,y);
-#else
-      return (std::max)( x, y);
-#endif
  }
 
   double operator()( double x, double y, double z) const
   {
-#ifdef CGAL_USE_SSE2_MAX
     return max_double(x,y,z);
-#else
-    return (std::max)((std::max)( x, y), z);
-#endif
   }
 
   double operator()( double w,double x, double y, double z) const
   {
-#ifdef CGAL_USE_SSE2_MAX
     return max_double(w,x,y,z);
-#else
-    return (std::max)((std::max)( x, y), (std::max)(w,z));
-#endif
   }
 };
 
@@ -165,31 +153,19 @@ template <>
 struct Min<double> :public CGAL::cpp98::binary_function< double, double, double > {
  Min() {}
 
- double operator()( const double& x, const double& y) const
+ double operator()( double x, double y) const
     {
-#ifdef CGAL_USE_SSE2_MAX
       return min_double(x,y);
-#else
-      return (std::min)( x, y);
-#endif
  }
 
   double operator()( double x, double y, double z) const
   {
-#ifdef CGAL_USE_SSE2_MAX
     return min_double(x,y,z);
-#else
-    return (std::min)((std::min)( x, y), z);
-#endif
   }
 
   double operator()( double w,double x, double y, double z) const
   {
-#ifdef CGAL_USE_SSE2_MAX
     return min_double(w,x,y,z);
-#else
-    return (std::min)((std::min)( x, y), (std::min)(w,z));
-#endif
   }
 };
 template< class T >
