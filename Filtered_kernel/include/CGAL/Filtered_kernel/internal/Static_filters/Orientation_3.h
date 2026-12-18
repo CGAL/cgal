@@ -84,18 +84,18 @@ public:
           // det(pq, pr, ps) and det(pq, pr, pt), with the same bounds as the 4-point version.
 
           // Maximum absolute value of each row, over the columns pq and pr (shared)...
-          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx));
-          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry));
-          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz));
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz));
 
           // ... then with the third column: ps for the first determinant, pt for the second one.
-          const double maxxs = dmax(maxx, CGAL::abs(psx));
-          const double maxys = dmax(maxy, CGAL::abs(psy));
-          const double maxzs = dmax(maxz, CGAL::abs(psz));
+          const double maxxs = max_double(maxx, CGAL::abs(psx));
+          const double maxys = max_double(maxy, CGAL::abs(psy));
+          const double maxzs = max_double(maxz, CGAL::abs(psz));
 
-          const double maxxt = dmax(maxx, CGAL::abs(ptx));
-          const double maxyt = dmax(maxy, CGAL::abs(pty));
-          const double maxzt = dmax(maxz, CGAL::abs(ptz));
+          const double maxxt = max_double(maxx, CGAL::abs(ptx));
+          const double maxyt = max_double(maxy, CGAL::abs(pty));
+          const double maxzt = max_double(maxz, CGAL::abs(ptz));
 
           const std::array<double,2> det = CGAL::determinants(pqx, prx, psx, ptx,
                                                               pqy, pry, psy, pty,
@@ -105,18 +105,18 @@ public:
           auto filter = [](double d, double mx, double my, double mz, Orientation& o) -> bool
           {
             const double eps = 5.1107127829973299e-15 * mx * my * mz;
-            const double lo = dmin(mx, my, mz);
-            const double hi = dmax(mx, my, mz);
+            const double lo = min_double(mx, my, mz);
+            const double hi = max_double(mx, my, mz);
 
             // Protect against underflow in the computation of eps.
-            if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+            if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
               if (lo == 0) { // a whole row of the matrix is zero
                 o = ZERO;
                 return true;
               }
             }
             // Protect against overflow in the computation of det.
-            else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+            else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
               if (d > eps)  { o = POSITIVE; return true; }
               if (d < -eps) { o = NEGATIVE; return true; }
             }
@@ -180,9 +180,9 @@ public:
           // CGAL::abs uses fabs on platforms where it is faster than (a<0)?-a:a
           // Then semi-static filter.
 
-          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
-          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
-          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
 
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
@@ -190,16 +190,16 @@ public:
 
           double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-          double lo = dmin(maxx, maxy, maxz);
-          double hi = dmax(maxx, maxy, maxz);
+          double lo = min_double(maxx, maxy, maxz);
+          double hi = max_double(maxx, maxy, maxz);
 
           // Protect against underflow in the computation of eps.
-          if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+          if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
             if (lo == 0)
               return ZERO;
           }
           // Protect against overflow in the computation of det.
-          else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+          else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
 
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;

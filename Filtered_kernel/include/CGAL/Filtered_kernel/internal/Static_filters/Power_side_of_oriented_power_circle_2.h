@@ -70,12 +70,12 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
           double RT_tmp_result;
           double eps;
           RT_tmp_result = CGAL::determinant( dpx, dpy, dpz, dqx, dqy, dqz, drx, dry, drz );
-          double max3 = dmax(CGAL::abs(dpy), CGAL::abs(dqy), CGAL::abs(dry));
-          double max2 = dmax(CGAL::abs(dpx), CGAL::abs(dqx), CGAL::abs(drx));
-          double max1 = dmax(max3, max2);
-          double max4 = dmax(CGAL::abs(pwt), CGAL::abs(qwt), CGAL::abs(rwt), CGAL::abs(twt));
+          double max3 = max_double(CGAL::abs(dpy), CGAL::abs(dqy), CGAL::abs(dry));
+          double max2 = max_double(CGAL::abs(dpx), CGAL::abs(dqx), CGAL::abs(drx));
+          double max1 = max_double(max3, max2);
+          double max4 = max_double(CGAL::abs(pwt), CGAL::abs(qwt), CGAL::abs(rwt), CGAL::abs(twt));
 
-          double lower_bound_1 = dmin(max3, max2);
+          double lower_bound_1 = min_double(max3, max2);
           double upper_bound_1 = max1;
           if( ((lower_bound_1 < 2.99168207048872973507e-74) || (max4 < 8.95016161088373414772e-148)) )
             {
@@ -89,7 +89,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
                   CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
                   return  Base::operator()(p,q,r,t);
                 }
-              eps = (2.77768297369183927919e-14 * ((max2 * max3) * dmax( max4, max1 * max1)));
+              eps = (2.77768297369183927919e-14 * ((max2 * max3) * max_double( max4, max1 * max1)));
               if( (RT_tmp_result > eps) )
                 {
                   int_tmp_result = POSITIVE;

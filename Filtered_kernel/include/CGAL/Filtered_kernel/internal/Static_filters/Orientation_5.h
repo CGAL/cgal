@@ -119,19 +119,19 @@ public:
     double det;
     det = ::CGAL::determinant( m01, m02, m03, m04, m05, m11, m12, m13, m14, m15, m21, m22, m23, m24, m25, m31, m32, m33, m34, m35, m41, m42, m43, m44, m45 );
     double eps;
-    double max1 = dmax(dmax(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m03), CGAL::abs(m11)),
-                       dmax(CGAL::abs(m12), CGAL::abs(m13), CGAL::abs(m21), CGAL::abs(m22)),
-                       dmax(CGAL::abs(m23), CGAL::abs(m33)));
-    double max2 = dmax(dmax(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m11), CGAL::abs(m12)),
-                       dmax(CGAL::abs(m21), CGAL::abs(m22), CGAL::abs(m23), CGAL::abs(m31)),
-                       dmax(CGAL::abs(m32), CGAL::abs(m33), CGAL::abs(m43)));
-    double max3 = dmax(CGAL::abs(m04), CGAL::abs(m14), CGAL::abs(m24), CGAL::abs(m34), CGAL::abs(m44));
-    double max4 = dmax(CGAL::abs(m05), CGAL::abs(m15), CGAL::abs(m25), CGAL::abs(m35), CGAL::abs(m45));
-    double max5 = dmax(dmax(CGAL::abs(m11), CGAL::abs(m12), CGAL::abs(m21), CGAL::abs(m22)),
-                       dmax(CGAL::abs(m31), CGAL::abs(m32), CGAL::abs(m41), CGAL::abs(m42)));
+    double max1 = max_double(max_double(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m03), CGAL::abs(m11)),
+                             max_double(CGAL::abs(m12), CGAL::abs(m13), CGAL::abs(m21), CGAL::abs(m22)),
+                             max_double(CGAL::abs(m23), CGAL::abs(m33)));
+    double max2 = max_double(max_double(CGAL::abs(m01), CGAL::abs(m02), CGAL::abs(m11), CGAL::abs(m12)),
+                             max_double(CGAL::abs(m21), CGAL::abs(m22), CGAL::abs(m23), CGAL::abs(m31)),
+                             max_double(CGAL::abs(m32), CGAL::abs(m33), CGAL::abs(m43)));
+    double max3 = max_double(CGAL::abs(m04), CGAL::abs(m14), CGAL::abs(m24), CGAL::abs(m34), CGAL::abs(m44));
+    double max4 = max_double(CGAL::abs(m05), CGAL::abs(m15), CGAL::abs(m25), CGAL::abs(m35), CGAL::abs(m45));
+    double max5 = max_double(max_double(CGAL::abs(m11), CGAL::abs(m12), CGAL::abs(m21), CGAL::abs(m22)),
+                             max_double(CGAL::abs(m31), CGAL::abs(m32), CGAL::abs(m41), CGAL::abs(m42)));
 
-    double lower_bound_1 = dmin(max5, max1, max2, max3, max4);
-    double upper_bound_1 = dmax(max5, max1, max2, max3, max4);
+    double lower_bound_1 = min_double(max5, max1, max2, max3, max4);
+    double upper_bound_1 = max_double(max5, max1, max2, max3, max4);
     if( (lower_bound_1 < 9.99657131447050328602e-60) )
     {
         return Base::operator()(p, q, r, s, t, u);

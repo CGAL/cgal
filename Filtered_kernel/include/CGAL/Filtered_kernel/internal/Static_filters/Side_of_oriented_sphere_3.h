@@ -73,14 +73,14 @@ public:
                      + CGAL_NTS square(stz);
 
           // Compute the semi-static bound.
-          double maxx = dmax(CGAL::abs(ptx), CGAL::abs(qtx), CGAL::abs(rtx), CGAL::abs(stx));
-          double maxy = dmax(CGAL::abs(pty), CGAL::abs(qty), CGAL::abs(rty), CGAL::abs(sty));
-          double maxz = dmax(CGAL::abs(ptz), CGAL::abs(qtz), CGAL::abs(rtz), CGAL::abs(stz));
+          double maxx = max_double(CGAL::abs(ptx), CGAL::abs(qtx), CGAL::abs(rtx), CGAL::abs(stx));
+          double maxy = max_double(CGAL::abs(pty), CGAL::abs(qty), CGAL::abs(rty), CGAL::abs(sty));
+          double maxz = max_double(CGAL::abs(ptz), CGAL::abs(qtz), CGAL::abs(rtz), CGAL::abs(stz));
 
           double eps = 1.2466136531027298e-13 * maxx * maxy * maxz;
 
-          double lo = dmin(maxx, maxy, maxz);
-          double hi = dmax(maxx, maxy, maxz);
+          double lo = min_double(maxx, maxy, maxz);
+          double hi = max_double(maxx, maxy, maxz);
 
           double det = CGAL::determinant(ptx,pty,ptz,pt2,
                                          rtx,rty,rtz,rt2,
@@ -88,12 +88,12 @@ public:
                                          stx,sty,stz,st2);
 
           // Protect against underflow in the computation of eps.
-          if (lo < 1e-58) /* sqrt^5(min_double/eps) */ {
+          if (lo < 1e-58) /* sqrt^5(DBL_MIN/eps) */ {
             if (lo == 0)
               return ON_ORIENTED_BOUNDARY;
           }
           // Protect against overflow in the computation of det.
-          else if (hi < 1e61) /* sqrt^5(max_double/4 [hadamard]) */ {
+          else if (hi < 1e61) /* sqrt^5(DBL_MAX/4) (Hadamard bound) */ {
             eps *= (hi * hi);
             if (det > eps)  return ON_POSITIVE_SIDE;
             if (det < -eps) return ON_NEGATIVE_SIDE;

@@ -60,11 +60,11 @@ public:
 
       double double_tmp_result = ((dpx * dqy) - (dpy * dqx));
 
-      double max1 = dmax(CGAL::abs(dpx), CGAL::abs(dqx));
-      double max2 = dmax(CGAL::abs(dpy), CGAL::abs(dqy));
+      double max1 = max_double(CGAL::abs(dpx), CGAL::abs(dqx));
+      double max2 = max_double(CGAL::abs(dpy), CGAL::abs(dqy));
 
-      double lower_bound_1 = dmin(max1, max2);
-      double upper_bound_1 = dmax(max1, max2);
+      double lower_bound_1 = min_double(max1, max2);
+      double upper_bound_1 = max_double(max1, max2);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max1 * max2));
@@ -77,10 +77,10 @@ public:
 
       double double_tmp_result_k3Lzf6g = ((dpx * dqz) - (dpz * dqx));
 
-      double max3 = dmax(CGAL::abs(dpz), CGAL::abs(dqz));
+      double max3 = max_double(CGAL::abs(dpz), CGAL::abs(dqz));
 
-      lower_bound_1 = dmin(max1, max3);
-      upper_bound_1 = dmax(max1, max3);
+      lower_bound_1 = min_double(max1, max3);
+      upper_bound_1 = max_double(max1, max3);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max1 * max3));
@@ -90,8 +90,8 @@ public:
 
       double double_tmp_result_AvrrXBP = ((dpy * dqz) - (dpz * dqy));
 
-      lower_bound_1 = dmin(max2, max3);
-      upper_bound_1 = dmax(max2, max3);
+      lower_bound_1 = min_double(max2, max3);
+      upper_bound_1 = max_double(max2, max3);
 
       if ((lower_bound_1 >= 5.00368081960964635413e-147) && (upper_bound_1 <= 1.67597599124282407923e+153)) {
         double eps = (8.88720573725927976811e-16 * (max2 * max3));

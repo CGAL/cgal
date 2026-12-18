@@ -81,8 +81,8 @@ public:
       double double_tmp_result;
       double eps;
       double_tmp_result = (qp2 - rp2);
-      double max1 = dmax(dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz)),
-                         dmax(CGAL::abs(rpx), CGAL::abs(rpy), CGAL::abs(rpz)));
+      double max1 = max_double(max_double(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz)),
+                               max_double(CGAL::abs(rpx), CGAL::abs(rpy), CGAL::abs(rpz)));
       if( (max1 < 2.42701102401884262260e-147) )
         {
           return Base::operator()(p, q, r);

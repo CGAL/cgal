@@ -108,9 +108,9 @@ struct Vector_plane_orientation_3_static_filter :
     double acz = cz - az;
     double pqz = qz - pz;
 
-    double maxx = dmax(CGAL::abs(abx), CGAL::abs(acx), CGAL::abs(pqx));
-    double maxy = dmax(CGAL::abs(aby), CGAL::abs(acy), CGAL::abs(pqy));
-    double maxz = dmax(CGAL::abs(abz), CGAL::abs(acz), CGAL::abs(pqz));
+    double maxx = max_double(CGAL::abs(abx), CGAL::abs(acx), CGAL::abs(pqx));
+    double maxy = max_double(CGAL::abs(aby), CGAL::abs(acy), CGAL::abs(pqy));
+    double maxz = max_double(CGAL::abs(abz), CGAL::abs(acz), CGAL::abs(pqz));
 
     double det = CGAL::determinant(abx, aby, abz,
                                    acx, acy, acz,
@@ -118,16 +118,16 @@ struct Vector_plane_orientation_3_static_filter :
 
     double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-    double lo = dmin(maxx, maxy, maxz);
-    double hi = dmax(maxx, maxy, maxz);
+    double lo = min_double(maxx, maxy, maxz);
+    double hi = max_double(maxx, maxy, maxz);
 
     // Protect against underflow in the computation of eps.
-    if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+    if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
       if (lo == 0)
         return ZERO;
     }
     // Protect against overflow in the computation of det.
-    else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+    else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
 
       if (det > eps)  return POSITIVE;
       if (det < -eps) return NEGATIVE;

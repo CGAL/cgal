@@ -88,14 +88,14 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = (((alpha_pw * 4.00000000000000000000e+00) * CGAL::square( den )) - ((CGAL::square( num_x ) + CGAL::square( num_y )) + CGAL::square( num_z )));
-        double max4 = dmax(CGAL::abs(qpy), CGAL::abs(rpy), CGAL::abs(spy));
-        double max5 = dmax(CGAL::abs(qpz), CGAL::abs(rpz), CGAL::abs(spz));
-        double max2 = dmax(max4, CGAL::abs(qpx), CGAL::abs(rpx), CGAL::abs(spx));
-        double max3 = dmax(max4, max5);
-        double max1 = dmax(max2, max5);
-        double max6 = dmax(CGAL::abs(pw_qw), CGAL::abs(pw_rw), CGAL::abs(pw_sw));
-        double max7 = dmax(max6, CGAL::abs(alpha_pw));
-        double lower_bound_1 = dmin(max4, max5); // max1, max2, max3 >= max4
+        double max4 = max_double(CGAL::abs(qpy), CGAL::abs(rpy), CGAL::abs(spy));
+        double max5 = max_double(CGAL::abs(qpz), CGAL::abs(rpz), CGAL::abs(spz));
+        double max2 = max_double(max4, CGAL::abs(qpx), CGAL::abs(rpx), CGAL::abs(spx));
+        double max3 = max_double(max4, max5);
+        double max1 = max_double(max2, max5);
+        double max6 = max_double(CGAL::abs(pw_qw), CGAL::abs(pw_rw), CGAL::abs(pw_sw));
+        double max7 = max_double(max6, CGAL::abs(alpha_pw));
+        double lower_bound_1 = min_double(max4, max5); // max1, max2, max3 >= max4
         double upper_bound_1 = max1;
         double lower_bound_2 = max6; // max6 <= max7
         double upper_bound_2 = max7;
@@ -111,7 +111,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,r,s,w);
             }
-            eps = (5.16919651938288206243e-12 * (((((max2 * max3) * max1) * max1) * dmax( max7, (max1 * max1) )) * dmax( dmax( max6, (max4 * max5) ), (max1 * max1) )));
+            eps = (5.16919651938288206243e-12 * (((((max2 * max3) * max1) * max1) * max_double( max7, (max1 * max1) )) * max_double( max_double( max6, (max4 * max5) ), (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;
@@ -180,10 +180,10 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = ((alpha_pw * CGAL::square( den )) - (2.50000000000000000000e-01 * ((CGAL::square( num_x ) + CGAL::square( num_y )) + CGAL::square( num_z ))));
-        double max2 = dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(rpx), CGAL::abs(rpy));
-        double max1 = dmax(max2, CGAL::abs(qpz), CGAL::abs(rpz));
-        double max3 = dmax(CGAL::abs(pw_qw), CGAL::abs(pw_rw));
-        double max4 = dmax(max3, CGAL::abs(alpha_pw));
+        double max2 = max_double(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(rpx), CGAL::abs(rpy));
+        double max1 = max_double(max2, CGAL::abs(qpz), CGAL::abs(rpz));
+        double max3 = max_double(CGAL::abs(pw_qw), CGAL::abs(pw_rw));
+        double max4 = max_double(max3, CGAL::abs(alpha_pw));
         double lower_bound_1 = max2; // max2 <= max1
         double upper_bound_1 = max1;
         double lower_bound_2 = max3; // max3 <= max4
@@ -200,7 +200,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,r,w);
             }
-            eps = (1.13846439714120896721e-11 * (((((((max1 * max2) * max1) * max1) * max1) * max1) * dmax( max4, (max1 * max1) )) * dmax( max3, (max1 * max1) )));
+            eps = (1.13846439714120896721e-11 * (((((((max1 * max2) * max1) * max1) * max1) * max1) * max_double( max4, (max1 * max1) )) * max_double( max3, (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;
@@ -254,9 +254,9 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
         CGAL::Sign int_tmp_result;
         double eps;
         double double_tmp_result = (((4.00000000000000000000e+00 * qp2) * alpha_pw) - CGAL::square( (qp2 + pw_qw) ));
-        double max1 = dmax(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz));
+        double max1 = max_double(CGAL::abs(qpx), CGAL::abs(qpy), CGAL::abs(qpz));
         double max3 = CGAL::abs(pw_qw);
-        double max2 = dmax(max3, CGAL::abs(alpha_pw));
+        double max2 = max_double(max3, CGAL::abs(alpha_pw));
         double lower_bound_2 = max3; // max3 <= max2
         double upper_bound_2 = max2;
         if( ((max1 < 3.12497063152273477754e-74) || (lower_bound_2 < 9.76544144787960039738e-148)) ){
@@ -270,7 +270,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
               return Base::operator()(p,q,w);
             }
-            eps = (2.33324675561911025753e-14 * (dmax( max2, (max1 * max1) ) * dmax( max3, (max1 * max1) )));
+            eps = (2.33324675561911025753e-14 * (max_double( max2, (max1 * max1) ) * max_double( max3, (max1 * max1) )));
             if( (double_tmp_result > eps) )
             {
                 int_tmp_result = CGAL::NEGATIVE;

@@ -88,9 +88,9 @@ public:
           double psz = sz - pz;
 
           // Then semi-static filter.
-          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
-          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
-          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
 
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
@@ -98,16 +98,16 @@ public:
 
           double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-          double lo = dmin(maxx, maxy, maxz);
-          double hi = dmax(maxx, maxy, maxz);
+          double lo = min_double(maxx, maxy, maxz);
+          double hi = max_double(maxx, maxy, maxz);
 
           // Protect against underflow in the computation of eps.
-          if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+          if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
             if (lo == 0)
               return ZERO;
           }
           // Protect against overflow in the computation of det.
-          else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+          else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;
           }
@@ -167,25 +167,25 @@ public:
           double psz = sz - pz + domz * ( o_s.z() - opz );
 
           // Then semi-static filter.
-          double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
-          double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
-          double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
                                          psx, psy, psz);
 
           double eps = 4.111024169857068197e-15 * maxx * maxy * maxz;
 
-          double lo = dmin(maxx, maxy, maxz);
-          double hi = dmax(maxx, maxy, maxz);
+          double lo = min_double(maxx, maxy, maxz);
+          double hi = max_double(maxx, maxy, maxz);
 
           // Protect against underflow in the computation of eps.
-          if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+          if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
             if (lo == 0)
               return ZERO;
           }
           // Protect against overflow in the computation of det.
-          else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+          else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;
           }

@@ -81,7 +81,7 @@ protected:
 };
 
 // Both return exactly std::max(a, b) / std::min(a, b), NaN behaviour included.
-inline double dmax(double a, double b)
+inline double max_double(double a, double b)
 {
 #ifdef CGAL_USE_SSE2_MINMAX
   return _mm_cvtsd_f64(_mm_max_sd(_mm_set_sd(b), _mm_set_sd(a)));   // (a < b) ? b : a
@@ -90,7 +90,7 @@ inline double dmax(double a, double b)
 #endif
 }
 
-inline double dmin(double a, double b)
+inline double min_double(double a, double b)
 {
 #ifdef CGAL_USE_SSE2_MINMAX
   return _mm_cvtsd_f64(_mm_min_sd(_mm_set_sd(b), _mm_set_sd(a)));   // (b < a) ? b : a
@@ -99,34 +99,34 @@ inline double dmin(double a, double b)
 #endif
 }
 
-inline double dmax(double a, double b, double c)
+inline double max_double(double a, double b, double c)
 {
-  return dmax(dmax(a, b), c);
+  return max_double(max_double(a, b), c);
 }
 
-inline double dmax(double a, double b, double c, double d)
+inline double max_double(double a, double b, double c, double d)
 {
-  return dmax(dmax(a, b), dmax(c, d));   // tree: depth 2 instead of 3
+  return max_double(max_double(a, b), max_double(c, d));   // tree: depth 2 instead of 3
 }
 
-inline double dmax(double a, double b, double c, double d, double e)
+inline double max_double(double a, double b, double c, double d, double e)
 {
-  return dmax(dmax(a, b, c, d), e);   // depth 3, the minimum for 5 values
+  return max_double(max_double(a, b, c, d), e);   // depth 3, the minimum for 5 values
 }
 
-inline double dmin(double a, double b, double c)
+inline double min_double(double a, double b, double c)
 {
-  return dmin(dmin(a, b), c);
+  return min_double(min_double(a, b), c);
 }
 
-inline double dmin(double a, double b, double c, double d)
+inline double min_double(double a, double b, double c, double d)
 {
-  return dmin(dmin(a, b), dmin(c, d));
+  return min_double(min_double(a, b), min_double(c, d));
 }
 
-inline double dmin(double a, double b, double c, double d, double e)
+inline double min_double(double a, double b, double c, double d, double e)
 {
-  return dmin(dmin(a, b, c, d), e);
+  return min_double(min_double(a, b, c, d), e);
 }
 
 template <>
@@ -136,7 +136,7 @@ struct Max<double> :public CGAL::cpp98::binary_function< double, double, double 
  double operator()( const double& x, const double& y) const
     {
 #ifdef CGAL_USE_SSE2_MAX
-      return dmax(x,y);
+      return max_double(x,y);
 #else
       return (std::max)( x, y);
 #endif
@@ -145,7 +145,7 @@ struct Max<double> :public CGAL::cpp98::binary_function< double, double, double 
   double operator()( double x, double y, double z) const
   {
 #ifdef CGAL_USE_SSE2_MAX
-    return dmax(x,y,z);
+    return max_double(x,y,z);
 #else
     return (std::max)((std::max)( x, y), z);
 #endif
@@ -154,7 +154,7 @@ struct Max<double> :public CGAL::cpp98::binary_function< double, double, double 
   double operator()( double w,double x, double y, double z) const
   {
 #ifdef CGAL_USE_SSE2_MAX
-    return dmax(w,x,y,z);
+    return max_double(w,x,y,z);
 #else
     return (std::max)((std::max)( x, y), (std::max)(w,z));
 #endif
@@ -168,7 +168,7 @@ struct Min<double> :public CGAL::cpp98::binary_function< double, double, double 
  double operator()( const double& x, const double& y) const
     {
 #ifdef CGAL_USE_SSE2_MAX
-      return dmin(x,y);
+      return min_double(x,y);
 #else
       return (std::min)( x, y);
 #endif
@@ -177,7 +177,7 @@ struct Min<double> :public CGAL::cpp98::binary_function< double, double, double 
   double operator()( double x, double y, double z) const
   {
 #ifdef CGAL_USE_SSE2_MAX
-    return dmin(x,y,z);
+    return min_double(x,y,z);
 #else
     return (std::min)((std::min)( x, y), z);
 #endif
@@ -186,7 +186,7 @@ struct Min<double> :public CGAL::cpp98::binary_function< double, double, double 
   double operator()( double w,double x, double y, double z) const
   {
 #ifdef CGAL_USE_SSE2_MAX
-    return dmin(w,x,y,z);
+    return min_double(w,x,y,z);
 #else
     return (std::min)((std::min)( x, y), (std::min)(w,z));
 #endif

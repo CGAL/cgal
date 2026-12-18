@@ -73,19 +73,19 @@ public:
       double pqz = pz-qz;
       double rqz = rz-qz;
 
-      double maxpq = dmax(CGAL::abs(pqx), CGAL::abs(pqy), CGAL::abs(pqz));
-      double maxrq = dmax(CGAL::abs(rqx), CGAL::abs(rqy), CGAL::abs(rqz));
+      double maxpq = max_double(CGAL::abs(pqx), CGAL::abs(pqy), CGAL::abs(pqz));
+      double maxrq = max_double(CGAL::abs(rqx), CGAL::abs(rqy), CGAL::abs(rqz));
 
-      double lo = dmin(maxpq, maxrq);
-      double hi = dmax(maxpq, maxrq);
+      double lo = min_double(maxpq, maxrq);
+      double hi = max_double(maxpq, maxrq);
 
       // Protect against underflow in the computation of eps.
-      if (lo < 1e-146) /* sqrt(min_double/eps) */ {
+      if (lo < 1e-146) /* sqrt(DBL_MIN/eps) */ {
         if (lo == 0)
           return RIGHT;
       }
       // Protect against overflow in the computation of scal.
-      else if (hi < 7e153) /* sqrt(max_double / 3) */ {
+      else if (hi < 7e153) /* sqrt(DBL_MAX / 3) */ {
         double scal = pqx * rqx + pqy * rqy + pqz * rqz;
 
         double eps = 1.6e-15 * maxpq * maxrq;
@@ -117,11 +117,11 @@ public:
               << err << std::endl;
     std::cerr << "\n"
               << "Now for underflow/overflows...\n"
-              << "       min_double/eps  = "
+              << "       DBL_MIN/eps  = "
               << (std::numeric_limits<double>::min)() / err << std::endl
-              << "  sqrt(min_double/eps) = "
+              << "  sqrt(DBL_MIN/eps) = "
               << CGAL::sqrt((std::numeric_limits<double>::min)() / err) << std::endl
-              << "    sqrt(max_double/3) = "
+              << "    sqrt(DBL_MAX/3) = "
               << CGAL::sqrt((std::numeric_limits<double>::max)() / 3) << std::endl;
     return err;
   }

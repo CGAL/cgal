@@ -76,11 +76,11 @@ public:
           double arqx = CGAL::abs(rqx);
           double arqy = CGAL::abs(rqy);
 
-          double maxx = dmax(aqpx, arpx, atpx, atqx, arqx);
-          double maxy = dmax(aqpy, arpy, atpy, atqy, arqy);
+          double maxx = max_double(aqpx, arpx, atpx, atqx, arqx);
+          double maxy = max_double(aqpy, arpy, atpy, atqy, arqy);
 
-          double lo = dmin(maxx, maxy);
-          double hi = dmax(maxx, maxy);
+          double lo = min_double(maxx, maxy);
+          double hi = max_double(maxx, maxy);
 
 
           // Protect against underflow in the computation of eps.
@@ -88,7 +88,7 @@ public:
             if (lo == 0)
               return ON_ORIENTED_BOUNDARY;
           }
-          else if (hi < 1e76) /* sqrt(sqrt(max_double/16 [hadamard])) */ {
+          else if (hi < 1e76) /* sqrt(sqrt(DBL_MAX/16)) (Hadamard bound) */ {
             double eps = 8.8878565762001373e-15 * lo * hi * (hi*hi);
             if (det > eps)  return ON_POSITIVE_SIDE;
             if (det < -eps) return ON_NEGATIVE_SIDE;

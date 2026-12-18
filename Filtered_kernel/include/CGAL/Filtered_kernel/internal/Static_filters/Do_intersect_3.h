@@ -226,10 +226,10 @@ public:
     double double_tmp_result;
     double eps;
     double_tmp_result = ((qx_px * ry_py) - (rx_px * qy_py));
-    double max1 = dmax(CGAL::abs(qx_px), CGAL::abs(rx_px));
-    double max2 = dmax(CGAL::abs(ry_py), CGAL::abs(qy_py));
-    double lower_bound_1 = dmin(max1, max2);
-    double upper_bound_1 = dmax(max1, max2);
+    double max1 = max_double(CGAL::abs(qx_px), CGAL::abs(rx_px));
+    double max2 = max_double(CGAL::abs(ry_py), CGAL::abs(qy_py));
+    double lower_bound_1 = min_double(max1, max2);
+    double upper_bound_1 = max_double(max1, max2);
     if( (lower_bound_1 < 5.00368081960964746551e-147) )
     {
         CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
@@ -313,9 +313,9 @@ public:
       // CGAL::abs uses fabs on platforms where it is faster than (a<0)?-a:a
       // Then semi-static filter.
 
-      double maxx = dmax(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
-      double maxy = dmax(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
-      double maxz = dmax(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
+      double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+      double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+      double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
 
       double det = CGAL::determinant(pqx, pqy, pqz,
                                      prx, pry, prz,
@@ -323,16 +323,16 @@ public:
 
       double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-      double lo = dmin(maxx, maxy, maxz);
-      double hi = dmax(maxx, maxy, maxz);
+      double lo = min_double(maxx, maxy, maxz);
+      double hi = max_double(maxx, maxy, maxz);
 
       // Protect against underflow in the computation of eps.
-      if (lo < 1e-97) /* cbrt(min_double/eps) */ {
+      if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
         if (lo == 0)
           return ZERO;
       }
       // Protect against overflow in the computation of det.
-      else if (hi < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+      else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
 
         if (det > eps)  return POSITIVE;
         if (det < -eps) return NEGATIVE;
@@ -485,10 +485,10 @@ public:
       double double_tmp_result;
       double eps;
       double_tmp_result = ((-c_alpha * alpha) + (c_beta * beta));
-      double max1 = dmax(CGAL::abs(c_alpha), CGAL::abs(c_beta));
-      double max2 = dmax(CGAL::abs(alpha), CGAL::abs(beta));
-      double lower_bound_1 = dmin(max1, max2);
-      double upper_bound_1 = dmax(max1, max2);
+      double max1 = max_double(CGAL::abs(c_alpha), CGAL::abs(c_beta));
+      double max2 = max_double(CGAL::abs(alpha), CGAL::abs(beta));
+      double lower_bound_1 = min_double(max1, max2);
+      double upper_bound_1 = max_double(max1, max2);
       if( (lower_bound_1 < 5.00368081960964746551e-147) )
       {
           CGAL_BRANCH_PROFILER_BRANCH_1(tmp2);
@@ -582,7 +582,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -601,7 +601,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -612,7 +612,7 @@ public:
       if (scy < bymin)
       {
         double bymin_scy = bymin - scy;
-        max1 = dmax(max1, bymin_scy);
+        max1 = max_double(max1, bymin_scy);
 
         distance += square(bymin_scy);
         double_tmp_result = (distance - ssr);
@@ -622,7 +622,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -631,7 +631,7 @@ public:
       else if (scy > bymax)
       {
         double scy_bymax = scy - bymax;
-        max1 = dmax(max1, scy_bymax);
+        max1 = max_double(max1, scy_bymax);
         distance += square(scy_bymax);
         double_tmp_result = (distance - ssr);
 
@@ -640,7 +640,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -651,7 +651,7 @@ public:
       if (scz < bzmin)
       {
         double bzmin_scz = bzmin - scz;
-        max1 = dmax(max1, bzmin_scz);
+        max1 = max_double(max1, bzmin_scz);
         distance += square(bzmin_scz);
         double_tmp_result = (distance - ssr);
 
@@ -660,7 +660,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -669,7 +669,7 @@ public:
       else if (scz > bzmax)
       {
         double scz_bzmax = scz - bzmax;
-        max1 = dmax(max1, scz_bzmax);
+        max1 = max_double(max1, scz_bzmax);
 
         distance += square(scz_bzmax);
         double_tmp_result = (distance - ssr);
@@ -679,7 +679,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * dmax(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return false;
@@ -688,12 +688,12 @@ public:
 
       // If the center is inside the box, check the distance to the closest box face and the furthest corner.
       if (distance == 0) {
-        double dx = dmax(bxmax - scx, scx - bxmin);
-        double dy = dmax(bymax - scy, scy - bymin);
-        double dz = dmax(bzmax - scz, scz - bzmin);
+        double dx = max_double(bxmax - scx, scx - bxmin);
+        double dy = max_double(bymax - scy, scy - bymin);
+        double dz = max_double(bzmax - scz, scz - bzmin);
 
-        max1 = dmax(dx, dy, dz);
-        double min1 = dmin(dx, dy, dz);
+        max1 = max_double(dx, dy, dz);
+        double min1 = min_double(dx, dy, dz);
 
         dx = square(dx);
         dy = square(dy);
@@ -706,7 +706,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615559117e-15 * dmax(ssr, dx, dy, dz);
+        eps = 1.99986535548615559117e-15 * max_double(ssr, dx, dy, dz);
 
         distance = ssr - dx - dy - dz;
 
@@ -747,9 +747,9 @@ public:
               << err << std::endl;
     std::cerr << "\n"
               << "Now for underflow/overflows...\n"
-              << "        min_double/eps = "
+              << "        DBL_MIN/eps = "
               << (std::numeric_limits<double>::min)() / err << std::endl
-              << "  sqrt(min_double/eps) = "
+              << "  sqrt(DBL_MIN/eps) = "
               << CGAL::sqrt((std::numeric_limits<double>::min)() / err) << std::endl;
     return err;
   }
