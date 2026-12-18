@@ -247,6 +247,13 @@ public:
 };
 \endcode
 
+`Output_rep` is specialized for the built-in integer types, as well as for `float` and `double`,
+in order to write them with `std::to_chars()`. The output is the same as that of the stream output
+operator with the C locale: the locale of the stream is ignored. The stream output operator is still
+called, and the locale of the stream is then used, when the formatting state of the stream (width, base, ...)
+cannot be reproduced with `std::to_chars()`, or when the standard library does not provide
+`std::to_chars()` for floating-point types.
+The usage of `std::to_chars()` can be disabled by defining the preprocessor macro `CGAL_DISABLE_TO_CHARS`.
 
 \subsubsection IOstreamCustomizingInputFormatting Customizing Input Formatting
 
@@ -256,6 +263,7 @@ will be called by `CGAL::IO::iformat()`. Otherwise, the stream input operator wi
 Most of the functions reading from various file formats use `CGAL::IO::iformat()` for reading
 built-in floating point numbers of coordinates as well as integers for indices. By default
 this uses  `std::from_chars()` or `fast_float::from_chars()`  in case the \fast_float library is installed.
+These parsing functions ignore the locale of the stream: for example, the decimal separator is always a dot.
 The usage of these parsing functions can be disabled by defining the preprocessor macro `CGAL_DISABLE_FROM_CHARS`.
 
 

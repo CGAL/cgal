@@ -29,10 +29,10 @@
 
 #ifdef CGAL_USE_FASTFLOAT
 #include <fast_float/fast_float.h>
-#else
-#include <charconv>
 #endif
 
+#include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <cctype>
 #include <string>
@@ -55,6 +55,11 @@
   #define CGAL_DISABLE_FROM_CHARS
 #endif
 #endif
+#endif
+
+// std::to_chars for floating-point types is not provided by all standard libraries
+#if !defined(CGAL_DISABLE_TO_CHARS) && defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+#define CGAL_HAS_FLOATING_POINT_TO_CHARS 1
 #endif
 
 
@@ -251,6 +256,92 @@ public:
     return f(os);
   }
 };
+
+#ifndef CGAL_DISABLE_TO_CHARS
+
+namespace internal {
+
+// Writes a number of type T with to_chars. The output is the same as that of
+// `os << t`, which is called when the formatting state of the stream cannot
+// be reproduced with to_chars.
+template <class T>
+std::ostream& to_chars_output(std::ostream& os, const T& t)
+{
+  const std::ios_base::fmtflags flags = os.flags();
+
+  char buffer[128];
+  std::to_chars_result result{buffer, std::errc::invalid_argument};
+
+  if (os.width() == 0 && !(flags & std::ios_base::showpos))
+  {
+    char* const end_buffer = buffer + sizeof(buffer);
+
+    if constexpr (std::is_integral_v<T>) {
+      if ((flags & std::ios_base::basefield) == std::ios_base::dec) {
+        result = std::to_chars(buffer, end_buffer, t);
+      }
+    } else {
+      const std::ios_base::fmtflags floatfield = flags & std::ios_base::floatfield;
+      const std::streamsize precision = os.precision();
+
+      // a hexfloat, and the output of infinities and NaNs, are left to operator<<
+      if (!(flags & (std::ios_base::showpoint | std::ios_base::uppercase)) &&
+          floatfield != (std::ios_base::fixed | std::ios_base::scientific) &&
+          precision > 0 && precision <= 1024 && std::isfinite(t))
+      {
+        const std::chars_format format =
+          floatfield == std::ios_base::fixed      ? std::chars_format::fixed :
+          floatfield == std::ios_base::scientific ? std::chars_format::scientific :
+                                                    std::chars_format::general;
+        result = std::to_chars(buffer, end_buffer, t, format, static_cast<int>(precision));
+      }
+    }
+  }
+
+  // also reached when the buffer is too small
+  if (result.ec != std::errc{}) {
+    return os << t;
+  }
+
+  return os.write(buffer, result.ptr - buffer);
+}
+
+// Character types and bool are excluded: `os << c` writes a character, not a number.
+template <class T>
+inline constexpr bool is_to_chars_type_v =
+  (std::is_integral_v<T>
+#ifdef CGAL_HAS_FLOATING_POINT_TO_CHARS
+   || std::is_same_v<T, float> || std::is_same_v<T, double>
+#endif
+  ) &&
+  !std::is_same_v<T, bool> && !std::is_same_v<T, char> &&
+  !std::is_same_v<T, signed char> && !std::is_same_v<T, unsigned char> &&
+  !std::is_same_v<T, wchar_t> && !std::is_same_v<T, char16_t> &&
+  !std::is_same_v<T, char32_t>
+#ifdef __cpp_char8_t
+  && !std::is_same_v<T, char8_t>
+#endif
+  ;
+
+} // namespace internal
+
+template <class T>
+class Output_rep<T, std::enable_if_t<internal::is_to_chars_type_v<T>, Null_tag>>
+  : public IO_rep_is_specialized
+{
+  const T& t;
+
+public:
+  //! initialize with a const reference to \a t.
+  Output_rep(const T& tt, Null_tag = {}) : t(tt) {}
+
+  std::ostream& operator()(std::ostream& os) const
+  {
+    return internal::to_chars_output(os, t);
+  }
+};
+
+#endif
 
 /*!
   \relates Output_rep
