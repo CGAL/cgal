@@ -43,14 +43,17 @@ if(TARGET CGAL::CGAL_ImageIO)
   if(CGAL_ImageIO_USE_ZLIB)
 
     if(CGAL_Feature_graph_USE_DGTAL)
-      create_single_source_cgal_program("feature_graph_from_segmented_image.cpp")
-      target_link_libraries(feature_graph_from_segmented_image
+      create_single_source_cgal_program("feature_graph_from_multidomain_image.cpp")
+      target_link_libraries(feature_graph_from_multidomain_image
+                            PUBLIC CGAL::Eigen3_support CGAL::DGTAL_support)
+      create_single_source_cgal_program("lines_to_protect_from_multidomain_image.cpp")
+      target_link_libraries(lines_to_protect_from_multidomain_image
                             PUBLIC CGAL::Eigen3_support CGAL::DGTAL_support)
     else()
-      message(STATUS "NOTICE: The example feature_graph_from_segmented_image.cpp need CGAL_Feature_graph to be configured with DGtal support, and will not be compiled.")
+      message(STATUS "NOTICE: Some examples need CGAL_Feature_graph to be configured with DGtal support, and will not be compiled.")
     endif()
   else()
-    message(STATUS "NOTICE: The example feature_graph_from_segmented_image.cpp need CGAL_ImageIO to be configured with ZLIB support, and will not be compiled.")
+    message(STATUS "NOTICE: Some examples need CGAL_ImageIO to be configured with ZLIB support, and will not be compiled.")
   endif()
 
 else()
@@ -60,7 +63,8 @@ endif()
 if(CGAL_ACTIVATE_CONCURRENT_MESH_3 AND TARGET CGAL::TBB_support)
   foreach(
     target
-    feature_graph_from_segmented_image)
+    feature_graph_from_multidomain_image
+    lines_to_protect_from_multidomain_image)
     if(TARGET ${target})
       target_link_libraries(${target} PRIVATE CGAL::TBB_support)
     endif()

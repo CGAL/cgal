@@ -24,6 +24,26 @@ namespace Feature_graph {
 namespace internal
 {
 
+struct Dummy_sharpness_estimator
+{
+  typedef void Sharpness_number_type;
+  template <typename DimensionTag, typename Descriptor, typename Domain>
+  void operator()(const Descriptor& element_descriptor, const Domain& domain) const
+  {
+    CGAL_error_msg("Dummy sharpness estimator called.");
+  }
+};
+
+struct Dummy_normal_estimator
+{
+  typedef void Normal_number_type;
+  template <typename DimensionTag, typename Descriptor, typename Domain>
+  void operator()(const Descriptor& element_descriptor, const Domain& domain) const
+  {
+    CGAL_error_msg("Dummy normal estimator called.");
+  }
+};
+
 template <typename ElementValueMap, typename ValueType>
 struct Image_container_estimator
 {

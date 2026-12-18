@@ -47,7 +47,7 @@ namespace internal
 
 // The image is borrowed and must remain alive while this wrapper is used.
 template <typename Image>
-struct LabelledImageToBinaryWrapper
+struct Labelled_image_to_binary_wrapper
 {
   typedef std::array<int, 3> Point;
 
@@ -59,7 +59,7 @@ struct LabelledImageToBinaryWrapper
   float value_outside;
   std::size_t padding;
 
-  LabelledImageToBinaryWrapper(const Image& image, const float& label, const float& value_outside, const std::size_t& padding = 1)
+  Labelled_image_to_binary_wrapper(const Image& image, const float& label, const float& value_outside, const std::size_t& padding = 1)
     : image(std::cref(image)), xdim(image.xdim()), ydim(image.ydim()), zdim(image.zdim()),
       label(label), value_outside(value_outside), padding(padding)
   { }
@@ -96,8 +96,8 @@ void make_DGtal_surfaces_from_image(const KSpace& kSpace, const Image& image,
   // create a surface per label
   for (const float& label : labels)
   {
-    DGtal::CountedPtr<LabelledImageToBinaryWrapper<Image>> binary_image_ptr(
-      new LabelledImageToBinaryWrapper<Image>(image, label, value_outside, padding));
+    DGtal::CountedPtr<Labelled_image_to_binary_wrapper<Image>> binary_image_ptr(
+      new Labelled_image_to_binary_wrapper<Image>(image, label, value_outside, padding));
     surfaces.push_back(SH::makeDigitalSurface(binary_image_ptr, kSpace, params));
     surfaces_domain.push_back(label);
   }
@@ -196,6 +196,7 @@ IntegerPoint remove_padding_kpace(const IntegerPoint& k_point, const std::size_t
 
 // normals are for surfaces
 // values are for all elements
+// values already present in property maps are replaced on conflict
 template <typename KSpace,
   typename SharpnessPropertyMap, typename Sharpness_type,
   typename SurfelNormalPropertyMap, typename NormalType>
@@ -236,8 +237,8 @@ void compute_AT_normals_and_values_from_surface(
   // $max = dim - 1 + 2*padding$ and $k\_dim = dim * 2 + 1$
   // => $k\_dim = (max + 1 - 2*padding) * 2 + 1$
   // => $k\_dim = 2*max - 4*padding + 3$
-  int k_dim_x = 2*kSpace.max(0) - 4*padding + 3;
-  int k_dim_y = 2*kSpace.max(1) - 4*padding + 3;
+  std::size_t k_dim_x = 2*kSpace.max(0) - 4*padding + 3;
+  std::size_t k_dim_y = 2*kSpace.max(1) - 4*padding + 3;
 
   for (std::size_t surfel_id = 0, number_of_signed_surfels = signed_surfels.size();
     surfel_id < number_of_signed_surfels; surfel_id++)
@@ -323,7 +324,7 @@ void compute_AT_normals_and_values_from_surface(
 //      It must define `put(SharpnessPropertyMap map, std::size_t element_index, SharpnesValue sharpness)`
 // SurfelNormalPropertyMap assigns a normal for each surfel of the image
 //      It must define `put(SurfelNormalPropertyMap map, std::size_t surfel_index, NormalVector normal)`
-template <typename K, typename Image,
+template <typename Image,
   typename SharpnessPropertyMap, typename Sharpness_type,
   typename SurfelNormalPropertyMap, typename NormalVector>
 void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
@@ -359,7 +360,7 @@ void compute_AmbrosioTortorelli_on_labelled_image(const Image& image,
   {
     DGtal::CountedPtr<DigitalSurface> surface_pointer = surfaces[surface_index];
     const float& domain = surfaces_domain[surface_index];
-    LabelledImageToBinaryWrapper binary_image(image, domain, value_outside, padding);
+    Labelled_image_to_binary_wrapper binary_image(image, domain, value_outside, padding);
     // compute initial normals
     typename SH::SurfelRange signed_surfels = SH::getSurfelRange(surface_pointer, params);
     typename SH::RealVectors normals =

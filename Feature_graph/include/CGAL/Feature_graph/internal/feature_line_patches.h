@@ -81,36 +81,6 @@ struct Frontier_astar_visitor : boost::default_astar_visitor
   }
 };
 
-// an associative property map that provides default values for missing keys
-template <typename AssociativeContainer>
-class default_associative_property_map
-    : public boost::put_get_helper<
-          typename AssociativeContainer::mapped_type&,
-          default_associative_property_map<AssociativeContainer>> {
-public:
-    using key_type = typename AssociativeContainer::key_type;
-    using value_type = typename AssociativeContainer::mapped_type;
-    using reference = value_type&;
-    using category = boost::lvalue_property_map_tag;
-    default_associative_property_map(
-      AssociativeContainer& c, const value_type& default_val = value_type{})
-        : container_(&c), default_val_(default_val) {}
-    reference operator[](const key_type& k) const {
-        return container_->try_emplace(k, default_val_).first->second;
-    }
-private:
-    AssociativeContainer* container_;
-    value_type default_val_;
-};
-
-template <class AssociativeContainer>
-default_associative_property_map<AssociativeContainer>
-make_default_assoc_property_map(
-  AssociativeContainer& c, const typename AssociativeContainer::mapped_type& default_val)
-{
-  return default_associative_property_map<AssociativeContainer>(c, default_val);
-}
-
 // Connect the mapped vertex faces with shortest edge-adjacent face paths.
 template <typename FT, typename FeatureVertex, typename FeatureFaceMap, typename FaceGraph,
           typename Centroids>

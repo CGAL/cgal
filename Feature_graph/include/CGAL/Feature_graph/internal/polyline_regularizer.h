@@ -320,7 +320,12 @@ extract_polylines(const Graph& graph)
   using Vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
   Polyline<Vertex> lines;
   Polyline_vertex_collector<Graph> collector(lines);
-  CGAL::split_graph_into_polylines(graph, collector);
+  // specify the vertex ordering based on the vertex index map for deterministic behavior
+  auto vertex_index_map = get(boost::vertex_index, graph);
+  auto less = [&](Vertex v1, Vertex v2) {
+    return get(vertex_index_map, v1) < get(vertex_index_map, v2);
+  };
+  CGAL::split_graph_into_polylines(graph, collector, CGAL::internal::IsTerminalDefault(), less);
   return lines;
 }
 
@@ -963,10 +968,19 @@ void regularize_lines(Construction_feature_graph& graph,
     //  also marks the lines updated or deleted by the merge operation
     if (deletion_status == Line_status::isthmus)
     {
-      for (std::size_t line_index : lines_to_delete)
-        if (lines_updated_by_merge.count(line_index) == 0)
+      // remove any line
+      auto lines_to_delete_it = lines_to_delete.begin();
+      remove_line(graph, *lines_to_delete_it, lines, corner_to_lines,
+            line_adjacency, lines_updated_by_merge, line_status, protected_property_map);
+      // then remove all lines that are far from other lines (not in `lines_to_update_status`)
+      lines_to_delete_it++;
+      for (;lines_to_delete_it != lines_to_delete.end(); ++lines_to_delete_it)
+      {
+        std::size_t line_index = *lines_to_delete_it;
+        if (lines_updated_by_merge.count(line_index) == 0 && lines_to_update_status.count(line_index) == 0)
           remove_line(graph, line_index, lines, corner_to_lines,
             line_adjacency, lines_updated_by_merge, line_status, protected_property_map);
+      }
     }
     else if (deletion_status == Line_status::simple)
       remove_line(graph, *lines_to_delete.begin(), lines, corner_to_lines,
@@ -982,7 +996,7 @@ void regularize_lines(Construction_feature_graph& graph,
     // Collect lines whose selection may have changed because an adjacent line was merged.
     for (std::size_t adjacent_line_index : adjacent_lines)
     {
-      if (lines_to_delete.count(adjacent_line_index) != 0)
+      if (lines[adjacent_line_index].empty())
         continue;
       line_selector.collect_potentially_updated_lines(
         adjacent_line_index, lines, point_map,

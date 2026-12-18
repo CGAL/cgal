@@ -81,7 +81,7 @@ struct Detect_sharp_features_on_labeled_image
   *         <LI> The parameter `element_descriptor` indicates the element of the image :
   *         from the centroid `(x,y,z)` of the point, line or surface element in the image space,
   *         and given the dimension of the image `(xdim, ydim, zdim)`, the descriptor is
-  *         `2(z*xdim*ydim+y*xdim+x)`.
+  *         `2(z*(xdim+1)*(ydim+1)+y*(xdim+1)+x)`.
   *         The field is evaluated at every vertex of a candidate line. Each vertex-to-line
   *         distance is compared with the field value at that vertex; the line-length test
   *         uses the minimum field value along the line.}
@@ -149,23 +149,20 @@ struct Detect_sharp_features_on_labeled_image
   *     \cgalParamDefault{`Size(20)`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{start_step_size}
-  *     \cgalParamDescription{the step size at the first iteration of the gradient descent during the optimization step,
-  *                           expressed as the size of the maximum voxel edge size.}
-  *     \cgalParamDefault{`FT(1.0)`}
+  *     \cgalParamDescription{the step size at the first iteration of the gradient descent during the optimization step}
+  *     \cgalParamDefault{`FT(1.0 * max(image.vx(), image.vy(), image.vz()))`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{end_step_size}
-  *     \cgalParamDescription{the step size at the last iteration of the gradient descent during the optimization step,
-  *                           expressed as the size of the maximum voxel edge size.}
-  *     \cgalParamDefault{`FT(0.125)`}
+  *     \cgalParamDescription{the step size at the last iteration of the gradient descent during the optimization step.}
+  *     \cgalParamDefault{`FT(0.125) * max(image.vx(), image.vy(), image.vz()))`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{minimum_energy_delta}
   *     \cgalParamDescription{the minimum energy change to stop the gradient descent iterations during the optimization step.}
   *     \cgalParamDefault{`FT(1.e-4)`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{collapse_distance}
-  *     \cgalParamDescription{the distance to collapse adjacent points in a line during the gradient descent of the optimization step,
-  *                           expressed as the size of the maximum voxel edge size.}
-  *     \cgalParamDefault{`FT(0.5)`}
+  *     \cgalParamDescription{the distance to collapse adjacent points in a line during the gradient descent of the optimization step.}
+  *     \cgalParamDefault{`FT(0.5) * max(image.vx(), image.vy(), image.vz()))`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{smoothing_factor}
   *     \cgalParamDescription{the smoothing factor of the energy of the optimization step.
@@ -175,15 +172,13 @@ struct Detect_sharp_features_on_labeled_image
   *     \cgalParamDefault{`FT(1.0)`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{normal_refinement_distance}
-  *     \cgalParamDescription{the distance to refine the normals of elements near the sharp features during the optimization step,
-  *                           expressed as the size of the maximum voxel edge size.}
-  *     \cgalParamDefault{`FT(4.0)`}
+  *     \cgalParamDescription{the distance to refine the normals of elements near the sharp features during the optimization step.}
+  *     \cgalParamDefault{`FT(4.0) * max(image.vx(), image.vy(), image.vz()))`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{plane_detection_distance}
   *     \cgalParamDescription{the distance to collect elements near the sharp features
-  *                           to determine the adjacent planes during the optimization step,
-  *                           expressed as the size of the maximum voxel edge size.}
-  *     \cgalParamDefault{`FT(4.0)`}
+  *                           to determine the adjacent planes during the optimization step.}
+  *     \cgalParamDefault{`FT(4.0) * max(image.vx(), image.vy(), image.vz()))`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{normal_estimator}
   *     \cgalParamDescription{an estimator to evaluate the normals on elements.}
@@ -355,7 +350,7 @@ struct Detect_sharp_features_on_surface
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{minimum_energy_delta}
   *     \cgalParamDescription{the minimum energy change to stop the gradient descent iterations during the optimization step.}
-  *     \cgalParamDefault{`FT(1.e-3)`}
+  *     \cgalParamDefault{`FT(1.e-4)`}
   *   \cgalParamSectionEnd
   *   \cgalParamSectionBegin{collapse_distance}
   *     \cgalParamDescription{the distance to collapse adjacent points in a line during the gradient descent of the optimization step.}

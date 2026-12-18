@@ -20,6 +20,7 @@
 #include <CGAL/assertions.h>
 #include <CGAL/number_utils.h>
 #include <CGAL/squared_distance_3.h>
+#include <CGAL/iterator.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -40,7 +41,13 @@ namespace Feature_graph
 namespace internal
 {
 
-template <typename K, typename PointMap>
+struct Default_snap_line_visitor
+{
+  template <typename Vertex>
+  void new_vertex(Vertex) {}
+};
+
+template <typename K, typename PointMap, typename NewVerticesOutputIterator = Emptyset_iterator>
 class Graph_snapper
 {
   using Graph = Construction_feature_graph;
@@ -69,6 +76,7 @@ class Graph_snapper
   Graph& graph_;
   PointMap& points_;
   std::size_t& next_index_;
+  NewVerticesOutputIterator new_vertices_output_iterator_;
   FT squared_distance_;
   // Maps active edges to their generation in the work_edges_ vector
   std::map<Edge_key, std::size_t, Edge_less> active_edges_;
@@ -236,6 +244,7 @@ class Graph_snapper
         put(points_, corner, point);
         split_edge(a, b, corner);
         split_edge(c, d, corner);
+        *new_vertices_output_iterator_++ = corner;
 
         // Absorb endpoints close to the newly created corner.
         const Vertex adjacent[] = {a, b, c, d};
@@ -248,9 +257,10 @@ class Graph_snapper
   }
 
 public:
-  Graph_snapper(FT distance, Graph& graph, PointMap& points, std::size_t& next_index)
+  Graph_snapper(FT distance, Graph& graph, PointMap& points, std::size_t& next_index,
+                NewVerticesOutputIterator new_vertices_output_iterator = NewVerticesOutputIterator())
     : graph_(graph), points_(points), next_index_(next_index),
-      squared_distance_(distance * distance)
+      squared_distance_(distance * distance), new_vertices_output_iterator_(new_vertices_output_iterator)
   {}
 
   void run()
@@ -280,9 +290,11 @@ public:
 // ever assigned to the graph: new vertices receive successive indices and are
 // written to the point map.
 // Other vertex property maps, if needed later, must be initialized by the caller.
-template <typename K, typename PointMap>
+// new vertices are reported through the NewVerticesOutputIterator
+template <typename K, typename PointMap, typename NewVerticesOutputIterator = Emptyset_iterator>
 void snap_lines(typename K::FT distance, Construction_feature_graph& graph,
-                PointMap& point_map, std::size_t& next_vertex_index)
+                PointMap& point_map, std::size_t& next_vertex_index,
+                NewVerticesOutputIterator new_vertices_output_iterator = NewVerticesOutputIterator())
 {
   CGAL_precondition(distance >= 0);
   CGAL_precondition(CGAL::is_finite(distance * distance));
@@ -292,7 +304,7 @@ void snap_lines(typename K::FT distance, Construction_feature_graph& graph,
   if (distance == 0)
     return;
 
-  Graph_snapper<K, PointMap>(distance, graph, point_map, next_vertex_index).run();
+  Graph_snapper<K, PointMap, NewVerticesOutputIterator>(distance, graph, point_map, next_vertex_index, new_vertices_output_iterator).run();
   regularize_double_lines<K>(graph, point_map, distance,
                              boost::static_property_map<bool>(false));
 }

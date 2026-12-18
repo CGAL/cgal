@@ -38,6 +38,8 @@
 #include <CGAL/assertions.h>
 #include <CGAL/number_utils.h>
 #include <CGAL/property_map.h>
+#include <CGAL/Kd_tree.h>
+#include <CGAL/Search_traits_3.h>
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   #include <fstream>
@@ -277,13 +279,13 @@ struct Constant_field_evaluator
 
 template <typename PolygonMesh, typename MeshPointPropertyMap, typename ElementAndDomainTranslator,
           typename VertexPointMap, typename VertexDimensionMap, typename VertexToMeshElementMap,
-          typename Domain, typename FT, typename Field>
+          typename Domain, typename FT, typename Field, typename Enable = void>
 struct Get_field_evaluator
 {
   typedef Field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
                           VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
                           Domain, FT, Field> type;
-  static type operator()( const Field& field, const PolygonMesh& pmesh,
+  static type get( const Field& field, const PolygonMesh& pmesh,
     const MeshPointPropertyMap& mesh_points, const ElementAndDomainTranslator& translator,
     const VertexPointMap& vertex_points, const VertexDimensionMap& vertex_dimensions,
     const VertexToMeshElementMap& vertex_to_mesh_element, const Domain& domain)
@@ -296,15 +298,16 @@ struct Get_field_evaluator
   }
 };
 
+// Variant if the typename Field is convertible to typename FT
 template <typename PolygonMesh, typename MeshPointPropertyMap, typename ElementAndDomainTranslator,
           typename VertexPointMap, typename VertexDimensionMap, typename VertexToMeshElementMap,
-          typename Domain, typename FT>
+          typename Domain, typename FT, typename Field>
 struct Get_field_evaluator<PolygonMesh, MeshPointPropertyMap, ElementAndDomainTranslator,
                           VertexPointMap, VertexDimensionMap, VertexToMeshElementMap,
-                          Domain, FT, FT>
+                          Domain, FT, Field, std::enable_if_t<std::is_convertible_v<Field, FT>>>
 {
   typedef Constant_field_evaluator<FT> type;
-  static type operator()(
+  static type get(
     const FT& value,
     const PolygonMesh& /*pmesh*/,
     const MeshPointPropertyMap& /*mesh_points*/,
@@ -377,10 +380,10 @@ public:
     const VertexPointMap& vertex_points, const VertexDimensionMap& vertex_dimensions,
     const VertexToMeshElementMap& vertex_to_mesh_element, const Domain& domain,
     const RegularizationParameters& regularization_parameters)
-    : baseline_field_evaluator_(Baseline_get_field_evaluator::operator()(regularization_parameters.line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
-      isthmus_field_evaluator_(Isthmus_get_field_evaluator::operator()(regularization_parameters.isthmus_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
-      simple_field_evaluator_(Simple_get_field_evaluator::operator()(regularization_parameters.simple_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
-      corner_field_evaluator_(Corner_get_field_evaluator::operator()(regularization_parameters.corner_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain))
+    : baseline_field_evaluator_(Baseline_get_field_evaluator::get(regularization_parameters.line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      isthmus_field_evaluator_(Isthmus_get_field_evaluator::get(regularization_parameters.isthmus_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      simple_field_evaluator_(Simple_get_field_evaluator::get(regularization_parameters.simple_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain)),
+      corner_field_evaluator_(Corner_get_field_evaluator::get(regularization_parameters.corner_line_distance_threshold, pmesh, mesh_points, translator, vertex_points, vertex_dimensions, vertex_to_mesh_element, domain))
   { }
 
   template <typename Vertex>
@@ -410,6 +413,135 @@ public:
     });
   }
 };
+
+template <typename PolygonMesh>
+typename boost::graph_traits<PolygonMesh>::face_descriptor
+get_face_from_element_variant(const PolygonMesh& pmesh, const Face_list_graph_descriptor_holder<PolygonMesh>& mesh_element)
+{
+  using Mesh_vertex = typename boost::graph_traits<PolygonMesh>::vertex_descriptor;
+  using Mesh_halfedge = typename boost::graph_traits<PolygonMesh>::halfedge_descriptor;
+  using Mesh_face = typename boost::graph_traits<PolygonMesh>::face_descriptor;
+  if (const Mesh_face* input_mesh_face = std::get_if<Mesh_face>(&mesh_element))
+    return *input_mesh_face;
+  else if (const Mesh_halfedge* input_mesh_halfedge = std::get_if<Mesh_halfedge>(&mesh_element))
+    return face(*input_mesh_halfedge, pmesh);
+  else if (const Mesh_vertex* input_mesh_vertex = std::get_if<Mesh_vertex>(&mesh_element))
+    return face(halfedge(*input_mesh_vertex, pmesh), pmesh);
+  else
+    CGAL_error_msg("Unsupported mesh element type");
+  return Mesh_face();
+}
+
+// Associates newly added graph vertices with the closest mesh face based on centroid proximity using a KD-tree.
+template <typename K, typename PolygonMesh, typename MeshPointPropertyMap,
+          typename Graph, typename GraphPoints, typename VertexToMeshElementMap>
+void put_mesh_face_to_added_vertices(
+  const std::vector<typename boost::graph_traits<Graph>::vertex_descriptor>& newly_added_vertices,
+  const PolygonMesh& pmesh,
+  const MeshPointPropertyMap& points,
+  const Graph& graph,
+  const GraphPoints& graph_points,
+  VertexToMeshElementMap& vertex_to_mesh_element_map)
+{
+  using Point_3 = typename K::Point_3;
+  using Vector_3 = typename K::Vector_3;
+  using Mesh_face = typename boost::graph_traits<PolygonMesh>::face_descriptor;
+  using Graph_vertex = typename boost::graph_traits<Graph>::vertex_descriptor;
+  using Mesh_element = Face_list_graph_descriptor_holder<PolygonMesh>;
+
+  // Helper lambda to compute face centroid
+  auto get_face_centroid = [&](Mesh_face f) -> Point_3
+  {
+    Vector_3 sum(0, 0, 0);
+    std::size_t count = 0;
+    auto he = halfedge(f, pmesh);
+    auto start = he;
+    do
+    {
+      sum = sum + Vector_3(CGAL::ORIGIN, get(points, source(he, pmesh)));
+      ++count;
+      he = next(he, pmesh);
+    } while (he != start);
+    return Point_3(CGAL::ORIGIN) + sum / count;
+  };
+
+  // 1. Construct KDtree of centroid to mesh face
+  using Point_and_face = std::pair<Point_3, Mesh_face>;
+  using Traits_base = CGAL::Search_traits_3<K>;
+  using Traits = CGAL::Search_traits_adapter<Point_and_face,
+    CGAL::First_of_pair_property_map<Point_and_face>,
+    Traits_base>;
+  using K_neighbor_search = CGAL::Orthogonal_k_neighbor_search<Traits>;
+  using KD_tree = K_neighbor_search::Tree;
+
+  KD_tree kdtree;
+  kdtree.reserve(faces(pmesh).size());
+
+  for (Mesh_face face : faces(pmesh))
+    kdtree.insert(std::make_pair(get_face_centroid(face), face));
+
+
+  // 2. For each graph vertex newly added, find the corresponding mesh face and update the map
+  for (const Graph_vertex& new_feature_vertex : newly_added_vertices)
+  {
+    const Point_3& new_feature_vertex_point = get(graph_points, new_feature_vertex);
+    // Query KDtree for nearest neighbor
+    K_neighbor_search search(kdtree, new_feature_vertex_point, 1);
+    assert(search.begin() != search.end());
+    const Point_and_face& closest = search.begin()->first;
+    const Mesh_face& closest_face = closest.second;
+    put(vertex_to_mesh_element_map, new_feature_vertex, closest_face);
+  }
+}
+
+// Returns true if any vertices were removed, false otherwise
+// On `Graph`, edit operations (such as `remove_vertex` or `clear_vertex`)
+// should not invalidate descriptors and property maps
+template <typename Graph, typename BooleanVertexProperty>
+bool remove_connected_components_without_property(
+  Graph& graph,
+  const BooleanVertexProperty& property)
+{
+  using vertex_descriptor = typename boost::graph_traits<Graph>::vertex_descriptor;
+  std::unordered_set<vertex_descriptor> vertices_to_remove;
+  auto explored_vertices = make_vector_property_map<bool>(boost::num_vertices(graph), get(boost::vertex_index, graph));
+  std::vector<vertex_descriptor> connected_vertices;
+  bool removed_vertices = false;
+  for (auto vertex : boost::make_iterator_range(boost::vertices(graph)))
+  {
+    if (get(explored_vertices, vertex))
+      continue;
+    bool patch_contains_property = false;
+    auto detect_property_selection_predicate = [&](vertex_descriptor v)
+    {
+      if (get(property, v))
+        patch_contains_property = true;
+      return true; // select all vertices
+    };
+    connected_vertices.clear();
+    connected_vertices_in_predicate(
+      graph, vertex, detect_property_selection_predicate, std::back_inserter(connected_vertices)
+    );
+    if (patch_contains_property)
+      for (auto v : connected_vertices)
+        put(explored_vertices, v, true);
+    else
+    {
+      removed_vertices = true;
+      for (auto v : connected_vertices)
+      {
+        put(explored_vertices, v, true);
+        vertices_to_remove.insert(v);
+      }
+    }
+  }
+  for (auto v : vertices_to_remove)
+  {
+    clear_vertex(v, graph);
+    remove_vertex(v, graph);
+  }
+  return removed_vertices;
+}
 
 // returns a feature graph extracted from the surface
 // PolygonMesh is a model of FaceListGraph
@@ -445,6 +577,21 @@ Feature_graph<K> detect_sharp_features(
   debug::output_sharpness_on_surface_elements<K>(
     debug::debug_output_file_prefix + "surface_sharpness.ply", pmesh, points, sharpness_estimator,
     element_to_index_translator, normal_estimator);
+  auto sharpness_estimator_domain = element_to_index_translator.translate_domain(pmesh);
+  auto values = boost::make_function_property_map<Mesh_face>([&] (const Mesh_face& f) {
+    return sharpness_estimator.template operator()<Dimension_tag<2>>(
+        element_to_index_translator.translate_face_element(f, pmesh, points),
+        sharpness_estimator_domain);
+  });
+  debug::write_mesh_with_heat_map_as_ply<Point_3>(
+    debug::debug_output_file_prefix + "surface_sharpness_heat_map.ply",
+    pmesh, points, boost::make_static_property_map<Mesh_face>(true), values, true);
+  auto selected = boost::make_function_property_map<Mesh_face>([&] (const Mesh_face& f) {
+    return get(values, f) > 0;
+  });
+  debug::write_mesh_with_heat_map_as_ply<Point_3>(
+    debug::debug_output_file_prefix + "surface_sharpness_heat_map_selected.ply",
+    pmesh, points, selected, values, true);
 #endif
 
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
@@ -466,10 +613,20 @@ Feature_graph<K> detect_sharp_features(
     boost::make_vector_property_map<Sharpness_number_type>(index_map);
   auto vertex_is_next_to_hole_map = boost::make_vector_property_map<bool>(index_map);
   auto vertex_is_border_map = boost::make_vector_property_map<bool>(index_map);
-  make_initial_feature_graph<K>(pmesh, points, is_non_manifold_vertex_map,
+  make_selected_mesh_element_graph<K>(pmesh, points, is_non_manifold_vertex_map,
     sharpness_estimator, element_to_index_translator,
     construction_feature_graph, vertex_point_map, vertex_dimension_map, vertex_to_mesh_element_map,
     vertex_sharpness_map, vertex_is_next_to_hole_map, vertex_is_border_map);
+  // remove connected components with zero elements next to a hole
+  bool removed_vertices =
+    remove_connected_components_without_property(construction_feature_graph, vertex_is_next_to_hole_map);
+  if (removed_vertices)
+  {
+    // as elements are deleted, re-index the graph and associated property maps
+    compact_graph_and_property(construction_feature_graph,
+      vertex_point_map, vertex_dimension_map, vertex_is_border_map, vertex_to_mesh_element_map,
+      vertex_sharpness_map, vertex_is_next_to_hole_map);
+  }
 
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   {
@@ -629,16 +786,24 @@ Feature_graph<K> detect_sharp_features(
   timer.reset();
 #endif
 
+if (optimization_parameters.do_optimize)
+{
+  using Construction_feature_vertex = typename boost::graph_traits<internal::Construction_feature_graph>::vertex_descriptor;
   // merge lines with as the optimization may collapse multiple lines in the same area
   // since the graph has been re-indexed, num_vertices correctly gives the next available vertex index.
   std::size_t construction_feature_graph_next_vertex_index = num_vertices(construction_feature_graph);
+  std::vector<Construction_feature_vertex> newly_added_vertices;
   // the snapping distance must be smaller than the collapse distance
   snap_lines<K>(
     optimization_parameters.collapse_distance * .5, construction_feature_graph,
-    vertex_point_map, construction_feature_graph_next_vertex_index);
+    vertex_point_map, construction_feature_graph_next_vertex_index,
+    std::back_inserter(newly_added_vertices));
+  // update property maps for newly added vertices
+  put_mesh_face_to_added_vertices<K>(newly_added_vertices, pmesh, points, construction_feature_graph, vertex_point_map, vertex_to_mesh_element_map);
   // as elements are deleted, re-index the graph and associated property maps
   compact_graph_and_property(construction_feature_graph,
     vertex_point_map, vertex_to_mesh_element_map);
+}
 
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
   {
@@ -661,15 +826,7 @@ Feature_graph<K> detect_sharp_features(
     put(output_vertex_point_map, output_vertex, get(vertex_point_map, construction_vertex));
     Mesh_element mesh_element = get(vertex_to_mesh_element_map, construction_vertex);
     // Convert mesh_element to mesh::face_descriptor (select any face if not a face)
-    Mesh_face mesh_face;
-    if (const Mesh_face* input_mesh_face = std::get_if<Mesh_face>(&mesh_element))
-      mesh_face = *input_mesh_face;
-    else if (const Mesh_halfedge* input_mesh_halfedge = std::get_if<Mesh_halfedge>(&mesh_element))
-      mesh_face = face(*input_mesh_halfedge, pmesh);
-    else if (const Mesh_vertex* input_mesh_vertex = std::get_if<Mesh_vertex>(&mesh_element))
-      mesh_face = face(halfedge(*input_mesh_vertex, pmesh), pmesh);
-    else
-      CGAL_error_msg("Unsupported mesh element type");
+    Mesh_face mesh_face = get_face_from_element_variant(pmesh, mesh_element);
     // then translate face_descriptor to index
     auto output_mesh_face = element_to_index_translator.translate_face_element(mesh_face, pmesh, points);
     put(output_vertex_to_mesh_element_map, output_vertex, output_mesh_face);
@@ -691,8 +848,6 @@ internal::Feature_graph<K> detect_sharp_features(
   // do nothing for now
   return internal::Feature_graph<K>();
 }
-
-#ifdef CGAL_DGTAL_ENABLED
 
 template <typename K>
 struct Detect_sharp_features_on_labeled_image
@@ -736,8 +891,11 @@ struct Detect_sharp_features_on_labeled_image
     using Corner_line_threshold =
       typename internal_np::Lookup_named_param_def<internal_np::corner_line_distance_threshold_t,
         CGAL_NP_CLASS, CGAL::Default>::type;
+
+#ifdef CGAL_DGTAL_ENABLED
+
     //  initialize the default estimator only if one (or more) estimator is not given
-    Image_AmbrosioTortorelli<K> default_estimator;
+    Image_AmbrosioTortorelli<K::Vector_3> default_estimator;
     if constexpr (std::is_same<Sharpness_estimator, CGAL::Default>::value ||
                   std::is_same<Normal_estimator, CGAL::Default>::value)
     {
@@ -745,22 +903,34 @@ struct Detect_sharp_features_on_labeled_image
       CGAL::Timer timer;
       timer.start();
 #endif
-      default_estimator = Image_AmbrosioTortorelli<K>(image);
+      default_estimator = Image_AmbrosioTortorelli<K::Vector_3>(image,
+        Image_AmbrosioTortorelli<K::Vector_3>::default_selection_threshold, value_outside);
 #ifdef CGAL_FEATURE_GRAPH_BENCHMARK
       timer.stop();
       std::cout << "Default estimator initialization time: " << timer.time() << " s." << std::endl;
 #endif
     }
-
-    auto distance_factor = std::max(std::max(image.vx(), image.vy()), image.vz());
-
     auto sharpness_estimator =
       choose_parameter(get_parameter(np, internal_np::sharpness_estimator),
         default_estimator.sharpness_estimator());
     auto normal_estimator =
       choose_parameter(get_parameter(np, internal_np::normal_estimator),
         default_estimator.normal_estimator());
+#else // CGAL_DGTAL_ENABLED is false
+    static_assert(!std::is_same<Sharpness_estimator, CGAL::Default>::value,
+                  "DGtal is not enabled and no sharpness estimator is provided. Please enable DGtal or provide an estimator");
+    static_assert(!std::is_same<Normal_estimator, CGAL::Default>::value,
+                  "DGtal is not enabled and no normal estimator is provided. Please enable DGtal or provide an estimator");
+    auto sharpness_estimator =
+      choose_parameter(get_parameter(np, internal_np::sharpness_estimator),
+        Dummy_sharpness_estimator());
+    auto normal_estimator =
+      choose_parameter(get_parameter(np, internal_np::normal_estimator),
+        Dummy_normal_estimator());
+#endif // endif CGAL_DGTAL_ENABLED
+
     // regularization parameters
+    auto distance_factor = std::max(std::max(image.vx(), image.vy()), image.vz());
     auto line_distance_threshold =
       choose_parameter(get_parameter(np, internal_np::line_distance_threshold), FT(4.0 * distance_factor));
     auto isthmus_line_distance_threshold =
@@ -813,7 +983,7 @@ struct Detect_sharp_features_on_labeled_image
     // make a surface graph for each surface of the labeled image
     std::vector<Mesh> meshes;
     std::vector<std::array<float,2>> mesh_domains;
-    std::set<vertex_descriptor> non_manifold_vertices;
+    std::vector<std::set<vertex_descriptor>> non_manifold_vertices;
     internal::convert_labelled_image_to_face_graphs<K>(
         image, meshes, mesh_domains, non_manifold_vertices,
         internal::Get_surface_mesh_domains_and_orientations(),
@@ -858,7 +1028,7 @@ struct Detect_sharp_features_on_labeled_image
       internal::Construction_feature_graph border_feature_graph;
       auto border_vertex_point_map = boost::make_vector_property_map<Point_3>(get(boost::vertex_index, border_feature_graph));
       sharp_features_for_meshes[mesh_index] =
-        detect_sharp_features<K>(mesh, mesh.points(), CGAL::make_boolean_property_map(non_manifold_vertices),
+        detect_sharp_features<K>(mesh, mesh.points(), CGAL::make_boolean_property_map(non_manifold_vertices[mesh_index]),
           sharpness_estimator, image_translator, normal_estimator,
           regularization_parameters, optimization_parameters,
           border_feature_graph, border_vertex_point_map,
@@ -899,9 +1069,22 @@ struct Detect_sharp_features_on_labeled_image
     if (optimization_parameters.collapse_distance > 0)
     {
       // the snapping distance must be smaller than the collapse distance
+      std::vector<Construction_feature_vertex> newly_added_vertices;
       internal::snap_lines<K>(
         optimization_parameters.collapse_distance * .5, output_construction_feature_graph,
-        output_construction_vertex_point_map, output_next_vertex_index);
+        output_construction_vertex_point_map, output_next_vertex_index,
+        std::back_inserter(newly_added_vertices));
+      // update property maps for newly added vertices
+      for (const Construction_feature_vertex& newly_added_vertex : newly_added_vertices)
+      {
+        const Point_3& newly_added_point = get(output_construction_vertex_point_map, newly_added_vertex);
+        const std::size_t newly_added_point_khalimsky_index =
+          internal::get_Khalimsky_index_from_world_coordinates(
+            Point_3(image.tx(), image.ty(), image.tz()),
+            Point_3(image.vx(), image.vy(), image.vz()),
+            image.xdim(), image.ydim(), newly_added_point);
+        put(output_construction_vertex_to_mesh_element_map, newly_added_vertex, newly_added_point_khalimsky_index);
+      }
       // as elements are deleted, re-index the graph and associated property maps
       internal::compact_graph_and_property(output_construction_feature_graph,
         output_construction_vertex_point_map, output_construction_vertex_to_mesh_element_map);
@@ -917,11 +1100,11 @@ struct Detect_sharp_features_on_labeled_image
       FT image_point_y = (point.y() - image.ty()) / image.vy() - .5;
       FT image_point_z = (point.z() - image.tz()) / image.vz() - .5;
       if (image_point_x < 0) image_point_x = 0;
-      if (image_point_x > image.xdim()) image_point_x = image.xdim();
+      if (image_point_x >= image.xdim()) image_point_x = image.xdim();
       if (image_point_y < 0) image_point_y = 0;
-      if (image_point_y > image.ydim()) image_point_y = image.ydim();
+      if (image_point_y >= image.ydim()) image_point_y = image.ydim();
       if (image_point_z < 0) image_point_z = 0;
-      if (image_point_z > image.zdim()) image_point_z = image.zdim();
+      if (image_point_z >= image.zdim()) image_point_z = image.zdim();
       point = Point_3(
         image_point_x * image.vx() + image.tx(),
         image_point_y * image.vy() + image.ty(),
@@ -951,8 +1134,6 @@ struct Detect_sharp_features_on_labeled_image
     return output_feature_graph;
   }
 };
-
-#endif // ifdef CGAL_DGTAL_ENABLED
 
 } /* namespace Feature_graph */
 

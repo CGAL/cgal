@@ -419,8 +419,8 @@ private:
     Point_3& result_point, Vector_3& result_movement) const
   {
     // `parameter` is the distance along the displacement vector until the intersection
-    struct EdgeIntersection { Mesh_halfedge edge; double parameter; std::size_t order; };
-    const auto later = [](const EdgeIntersection& a, const EdgeIntersection& b)
+    struct Edge_intersection { Mesh_halfedge edge; double parameter; std::size_t order; };
+    const auto later = [](const Edge_intersection& a, const Edge_intersection& b)
     {
       if (a.parameter != b.parameter)
         return a.parameter > b.parameter;
@@ -428,7 +428,7 @@ private:
     };
     // on degenerate faces, multiple edges may intersect the movement vector at the same parameter.
     // so we use a priority queue to process intersections in order of their parameter along the displacement.
-    std::priority_queue<EdgeIntersection, std::vector<EdgeIntersection>, decltype(later)>
+    std::priority_queue<Edge_intersection, std::vector<Edge_intersection>, decltype(later)>
       pending_intersections(later);
     std::size_t next_order = 0;
     pending_intersections.push({entry, 0., next_order++});
@@ -442,7 +442,7 @@ private:
     // search for the next non-degenerate face along the displacement
     while (!pending_intersections.empty())
     {
-      const EdgeIntersection intersection = pending_intersections.top();
+      const Edge_intersection intersection = pending_intersections.top();
       pending_intersections.pop();
       if (intersection.parameter > best_parameter || !visited_edges.insert(intersection.edge).second)
         continue;

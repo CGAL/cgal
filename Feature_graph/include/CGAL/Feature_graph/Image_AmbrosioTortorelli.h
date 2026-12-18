@@ -27,11 +27,11 @@ namespace CGAL {
 
 namespace Feature_graph {
 
-template <typename K>
+template <typename Vector_3>
 struct Image_AmbrosioTortorelli
 {
 public:
-  typedef typename K::Vector_3 Normal_type;
+  typedef Vector_3 Normal_type;
   typedef double Sharpness_type;
   typedef internal::Image_container_sharpness_estimator<
       std::unordered_map<std::size_t, Sharpness_type>,
@@ -40,19 +40,21 @@ public:
       std::unordered_map<std::size_t, Normal_type>,
     Normal_type> Normal_estimator;
 
+  const static inline Sharpness_type default_selection_threshold = Sharpness_type(0.25);
+
   Image_AmbrosioTortorelli() { }
 
   template <typename Image>
   Image_AmbrosioTortorelli(const Image& image,
-    const Sharpness_type& selection_threshold = Sharpness_type(0.25),
+    const Sharpness_type& selection_threshold = default_selection_threshold,
+    const float value_outside = 0.0,
     const double& alpha = 0.05, const double& lambda = 0.02,
-    const double& width_start = 2.0, const double& width_end = 0.5, const double& width_divide = 2.0,
-    const float value_outside = 0.0)
+    const double& width_start = 2.0, const double& width_end = 0.5, const double& width_divide = 2.0)
     : selection_threshold(selection_threshold)
   {
     using SharpnessPropertyMap = boost::associative_property_map<std::unordered_map<std::size_t, Sharpness_type>>;
     using NormalPropertyMap = boost::associative_property_map<std::unordered_map<std::size_t, Normal_type>>;
-    internal::compute_AmbrosioTortorelli_on_labelled_image<K, Image, SharpnessPropertyMap, Sharpness_type, NormalPropertyMap, Normal_type>(
+    internal::compute_AmbrosioTortorelli_on_labelled_image<Image, SharpnessPropertyMap, Sharpness_type, NormalPropertyMap, Normal_type>(
         image, SharpnessPropertyMap(sharpness_values), NormalPropertyMap(normals),
         alpha, lambda, width_start, width_end, width_divide, value_outside);
   }
@@ -86,7 +88,10 @@ public:
     out << "NORMAL\n";
     out << normals.size() << "\n";
     for(const auto& kv : normals)
-      out << kv.first << " " << kv.second << "\n";
+    {
+      Normal_type normal = kv.second;
+      out << kv.first << " " << static_cast<double>(normal[0]) << " " << static_cast<double>(normal[1]) << " " << static_cast<double>(normal[2]) << "\n";
+    }
     return true;
   }
   bool read_sharpness(std::istream& in)
@@ -132,11 +137,11 @@ public:
     for(std::size_t i = 0; i < size; ++i)
     {
       std::size_t key;
-      Normal_type value;
-      in >> key >> value;
+      double x, y, z;
+      in >> key >> x >> y >> z;
       if(!in)
         return false;
-      normals[key] = value;
+      normals[key] = Normal_type(x, y, z);
     }
     return true;
   }

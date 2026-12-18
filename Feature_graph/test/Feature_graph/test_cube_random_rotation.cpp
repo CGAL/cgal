@@ -163,7 +163,7 @@ int main(int argc, char* argv[])
   std::size_t image_dimension = argc > 2 ? std::stoul(argv[2]) : 32;
   int random_seed = argc > 3 ? std::stoi(argv[3]) : 0; // -1 means use current time as seed
 
-  const FT& max_angle = FT(3.14159265358979323846) * FT(2);
+  const FT& max_angle = CGAL_PI* FT(2);
 
   unsigned int seed = static_cast<unsigned int>(random_seed < 0 ? std::time(0) : random_seed);
   std::srand(seed);
@@ -199,7 +199,7 @@ int main(int argc, char* argv[])
   };
   std::vector<Point_3> rotated_expected_corners;
 
-  const FT resampling_error = 2 * CGAL::sqrt(FT(2)); // take diagonal of a surfel to cover unlucky cases (rotation resampling is on a grid).
+  const FT resampling_error = 2 * CGAL_SQRT2; // take diagonal of a surfel to cover unlucky cases (rotation resampling is on a grid).
   const FT& max_distance_threshold = image_vx * resampling_error;
   const FT& max_squared_distance_threshold = max_distance_threshold * max_distance_threshold;
 

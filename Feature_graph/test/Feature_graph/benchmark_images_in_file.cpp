@@ -1,3 +1,4 @@
+// This file is a helper to launching the feature graph method using precomputed sharpness and normal data
 // Benchmarking
 #define CGAL_FEATURE_GRAPH_BENCHMARK
 // Debugging
@@ -13,6 +14,10 @@
 #include <CGAL/Feature_graph/detect_sharp_features.h>
 #include <CGAL/Feature_graph/Image_AmbrosioTortorelli.h>
 
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#include <CGAL/Feature_graph/internal/debugging_methods.h>
+#endif
+
 typedef CGAL::Exact_predicates_inexact_constructions_kernel K;
 
 typedef CGAL::Feature_graph::Detect_sharp_features_on_labeled_image<K> Feature_graph_detector;
@@ -26,7 +31,10 @@ int main(int argc, char* argv[])
   }
 
   const std::filesystem::path filename(argv[1]);
-  CGAL::Feature_graph::internal::debug::debug_output_file_prefix = filename.stem().string() + "_";
+
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+  CGAL::Feature_graph::internal::debug::debug_output_file_prefix = "out/" + filename.stem().string() + "_";
+#endif
 
   std::cout << "Processing image: " << filename << std::endl;
 
@@ -42,12 +50,12 @@ int main(int argc, char* argv[])
   const std::string chache_filename_prefix_str = chache_filename_prefix.string();
   const std::filesystem::path sharpness_point_set_filename = chache_filename_prefix_str + "_sharpness";
   const std::filesystem::path normal_point_set_filename = chache_filename_prefix_str + "_normals";
-  CGAL::Feature_graph::Image_AmbrosioTortorelli<K> estimator;
+  CGAL::Feature_graph::Image_AmbrosioTortorelli<K::Vector_3> estimator;
   bool sharpness_exists = std::filesystem::exists(sharpness_point_set_filename);
   bool normal_exists = std::filesystem::exists(normal_point_set_filename);
   if (!sharpness_exists || !normal_exists)
   {
-    estimator = CGAL::Feature_graph::Image_AmbrosioTortorelli<K>(image);
+    estimator = CGAL::Feature_graph::Image_AmbrosioTortorelli<K::Vector_3>(image);
     if (!sharpness_exists)
     {
       std::ofstream sharpness_out(sharpness_point_set_filename, std::ios::binary);
@@ -68,7 +76,7 @@ int main(int argc, char* argv[])
   }
 
   Feature_graph_detector feature_graph_detector;
-  const auto& feature_graph = feature_graph_detector(image,
+  feature_graph_detector(image,
     CGAL::parameters::sharpness_estimator(estimator.sharpness_estimator())
                    .normal_estimator(estimator.normal_estimator()));
   return 0;

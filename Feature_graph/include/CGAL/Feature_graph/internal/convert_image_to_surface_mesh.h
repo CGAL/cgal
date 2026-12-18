@@ -33,6 +33,10 @@
 #include <CGAL/assertions.h>
 #include <CGAL/Surface_mesh.h>
 
+#ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
+#include <CGAL/Feature_graph/internal/debugging_methods.h>
+#endif
+
 namespace CGAL
 {
 
@@ -59,7 +63,7 @@ struct Get_points_property_from_surface_mesh
 {
   using Mesh = Surface_mesh<Point_3>;
   using vertex_descriptor = typename boost::graph_traits<Mesh>::vertex_descriptor;
-  using Points_property = typename Mesh::Property_map<vertex_descriptor, Point_3>;
+  using Points_property = typename Mesh::template Property_map<vertex_descriptor, Point_3>;
   Points_property& operator()(const std::size_t mesh_index, Mesh& mesh) const
   {
     return mesh.points();
@@ -376,7 +380,7 @@ void convert_labelled_image_to_face_graphs(
   /*Output*/
   std::vector<PolygonMesh>& meshes,
   std::vector<typename GetMeshDomainsAndOrientationsFromSurfel::Mesh_domain>& mesh_domains,
-  std::set<typename boost::graph_traits<PolygonMesh>::vertex_descriptor>& non_manifold_vertices,
+  std::vector<std::set<typename boost::graph_traits<PolygonMesh>::vertex_descriptor>>& non_manifold_vertices,
   /*Operators*/
   GetMeshDomainsAndOrientationsFromSurfel get_mesh_domains_and_orientation_from_surfel =
     GetMeshDomainsAndOrientationsFromSurfel(),
@@ -398,6 +402,7 @@ void convert_labelled_image_to_face_graphs(
 
   meshes.reserve(image_polygon_soups.size());
   mesh_domains.reserve(image_polygon_soups.size());
+  non_manifold_vertices.reserve(image_polygon_soups.size());
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
   std::size_t debug_mesh_index = 0;
@@ -414,7 +419,7 @@ void convert_labelled_image_to_face_graphs(
 
 #ifdef CGAL_FEATURE_GRAPH_DEBUG_OUTPUT_FILES
     {
-      std::ofstream nm_vertices_file(/* debug::debug_output_file_prefix + */ "mesh_" + std::to_string(debug_mesh_index) + "_nm_vertices.ply");
+      std::ofstream nm_vertices_file(debug::debug_output_file_prefix + "mesh_" + std::to_string(debug_mesh_index) + "_nm_vertices.ply");
       nm_vertices_file << "ply\nformat ascii 1.0\n"
                        << "element vertex " << nm_vertices.size() << "\n"
                        << "property double x\nproperty double y\nproperty double z\n"
@@ -427,14 +432,16 @@ void convert_labelled_image_to_face_graphs(
 #endif
     // PMP::duplicate_non_manifold_edges_in_polygon_soup(points, polygon_soup);
     meshes.resize(meshes.size()+1);
+    non_manifold_vertices.resize(non_manifold_vertices.size()+1);
     PolygonMesh& polygon_mesh = meshes.back();
+    std::set<Mesh_vertex>& non_manifold_vertices_for_mesh = non_manifold_vertices.back();
     std::unordered_map<std::size_t, Mesh_vertex> point_to_vertex_map_pairs;
     PMP::polygon_soup_to_polygon_mesh(points, polygon_soup, polygon_mesh,
       CGAL::parameters::point_to_vertex_output_iterator(std::inserter(point_to_vertex_map_pairs, point_to_vertex_map_pairs.end())));
     // Fccmap fccmap = get(CGAL::dynamic_face_property_t<std::size_t>(), polygon_mesh);
     // PMP::merge_reversible_connected_components(polygon_mesh);
     for (const std::size_t& vertex : nm_vertices)
-      non_manifold_vertices.insert(point_to_vertex_map_pairs.at(vertex));
+      non_manifold_vertices_for_mesh.insert(point_to_vertex_map_pairs.at(vertex));
   }
 }
 

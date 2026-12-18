@@ -37,7 +37,8 @@ namespace Feature_graph
 namespace internal
 {
 
-// returns a feature graph containing the selected elements
+// returns a feature graph containing the selected mesh elements (vertices, edges and faces)
+// connected by the following rule:
 //
 //  Selected PolygonMesh facet     Feature_graph equivalent
 //          X <---- X                     X - X - X
@@ -64,7 +65,7 @@ template <typename K,
   typename VertexPointMap, typename VertexDimensionPropertyMap,
   typename VertexToMeshElementPropertyMap, typename VertexSharpnessPropertyMap,
   typename VertexNextToHolePropertyMap, typename VertexBorderPropertyMap>
-void make_initial_feature_graph(
+void make_selected_mesh_element_graph(
   const PolygonMesh& pmesh, const MeshPointPropertyMap& points, const MeshIsNonManifoldVertexMap& is_non_manifold_vertex_map,
   const SharpnessEstimator& sharpness_estimator,
   const ElementAndDomainTranslator& element_and_domain_translator,

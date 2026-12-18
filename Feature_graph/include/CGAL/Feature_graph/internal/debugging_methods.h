@@ -41,7 +41,7 @@ namespace internal
 namespace debug
 {
 
-std::string debug_output_file_prefix = "output_files/";
+inline std::string debug_output_file_prefix = "output_files/";
 
 template <typename K,
   typename PolygonMesh, typename MeshPointPropertyMap,

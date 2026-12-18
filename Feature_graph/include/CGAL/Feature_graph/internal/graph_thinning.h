@@ -45,11 +45,11 @@ namespace internal
 {
 
 template <typename Vertex>
-struct CountDiscoveredVerticesVisitor : public boost::default_bfs_visitor
+struct Count_discovered_vertices_visitor : public boost::default_bfs_visitor
 {
   std::size_t& number_of_vertices_ref;
   std::map<Vertex, boost::default_color_type>& colors;
-  CountDiscoveredVerticesVisitor(std::size_t& number_of_vertices_to_change,
+  Count_discovered_vertices_visitor(std::size_t& number_of_vertices_to_change,
                                 std::map<Vertex, boost::default_color_type>& colors)
     : number_of_vertices_ref(number_of_vertices_to_change),
       colors(colors)
@@ -90,6 +90,16 @@ bool is_vertex_locally_connected(
   return number_of_visited_vertices == neighbor_size;
 }
 
+// Compares only the first for deterministic ordering in the priority queue
+template <typename Priority, typename Handle>
+struct Compare_first_greater {
+  bool operator()(const std::pair<Priority, Handle>& a,
+                  const std::pair<Priority, Handle>& b) const
+  {
+    return a.first > b.first;
+  }
+};
+
 // On `Graph`, edit operations (such as `remove_vertex` or `clear_vertex`)
 // should not invalidate descriptors and property maps
 template <typename Graph,
@@ -113,7 +123,7 @@ class Graph_thinner
   // Contains unprocessed vertices sorted by priority value (lowest first)
   std::priority_queue<std::pair<Priority_value, Vertex>,
                       std::vector<std::pair<Priority_value, Vertex>>,
-                      std::greater<std::pair<Priority_value, Vertex>>> sorted_elements;
+                      Compare_first_greater<Priority_value, Vertex>> sorted_elements;
   // Avoid duplicate entries in the priority queue
   std::vector<bool> is_element_in_queue;
   Is_in_queue_property_map is_in_queue_property_map;
