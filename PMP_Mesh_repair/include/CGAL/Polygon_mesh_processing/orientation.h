@@ -106,10 +106,14 @@ namespace internal{
     Projection_traits_xy_3<GT> p_gt;
     typename Projection_traits_xy_3<GT>::Orientation_2 orientation_2 = p_gt.orientation_2_object();
 
-    typename boost::property_traits<VPMap>::reference p1 = get(vpmap, source(min_slope_he, pmesh));
-    typename boost::property_traits<VPMap>::reference p2 = get(vpmap, target(min_slope_he, pmesh));
-    typename boost::property_traits<VPMap>::reference p3 = get(vpmap, target(next(min_slope_he, pmesh), pmesh));
-    typename boost::property_traits<VPMap>::reference p4 = get(vpmap, target(next(opposite(min_slope_he, pmesh), pmesh), pmesh));
+    auto v1=source(min_slope_he, pmesh), v2=target(min_slope_he, pmesh),
+         v3=target(next(min_slope_he, pmesh), pmesh),
+         v4=target(next(opposite(min_slope_he, pmesh), pmesh), pmesh);
+
+    typename boost::property_traits<VPMap>::reference p1 = get(vpmap, v1);
+    typename boost::property_traits<VPMap>::reference p2 = get(vpmap, v2);
+    typename boost::property_traits<VPMap>::reference p3 = get(vpmap, v3);
+    typename boost::property_traits<VPMap>::reference p4 = get(vpmap, v4);
 
     Orientation p1p2p3_2d = orientation_2(p1, p2, p3);
     Orientation p2p1p4_2d = orientation_2(p2, p1, p4);
