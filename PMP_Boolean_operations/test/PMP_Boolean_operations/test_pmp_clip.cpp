@@ -1295,13 +1295,14 @@ void test_clip_and_split_with_plane_visitor()
 
 void saddle_cases()
 {
-  auto go = [](const std::vector<K::Point_3>& points,
-              const std::vector<std::array<std::size_t, 3> >& triangles)
+  auto go = [](const std::string& prefix,
+               const std::vector<K::Point_3>& points,
+               const std::vector<std::array<std::size_t, 3> >& triangles)
   {
     Surface_mesh input;
     PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
 
-    CGAL::IO::write_polygon_mesh("input.off", input, CGAL::parameters::stream_precision(17)); // TODO: to remove when tests are done
+    CGAL::IO::write_polygon_mesh(prefix+"_input.off", input, CGAL::parameters::stream_precision(17)); // TODO: to remove when tests are done
 
     std::cout << " input: closed=" << CGAL::is_closed(input)
               << " outward=" << PMP::is_outward_oriented(input)
@@ -1330,7 +1331,7 @@ void saddle_cases()
 
         std::stringstream oss;
         oss.precision(17);
-        oss << "returned_" << z << "_" << side << "_.off" << std::ends;
+        oss << prefix+"_returned_" << z << "_" << side << "_.off" << std::ends;
 
         CGAL::IO::write_polygon_mesh(oss.str().c_str(), m, CGAL::parameters::stream_precision(17));
       }
@@ -1359,7 +1360,7 @@ void saddle_cases()
     {4, 1, 7}, {1, 2, 7}, {2, 5, 7}, {5, 8, 7}, {8, 4, 7}, // around B
     {0, 3, 5}, {0, 5, 4}, {4, 5, 2}, {4, 2, 1}};           // bottom
 
-  go(points1, triangles1);
+  go("nm_vertex", points1, triangles1);
 
   const std::vector<K::Point_3> points2 = {
     {0, 0, -4 }, {6, 3, -4}, {6, -3, -4}, {12, 0, -4}, {0, 0, 0.5},
@@ -1370,7 +1371,7 @@ void saddle_cases()
     {4, 0, 2}, {0, 4, 5}, {5, 1, 0}, {3, 7, 6}, {6, 2, 3},
     {1, 5, 7}, {7, 3, 1}, {4, 8, 5}, {6, 8, 4}, {6, 9, 5}, {7, 9, 6} };
 
-  go(points2, triangles2);
+  go("nm_edge", points2, triangles2);
 
   const std::vector<K::Point_3> points3 = {
     {0, 0, 1}, {1, 0, 1}, {1, 0, 0}, {0, 0, 0},
@@ -1383,7 +1384,7 @@ void saddle_cases()
     {3, 2, 1}, {2, 7, 6}, {5, 4, 3}, {3, 4, 7}
   };
 
-  go(points3, triangles3);
+  go("piercing_vertex", points3, triangles3);
 }
 
 int main()
