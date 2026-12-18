@@ -201,7 +201,8 @@ public :
   }
 
   void addTriangle(const Tr::Bare_point& pa, const Tr::Bare_point& pb,
-                   const Tr::Bare_point& pc, const CGAL::IO::Color color)
+                   const Tr::Bare_point& pc, const Tr::Bare_point& center,
+                   const CGAL::IO::Color color)
   {
     const CGAL::qglviewer::Vec offset = Three::mainViewer()->offset();
     Geom_traits::Vector_3 n = cross_product(pb - pa, pc - pa);
@@ -246,9 +247,9 @@ public :
       colors->push_back((float)color.green()/255);
       colors->push_back((float)color.blue()/255);
 
-      barycenters->push_back(static_cast<float>((pa[0]+pb[0]+pc[0])/3.0 + offset.x));
-      barycenters->push_back(static_cast<float>((pa[1]+pb[1]+pc[1])/3.0 + offset.y));
-      barycenters->push_back(static_cast<float>((pa[2]+pb[2]+pc[2])/3.0 + offset.z));
+      barycenters->push_back(static_cast<float>(center[0] + offset.x));
+      barycenters->push_back(static_cast<float>(center[1] + offset.y));
+      barycenters->push_back(static_cast<float>(center[2] + offset.z));
     }
   }
 
@@ -1388,6 +1389,7 @@ void Scene_triangulation_3_item_priv::computeIntersection(const Primitive& cell)
   const Tr::Bare_point& pd = wp2p(ch->vertex(3)->point());
 
   CGAL::IO::Color color(UC(c.red()), UC(c.green()), UC(c.blue()));
+  const Tr::Bare_point center = CGAL::centroid(pa, pb, pc, pd);
 
   if(is_filterable)
   {
@@ -1398,10 +1400,10 @@ void Scene_triangulation_3_item_priv::computeIntersection(const Primitive& cell)
     }
   }
 
-  intersection->addTriangle(pb, pa, pc, color);
-  intersection->addTriangle(pa, pb, pd, color);
-  intersection->addTriangle(pa, pd, pc, color);
-  intersection->addTriangle(pb, pc, pd, color);
+  intersection->addTriangle(pb, pa, pc, center, color);
+  intersection->addTriangle(pa, pb, pd, center, color);
+  intersection->addTriangle(pa, pd, pc, center, color);
+  intersection->addTriangle(pb, pc, pd, center, color);
 }
 
 struct ComputeIntersection {
