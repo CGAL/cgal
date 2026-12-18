@@ -710,7 +710,7 @@ void BigFloatRep::sqrt(const BigFloatRep& x, const extLong& a, const BigFloat& A
           // wrong here. So I rewrote it as:
           BigInt bigErr = x.err;
           if (qqqq >= 0) {
-            bigErr <<= qqqq;
+            bigErr <<= static_cast<unsigned long>(qqqq);
           } else {
             bigErr >>= (-qqqq);
             ++bigErr; // we need to keep its ceiling.
