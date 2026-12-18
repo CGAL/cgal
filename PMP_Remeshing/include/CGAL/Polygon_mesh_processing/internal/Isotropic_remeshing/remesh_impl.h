@@ -654,13 +654,12 @@ namespace internal {
           emplace_if_too_long(hnew);
           emplace_if_too_long(hnext);
 
-          // `hs` is the split halfedge incident to the face that is split by (h1, h2)
-          auto split_face_and_update = [&](halfedge_descriptor hs,
-                                           halfedge_descriptor h1,
-                                           halfedge_descriptor h2) {
-            const Patch_id patch_id = get_patch_id(face(hs, mesh_));
-            const Halfedge_status snew = is_on_mesh(hs) ? MESH : PATCH;
-            halfedge_descriptor hnew2 = CGAL::Euler::split_face(h1, h2, mesh_);
+          // connects vnew = target(h) to the opposite vertex of the face of `h`
+          auto split_face_and_update = [&](halfedge_descriptor h) {
+            CGAL_assertion(target(h, mesh_) == vnew);
+            const Patch_id patch_id = get_patch_id(face(h, mesh_));
+            const Halfedge_status snew = is_on_mesh(h) ? MESH : PATCH;
+            halfedge_descriptor hnew2 = CGAL::Euler::split_face(h, next(next(h, mesh_), mesh_), mesh_);
             put(ecmap_, edge(hnew2, mesh_), false);
             halfedge_added(hnew2, snew);
             halfedge_added(opposite(hnew2, mesh_), snew);
@@ -670,9 +669,9 @@ namespace internal {
               emplace_if_too_long(hnew2);
           };
           if(split_degenerate_face)
-            split_face_and_update(hnew, hnew, next(next(hnew, mesh_), mesh_));
+            split_face_and_update(hnew);
           if(split_degenerate_face_opp)
-            split_face_and_update(hnew_opp, prev(hnew_opp, mesh_), next(hnew_opp, mesh_));
+            split_face_and_update(prev(hnew_opp, mesh_));
 
         } // end while long_edges
 
