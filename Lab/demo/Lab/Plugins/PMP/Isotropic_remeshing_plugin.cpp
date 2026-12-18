@@ -469,9 +469,10 @@ public Q_SLOTS:
               }
               else
               {
+                // isotropic remeshing requires a triangle mesh
                 do_split_edges(edge_sizing_type, selection_item, pmesh,
                                target_length, error_tol, min_length, max_length, curv_ball_r,
-                               do_not_triangulate);
+                               false /*do_not_triangulate*/);
               }
             }
 
@@ -727,6 +728,7 @@ public Q_SLOTS:
                   , adaptive_sizing_field
                   , pmesh
                   , CGAL::parameters::geom_traits(EPICK())
+                  . do_not_triangulate_faces(do_not_triangulate)
                   . edge_is_constrained_map(eif));
               }
             }
@@ -1243,6 +1245,7 @@ public Q_SLOTS:
     else
     {
       ui.doNotTriangulate_checkbox->setEnabled(false);
+      ui.doNotTriangulate_checkbox->setChecked(false);
 
       ui.nbIterations_label->setEnabled(true);
       ui.nbIterations_spinbox->setEnabled(true);
