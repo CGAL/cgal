@@ -32,7 +32,7 @@ using face_descriptor = boost::graph_traits<Mesh>::face_descriptor;
 
 int main(int argc, char** argv)
 {
-  const std::filesystem::path filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/anchor.off");
+  const std::filesystem::path filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/joint.off");
 
   Mesh sm;
   if(!CGAL::IO::read_polygon_mesh(filename, sm) || CGAL::is_empty(sm) || !is_valid_face_graph(sm)) {
