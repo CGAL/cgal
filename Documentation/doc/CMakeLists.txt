@@ -63,6 +63,26 @@ macro(subdirlist result curdir)
   set(${result} ${dirlist})
 endmacro()
 
+# Collect all `internal` directories under `curdir` without descending into them.
+function(CGAL_find_internal_dirs result curdir)
+  set(internal_dirs "")
+  file(GLOB children LIST_DIRECTORIES true "${curdir}/*")
+  foreach(child IN LISTS children)
+    if(IS_DIRECTORY "${child}")
+      get_filename_component(child_name "${child}" NAME)
+      if(child_name STREQUAL "internal")
+        list(APPEND internal_dirs "${child}")
+      else()
+        CGAL_find_internal_dirs(sub_internal_dirs "${child}")
+        if(sub_internal_dirs)
+          list(APPEND internal_dirs ${sub_internal_dirs})
+        endif()
+      endif()
+    endif()
+  endforeach()
+  set(${result} "${internal_dirs}" PARENT_SCOPE)
+endfunction()
+
 function(configure_doxygen_package CGAL_PACKAGE_NAME)
   if(CGAL_BRANCH_BUILD)
     set(CGAL_PACKAGE_DIR ${CGAL_ROOT}/${CGAL_PACKAGE_NAME})
@@ -122,25 +142,42 @@ function(configure_doxygen_package CGAL_PACKAGE_NAME)
     "ALIASES += \"cgalPkgManuals{2}=<div class=\\\"PkgManuals\\\"></div>\"\n")
   file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS} "INPUT = ${CGAL_PACKAGE_DOC_DIR}\n")
 
+  set(CGAL_INTERNAL_DIRS "")
   #special cases for Stream_support and Documentation package: stream support also needs include/CGAL while Documentation
   if((NOT EXISTS "${CGAL_PACKAGE_DOC_DIR}/CGAL" AND (NOT ${CGAL_PACKAGE_NAME} STREQUAL "Documentation")) OR ${CGAL_PACKAGE_NAME} STREQUAL "Stream_support")
     # This package has in-source documentation.
     if(CGAL_BRANCH_BUILD) # use the entire include subdir
       file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
            "INPUT += ${CGAL_PACKAGE_DIR}/include/\n")
+      # Exclude all internal directories under include/CGAL regardless of
+      # whether the namespace directory matches the package name.
+      if(IS_DIRECTORY "${CGAL_PACKAGE_DIR}/include/CGAL")
+        CGAL_find_internal_dirs(CGAL_FOUND_INTERNAL_DIRS "${CGAL_PACKAGE_DIR}/include/CGAL")
+        if(CGAL_FOUND_INTERNAL_DIRS)
+          list(APPEND CGAL_INTERNAL_DIRS ${CGAL_FOUND_INTERNAL_DIRS})
+        endif()
+      endif()
     else() # use the filelist
       if(EXISTS "${CGAL_PACKAGE_DOC_DIR}/filelist.txt")
         file(STRINGS "${CGAL_PACKAGE_DOC_DIR}/filelist.txt" CGAL_PKG_FILES)
-        foreach(pkg_file ${CGAL_PKG_FILES})
-          file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
-               "INPUT += ${CGAL_PACKAGE_DIR}/include/${pkg_file}\n")
+        foreach(pkg_file IN LISTS CGAL_PKG_FILES)
+          if("${pkg_file}" MATCHES "^CGAL/(.*/)?internal/")
+            string(REGEX REPLACE "/internal/.*$" "/internal" internal_subdir "${pkg_file}")
+            list(APPEND CGAL_INTERNAL_DIRS "${CGAL_PACKAGE_DIR}/include/${internal_subdir}")
+          else()
+            file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
+                 "INPUT += ${CGAL_PACKAGE_DIR}/include/${pkg_file}\n")
+          endif()
         endforeach()
       endif()
     endif()
   endif()
-  if(EXISTS "${CGAL_PACKAGE_DIR}/include/CGAL/${CGAL_PACKAGE_NAME}/internal")
-    file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
-        "EXCLUDE += ${CGAL_PACKAGE_DIR}/include/CGAL/${CGAL_PACKAGE_NAME}/internal\n")
+  if(CGAL_INTERNAL_DIRS)
+    list(REMOVE_DUPLICATES CGAL_INTERNAL_DIRS)
+    foreach(internal_dir IN LISTS CGAL_INTERNAL_DIRS)
+      file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
+          "EXCLUDE += ${internal_dir}\n")
+    endforeach()
   endif()
 
   # IMAGE_PATH is set by default. For Documentation, we generate the extra path using packages.txt
