@@ -640,10 +640,10 @@ namespace internal {
           halfedge_added(hnew, status(he));
           halfedge_added(hnew_opp, status(opposite(he, mesh_)));
 
-          //faces outside the patch, incident to a split patch border edge
-          if(is_on_mesh(hnew))
+          //faces incident to the split edge are no longer triangles
+          if(!is_border(hnew, mesh_))
             to_triangulate.insert(hnew);
-          if(is_on_mesh(hnew_opp))
+          if(!is_border(hnew_opp, mesh_))
             to_triangulate.insert(hnew_opp);
 
           //update sizing field with the new point
@@ -676,18 +676,12 @@ namespace internal {
         } // end while long_edges
 
         // triangulate faces that have a split edge on their border, and update long_edges
-        for(halfedge_descriptor he : halfedges(mesh_))
-        {
-          if(is_on_border(he) || is_triangle(he, mesh_))
-            continue;
-          if(is_on_patch(he) || is_on_patch_border(he))
-            to_triangulate.insert(he);
-        }
-
         while(!to_triangulate.empty())
         {
           halfedge_descriptor he = *to_triangulate.begin();
           to_triangulate.erase(he);
+          if(is_triangle(he, mesh_))
+            continue;
 
           const Patch_id patch_id = get_patch_id(face(he, mesh_));
           const Halfedge_status snew = is_on_mesh(he) ? MESH : PATCH;
