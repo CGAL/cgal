@@ -13,11 +13,31 @@
 #define CGAL_ORTHTREE_ORTHTREE_TRAITS_BASE_H
 
 #include <CGAL/license/Orthtree.h>
+#include <CGAL/Index_base.h>
 
 #include <CGAL/Orthtree/Cartesian_ranges.h>
 #include <CGAL/Orthtree.h>
 
 namespace CGAL {
+
+namespace Orthtrees {
+
+/*!
+  \ingroup PkgOrthtreeTraits
+
+  The type of the node indices of an orthtree whose traits derive from
+  `Orthtree_traits_base`, a model of the concept `Index`. It converts implicitly
+  to `std::size_t`, for example to access a `std::vector`, but an integer becomes a
+  node index only explicitly, as in `Node_index(0)`, and node indices cannot be
+  compared with indices of other types. Its default value is an invalid index.
+
+  \todo Think about going to `std::uint32_t`.
+
+  \sa `CGAL::Index_base`
+*/
+struct Node_index : CGAL::Index_base<Node_index, std::size_t> { using Index_base::Index_base; };
+
+} // namespace Orthtrees
 
 /*!
   \ingroup PkgOrthtreeTraits
@@ -36,7 +56,7 @@ template <typename GeomTraits, int dim>
 struct Orthtree_traits_base {
   /// \name Types
   /// @{
-  using Node_index = std::size_t;
+  using Node_index = Orthtrees::Node_index;
   using Kernel = GeomTraits;
   static constexpr int dimension = dim;
   using FT = typename GeomTraits::FT;
@@ -104,7 +124,7 @@ struct Orthtree_traits_base {
 
 template <typename GeomTraits>
 struct Orthtree_traits_base<GeomTraits, 2> {
-  using Node_index = std::size_t;
+  using Node_index = Orthtrees::Node_index;
   using Kernel = GeomTraits;
   static constexpr int dimension = 2;
   using FT = typename GeomTraits::FT;
@@ -136,7 +156,7 @@ struct Orthtree_traits_base<GeomTraits, 2> {
 
 template <typename GeomTraits>
 struct Orthtree_traits_base<GeomTraits, 3> {
-  using Node_index = std::size_t;
+  using Node_index = Orthtrees::Node_index;
   using Kernel = GeomTraits;
   static constexpr int dimension = 3;
   using FT = typename GeomTraits::FT;
@@ -179,6 +199,11 @@ struct Orthtree_traits_base<GeomTraits, 3> {
   }
 };
 
+}
+
+// so that node indices can be keys of `std::unordered_map` and `std::unordered_set`
+namespace std {
+template <> struct hash<CGAL::Orthtrees::Node_index> : CGAL::Index_hash<CGAL::Orthtrees::Node_index> {};
 }
 
 #endif //CGAL_ORTHTREE_ORTHTREE_TRAITS_BASE_H

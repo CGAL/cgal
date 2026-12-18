@@ -3,4 +3,8 @@
 \example Point_set_processing_3/read_write_xyz_point_set_example.cpp
 \example Point_set_processing_3/average_spacing_example.cpp
 \example Property_map/custom_property_map.cpp
+\example Property_map/property_container.cpp
+\example Property_map/property_container_groups.cpp
+\example Property_map/property_container_follow.cpp
+\example Property_map/property_container_index_types.cpp
 */

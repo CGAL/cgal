@@ -17,7 +17,7 @@ public:
 
   /// \name Types
   /// @{
-  using Node_index = unspecified_type; ///< An integer type for nodes
+  using Node_index = unspecified_type; ///< The type of the node indices, a model of `Index`, for example `std::size_t` or `CGAL::Orthtrees::Node_index`
   constexpr int dimension; ///< Dimension.
   using FT = unspecified_type; ///< The number type of the %Cartesian coordinates of types `Point_d`
   using Point_d = unspecified_type; ///< Point type.

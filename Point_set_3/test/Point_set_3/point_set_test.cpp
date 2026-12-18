@@ -133,12 +133,12 @@ int main (int, char**)
   for (const auto& p : pnt)
     std::cerr << " * " << p.first << " with type " << p.second.name() << std::endl;
 
-  test (point_set.base().n_properties() == 4, "point set should have 4 properties.");
+  test (point_set.base().number_of_properties() == 4, "point set should have 4 properties.");
 
   Point p_before = *(point_set.points().begin());
   point_set.clear_properties();
 
-  test (point_set.base().n_properties() == 2, "point set should have 2 properties.");
+  test (point_set.base().number_of_properties() == 2, "point set should have 2 properties.");
   test (!(point_set.has_property_map<int>("label")), "point set shouldn' have labels.");
   test (!(point_set.has_property_map<double>("intensity")), "point set shouldn' have intensity.");
   test (!(point_set.empty()), "point set shouldn' be empty.");
@@ -149,6 +149,13 @@ int main (int, char**)
 
   std::unordered_set<Point_set::Index> std_hash;
   boost::unordered_set<Point_set::Index> boost_hash;
+  for (Point_set::Index idx : point_set)
+  {
+    std_hash.insert (idx);
+    boost_hash.insert (idx);
+  }
+  test (std_hash.size() == point_set.size() && boost_hash.size() == point_set.size(),
+        "indices should be hashable with std::hash and boost::hash.");
 
   test(copy_and_assignment(), "copy and assignment");
 

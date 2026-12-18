@@ -1,5 +1,50 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
+### [CGAL and Boost Property Maps](https://doc.cgal.org/6.4/Manual/packages.html#PkgPropertyMap)
+
+- Added the class template [`CGAL::Property_container`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Property__container.html),
+  which stores named properties of elements in one array per property. It removes and reuses elements
+  in constant time, also in groups of consecutive indices, and collects garbage either keeping the order
+  of the elements or filling the holes from the end.
+- Added the class template [`CGAL::Index_base`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Index__base.html),
+  a base for typed index classes. They are models of the concept `Index`, and cannot be compared with
+  indices of other types or with integers.
+
+### [Surface Mesh](https://doc.cgal.org/6.4/Manual/packages.html#PkgSurfaceMesh)
+
+- **Breaking change**: The index types `Vertex_index`, `Halfedge_index`, and `Face_index` now derive from
+  [`CGAL::Index_base`](https://doc.cgal.org/6.4/Property_map/classCGAL_1_1Index__base.html).
+  Comparing an index with an index of another type or with an integer, for example `v > f` or `v > 0`,
+  no longer compiles. Use `v.idx()` to compare with an integer.
+- After `collect_garbage()`, the remaining elements keep their relative order, which keeps later traversals fast.
+- `has_garbage()` now returns `false` once all removed elements have been reused.
+- `add_property_map()` with the name of an existing property of another value type now returns a null
+  property map together with `false`, instead of creating a second property with the same name.
+
+### [Quadtrees, Octrees, and Orthtrees](https://doc.cgal.org/6.4/Manual/packages.html#PkgOrthtree)
+
+- **Breaking change**: The type `Orthtree_traits_base::Node_index`, used by all traits classes of the package,
+  is now `CGAL::Orthtrees::Node_index` instead of `std::size_t`. It converts implicitly to `std::size_t`,
+  but an integer must be converted explicitly to become a node index, for example `Node_index(0)`,
+  or `tree.root()` instead of `0`. Comparing a node index with an integer no longer compiles.
+  The concept [`OrthtreeTraits`](https://doc.cgal.org/6.4/Orthtree/classOrthtreeTraits.html) now requires
+  `Node_index` to be a model of `Index`; traits classes using `std::size_t` remain valid.
+- `Orthtree::add_property()` with the name of an existing property of another value type now returns
+  a null property map. When called with an empty name, it generates a unique name.
+
+### [3D Point Set](https://doc.cgal.org/6.4/Manual/packages.html#PkgPointSet3)
+
+- Fixed `CGAL::Point_set_3::insert()` after points were removed: it corrupted the indices of other points,
+  and `insert(p)` and `insert(p, n)` wrote the point and the normal to the wrong index.
+- Fixed `normal()` and `normal_map()` after `clear()` or `clear_properties()`, which accessed freed memory.
+- `boost::hash` of `CGAL::Point_set_3::Index` now compiles, as documented by the concept `Hashable`.
+- `add_property_map()` with the name of an existing property of another value type now returns a null
+  property map together with `false`, instead of creating a second property with the same name.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
