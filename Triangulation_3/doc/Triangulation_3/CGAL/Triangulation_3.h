@@ -1320,6 +1320,12 @@ std::array<Vertex_handle, 2> vertices(const Edge& e) const;
 std::array<Vertex_handle, 3> vertices(const Facet& f) const;
 
 /*!
+* returns an array containing the three edges of `f`, all represented in the cell `f.first`.
+* If `vertices(f)` returns `{v0, v1, v2}`, the edges are `(v0, v1)`, `(v1, v2)`, and `(v2, v0)`, in this order.
+*/
+std::array<Edge, 3> edges(const Facet& f) const;
+
+/*!
 * returns an array containing the vertices of `c`,
 * in the same order as the indices in `c`.
 */

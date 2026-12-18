@@ -179,6 +179,12 @@ Release date: December 2026
   explicitly instantiates these criteria classes must be updated accordingly.
   `CGAL::Mesh_criteria_3` also uses `C3T3` as its template parameter, but
   continues to accept the triangulation type for backward compatibility.
+- Added a new facet criterion, which bounds the angle between the normals of two neighbor surface facets
+  sharing an edge that is not in the 1D complex. It is set with the named parameter `facet_normal_angle`
+  of `CGAL::Mesh_criteria_3`, or with the new parameter `normal_angle_bound` of the constructor of `CGAL::Mesh_facet_criteria_3`.
+- When meshing with the named parameter `manifold()` or `manifold_with_boundary()`,
+  edges and vertices of the 1D complex (protected features) are now allowed to be non-manifold,
+  and are no longer refined to enforce manifoldness.
 
 ### [Polygon Mesh Processing](https://doc.cgal.org/6.3/Manual/packages.html#PkgPolygonMeshProcessing)
 
@@ -207,6 +213,7 @@ Release date: December 2026
   which duplicates elements so as to achieve a combinatorially manifold structure. The new named parameter
   `number_of_corners` can be used to check if duplication happened by comparing its value to
   the number of vertices of the output mesh.
+- Added the function `edges(const Facet&)` to the class `Triangulation_3` and to the concept `TriangulationDataStructure_3`, which returns the three edges of a facet.
 
 ### [Polygon Mesh Processing - Mesh Repair](https://doc.cgal.org/6.3/Manual/packages.html#PkgPMPMeshRepair)
 

@@ -26,6 +26,7 @@ create_single_source_cgal_program( "test_mesh_capsule_var_distance_bound.cpp" )
 create_single_source_cgal_program( "test_implicit_multi_domain_to_labeling_function_wrapper.cpp" )
 create_single_source_cgal_program( "test_criteria.cpp" )
 create_single_source_cgal_program( "test_domain_with_polyline_features.cpp" )
+create_single_source_cgal_program( "test_facet_normal_angle.cpp" )
 create_single_source_cgal_program( "test_labeled_mesh_domain_3.cpp" )
 create_single_source_cgal_program( "test_mesh_criteria_creation.cpp" )
 create_single_source_cgal_program( "test_without_detect_features.cpp" )
@@ -67,6 +68,7 @@ foreach(target
     test_implicit_multi_domain_to_labeling_function_wrapper
     test_criteria
     test_domain_with_polyline_features
+    test_facet_normal_angle
     test_labeled_mesh_domain_3
     test_mesh_criteria_creation
     test_without_detect_features

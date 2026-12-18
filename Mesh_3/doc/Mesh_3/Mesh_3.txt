@@ -404,7 +404,7 @@ of the refinement process, mesh elements satisfy the criteria.
 Note that this may not be strictly true anymore after the optimization phase, but this
 last phase is devised to only improve the mesh quality.
 
-The criteria for surface facets are governed by the four following
+The criteria for surface facets are governed by the five following
 parameters:
 <UL>
 <LI><I>`facet_angle`.</I> This parameter controls the shape of
@@ -428,6 +428,10 @@ facet has to be located on a surface patch, on a curve, or on a corner. It can
 also be set to check whether the three vertices of a surface facet belongs to the same
 surface patch. This has to be done cautiously, as such a criterion needs that each
 intersection of input surface patches is an input 1-dimensional feature.
+<LI><I>`facet_normal_angle`.</I> This parameter controls the variation of the normals of the surface mesh.
+It is an upper bound for the angle (in degrees) between the normals of two neighbor surface facets.
+Facets that share an edge of the 1-dimensional features are not compared. If the input surface has sharp edges,
+they should therefore be input 1-dimensional features, otherwise the refinement process may not terminate.
 </UL>
 
 The criteria for mesh cells are governed by two parameters:
@@ -584,6 +588,13 @@ constructor of the `Mesh_criteria` instance.
 \cgalFigureBegin{figureimplicit_domain,implicit_domain.jpg}
 Cut view of a 3D mesh produced from an implicit domain
 \cgalFigureEnd
+
+\subsubsection Mesh_3FacetNormalAngle Bounding the Angle Between Facet Normals
+The parameter `facet_normal_angle` adapts the density of the surface mesh to the curvature
+of the surface. In the following example, the domain is an ellipsoid and the bound on the facet size is large,
+so the surface mesh is mostly refined where the curvature is high.
+
+\cgalExample{Mesh_3/mesh_implicit_ellipsoid_with_normal_angle.cpp}
 
 
 \subsection Mesh_3MeshingMultipleDomains Meshing Multiple Domains
