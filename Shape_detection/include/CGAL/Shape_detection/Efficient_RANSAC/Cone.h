@@ -413,7 +413,8 @@ namespace CGAL {
         FT v = this->scalar_pdct(d, m_axis) / m_cos_ang;
         FT phi = atan2(this->scalar_pdct(d, d2), this->scalar_pdct(d, d1));
         FT u = FT(phi + CGAL_PI);
-        FT avg_v = v;
+        // The points can be on both sides of the apex: v is then a signed distance
+        FT avg_v = CGAL::abs(v);
 
         min[0] = max[0] = u;
         min[1] = max[1] = v;
@@ -430,7 +431,7 @@ namespace CGAL {
           min[1] = (std::min<FT>)(min[1], v);
           max[1] = (std::max<FT>)(max[1], v);
 
-          avg_v += v;
+          avg_v += CGAL::abs(v);
 
           parameterSpace[i] = std::pair<FT, FT>(u, v);
         }
