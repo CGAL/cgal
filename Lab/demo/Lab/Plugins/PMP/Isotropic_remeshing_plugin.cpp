@@ -984,7 +984,7 @@ public Q_SLOTS:
 
 #else
 
-    Remesh_polyhedron_item remesher(edges_only, edge_sizing_type,
+    Remesh_polyhedron_item remesher(edges_only, do_not_triangulate, edge_sizing_type,
       target_length, error_tol, min_length, max_length, nb_iter, protect, smooth_features);
     for(Scene_facegraph_item* poly_item : selection)
     {
@@ -1181,10 +1181,10 @@ private:
       const unsigned int nb_iter,
       const bool protect,
       const bool smooth_features)
-      : RemeshFunctor(edges_only, edge_sizing_type, target_length
+      : RemeshFunctor(edges_only, do_not_triangulate
+                    , edge_sizing_type, target_length
                     , error_tol, min_length, max_length
-                    , nb_iter, protect, smooth_features
-                    , do_not_triangulate)
+                    , nb_iter, protect, smooth_features)
       , selection_(selection), edges_to_protect_(edges_to_protect)
     {}
 
