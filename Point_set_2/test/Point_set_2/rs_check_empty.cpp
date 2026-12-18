@@ -1,5 +1,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/range_search_delaunay_2.h>
+#include <array>
+#include <cassert>
 #include <list>
 
 
@@ -60,6 +62,19 @@ public:
   bool operator()(const Point& p)
   {
     return ! t.has_on_unbounded_side(p);
+  }
+};
+
+class RejectAll {
+public:
+  bool result = true;
+
+  bool operator()(const Point&) const {
+    return false;
+  }
+
+  void set_result(bool value) {
+    result = value;
   }
 };
 
@@ -172,6 +187,17 @@ int main()
     std::cout <<  "this is an error !\n"; correct=false;
   }
   else std::cout << "rectangle was empty !\n";
+
+  Delaunay one_vertex;
+  one_vertex.insert(Point(0, 0));
+  Circle disk(Point(0, 0), 4);
+  std::array<Vertex_handle, 1> out{};
+  RejectAll pred;
+
+  auto end = CGAL::range_search(one_vertex, disk, out.begin(), pred, true);
+
+  assert(end - out.begin() == 0);
+  assert(pred.result == false);
 
   if (correct) return 0;
 
