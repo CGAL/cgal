@@ -825,7 +825,7 @@ public:
       if constexpr(ConcurrencyTag::is_parallel)
       {
         if(range > cutoff_parallel_call){
-          oneapi::tbb::task_group tg;
+          tbb::task_group tg;
           tg.run([&]{
                   expand<ConcurrencyTag>(node.left_child(), node_index+1, first, first + new_range, new_range, compute_bbox, split_primitives); }
                 );

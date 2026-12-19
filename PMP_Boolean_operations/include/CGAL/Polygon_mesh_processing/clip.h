@@ -21,7 +21,6 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
-#include <CGAL/Polygon_mesh_processing/repair.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Generic_clip_output_builder.h>
 
@@ -1080,10 +1079,11 @@ bool clip(PolygonMesh& pm,
     choose_parameter(get_parameter(np, internal_np::clip_volume), false);
   bool use_compact_clipper =
     choose_parameter(get_parameter(np, internal_np::use_compact_clipper), true);
-  const bool throw_on_self_intersection =
-    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
   const bool allow_self_intersections =
     choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
+    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
   constexpr bool traits_supports_cdt2 = !internal::Has_member_Does_not_support_CDT2<GT>::value;
   using Default_ecm = Static_boolean_property_map<edge_descriptor, false>;
@@ -1114,8 +1114,7 @@ bool clip(PolygonMesh& pm,
                                           .vertex_point_map(vpm)
                                           .geom_traits(traits)
                                           .do_not_triangulate_faces(!triangulate)
-                                          .throw_on_self_intersection(!allow_self_intersections &&
-                                                                      throw_on_self_intersection)
+                                          .throw_on_self_intersection(throw_on_self_intersection)
                                           .visitor(std::ref(visitor))
                                           .concurrency_tag(Concurrency_tag()));
 
@@ -1502,8 +1501,11 @@ void split(PolygonMesh& pm,
   > ::type Concurrency_tag;
 
   // config flags
-  const bool throw_on_self_intersection =
+  const bool allow_self_intersections =
+    choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
     choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
 
   auto ecm = get(dynamic_edge_property_t<bool>(), pm, false);

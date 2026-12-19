@@ -241,6 +241,19 @@ struct Test
     check_intersection     (p(1,2).bbox() + p(4,6).bbox(), p(3,3), p(3,3)); // point is within the bbox
   }
 
+  void B_Rec()
+  {
+    std::cout << "Bbox - Iso_rectangle" << std::endl;
+
+    // no intersection
+    check_no_do_intersect  (p(0,0).bbox() + p(4,5).bbox(), Rec(p(5, 0), p(7, 5)));
+
+    // intersection
+    check_do_intersect     (p(0,0).bbox() + p(4,5).bbox(), Rec(p(4, 5), p(7, 8))); // corner
+    check_do_intersect     (p(0,0).bbox() + p(4,5).bbox(), Rec(p(1, 1), p(7, 2)));
+    check_do_intersect     (p(0,0).bbox() + p(4,5).bbox(), Rec(p(-1, -1), p(7, 8))); // containment
+  }
+
   void B_R()
   {
     std::cout << "Bbox - Ray" << std::endl;
@@ -894,6 +907,7 @@ struct Test
     B_C();
     B_L();
     B_P();
+    B_Rec();
     B_R();
 
     C_C();
