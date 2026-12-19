@@ -111,9 +111,7 @@ public:
   */
   Surface_mesh_geodesic_distances_3(const TriangleMesh& tm)
     : Surface_mesh_geodesic_distances_3(tm, get(vertex_point, tm))
-  {
-    build();
-  }
+  {}
 
   /**
    * returns the triangle mesh the algorithm is running on.
