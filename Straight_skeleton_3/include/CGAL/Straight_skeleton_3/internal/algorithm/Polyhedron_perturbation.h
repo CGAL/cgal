@@ -1161,7 +1161,8 @@ public:
         // generically they then have no common point at all.
         auto project_on_frozen = [&](const VertexSPtr& v,
                                      const Point_3& t,
-                                     const FacetSPtr& cand = FacetSPtr()) -> std::optional<Point_3>
+                                     // Default argument is explicit at call time as a workaround for AppleClang 14
+                                     const FacetSPtr& cand) -> std::optional<Point_3>
         {
           boost::container::small_vector<const Plane_3*, 4> pl;
           for (const FacetSPtr& g : frozen_at[v]) {
@@ -1487,7 +1488,7 @@ public:
 
           for (const VertexSPtr& v : polyhedron->vertices()) {
             const Point_3& p = original_points.at(v);
-            const std::optional<Point_3> closest = project_on_frozen(v, p);
+            const std::optional<Point_3> closest = project_on_frozen(v, p, FacetSPtr());
             CGAL_assertion(closest.has_value());
             CGAL_assertion(in_tolerance_box(v, *closest));
 
@@ -1497,7 +1498,7 @@ public:
             double shrink = 1.0;
             for (int attempt = 0; attempt < 8; ++attempt, shrink *= 0.5) {
               const Point_3 t = random_point_in_box(v, shrink);
-              const std::optional<Point_3> r = project_on_frozen(v, t);
+              const std::optional<Point_3> r = project_on_frozen(v, t, FacetSPtr());
               CGAL_assertion(r.has_value());
               if (in_tolerance_box(v, *r)) {
                 q = *r;
