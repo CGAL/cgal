@@ -741,7 +741,7 @@ public:
 
       // Round alpha,beta onto a common dyadic exponent: one shared power-of-two
       // denominator instead of two unrelated ones, both numerators <= 2^52.
-      const double amax = std::max(std::abs(alpha), std::abs(beta));
+      const double amax = (std::max)(std::abs(alpha), std::abs(beta));
       CGAL_assertion(amax > 0.);
       int aexp = 0;
       std::frexp(amax, &aexp); // amax in [2^(aexp-1), 2^aexp)
@@ -940,7 +940,7 @@ public:
     // that the vertex's link can be recovered in the arrangement
     for (const VertexSPtr& v : polyhedron->vertices()) {
       auto axis_tol = [&](const FT& c) {
-        const double s = std::max(std::abs(CGAL::to_double(c)), characteristic_length);
+        const double s = (std::max)(std::abs(CGAL::to_double(c)), characteristic_length);
         return relative_tol * s;
       };
       vertex_tolerances[v] = { axis_tol(v->point().x()),
