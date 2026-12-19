@@ -17,7 +17,7 @@
 #include <CGAL/Default.h>
 #include <CGAL/intersections.h>
 #include <CGAL/boost/graph/named_params_helper.h>
-#include<CGAL/Surface_mesh_simplification/internal/common.h>
+#include<CGAL/Surface_mesh_simplification/internal/Common.h>
 
 #include <fastenvelope/FastEnvelope.h>
 #include <fastenvelope/Types.hpp>
