@@ -941,13 +941,10 @@ namespace internal {
         CGAL_assertion(!get(feature_edges_pmap_, edge(he, mesh_)));
         CGAL::Euler::flip_edge(he, mesh_);
 
-        if (!badly_shaped)
-        {
-          vva -= 1;
-          vvb -= 1;
-          vvc += 1;
-          vvd += 1;
-        }
+        vva -= 1;
+        vvb -= 1;
+        vvc += 1;
+        vvd += 1;
 
         put(degree, va, vva);
         put(degree, vb, vvb);
