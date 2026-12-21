@@ -757,6 +757,16 @@ public:
 
       CGAL_SS3_ALGO_TRACE_V(64, "test_o_facet(" << e->id() << " " << typeid(O).name() << ")");
 
+      if constexpr (std::is_same_v<O, Segment_3>) {
+        if (facet->contains_vertex(e->source()) || facet->contains_vertex(e->target())) {
+          return false;
+        }
+      } else if constexpr (std::is_same_v<O, Ray_3>) {
+        if (facet->contains_vertex((e->source()->degree() == 1) ? e->target() : e->source())) {
+          return false;
+        }
+      }
+
       CGAL::Object obj = CGAL::intersection(facet_pl, o);
       if (!obj) {
         return false; // no intersection
