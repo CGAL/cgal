@@ -79,13 +79,13 @@ int main() {
 
   // concurrent computations, each with precisions of its own, obtain their sequential results
   const int num_threads = 8;
-  const int rounds = 2000;
+  static constexpr int rounds = 2000;
   std::vector<std::vector<BigFloat>> expected(num_threads);
   for (int i = 0; i < num_threads; ++i) expected[i] = compute(40 + 60 * i, rounds);
   std::vector<std::vector<BigFloat>> results(num_threads);
   std::vector<std::thread> threads;
   for (int i = 0; i < num_threads; ++i)
-    threads.emplace_back([&results, i, rounds]() { results[i] = compute(40 + 60 * i, rounds); });
+    threads.emplace_back([&results, i]() { results[i] = compute(40 + 60 * i, rounds); });
   for (auto& th : threads) th.join();
   for (int i = 0; i < num_threads; ++i) {
     if (same(results[i], expected[i])) continue;
