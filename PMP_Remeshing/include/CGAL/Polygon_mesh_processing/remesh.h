@@ -472,6 +472,9 @@ void isotropic_remeshing(const FaceRange& faces
 *                           and become polygonal faces.}
 *     \cgalParamType{Boolean}
 *     \cgalParamDefault{`false`}
+*     \cgalParamExtra{If `false`, each split creates a new triangle in each incident face,
+*                     so that a triangle mesh remains a triangle mesh.
+*                     If `true`, `pmesh` must be triangulated before being passed to `isotropic_remeshing()`.}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
