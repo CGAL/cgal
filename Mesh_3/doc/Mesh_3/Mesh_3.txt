@@ -593,8 +593,14 @@ Cut view of a 3D mesh produced from an implicit domain
 The parameter `facet_normal_angle` adapts the density of the surface mesh to the curvature
 of the surface. In the following example, the domain is an ellipsoid and the bound on the facet size is large,
 so the surface mesh is mostly refined where the curvature is high.
+\cgalFigureRef{figureellipsoid_facet_normal_angle} shows the surface mesh obtained
+with and without this criterion.
 
 \cgalExample{Mesh_3/mesh_implicit_ellipsoid_with_normal_angle.cpp}
+
+\cgalFigureBegin{figureellipsoid_facet_normal_angle,ellipsoid_facet_normal_angle.jpg}
+Surface mesh of an ellipsoid generated without (left) and with (right) the criterion `facet_normal_angle` set to 15 degrees.
+\cgalFigureEnd
 
 
 \subsection Mesh_3MeshingMultipleDomains Meshing Multiple Domains
