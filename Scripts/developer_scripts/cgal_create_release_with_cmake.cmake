@@ -169,7 +169,7 @@ file(COPY ${GIT_REPO}/GraphicsView/demo/resources ${GIT_REPO}/GraphicsView/demo/
 file(COPY ${GIT_REPO}/Data/data DESTINATION "${release_dir}/")
 
 #copy LICENSES files
-file(COPY ${GIT_REPO}/LICENSES DESTINATION "${release_dir}/" PATTERN "GPL-2.0-only.txt" EXCLUDE)
+file(COPY ${GIT_REPO}/LICENSES DESTINATION "${release_dir}/")
 
 #create VERSION
 file(WRITE ${release_dir}/VERSION "${CGAL_VERSION}")
