@@ -277,7 +277,7 @@ bool run(const Mesh& sm,
 
   bool success = CGAL::create_straight_skeleton_and_offset_polyhedra_3(sm, offset_times, results,
                    CGAL::parameters::face_weight_map(fwm)
-                                    .ss3_config_file_path(config_path.string()));
+                                    .ss3_config_file_path(config_path));
 
   timer.stop();
   std::cout << "Elapsed: " << timer.time() << std::endl;
@@ -297,14 +297,15 @@ bool run(const Mesh& sm,
       return false;
     }
 
-    std::stringstream out_ss;
-    out_ss.precision(17);
-    out_ss << save_path.string() << "/result_" << offset_time << ".obj";
+    std::stringstream ss_time;
+    ss_time.precision(17);
+    ss_time << offset_time;
+    const std::filesystem::path out_filename = save_path / ("result_" + ss_time.str() + ".obj");
 
     // this writes 'double', not FT (aka EPECK::FT), but this is what we want
-    if (!CGAL::IO::write_polygon_mesh(out_ss.str(), sm,
+    if (!CGAL::IO::write_polygon_mesh(out_filename, sm,
                                       CGAL::parameters::stream_precision(17))) {
-      std::cerr << "Error: failed to write result " << out_ss.str() << std::endl;
+      std::cerr << "Error: failed to write result " << out_filename << std::endl;
       return false;
     }
 

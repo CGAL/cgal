@@ -274,12 +274,12 @@ bool write_OBJ(const std::filesystem::path& filename,
   // result = (polyhedron->vertices().size() == vertex_id &&
   //           polyhedron->facets().size() == facet_id);
 
-  std::ofstream ofs(filename.c_str());
+  std::ofstream ofs(filename);
   if (ofs.is_open()) {
     set_stream_precision_from_NP(oss, np);
     ofs << oss.str();
   } else {
-    CGAL_SS3_IO_TRACE_V(1, "Error: failed to open file: " << filename.c_str());
+    CGAL_SS3_IO_TRACE_V(1, "Error: failed to open file: " << filename);
     CGAL_assertion(false);
     return false;
   }

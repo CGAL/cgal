@@ -34,14 +34,14 @@ bool check(const bool b, const std::string& msg)
   return b;
 }
 
-void test(const std::string& mesh_filename,
+void test(const std::filesystem::path& mesh_filename,
           const std::vector<FT>& offset_times,
           const bool invert = false)
 {
   std::cout << "\n==== TEST: " << mesh_filename << " ====" << std::endl;
 
   Mesh sm;
-  if (!check(SS3::utils::preprocess_input(mesh_filename, sm, offset_times), mesh_filename + ": not a valid input")) {
+  if (!check(SS3::utils::preprocess_input(mesh_filename, sm, offset_times), mesh_filename.string() + ": not a valid input")) {
     return;
   }
 
@@ -51,7 +51,7 @@ void test(const std::string& mesh_filename,
     put(fwm, f, weights ? FT((*weights)[f]) : FT(-1));
   }
 
-  if (weights && !check(SS3::utils::clamp_weights(sm, fwm), mesh_filename + ": invalid weights")) {
+  if (weights && !check(SS3::utils::clamp_weights(sm, fwm), mesh_filename.string() + ": invalid weights")) {
     return;
   }
 
@@ -59,12 +59,14 @@ void test(const std::string& mesh_filename,
     SS3::utils::invert_weights(sm, fwm);
   }
 
-  std::ofstream log("logs/" + std::filesystem::path(mesh_filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
+  std::filesystem::path log_path = "logs" / mesh_filename.stem();
+  log_path += ".log";
+  std::ofstream log(log_path, std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
   SS3i::set_verbosity_level(8);
   check(SS3::utils::run(sm, fwm, offset_times, std::filesystem::current_path(), std::filesystem::path()),
-        mesh_filename + ": the construction failed");
+        mesh_filename.string() + ": the construction failed");
   SS3i::set_log_stream(std::cout);
 }
 
@@ -90,7 +92,7 @@ void test(const std::string& mesh_filename,
 // succeeds and that the offsets at t*/2 and 3t*/2 are valid: which events are handled, and when, depends
 // on the preprocessing (e.g., the merging of coplanar faces) and on the perturbation.
 
-bool read_event_test(const std::string& filename, Mesh& sm, FT& time)
+bool read_event_test(const std::filesystem::path& filename, Mesh& sm, FT& time)
 {
   std::ifstream in(filename);
   std::string comments;
@@ -123,18 +125,18 @@ bool is_valid_offset(const Mesh& sm)
          !PMP::does_self_intersect(sm);
 }
 
-void test_event(const std::string& filename)
+void test_event(const std::filesystem::path& filename)
 {
   std::cout << "\n==== EVENT TEST: " << filename << " ====" << std::endl;
 
   Mesh sm;
   FT time = 0;
-  if (!check(read_event_test(filename, sm, time), filename + ": not an event test")) {
+  if (!check(read_event_test(filename, sm, time), filename.string() + ": not an event test")) {
     return;
   }
 
   auto weights = sm.property_map<face_descriptor, double>("f:weight");
-  if (!check(weights.has_value(), filename + ": no weights")) {
+  if (!check(weights.has_value(), filename.string() + ": no weights")) {
     return;
   }
   auto fwm = get(CGAL::dynamic_face_property_t<FT>{}, sm);
@@ -145,7 +147,9 @@ void test_event(const std::string& filename)
   const std::vector<FT> offset_times = { time / 2, 3 * time / 2 };
   std::vector<Mesh> offsets;
 
-  std::ofstream log("logs/" + std::filesystem::path(filename).stem().string() + ".log", std::ios::out | std::ios::trunc);
+  std::filesystem::path log_path = "logs" / filename.stem();
+  log_path += ".log";
+  std::ofstream log(log_path, std::ios::out | std::ios::trunc);
   log.precision(17);
   SS3i::set_log_stream(log);
   SS3i::set_verbosity_level(8);
@@ -153,13 +157,13 @@ void test_event(const std::string& filename)
                                                                             CGAL::parameters::face_weight_map(fwm));
   SS3i::set_log_stream(std::cout);
 
-  if (!check(success, filename + ": the construction failed")) {
+  if (!check(success, filename.string() + ": the construction failed")) {
     return;
   }
 
   for (std::size_t i=0; i<offsets.size(); ++i) {
     check(is_valid_offset(offsets[i]),
-          filename + ": invalid offset at time " + std::to_string(CGAL::to_double(offset_times[i])));
+          filename.string() + ": invalid offset at time " + std::to_string(CGAL::to_double(offset_times[i])));
   }
 }
 

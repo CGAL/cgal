@@ -28,6 +28,7 @@
 #include <CGAL/unordered_flat_map.h>
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <list>
@@ -3064,14 +3065,16 @@ public:
     return sstr.str();
   }
 
-  void dump_edges(const std::string& base_filename) const
+  void dump_edges(const std::filesystem::path& base_filename) const
   {
     unsigned int fi = 0;
     typename std::list<FacetSPtr>::const_iterator it_f = facets_.begin();
     while (it_f != facets_.end()) {
       const FacetSPtr& facet = *it_f++;
 
-      std::ofstream edge_out(base_filename + "_" + std::to_string(fi++) + ".polylines.txt");
+      std::filesystem::path edge_filename = base_filename;
+      edge_filename += "_" + std::to_string(fi++) + ".polylines.txt";
+      std::ofstream edge_out(edge_filename);
       edge_out.precision(17);
 
       typename std::list<EdgeSPtr>::const_iterator it_e = facet->edges().begin();

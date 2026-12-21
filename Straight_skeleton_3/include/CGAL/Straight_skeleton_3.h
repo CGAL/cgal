@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <fstream>
 #include <list>
 #include <memory>
@@ -1775,7 +1776,7 @@ public:
   }
 
   // dumps skeleton nodes in an .xyz format
-  void dump_nodes(const std::string& filename,
+  void dump_nodes(const std::filesystem::path& filename,
                   const FT& time) const
   {
     std::ofstream nodes_out(filename);
@@ -1791,8 +1792,8 @@ public:
   // dumps spokes in a CGAL polylines format
   // If the skeleton isn't complete, partial spokes are drawn using their velocity,
   // and, if `time` is chosen too large, might overshoot the real spoke of the complete skeleton.
-  void dump_spokes(const std::string& filename,
-                 const FT& time) const
+  void dump_spokes(const std::filesystem::path& filename,
+                   const FT& time) const
   {
     std::ofstream spokes_out(filename);
     spokes_out.precision(17);

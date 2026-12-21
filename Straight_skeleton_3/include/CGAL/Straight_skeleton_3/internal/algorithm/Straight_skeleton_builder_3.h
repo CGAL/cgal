@@ -4658,15 +4658,15 @@ public:
 
     bool result = true;
 
-    std::stringstream ss_filename, ss_filename_triangulated;
-    ss_filename.precision(17);
-    ss_filename_triangulated.precision(17);
-    ss_filename << save_path_.string() << "/offset_" << current_time << ".obj";
-    ss_filename_triangulated << save_path_.string() << "/offset_" << current_time << "_triangulated.obj";
+    std::stringstream ss_time;
+    ss_time.precision(17);
+    ss_time << current_time;
+    const std::filesystem::path filename = save_path_ / ("offset_" + ss_time.str() + ".obj");
+    const std::filesystem::path filename_triangulated = save_path_ / ("offset_" + ss_time.str() + "_triangulated.obj");
 
-    result = (IO::write_OBJ(ss_filename.str(), polyhedron,
+    result = (IO::write_OBJ(filename, polyhedron,
                             parameters::do_not_triangulate_faces(true)) && result);
-    result = (IO::write_OBJ(ss_filename_triangulated.str(), polyhedron,
+    result = (IO::write_OBJ(filename_triangulated, polyhedron,
                             parameters::do_not_triangulate_faces(false)) && result);
 
     return result;
@@ -4677,10 +4677,10 @@ public:
   {
     CGAL_SS3_DEBUG_SPTR(skeleton);
 
-    std::stringstream ss_filename;
-    ss_filename << save_path_.string() << "/skeleton_" << current_time << ".obj";
-
-    return IO::write_OBJ(ss_filename.str(), *skeleton, current_time);
+    std::stringstream ss_time;
+    ss_time.precision(17);
+    ss_time << current_time;
+    return IO::write_OBJ(save_path_ / ("skeleton_" + ss_time.str() + ".obj"), *skeleton, current_time);
   }
 
   // This 'handle' is in fact more akin to a collect, but the interesting point

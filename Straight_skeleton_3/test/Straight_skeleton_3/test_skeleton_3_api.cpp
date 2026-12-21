@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <set>
@@ -48,7 +49,7 @@ bool check(bool b, const std::string& msg)
 }
 
 template <typename PolygonMesh>
-PolygonMesh read_triangle_mesh(const std::string& filename)
+PolygonMesh read_triangle_mesh(const std::filesystem::path& filename)
 {
   PolygonMesh pmesh;
   if (!CGAL::IO::read_polygon_mesh(filename, pmesh) || CGAL::is_empty(pmesh)) {
@@ -85,7 +86,7 @@ bool test_API(const Mesh& sm)
 }
 
 // Inputs that are not index-based (here, Polyhedron_3) must be supported, as input and as output
-bool test_polyhedron_3(const std::string& filename)
+bool test_polyhedron_3(const std::filesystem::path& filename)
 {
   std::cout << "== test polyhedron_3" << std::endl;
 
@@ -227,7 +228,7 @@ std::size_t number_of_connected_components(Mesh sm)
 // The input is made of two convex polyhedra that collide as they grow, which creates an event
 // between elements of different connected components (e.g., a pierce or an edge split event).
 // An outward offset is then the union of the outward offsets of the two polyhedra.
-bool test_outward_collision(const std::string& filename)
+bool test_outward_collision(const std::filesystem::path& filename)
 {
   std::cout << "== outward collision: " << filename << std::endl;
 
@@ -265,7 +266,7 @@ bool test_outward_collision(const std::string& filename)
 }
 
 // contour elements, defining contour facets, and correspondence with the faces of the input mesh
-bool test_contour_elements(const std::string& filename)
+bool test_contour_elements(const std::filesystem::path& filename)
 {
   std::cout << "== contour elements" << std::endl;
   bool ok = true;
@@ -367,8 +368,8 @@ bool test_contour_elements(const std::string& filename)
 
 int main(int argc, char** argv)
 {
-  const std::string cube_filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/cube.off");
-  const std::string pyramid_filename = (argc > 2) ? argv[2] : "data/pyramid.off";
+  const std::filesystem::path cube_filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/cube.off");
+  const std::filesystem::path pyramid_filename = (argc > 2) ? argv[2] : "data/pyramid.off";
 
   const Mesh cube = read_triangle_mesh<Mesh>(cube_filename);
   const Mesh pyramid = read_triangle_mesh<Mesh>(pyramid_filename);

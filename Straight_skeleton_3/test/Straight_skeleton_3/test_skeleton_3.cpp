@@ -23,7 +23,7 @@ using Point_3 = K::Point_3;
 using Mesh = CGAL::Surface_mesh<Point_3>;
 using face_descriptor = typename boost::graph_traits<Mesh>::face_descriptor;
 
-void test(const std::string& mesh_filename,
+void test(const std::filesystem::path& mesh_filename,
           const std::vector<FT>& offset_times,
           const bool invert = false,
           const std::filesystem::path& save_path = std::filesystem::current_path(),
@@ -38,7 +38,7 @@ void test(const std::string& mesh_filename,
   std::cout << (invert ? "(inverted weights)" : "") << std::endl;
 
   // do nothing if filename is commented (used in scripts)
-  if (std::string_view(mesh_filename) == "#" || std::string_view(mesh_filename) == "//") {
+  if (mesh_filename == "#" || mesh_filename == "//") {
     std::cerr << mesh_filename << " is not a valid path" << std::endl;
     failed = true;
     return;
@@ -64,8 +64,8 @@ void test(const std::string& mesh_filename,
   std::ofstream log;
 
   if (redict_stdout) {
-    std::string mesh_file_stem = std::filesystem::path(mesh_filename).stem().string();
-    std::string log_path = "logs/" + mesh_file_stem + ".log";
+    std::filesystem::path log_path = "logs" / mesh_filename.stem();
+    log_path += ".log";
     std::cout << "Writing to " << log_path << std::endl;
     log.open(log_path, std::ios::out | std::ios::trunc);
     log.precision(17);
