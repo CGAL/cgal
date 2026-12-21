@@ -1041,7 +1041,9 @@ update_star_self(const Vertex_handle& vertex)
       if(!recompute)
       {
         // unchanged data
-        r_c3t3_.set_surface_info(c, k, r_c3t3_.surface_info(mirror_f));
+        c->set_surface_patch_index(k, mirror_f.first->surface_patch_index(mirror_f.second));
+        c->set_facet_surface_center(k, mirror_f.first->get_facet_surface_center(mirror_f.second));
+        c->set_facet_surface_center_index(k, mirror_f.first->get_facet_surface_center_index(mirror_f.second));
       }
     }
     // else : f was not restricted before insertion, so it is unchanged
