@@ -44,10 +44,9 @@
 #include <boost/iterator/function_output_iterator.hpp>
 #include <boost/range/irange.hpp>
 
-#include <exception>
+#include <atomic>
 #include <sstream>
 #include <type_traits>
-#include <typeinfo>
 #include <vector>
 
 #include <CGAL/Polygon_mesh_processing/internal/soup_and_face_graph_tree_helper.h>
@@ -218,36 +217,49 @@ struct Triangle_mesh_and_triangle_soup_wrapper< std::pair<const PointRange&, con
   }
 };
 
+// Writes at most `maxval` elements (counting those already in `counter`) and then sets the flag `stop`, which is
+// read by `go_further()` in the traversal traits below. Several threads can write at the same time if `out` allows it.
 template<typename OutputIterator>
-struct Throw_at_count_reached_output_iterator
+struct Limited_output_iterator
 {
-  using Self = Throw_at_count_reached_output_iterator<OutputIterator>;
+  using Self = Limited_output_iterator<OutputIterator>;
   std::atomic<unsigned int> &counter;
   std::atomic<bool> &stop;
-  const unsigned int &maxval;
+  const unsigned int maxval;
   OutputIterator out;
 
   using iterator_category = std::output_iterator_tag;
-  Throw_at_count_reached_output_iterator(std::atomic<unsigned int> &counter,
-                                         std::atomic<bool> &stop,
-                                         const unsigned int &maxval,
-                                         OutputIterator out)
+  Limited_output_iterator(std::atomic<unsigned int> &counter,
+                          std::atomic<bool> &stop,
+                          const unsigned int maxval,
+                          OutputIterator out)
     : counter(counter), stop(stop), maxval(maxval), out(out)
   {}
 
   template<class T>
   Self& operator=(const T& t)
   {
-    *out++ = t;
-    ++counter;
-    if(counter >= maxval && !stop.exchange(true, std::memory_order_relaxed))
-        throw CGAL::internal::Throw_at_output_exception();
+    const unsigned int n = counter.fetch_add(1, std::memory_order_relaxed);
+    if(n < maxval)
+      *out++ = t;
+    if(n + 1 >= maxval)
+      stop.store(true, std::memory_order_relaxed);
     return *this;
   }
 
   Self& operator*(){ return *this; }
   Self& operator++(){ return *this; }
   Self& operator++(int){ return *this; }
+};
+
+// Sets a flag as soon as something is being written. The flag is read by `go_further()` in the traversal traits
+// below, so that the traversal stops (in all threads) without having to throw an exception.
+struct Set_flag_at_output
+{
+  std::atomic<bool>& flag;
+
+  template<class T>
+  void operator()(const T& /* t */) const { flag.store(true, std::memory_order_relaxed); }
 };
 
 // Checks for 'real' intersections, i.e. not simply a shared vertex or edge
@@ -356,10 +368,11 @@ class Listing_self_intersecting_faces_traversal_traits
   using Node = ::CGAL::AABB_node<AABBTraits>;
 
 public:
-  Listing_self_intersecting_faces_traversal_traits(OutputIterator& out_it, const GT& gt, const AABBTraits& traits, const TriangleMesh &tm, const VertexPointMap &vpm)
-    : m_out_it(out_it), m_gt(gt), m_traits(traits), m_tm(tm), m_vpm(vpm) {}
+  Listing_self_intersecting_faces_traversal_traits(OutputIterator& out_it, const GT& gt, const AABBTraits& traits, const TriangleMesh &tm, const VertexPointMap &vpm, const std::atomic<bool>* stop = nullptr)
+    : m_out_it(out_it), m_gt(gt), m_traits(traits), m_tm(tm), m_vpm(vpm), m_stop(stop) {}
 
-  constexpr bool go_further() const { return true; }
+  bool go_further() const { return !m_stop || !m_stop->load(std::memory_order_relaxed); }
+
   void intersection(const Primitive& query, const Primitive& primitive)
   {
     if(do_faces_intersect<GT>(query.id(), primitive.id(), m_tm, m_vpm,
@@ -382,6 +395,7 @@ private:
   const AABBTraits& m_traits;
   const TriangleMesh& m_tm;
   const VertexPointMap& m_vpm;
+  const std::atomic<bool>* m_stop; // the traversal stops when the flag is set (never if null)
 };
 
 template<typename AABBTraits, typename GT, typename OutputIterator, typename TriangleMesh, typename VertexPointMap>
@@ -395,10 +409,11 @@ public:
                                                             const GT& gt,
                                                             OutputIterator& out_,
                                                             const TriangleMesh& tm,
-                                                            const VertexPointMap& vpm)
-    : m_traits(traits), m_gt(gt), out(out_), m_tm(tm), m_vpm(vpm) {}
+                                                            const VertexPointMap& vpm,
+                                                            const std::atomic<bool>* stop = nullptr)
+    : m_traits(traits), m_gt(gt), out(out_), m_tm(tm), m_vpm(vpm), m_stop(stop) {}
 
-    constexpr bool go_further() const { return true; }
+  bool go_further() const { return !m_stop || !m_stop->load(std::memory_order_relaxed); }
 
   template<class Node_A, class Node_B>
   bool prefer_A_for_next_step(const Node_A&, const Node_B&, const std::size_t&, const std::size_t&) const {
@@ -418,13 +433,13 @@ public:
 
   void intersection(const Primitive& primitive1, const Node& node2, std::size_t nb_primitives_2)
   {
-    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm);
+    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm, m_stop);
     node2.traversal( primitive1, traits, nb_primitives_2);
   }
 
   void intersection(const Node& node1, std::size_t nb_primitives_1, const Primitive& primitive2)
   {
-    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm);
+    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm, m_stop);
     node1.traversal( primitive2, traits, nb_primitives_1);
   }
 
@@ -439,6 +454,7 @@ private:
   OutputIterator& out;
   const TriangleMesh& m_tm;
   const VertexPointMap& m_vpm;
+  const std::atomic<bool>* m_stop; // the traversal stops when the flag is set (never if null)
 };
 
 template <class ConcurrencyTag,
@@ -450,7 +466,8 @@ FacePairOutputIterator
 self_intersections_impl(const FaceRange& face_range,
                         const TriangleMesh& tmesh,
                         FacePairOutputIterator out,
-                        const bool throw_on_SI,
+                        std::atomic<bool>* self_intersection_found, // if not null, stop at the first self-intersection
+                                                                    // and set the flag instead of writing in `out`
                         const NamedParameters& np)
 {
   using CGAL::parameters::choose_parameter;
@@ -497,8 +514,11 @@ self_intersections_impl(const FaceRange& face_range,
     // tiny fixme: if f is degenerate, we might still have a real intersection between f
     // and another face f', but right now we are not creating a box for f and thus not returning those
     if(collinear(p, q, r)){
-      if(throw_on_SI)
-        throw CGAL::internal::Throw_at_output_exception();
+      if(self_intersection_found != nullptr)
+      {
+        self_intersection_found->store(true, std::memory_order_relaxed);
+        return out;
+      }
       else
       {
         *out++= std::make_pair(f, f);
@@ -515,19 +535,18 @@ self_intersections_impl(const FaceRange& face_range,
   if(faces_not_degenerated.empty())
     return out;
 
-  // In case we are throwing, like in `does_self_intersect()`, we keep the geometric test to throw ASAP.
-  // This is obviously not optimal if there are no or few self-intersections: it would be a greater speed-up
-  // to do the same as for `self_intersections()`. However, doing like `self_intersections()` would
-  // be a major slow-down over sequential code if there are a lot of self-intersections...
-#if !defined(CGAL_LINKED_WITH_TBB)
-  using Throwing_output_iterator = boost::function_output_iterator<CGAL::internal::Throw_at_output>;
-#else
-  using Throwing_output_iterator = boost::function_output_iterator<CGAL::internal::Concurrent_throw_at_output>;
-#endif
-  Throwing_output_iterator throwing_filter;
-
   AABB_tree tree;
   Wrapper::template build_tree<ConcurrencyTag>(faces_not_degenerated, tree, tmesh, vpmap);
+
+  // If we only want to know whether there is a self-intersection, like in `does_self_intersect()`, the traversal
+  // is stopped by `go_further()` as soon as a pair is found, in both the sequential and the parallel versions
+  if(self_intersection_found != nullptr)
+  {
+    auto flag_out = boost::make_function_output_iterator(Set_flag_at_output{*self_intersection_found});
+    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, flag_out, tmesh, vpmap, self_intersection_found);
+    CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+    return out;
+  }
 
 #if !defined(CGAL_LINKED_WITH_TBB)
   static_assert (!(std::is_convertible<ConcurrencyTag, Parallel_tag>::value),
@@ -538,32 +557,15 @@ self_intersections_impl(const FaceRange& face_range,
     // Write in a concurrent vector all pairs that intersect
     using Face_pairs = tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor> >;
     using Face_pairs_inserter = std::back_insert_iterator<Face_pairs>;
-    //for maximum_number
-    using Throw_iterator = internal::Throw_at_count_reached_output_iterator<Face_pairs_inserter>;
 
     Face_pairs face_pairs;
-    if(throw_on_SI)
+    if(do_limit)
     {
-      Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, throwing_filter, tmesh, vpmap);
+      std::atomic<unsigned int> atomic_counter(counter);
+      std::atomic<bool> stop(false);
+      internal::Limited_output_iterator<Face_pairs_inserter> l_out(atomic_counter, stop, maximum_number, std::back_inserter(face_pairs));
+      Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap, &stop);
       CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
-    }
-    else if(do_limit)
-    {
-      try
-      {
-        std::atomic<unsigned int> atomic_counter(counter);
-        std::atomic<bool> atomic_flag(false);
-        Throw_iterator count_filter(atomic_counter, atomic_flag, maximum_number, std::back_inserter(face_pairs));
-        Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, count_filter, tmesh, vpmap);
-        CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
-      }
-      catch(const CGAL::internal::Throw_at_output_exception&)
-      {
-        // Sequentially write into the output iterator
-        for(std::size_t i=0; i<face_pairs.size(); ++i)
-          *out ++= face_pairs[i];
-        return out;
-      }
     }
     else
     {
@@ -581,32 +583,14 @@ self_intersections_impl(const FaceRange& face_range,
 #endif
 
   // Sequential version of the code
-  if(throw_on_SI)
+  if(do_limit)
   {
-    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, throwing_filter, tmesh, vpmap);
+    std::atomic<unsigned int> atomic_counter(counter);
+    std::atomic<bool> stop(false);
+    internal::Limited_output_iterator<FacePairOutputIterator> l_out(atomic_counter, stop, maximum_number, out);
+    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap, &stop);
     CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
-  }
-  else if(do_limit)
-  {
-    using Count_and_throw_filter = std::function<void(const std::pair<face_descriptor, face_descriptor>&) >;
-    std::size_t nbi=0;
-    Count_and_throw_filter max_inter_counter = [&nbi, maximum_number, &out](const std::pair<face_descriptor, face_descriptor>& f_pair)
-    {
-      *out++=f_pair;
-      if (++nbi == maximum_number)
-        throw CGAL::internal::Throw_at_output_exception();
-    };
-
-    try
-    {
-      auto l_out = boost::make_function_output_iterator(max_inter_counter);
-      Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap);
-      CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
-    }
-    catch (const CGAL::internal::Throw_at_output_exception&)
-    {
-      return out;
-    }
+    return l_out.out;
   }
   else
   {
@@ -663,8 +647,6 @@ self_intersections_impl(const FaceRange& face_range,
  *     \cgalParamDescription{the maximum number of self intersections that will be detected and returned by the function.}
  *     \cgalParamType{unsigned int}
  *     \cgalParamDefault{No limit.}
- *     \cgalParamExtra{In parallel mode, the number of returned self-intersections is at least `maximum_number`
- *     (and not exactly that number) as no strong synchronization is put on threads for performance reasons.}
  *   \cgalParamNEnd
  * \cgalNamedParamsEnd
  *
@@ -683,7 +665,7 @@ self_intersections(const FaceRange& face_range,
                          FacePairOutputIterator out,
                    const NamedParameters& np = parameters::default_values())
 {
-  return internal::self_intersections_impl<ConcurrencyTag>(face_range, tmesh, out, false /*don't throw*/, np);
+  return internal::self_intersections_impl<ConcurrencyTag>(face_range, tmesh, out, nullptr /*report all pairs*/, np);
 }
 
 /**
@@ -732,8 +714,6 @@ self_intersections(const FaceRange& face_range,
  *     \cgalParamDescription{the maximum number of self intersections that will be detected and returned by the function.}
  *     \cgalParamType{unsigned int}
  *     \cgalParamDefault{No limit.}
- *     \cgalParamExtra{In parallel mode, the number of returned self-intersections is at least `maximum_number`
- *     (and not exactly that number) as no strong synchronization is put on threads for performance reasons.}
  *   \cgalParamNEnd
  * \cgalNamedParamsEnd
  *
@@ -801,27 +781,10 @@ bool does_self_intersect(const FaceRange& face_range,
                          const TriangleMesh& tmesh,
                          const NamedParameters& np = parameters::default_values())
 {
-  try
-  {
-    CGAL::Emptyset_iterator unused_out;
-    internal::self_intersections_impl<ConcurrencyTag>(face_range, tmesh, unused_out, true /*throw*/, np);
-  }
-  catch (const CGAL::internal::Throw_at_output_exception&)
-  {
-    return true;
-  }
-  #if defined(CGAL_LINKED_WITH_TBB) && TBB_USE_CAPTURED_EXCEPTION
-  catch (const tbb::captured_exception& e)
-  {
-    const char* ti1 = e.name();
-    const char* ti2 = typeid(const CGAL::internal::Throw_at_output_exception&).name();
-    const std::string tn1(ti1);
-    const std::string tn2(ti2);
-    if (tn1 == tn2) return true;
-    else throw;
-  }
-  #endif
-  return false;
+  CGAL::Emptyset_iterator unused_out;
+  std::atomic<bool> self_intersection_found(false);
+  internal::self_intersections_impl<ConcurrencyTag>(face_range, tmesh, unused_out, &self_intersection_found, np);
+  return self_intersection_found;
 }
 
 /**
@@ -905,8 +868,6 @@ bool does_self_intersect(const TriangleMesh& tmesh,
  *     \cgalParamDescription{the maximum number of self intersections that will be detected and returned by the function.}
  *     \cgalParamType{unsigned int}
  *     \cgalParamDefault{No limit.}
- *     \cgalParamExtra{In parallel mode, the number of returned self-intersections is at least `maximum_number`
- *     (and not exactly that number) as no strong synchronization is put on threads for performance reasons.}
  *   \cgalParamNEnd
  *
  *   \cgalParamNBegin{point_map}
@@ -1021,40 +982,23 @@ bool does_triangle_soup_self_intersect(const PointRange& points,
                                        const TriangleRange& triangles,
                                        const CGAL_NP_CLASS& np = parameters::default_values())
 {
-  try
-  {
-    using parameters::choose_parameter;
-    using parameters::get_parameter;
+  using parameters::choose_parameter;
+  using parameters::get_parameter;
 
-    CGAL::Emptyset_iterator unused_out;
-    using Point_map_base = typename CGAL::GetPointMap<PointRange, CGAL_NP_CLASS>::const_type;
-    Point_map_base pm_base = choose_parameter<Point_map_base>(get_parameter(np, internal_np::point_map));
-    using Point_map = internal::Property_map_for_soup<PointRange, Point_map_base>;
-    using GT = typename GetPolygonSoupGeomTraits<PointRange, CGAL_NP_CLASS>::type;
-    GT gt = choose_parameter<GT>(get_parameter(np, internal_np::geom_traits));
+  CGAL::Emptyset_iterator unused_out;
+  std::atomic<bool> self_intersection_found(false);
+  using Point_map_base = typename CGAL::GetPointMap<PointRange, CGAL_NP_CLASS>::const_type;
+  Point_map_base pm_base = choose_parameter<Point_map_base>(get_parameter(np, internal_np::point_map));
+  using Point_map = internal::Property_map_for_soup<PointRange, Point_map_base>;
+  using GT = typename GetPolygonSoupGeomTraits<PointRange, CGAL_NP_CLASS>::type;
+  GT gt = choose_parameter<GT>(get_parameter(np, internal_np::geom_traits));
 
-    internal::self_intersections_impl<ConcurrencyTag>(boost::irange<std::size_t>(0, triangles.size()),
-                                                      std::make_pair(std::cref(points), std::cref(triangles)),
-                                                      unused_out, true /*throw*/,
-                                                      parameters::vertex_point_map(Point_map(points,pm_base))
-                                                                 .geom_traits(gt));
-  }
-  catch (const CGAL::internal::Throw_at_output_exception&)
-  {
-    return true;
-  }
-  #if defined(CGAL_LINKED_WITH_TBB) && TBB_USE_CAPTURED_EXCEPTION
-  catch (const tbb::captured_exception& e)
-  {
-    const char* ti1 = e.name();
-    const char* ti2 = typeid(const CGAL::internal::Throw_at_output_exception&).name();
-    const std::string tn1(ti1);
-    const std::string tn2(ti2);
-    if (tn1 == tn2) return true;
-    else throw;
-  }
-  #endif
-  return false;
+  internal::self_intersections_impl<ConcurrencyTag>(boost::irange<std::size_t>(0, triangles.size()),
+                                                    std::make_pair(std::cref(points), std::cref(triangles)),
+                                                    unused_out, &self_intersection_found,
+                                                    parameters::vertex_point_map(Point_map(points,pm_base))
+                                                               .geom_traits(gt));
+  return self_intersection_found;
 }
 
 }// namespace Polygon_mesh_processing
