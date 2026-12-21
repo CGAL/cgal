@@ -42,7 +42,7 @@ bool clamp_weights(const PolygonMesh& pmesh, FaceWeightMap fwm)
   using FT = typename boost::property_traits<FaceWeightMap>::value_type;
 
   bool has_positive_weights = false, has_negative_weights = false;
-  FT eps_weight = std::numeric_limits<double>::max(); // 'double' on purpose
+  FT eps_weight = (std::numeric_limits<double>::max)(); // 'double' on purpose
   for (face_descriptor f : faces(pmesh)) {
     const FT& weight = get(fwm, f);
     if (weight > 0) {
