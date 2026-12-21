@@ -207,6 +207,9 @@ Release date: December 2026
   which duplicates elements so as to achieve a combinatorially manifold structure. The new named parameter
   `number_of_corners` can be used to check if duplication happened by comparing its value to
   the number of vertices of the output mesh.
+- Added a new named parameter `do_not_triangulate_faces` to
+  [`CGAL::Polygon_mesh_processing::split_long_edges()`](https://doc.cgal.org/6.3/PMP_Remeshing/group__PMP__local__remeshing__grp.html),
+  to split edges without triangulating the incident faces, which then become polygonal faces.
 
 ### [Polygon Mesh Processing - Mesh Repair](https://doc.cgal.org/6.3/Manual/packages.html#PkgPMPMeshRepair)
 
