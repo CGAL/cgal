@@ -94,7 +94,7 @@ bool test_conservative_bbox_test() {
  *         otherwise.
  */
 template <typename K>
-bool test_tree(const std::string& filename, const std::string& kernel_name) {
+bool test_tree(const std::filesystem::path& filename, const std::string& kernel_name) {
   using Point = typename K::Point_3;
   using Mesh = CGAL::Surface_mesh<Point>;
   using Primitive = CGAL::AABB_face_graph_triangle_primitive<Mesh>;
@@ -191,10 +191,10 @@ bool test_tree(const std::string& filename, const std::string& kernel_name) {
 
 int main(int argc, char* argv[]) {
   bool ok = test_conservative_bbox_test();
-  const std::vector<std::string> filenames = (argc > 1) ?
-    std::vector<std::string>(argv + 1, argv + argc) :
-    std::vector<std::string>{ CGAL::data_file_path("meshes/cube_meshed.off"), CGAL::data_file_path("meshes/cross.off"),
-                              CGAL::data_file_path("meshes/joint.off") };
+  const std::vector<std::filesystem::path> filenames = (argc > 1) ?
+    std::vector<std::filesystem::path>(argv + 1, argv + argc) :
+    std::vector<std::filesystem::path>{ CGAL::data_file_path("meshes/cube_meshed.off"), CGAL::data_file_path("meshes/cross.off"),
+                                        CGAL::data_file_path("meshes/joint.off") };
   for (const auto& filename : filenames) {
     ok &= test_tree<Epick>(filename, "Epick");
     ok &= test_tree<Epeck>(filename, "Epeck");
