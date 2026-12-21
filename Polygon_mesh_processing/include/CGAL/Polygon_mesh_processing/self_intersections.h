@@ -326,9 +326,12 @@ bool do_faces_intersect(typename Triangle_mesh_and_triangle_soup_wrapper<TM, GT,
     const Segment s1 = construct_segment(get(vpmap, hv[(i+1)%3]), get(vpmap, hv[(i+2)%3]));
     const Segment s2 = construct_segment(get(vpmap, gv[(j+1)%3]), get(vpmap, gv[(j+2)%3]));
 
-    if(do_intersect(t1, s2))
+    const Bbox_3 bs1 = s1.bbox();
+    const Bbox_3 bs2 = s2.bbox();
+    const Bbox_3 bv = get(vpmap, hv[i]).bbox();
+    if(do_overlap(bs1 + bv, bs2) && do_intersect(t1, s2))
       return true;
-    else if(do_intersect(t2, s1))
+    else if(do_overlap(bs2 + bv, bs1) && do_intersect(t2, s1))
       return true;
 
     return false;
@@ -337,7 +340,7 @@ bool do_faces_intersect(typename Triangle_mesh_and_triangle_soup_wrapper<TM, GT,
   // check for geometric intersection
   const Triangle th = construct_triangle(get(vpmap, hv[0]), get(vpmap, hv[1]), get(vpmap, hv[2]));
   const Triangle tg = construct_triangle(get(vpmap, gv[0]), get(vpmap, gv[1]), get(vpmap, gv[2]));
-  if(do_intersect(th, tg))
+  if(do_overlap(th.bbox(), tg.bbox()) && do_intersect(th, tg))
     return true;
 
   return false;
