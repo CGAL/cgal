@@ -975,10 +975,23 @@ public:
     return true;
   }
 
+  // `point` is where the offset planes of the facets of `edge` and of `other_edge` meet, at `event_time`
   static bool check_bisectors(const EdgeSPtr& edge,
+                              const EdgeSPtr& other_edge,
                               const Point_3& point,
                               const FT& event_time)
   {
+    // If a facet of `other_edge` is the source (or target) facet of `edge`, `point` is the source
+    // (or target) vertex of `edge` at `event_time`
+    const FacetSPtr facet_src = edge->get_facet_src();
+    const FacetSPtr facet_tgt = edge->get_facet_tgt();
+    for (const FacetSPtr& facet : { other_edge->get_facet_L(), other_edge->get_facet_R() }) {
+      CGAL_SS3_DEBUG_SPTR(facet);
+      if ((facet == facet_src || facet == facet_tgt)) {
+        return true;
+      }
+    }
+
     std::optional<FT> vanish_time = Hds_utils::get_vanish_time(edge);
     Point_3 o_src = Transformation::offset_point_from_base(edge->source(), event_time);
     if (vanish_time.has_value() && event_time == *vanish_time) {
@@ -1359,7 +1372,7 @@ public:
         CGAL_assertion(lt2 == rt2);
         CGAL_assertion(!is_negative(lt2));
 
-        if (!check_bisectors(edge_2, point, event_time)) {
+        if (!check_bisectors(edge_2, edge, point, event_time)) {
           continue;
         }
 
@@ -1739,8 +1752,8 @@ public:
                                                      edge_22->get_facet_L(),
                                                      edge_22->get_facet_R());
 
-    if (!check_bisectors(edge_11, point, event_time) ||
-        !check_bisectors(edge_22, point, event_time)) {
+    if (!check_bisectors(edge_11, edge_22, point, event_time) ||
+        !check_bisectors(edge_22, edge_11, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Generic vertex event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -1807,8 +1820,8 @@ public:
                                                      edge_22->get_facet_L(),
                                                      edge_22->get_facet_R());
 
-    if (!check_bisectors(edge_11, point, event_time) ||
-        !check_bisectors(edge_22, point, event_time)) {
+    if (!check_bisectors(edge_11, edge_22, point, event_time) ||
+        !check_bisectors(edge_22, edge_11, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Vertex event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -1874,8 +1887,8 @@ public:
                                                      edge_22->get_facet_L(),
                                                      edge_22->get_facet_R());
 
-    if (!check_bisectors(edge_11, point, event_time) ||
-        !check_bisectors(edge_22, point, event_time)) {
+    if (!check_bisectors(edge_11, edge_22, point, event_time) ||
+        !check_bisectors(edge_22, edge_11, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Flip Vertex event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -1937,8 +1950,8 @@ public:
                                                      edge_2->get_facet_L(),
                                                      edge_2->get_facet_R());
 
-    if (!check_bisectors(edge_1, point, event_time) ||
-        !check_bisectors(edge_2, point, event_time)) {
+    if (!check_bisectors(edge_1, edge_2, point, event_time) ||
+        !check_bisectors(edge_2, edge_1, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(16, "Surface event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -1968,8 +1981,8 @@ public:
                                                      edge_2->get_facet_L(),
                                                      edge_2->get_facet_R());
 
-    if (!check_bisectors(edge_1, point, event_time) ||
-        !check_bisectors(edge_2, point, event_time)) {
+    if (!check_bisectors(edge_1, edge_2, point, event_time) ||
+        !check_bisectors(edge_2, edge_1, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Polyhedron split event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -2045,8 +2058,8 @@ public:
                                                      edge_22->get_facet_L(),
                                                      edge_22->get_facet_R());
 
-    if (!check_bisectors(edge_11, point, event_time) ||
-        !check_bisectors(edge_22, point, event_time)) {
+    if (!check_bisectors(edge_11, edge_22, point, event_time) ||
+        !check_bisectors(edge_22, edge_11, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Split merge event: bisector check failure");
       return Abstract_event_sptr();
     }
@@ -2075,8 +2088,8 @@ public:
                                                      edge_2->get_facet_L(),
                                                      edge_2->get_facet_R());
 
-    if (!check_bisectors(edge_1, point, event_time) ||
-        !check_bisectors(edge_2, point, event_time)) {
+    if (!check_bisectors(edge_1, edge_2, point, event_time) ||
+        !check_bisectors(edge_2, edge_1, point, event_time)) {
       CGAL_SS3_CORE_TRACE_V(8, "Edge split rejected at pop time");
       return Abstract_event_sptr();
     }
