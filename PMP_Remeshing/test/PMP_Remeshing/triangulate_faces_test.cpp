@@ -297,9 +297,10 @@ struct Parent_tracking_visitor
 
 template <typename K>
 bool
-test_triangulate_faces_with_face_patch_map()
+test_triangulate_faces_with_face_patch_map(const bool face_by_face)
 {
-  std::cout << "\n--- test_triangulate_faces_with_face_patch_map(" << typeid(K).name() << ") ---" << std::endl;
+  std::cout << "\n--- test_triangulate_faces_with_face_patch_map(" << typeid(K).name() << ", "
+            << (face_by_face ? "triangulate_face" : "triangulate_faces") << ") ---" << std::endl;
 
   using Point = typename K::Point_3;
   using Surface_mesh = CGAL::Surface_mesh<Point>;
@@ -325,10 +326,20 @@ test_triangulate_faces_with_face_patch_map()
   face_descriptor current;
   std::unordered_map<face_descriptor, face_descriptor> parent;
   Parent_tracking_visitor<Surface_mesh> visitor(current, parent);
-  bool success = CGAL::Polygon_mesh_processing::triangulate_faces(mesh,
-                                                                  CGAL::parameters::face_patch_map(fpmap)
-                                                                                   .visitor(visitor)
-                                                                                   .geom_traits(K()));
+  auto np = CGAL::parameters::face_patch_map(fpmap).visitor(visitor).geom_traits(K());
+
+  bool success = true;
+  if(face_by_face)
+  {
+    const std::vector<face_descriptor> input_faces(faces(mesh).begin(), faces(mesh).end());
+    for(face_descriptor f : input_faces)
+      if(!CGAL::Polygon_mesh_processing::triangulate_face(f, mesh, np))
+        success = false;
+  }
+  else
+  {
+    success = CGAL::Polygon_mesh_processing::triangulate_faces(faces(mesh), mesh, np);
+  }
   assert(CGAL::is_triangle_mesh(mesh));
   assert(!parent.empty());
 
@@ -401,7 +412,8 @@ int main(int argc, char** argv)
   assert(test_triangulate_face<Epic>());
   assert(test_triangulate_triangle_face<Epic>());
   assert(test_dual_with_various_faces<Epic>());
-  assert(test_triangulate_faces_with_face_patch_map<Epic>());
+  assert(test_triangulate_faces_with_face_patch_map<Epic>(false));
+  assert(test_triangulate_faces_with_face_patch_map<Epic>(true));
   assert(test_triangulate_soup<Epic>());
 
   assert(test_triangulate_faces<Epec>());
@@ -410,7 +422,8 @@ int main(int argc, char** argv)
   assert(test_triangulate_face<Epec>());
   assert(test_triangulate_triangle_face<Epec>());
   assert(test_dual_with_various_faces<Epec>());
-  assert(test_triangulate_faces_with_face_patch_map<Epec>());
+  assert(test_triangulate_faces_with_face_patch_map<Epec>(false));
+  assert(test_triangulate_faces_with_face_patch_map<Epec>(true));
   assert(test_triangulate_soup<Epec>());
 
   std::cout << "Done" << std::endl;
