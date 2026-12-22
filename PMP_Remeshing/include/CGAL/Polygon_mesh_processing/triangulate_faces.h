@@ -123,6 +123,32 @@ struct Face_patch_map_updater_visitor
   }
 };
 
+// if a face patch map is given, wraps the visitor of `np` so that it updates the face patch map
+template <typename PolygonMesh, typename NamedParameters>
+auto with_face_patch_map_updater(const NamedParameters& np)
+{
+  if constexpr(parameters::is_default_parameter<NamedParameters, internal_np::face_patch_t>::value)
+  {
+    return np;
+  }
+  else
+  {
+    using parameters::choose_parameter;
+    using parameters::get_parameter;
+
+    using Visitor = typename internal_np::Lookup_named_param_def<
+                                            internal_np::visitor_t,
+                                            NamedParameters,
+                                            Triangulate_faces::Default_visitor<PolygonMesh> // default
+                                          >::type;
+    Visitor visitor = choose_parameter<Visitor>(get_parameter(np, internal_np::visitor));
+    auto fpmap = get_parameter(np, internal_np::face_patch);
+    using FPMap = decltype(fpmap);
+
+    return np.visitor(Face_patch_map_updater_visitor<PolygonMesh, FPMap, Visitor>(visitor, fpmap));
+  }
+}
+
 template <typename PolygonMesh>
 class Triangulate_polygon_mesh_modifier
 {
@@ -396,6 +422,15 @@ public:
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
 *   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of `f`
+*                     have the same patch id as `f`.}
+*   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
 * This function calls `CGAL::Polygon_mesh_processing::triangulate_hole_polyline()`.
@@ -414,7 +449,8 @@ bool triangulate_face(typename boost::graph_traits<PolygonMesh>::face_descriptor
                       const NamedParameters& np = parameters::default_values())
 {
   internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
-  return modifier(f, pmesh, np);
+  const auto np_with_fpm = internal::with_face_patch_map_updater<PolygonMesh>(np);
+  return modifier(f, pmesh, np_with_fpm);
 }
 
 /**
@@ -492,39 +528,17 @@ bool triangulate_faces(const FaceRange& face_range,
   // that invalidates the range [facets_begin(), facets_end()[.
   std::vector<face_descriptor> facets(std::begin(face_range), std::end(face_range));
 
-  auto triangulate_all = [&](const auto& np_)
-  {
-    bool result = true;
-    internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
-    for(face_descriptor f : facets)
-    {
-      if(!modifier(f, pmesh, np_))
-        result = false;
-    }
-    return result;
-  };
+  const auto np_with_fpm = internal::with_face_patch_map_updater<PolygonMesh>(np);
 
-  if constexpr(parameters::is_default_parameter<NamedParameters, internal_np::face_patch_t>::value)
+  bool result = true;
+  internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
+  for(face_descriptor f : facets)
   {
-    return triangulate_all(np);
+    if(!modifier(f, pmesh, np_with_fpm))
+      result = false;
   }
-  else
-  {
-    using parameters::choose_parameter;
-    using parameters::get_parameter;
 
-    using Visitor = typename internal_np::Lookup_named_param_def<
-                                            internal_np::visitor_t,
-                                            NamedParameters,
-                                            Triangulate_faces::Default_visitor<PolygonMesh> // default
-                                          >::type;
-    Visitor visitor = choose_parameter<Visitor>(get_parameter(np, internal_np::visitor));
-    auto fpmap = get_parameter(np, internal_np::face_patch);
-    using FPMap = decltype(fpmap);
-
-    internal::Face_patch_map_updater_visitor<PolygonMesh, FPMap, Visitor> fpm_visitor(visitor, fpmap);
-    return triangulate_all(np.visitor(fpm_visitor));
-  }
+  return result;
 }
 
 /**
