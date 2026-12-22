@@ -457,6 +457,15 @@ bool triangulate_face(typename boost::graph_traits<PolygonMesh>::face_descriptor
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
 *   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of a face `f`
+*                     have the same patch id as `f`.}
+*   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
 * This function calls `CGAL::Polygon_mesh_processing::triangulate_hole_polyline()` for each face.
@@ -477,8 +486,6 @@ bool triangulate_faces(const FaceRange& face_range,
                        const NamedParameters& np = parameters::default_values())
 {
   using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
-
-  bool result = true;
 
   // One needs to store the facets into a vector, because the list of
   // facets of the polyhedron will be modified during the loop, and
@@ -555,6 +562,15 @@ bool triangulate_faces(const FaceRange& face_range,
 *     \cgalParamDefault{`Triangulate_faces::Default_visitor<PolygonMesh>`}
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
+*   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of a face `f`
+*                     have the same patch id as `f`.}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
