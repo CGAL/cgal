@@ -178,7 +178,7 @@ bool parse_args(int argc, char** argv,
     try {
       FT val = std::stod(s);
       unique_offset_times.insert(val);
-    } catch (const std::exception& e) {
+    } catch (const std::exception&) {
       std::cerr << "Error: invalid time value '" << s << "'" << std::endl;
       return false;
     }
