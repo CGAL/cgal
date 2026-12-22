@@ -338,9 +338,12 @@ bool do_faces_intersect(typename Triangle_mesh_and_triangle_soup_wrapper<TM, GT,
     const Segment s1 = construct_segment(get(vpmap, hv[(i+1)%3]), get(vpmap, hv[(i+2)%3]));
     const Segment s2 = construct_segment(get(vpmap, gv[(j+1)%3]), get(vpmap, gv[(j+2)%3]));
 
-    if(do_intersect(t1, s2))
+    const Bbox_3 bs1 = s1.bbox();
+    const Bbox_3 bs2 = s2.bbox();
+    const Bbox_3 bv = get(vpmap, hv[i]).bbox();
+    if(do_overlap(bs1 + bv, bs2) && do_intersect(t1, s2))
       return true;
-    else if(do_intersect(t2, s1))
+    else if(do_overlap(bs2 + bv, bs1) && do_intersect(t2, s1))
       return true;
 
     return false;
@@ -354,108 +357,6 @@ bool do_faces_intersect(typename Triangle_mesh_and_triangle_soup_wrapper<TM, GT,
 
   return false;
 }
-
-template<typename AABBTraits, typename GT, typename OutputIterator, typename TriangleMesh, typename VertexPointMap>
-class Listing_self_intersecting_faces_traversal_traits
-{
-  using FT = typename AABBTraits::FT;
-  using Point = typename AABBTraits::Point;
-  using Primitive = typename AABBTraits::Primitive;
-  using Bounding_box = typename AABBTraits::Bounding_box;
-  using Primitive_id = typename AABBTraits::Primitive::Id;
-  using Point_and_primitive_id = typename AABBTraits::Point_and_primitive_id;
-  using Object_and_primitive_id = typename AABBTraits::Object_and_primitive_id;
-  using Node = ::CGAL::AABB_node<AABBTraits>;
-
-public:
-  Listing_self_intersecting_faces_traversal_traits(OutputIterator& out_it, const GT& gt, const AABBTraits& traits, const TriangleMesh &tm, const VertexPointMap &vpm, const std::atomic<bool>* stop = nullptr)
-    : m_out_it(out_it), m_gt(gt), m_traits(traits), m_tm(tm), m_vpm(vpm), m_stop(stop) {}
-
-  bool go_further() const { return !m_stop || !m_stop->load(std::memory_order_relaxed); }
-
-  void intersection(const Primitive& query, const Primitive& primitive)
-  {
-    if(do_faces_intersect<GT>(query.id(), primitive.id(), m_tm, m_vpm,
-                              m_gt.construct_segment_3_object(),
-                              m_gt.construct_triangle_3_object(),
-                              m_gt.do_intersect_3_object()))
-    {
-      *m_out_it++ = std::make_pair(query.id(), primitive.id());
-    }
-  }
-
-  bool do_intersect(const Primitive& query, const Node& node) const
-  {
-    return m_traits.do_intersect_object()(CGAL::internal::Primitive_helper<AABBTraits>::get_datum(query, m_traits).bbox(), node.bbox());
-  }
-
-private:
-  OutputIterator& m_out_it;
-  const GT& m_gt;
-  const AABBTraits& m_traits;
-  const TriangleMesh& m_tm;
-  const VertexPointMap& m_vpm;
-  const std::atomic<bool>* m_stop; // the traversal stops when the flag is set (never if null)
-};
-
-template<typename AABBTraits, typename GT, typename OutputIterator, typename TriangleMesh, typename VertexPointMap>
-class Listing_self_intersecting_faces_one_tree_traversal_traits
-{
-  using Primitive = typename AABBTraits::Primitive;
-  using Node = ::CGAL::AABB_node<AABBTraits>;
-
-public:
-  Listing_self_intersecting_faces_one_tree_traversal_traits(const AABBTraits& traits,
-                                                            const GT& gt,
-                                                            OutputIterator& out_,
-                                                            const TriangleMesh& tm,
-                                                            const VertexPointMap& vpm,
-                                                            const std::atomic<bool>* stop = nullptr)
-    : m_traits(traits), m_gt(gt), out(out_), m_tm(tm), m_vpm(vpm), m_stop(stop) {}
-
-  bool go_further() const { return !m_stop || !m_stop->load(std::memory_order_relaxed); }
-
-  template<class Node_A, class Node_B>
-  bool prefer_A_for_next_step(const Node_A&, const Node_B&, const std::size_t&, const std::size_t&) const {
-    return false;
-  }
-
-  void intersection(const Primitive& primitive1, const Primitive& primitive2)
-  {
-    if(do_faces_intersect<GT>(primitive1.id(), primitive2.id(), m_tm, m_vpm,
-                              m_gt.construct_segment_3_object(),
-                              m_gt.construct_triangle_3_object(),
-                              m_gt.do_intersect_3_object()))
-    {
-      *out++ = std::make_pair(primitive1.id(), primitive2.id());
-    }
-  }
-
-  void intersection(const Primitive& primitive1, const Node& node2, std::size_t nb_primitives_2)
-  {
-    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm, m_stop);
-    node2.traversal( primitive1, traits, nb_primitives_2);
-  }
-
-  void intersection(const Node& node1, std::size_t nb_primitives_1, const Primitive& primitive2)
-  {
-    Listing_self_intersecting_faces_traversal_traits<AABBTraits, GT, OutputIterator, TriangleMesh, VertexPointMap> traits(out, m_gt, m_traits, m_tm, m_vpm, m_stop);
-    node1.traversal( primitive2, traits, nb_primitives_1);
-  }
-
-  bool do_intersect(const Node& node1, const Node& node2) const
-  {
-    return do_overlap(node1.bbox(), node2.bbox());
-  }
-
-private:
-  const AABBTraits& m_traits;
-  const GT& m_gt;
-  OutputIterator& out;
-  const TriangleMesh& m_tm;
-  const VertexPointMap& m_vpm;
-  const std::atomic<bool>* m_stop; // the traversal stops when the flag is set (never if null)
-};
 
 template <class ConcurrencyTag,
           class TriangleMesh,
@@ -538,13 +439,36 @@ self_intersections_impl(const FaceRange& face_range,
   AABB_tree tree;
   Wrapper::template build_tree<ConcurrencyTag>(faces_not_degenerated, tree, tmesh, vpmap);
 
+  // reports in `filter_out` the pairs of faces with overlapping bboxes that do intersect.
+  auto list_self_intersecting_faces = [&](auto& filter_out, auto stop)
+  {
+    auto filter = [&](const auto& f_pair)
+    {
+      if(do_faces_intersect<GT>(f_pair.first, f_pair.second, tmesh, vpmap,
+                                gt.construct_segment_3_object(),
+                                gt.construct_triangle_3_object(),
+                                gt.do_intersect_3_object()))
+        *filter_out++ = f_pair;
+    };
+    CGAL::internal::AABB_tree::Two_trees_listing_primitives_with_overlapping_bbox_traits
+      traversal_traits(tree.traits(), tree.traits(), boost::make_function_output_iterator(filter));
+    if constexpr(std::is_same_v<decltype(stop), std::nullptr_t>)
+    {
+      CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+    }
+    else
+    {
+      CGAL::internal::AABB_tree::Stoppable_traversal_traits<decltype(traversal_traits)> stoppable_traversal_traits(*stop, traversal_traits);
+      CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, stoppable_traversal_traits);
+    }
+  };
+
   // If we only want to know whether there is a self-intersection, like in `does_self_intersect()`, the traversal
   // is stopped by `go_further()` as soon as a pair is found, in both the sequential and the parallel versions
   if(self_intersection_found != nullptr)
   {
     auto flag_out = boost::make_function_output_iterator(Set_flag_at_output{*self_intersection_found});
-    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, flag_out, tmesh, vpmap, self_intersection_found);
-    CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+    list_self_intersecting_faces(flag_out, self_intersection_found);
     return out;
   }
 
@@ -564,14 +488,12 @@ self_intersections_impl(const FaceRange& face_range,
       std::atomic<unsigned int> atomic_counter(counter);
       std::atomic<bool> stop(false);
       internal::Limited_output_iterator<Face_pairs_inserter> l_out(atomic_counter, stop, maximum_number, std::back_inserter(face_pairs));
-      Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap, &stop);
-      CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+      list_self_intersecting_faces(l_out, &stop);
     }
     else
     {
       auto l_out = std::back_inserter(face_pairs);
-      Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap);
-      CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+      list_self_intersecting_faces(l_out, nullptr);
     }
 
     // Sequentially write into the output iterator
@@ -588,14 +510,12 @@ self_intersections_impl(const FaceRange& face_range,
     std::atomic<unsigned int> atomic_counter(counter);
     std::atomic<bool> stop(false);
     internal::Limited_output_iterator<FacePairOutputIterator> l_out(atomic_counter, stop, maximum_number, out);
-    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, l_out, tmesh, vpmap, &stop);
-    CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+    list_self_intersecting_faces(l_out, &stop);
     return l_out.out;
   }
   else
   {
-    Listing_self_intersecting_faces_one_tree_traversal_traits traversal_traits(tree.traits(), gt, out, tmesh, vpmap);
-    CGAL::internal::AABB_tree::one_tree_traversal<ConcurrencyTag>(tree, traversal_traits);
+    list_self_intersecting_faces(out, nullptr);
   }
   return out;
 }

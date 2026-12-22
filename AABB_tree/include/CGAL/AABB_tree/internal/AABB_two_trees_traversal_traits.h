@@ -240,24 +240,24 @@ public:
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), primitive2);
+    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits2);
+    traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).bbox(), primitive2);
   }
 
   void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits, nb_primitives_2);
+    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits2);
+    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).bbox(), traits, nb_primitives_2);
   }
 
   void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
   {
     using Wrap_iterator= Wrap_output_iterator<false, typename Primitive2::Id, typename Primitive1::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive2.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits1);
-    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits, nb_primitives_1);
+    Listing_bbox_primitive_traits<AABBTraits1, typename AABBTraits2::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits1);
+    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).bbox(), traits, nb_primitives_1);
   }
 
   bool do_intersect(const Node1& node1, const Node2& node2) const

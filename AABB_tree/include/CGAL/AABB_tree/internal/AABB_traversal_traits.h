@@ -17,11 +17,30 @@
 
 #include <CGAL/AABB_tree/internal/Primitive_helper.h>
 #include <CGAL/AABB_tree/internal/AABB_node.h>
+
+#include <atomic>
 #include <optional>
+#include <utility>
 
 namespace CGAL {
 
 namespace internal { namespace AABB_tree {
+
+// Wraps a traversal traits (for one tree or for two trees) so that the traversal ends as soon as `stop` is set.
+template <class Traits>
+class Stoppable_traversal_traits: public Traits
+{
+  const std::atomic<bool>& m_stop;
+public:
+  template <class... Args>
+  Stoppable_traversal_traits(const std::atomic<bool>& stop, Args&&... args)
+    : Traits(std::forward<Args>(args)...), m_stop(stop) {}
+
+  bool go_further() const
+  {
+    return !m_stop.load(std::memory_order_relaxed) && Traits::go_further();
+  }
+};
 
 template <class Value_type, typename Integral_type>
 class Counting_output_iterator {
