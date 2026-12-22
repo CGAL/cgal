@@ -28,7 +28,6 @@
 #include <CGAL/Bbox_3.h>
 #include <CGAL/boost/graph/helpers.h>
 #include <CGAL/boost/graph/properties.h>
-#include <CGAL/exceptions.h>
 #include <CGAL/intersections.h>
 #include <CGAL/iterator.h>
 #include <CGAL/Kernel/global_functions_3.h>
@@ -45,7 +44,6 @@
 #include <boost/range/irange.hpp>
 
 #include <atomic>
-#include <sstream>
 #include <type_traits>
 #include <vector>
 
