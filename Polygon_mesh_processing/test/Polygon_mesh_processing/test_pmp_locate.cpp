@@ -914,7 +914,7 @@ void test_rays_on_unit_square()
   typedef CGAL::AABB_face_graph_triangle_primitive<Mesh, WrappedVPM>              AABB_face_graph_primitive;
   typedef CGAL::AABB_traits_3<K, AABB_face_graph_primitive>                       AABB_face_graph_traits;
 
-  constexpr bool is_3D = (CGAL::Ambient_dimension<Point>::value == 3);
+  static constexpr bool is_3D = (CGAL::Ambient_dimension<Point>::value == 3);
 
   auto make_point = [](const FT x, const FT y) {
     if constexpr(is_3D)
