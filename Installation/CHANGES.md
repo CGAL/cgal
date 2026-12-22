@@ -1,5 +1,9 @@
 # Release History
 
+### Surface Mesh Deformation
+
+- Add a new tag `SMOOTHED_JACOBIAN_ARAP` to use the Smoothed Jacobian As-Rigid-As-Possible deformation algorithm.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
