@@ -1578,6 +1578,8 @@ private:
       unsigned int nb_incident_features = 0;
       for(halfedge_descriptor h : halfedges_around_target(v, mesh_))
       {
+        if (get(epmap_, edge(h, mesh_)))
+          return true; // A neighboring collapse must preserve both protected endpoints.
         halfedge_descriptor hopp = opposite(h, mesh_);
         if ( is_on_border(h) || is_on_patch_border(h)
           || is_on_border(hopp) || is_on_patch_border(hopp)
