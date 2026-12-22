@@ -13,6 +13,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
 #include <CGAL/boost/graph/border.h>
+#include <CGAL/boost/graph/generators.h>
 #include <CGAL/Timer.h>
 
 #include <fstream>
@@ -303,8 +304,23 @@ Main(int argc, const char* argv[])
 }
 };
 
+void test_zero_target_edge_length()
+{
+  using Point = Epic::Point_3;
+  CGAL::Surface_mesh<Point> mesh;
+  CGAL::make_triangle(Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), mesh);
+
+  PMP::isotropic_remeshing(faces(mesh), 0., mesh, CGAL::parameters::protect_constraints(true));
+  assert(mesh.number_of_vertices() == 3);
+
+  PMP::Uniform_sizing_field<CGAL::Surface_mesh<Point>> sizing(0., mesh);
+  PMP::isotropic_remeshing(faces(mesh), sizing, mesh);
+  assert(mesh.number_of_vertices() == 3);
+}
+
 int main(int argc, const char* argv[])
 {
+  test_zero_target_edge_length();
   Main<Epic> m(argc,argv);
 
   const char* param[6] = { "remesh",//command
