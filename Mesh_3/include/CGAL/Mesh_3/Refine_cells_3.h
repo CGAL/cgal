@@ -31,6 +31,7 @@
 #include <CGAL/Meshes/Filtered_multimap_container.h>
 #include <CGAL/Meshes/Double_map_container.h>
 #include <CGAL/Bbox_3.h>
+#include <CGAL/CC_safe_handle.h>
 
 #ifdef CGAL_MESH_3_PROFILING
   #include <CGAL/Mesh_3/Profiling_tools.h>
@@ -59,7 +60,7 @@ struct Has_bbox_queryable_aabb_tree : std::false_type {};
 // true if md.aabb_tree().do_intersect(Bbox_3) compiles
 template <typename MD>
 struct Has_bbox_queryable_aabb_tree<MD,
-  std::void_t<decltype(std::declval<const MD&>().aabb_tree().do_intersect(std::declval<const Bbox_3&>()))> >
+  std::void_t<decltype(std::declval<const MD&>().aabb_tree().do_intersect(std::declval<const CGAL::Bbox_3&>()))> >
   : std::true_type {};
 
 // AABB tree traversal traits that list the primitives intersected by the query,
@@ -994,7 +995,17 @@ update_star_self(const Vertex_handle& vertex)
   {
     if(p == q)
       return false;
-    return std::nullopt != r_oracle_.do_intersect_surface_object()(construct_segment(p, q));
+
+    const auto seg_pq = construct_segment(p, q);
+#ifdef CGAL_MESH_3_NO_LONGER_CALLS_DO_INTERSECT_3
+    auto intersection = r_oracle_.construct_intersection_object()(seg_pq);
+    if(std::get<2>(intersection) != 0) {
+#else
+    if(r_oracle_.do_intersect_surface_object()(seg_pq)) {
+#endif
+      return true;
+    }
+    return false;
   };
 
   Restricted_boundary_facets& rbf = local_restricted_boundary_facets();
@@ -1014,16 +1025,15 @@ update_star_self(const Vertex_handle& vertex)
     // Restore surface
     const int k = c->index(vertex);
     const Facet mirror_f = mirror_facet(c, k);
-    const auto& [neighbor_cell, neighb_k] = mirror_f;
 
     bool recompute = false;
-    if ( neighbor_cell->is_facet_on_surface(neighb_k) )
+    if ( r_c3t3_.is_in_complex(mirror_f) )
     {
       // Facet(c,k) is on surface
       auto it = std::find_if(rbf.begin(), rbf.end(),
                              [&](const Restricted_boundary_facet& r) {
-                               return r.outer_cell == neighbor_cell &&
-                                      r.outer_index == neighb_k; });
+                               return r.outer_cell == mirror_f.first &&
+                                      r.outer_index == mirror_f.second; });
       CGAL_assertion(it != rbf.end());
 
       // check whether the segment [cc(c_new), cc(c_in)] intersects the surface
@@ -1031,14 +1041,9 @@ update_star_self(const Vertex_handle& vertex)
       if(!recompute)
       {
         // unchanged data
-        c->set_surface_patch_index(
-          k,neighbor_cell->surface_patch_index(neighb_k));
-
-        c->set_facet_surface_center(
-          k,neighbor_cell->get_facet_surface_center(neighb_k));
-
-        c->set_facet_surface_center_index(
-          k,neighbor_cell->get_facet_surface_center_index(neighb_k));
+        c->set_surface_patch_index(k, mirror_f.first->surface_patch_index(mirror_f.second));
+        c->set_facet_surface_center(k, mirror_f.first->get_facet_surface_center(mirror_f.second));
+        c->set_facet_surface_center_index(k, mirror_f.first->get_facet_surface_center_index(mirror_f.second));
       }
     }
     // else : f was not restricted before insertion, so it is unchanged
