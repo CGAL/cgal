@@ -30,6 +30,7 @@ The following example first generates a set of input points on a
 square. The points, with no mass attribute, are then passed to the
 Optimal_transportation_reconstruction_2 object. After initialization,
 100 iterations of the reconstruction process are performed.
+
 \cgalExample{Optimal_transportation_reconstruction_2/otr2_simplest_example.cpp}
 
 There is no direct relationship between the target number of edges for
@@ -45,15 +46,18 @@ Hausdorff tolerance: it does not mean that the distance between the
 input samples and the output polyline is guaranteed to be less than
 `tolerance`. It means that the square root of transport cost per mass
 (homogeneous to a distance) is at most `tolerance`.
+
 \cgalExample{Optimal_transportation_reconstruction_2/otr2_simplest_example_with_tolerance.cpp}
 
 \subsection Optimal_transportation_reconstruction_2Output_example Output Examples
 The output of the reconstruction can be obtained in two ways: either as a sequence of 2D points and segments, or as an indexed format where the connectivity of the segments is encoded, hence the terms vertices and edges. The indexed format records a list of points, then pairs of point indices in the said list for the edges, and point indices for the isolated vertices.
+
 \cgalExample{Optimal_transportation_reconstruction_2/otr2_list_output_example.cpp}
 \cgalExample{Optimal_transportation_reconstruction_2/otr2_indexed_output_example.cpp}
 
 \subsection Optimal_transportation_reconstruction_2Mass_example Example with Mass Attributes
 The following example first reads a set of input points and masses from an \ascii file. Using two property maps, the points and their initial mass are passed to the Optimal_transportation_reconstruction_2 object. After initialization 100 iterations of the reconstruction process are performed, then the segments and isolated points of the reconstructed shape are extracted and printed to the console.
+
 \cgalExample{Optimal_transportation_reconstruction_2/otr2_mass_example.cpp}
 
 

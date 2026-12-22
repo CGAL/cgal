@@ -39,6 +39,7 @@
 #include <vector>
 #include <fstream>
 #include <iostream>
+#include <type_traits>
 
 /// \file MVC_post_processor_3.h
 
@@ -98,6 +99,9 @@ public:
   /// Solver traits type
   typedef SolverTraits_                                       Solver_traits;
 #endif
+
+  static_assert(!std::is_same_v<Solver_traits, Default>,
+                "Error: You must either provide the template parameter 'SolverTraits_' or link with the target CGAL::Eigen3_support");
 
   /// Triangle mesh type
   typedef TriangleMesh_                                       Triangle_mesh;
@@ -274,7 +278,7 @@ private:
     // of the border, we actually only need to insert points on the border
     for(halfedge_descriptor hd : halfedges_around_face(bhd, mesh)) {
       vertex_descriptor s = source(hd, mesh);
-      const Point_2& sp = get(uvmap, s);
+      const Point_2 sp = get(uvmap, s);
 
       typename CT::Vertex_handle vh = ct.insert(sp);
       vh->info() = s;
@@ -283,7 +287,7 @@ private:
     // Insert constraints (the border)
     for(halfedge_descriptor hd : halfedges_around_face(bhd, mesh)) {
       vertex_descriptor s = source(hd, mesh), t = target(hd, mesh);
-      const Point_2& sp = get(uvmap, s), tp = get(uvmap, t);
+      const Point_2 sp = get(uvmap, s), tp = get(uvmap, t);
 
       ct.insert_constraint(sp, tp);
     }
@@ -411,9 +415,9 @@ private:
     vertex_descriptor vd_k = vh_k->info();
 
     // Coordinates are grabbed from the uvmap
-    const Point_2& pi = get(uvmap, vd_i);
-    const Point_2& pj = get(uvmap, vd_j);
-    const Point_2& pk = get(uvmap, vd_k);
+    const Point_2 pi = get(uvmap, vd_i);
+    const Point_2 pj = get(uvmap, vd_j);
+    const Point_2 pk = get(uvmap, vd_k);
     int i = get(vimap, vd_i);
     int j = get(vimap, vd_j);
     int k = get(vimap, vd_k);
@@ -471,9 +475,9 @@ private:
     vertex_descriptor vd_i = target(hd, mesh);
     vertex_descriptor vd_j = target(next(hd, mesh), mesh);
     vertex_descriptor vd_k = source(hd, mesh);
-    const Point_2& pi = get(uvmap, vd_i);
-    const Point_2& pj = get(uvmap, vd_j);
-    const Point_2& pk = get(uvmap, vd_k);
+    const Point_2 pi = get(uvmap, vd_i);
+    const Point_2 pj = get(uvmap, vd_j);
+    const Point_2 pk = get(uvmap, vd_k);
     int i = get(vimap, vd_i);
     int j = get(vimap, vd_j);
     int k = get(vimap, vd_k);
@@ -565,7 +569,7 @@ private:
   {
     for(vertex_descriptor vd : vertices) {
       int index = get(vimap, vd);
-      const Point_2& uv = get(uvmap, vd);
+      const Point_2 uv = get(uvmap, vd);
       if(!get(vpmap, vd)) { // not yet parameterized
         Bu[index] = 0.; // might not be needed
         Bv[index] = 0.;

@@ -76,8 +76,13 @@ public:
 
   inline int largest_span_index() const;
 
+  inline double get_value(int i) const;
+  inline void set_value(int i, double v);
+
   Bbox_3  operator+(const Bbox_3& b) const;
   Bbox_3& operator+=(const Bbox_3& b);
+
+  inline const Bbox_3& bbox() const;
 
   inline void dilate(int dist);
   inline void scale(double factor);
@@ -134,6 +139,9 @@ inline int Bbox_3::largest_span_index() const {
   return (x_span()>=y_span()) ? ((x_span()>=z_span()) ? 0 : 2) : ((y_span()>=z_span()) ? 1 : 2);
 }
 
+inline double Bbox_3::get_value(int i) const { return rep[i]; }
+inline void Bbox_3::set_value(int i, double v) { rep[i] = v; }
+
 inline
 bool
 Bbox_3::operator==(const Bbox_3 &b) const
@@ -148,6 +156,12 @@ bool
 Bbox_3::operator!=(const Bbox_3 &b) const
 {
   return ! (b == *this);
+}
+
+inline
+const Bbox_3&
+Bbox_3::bbox() const{
+  return *this;
 }
 
 inline
@@ -211,8 +225,6 @@ Bbox_3::dilate(int dist)
   rep[3] = float_advance(rep[3],dist);
   rep[4] = float_advance(rep[4],dist);
   rep[5] = float_advance(rep[5],dist);
-
-  CGAL_postcondition(rep[0] < rep[3] && rep[1] < rep[4] && rep[2] < rep[5]);
 }
 
 inline
@@ -252,9 +264,6 @@ Bbox_3::pad(double offset)
   rep[3] += offset;
   rep[4] += offset;
   rep[5] += offset;
-
-  CGAL_postcondition(rep[0] < rep[3] && rep[1] < rep[4] && rep[2] < rep[5]);
-
 }
 
 inline

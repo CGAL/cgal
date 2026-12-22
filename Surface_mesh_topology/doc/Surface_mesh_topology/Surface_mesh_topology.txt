@@ -163,23 +163,28 @@ The following example computes the face width, and visualizes it if CGAL_Qt6 is 
 
 \subsection SMTopology_Example_V Basic Homotopy Test
 The following example shows how to load an off file and how to create three closed paths on this surface. Contractibility and free homotopy tests are then performed. The example also shows how to use the \cgal viewer if CGAL_Qt6 is enabled.
+
 \cgalExample{Surface_mesh_topology/path_homotopy_double_torus.cpp}
 
 \subsection SMTopology_Example_VI Basic Simplicity Test
 The following example shows how to test the simplicity of a closed path on a double torus. The original path is visualized if CGAL_Qt6 is enabled.
+
 \cgalExample{Surface_mesh_topology/path_simplicity_double_torus_2.cpp}
 
 \subsection SMTopology_Example_VI_VII Polygonal Schema
 Here, we show with two examples how to create a surface from a list of faces specified by edge label sequences.
 In this first example, we build a genus two torus surface from a single face, also called a polygonal schema. See left \cgalFigureRef{fig_sm_incremental-builder} for an illustration. Two closed paths are then created. The paths are freely homotopic but not homotopic with fixed endpoint.
+
 \cgalExample{Surface_mesh_topology/path_homotopy_with_symbols.cpp}
 
 In this second example, we build a genus two torus surface from a set of three squares. See middle  \cgalFigureRef{fig_sm_incremental-builder} for an illustration. The first two faces are added each with a single call to the member function `add_facet()`. The third face is built incrementally by adding its edge labels one at a time. We then create a contractible closed path.
+
 \cgalExample{Surface_mesh_topology/path_homotopy_with_symbols_2.cpp}
 
 \subsection SMTopology_Example_VIII Open Path
 
 In this third example, we create non closed paths on the same mesh as in the first example and perform homotopy tests with fixed endpoints. Here, a `Surface_mesh` is used as an alternative to a `CombinatorialMap`.
+
 \cgalExample{Surface_mesh_topology/open_path_homotopy.cpp}
 
 \section SMTopology_Benchmarks Benchmarks
