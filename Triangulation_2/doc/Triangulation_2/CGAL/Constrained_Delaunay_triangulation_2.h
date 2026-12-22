@@ -33,7 +33,7 @@ and has then to be also a model of the concept
 \tparam Tds must be a model of `TriangulationDataStructure_2` or `Default`.
 
 \tparam Itag allows to select if intersecting constraints are supported and how they are handled.
-It must be one of the tags described in Section \ref PkgTriangulation2IntersectionTags:
+It must be one of the tags described in Section \ref PkgTriangulation2IntersectionTags "Intersection Tags":
 - `No_constraint_intersection_tag` if intersections of constraints are disallowed,
 except at a single common extremity, as well as vertices in the interior of constraints;
 - `No_constraint_intersection_requiring_constructions_tag` if intersections of
