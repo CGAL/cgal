@@ -695,7 +695,7 @@ public Q_SLOTS:
                                                                 , CGAL::parameters::ball_radius(curv_ball_r));
                 CGAL::Polygon_mesh_processing::split_long_edges(
                   edges_to_split
-                  , target_length
+                  , adaptive_sizing_field
                   , pmesh
                   , CGAL::parameters::geom_traits(EPICK())
                   . edge_is_constrained_map(eif)
@@ -1071,7 +1071,7 @@ private:
                                                                      , CGAL::parameters::ball_radius(curv_ball_r_));
           CGAL::Polygon_mesh_processing::split_long_edges(
             border_edges
-          , target_length_
+          , adaptive_sizing_field
           , *poly_item->polyhedron()
           , CGAL::parameters::do_not_triangulate_faces(do_not_triangulate_));
         }
@@ -1103,7 +1103,7 @@ private:
                                                          , CGAL::parameters::ball_radius(curv_ball_r_));
           CGAL::Polygon_mesh_processing::isotropic_remeshing(
               faces(*poly_item->polyhedron())
-            , target_length_
+            , adaptive_sizing_field
             , *poly_item->polyhedron()
             , CGAL::parameters::number_of_iterations(nb_iter_)
             .protect_constraints(protect_)
