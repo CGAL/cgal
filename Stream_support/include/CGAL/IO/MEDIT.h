@@ -529,7 +529,7 @@ bool read_MEDIT(std::istream& is,
         for(int i=0; i<nvertices; ++i){
           is >> iformat(ci);
           if(read_corners){
-            corners.push_back(offset + i);
+            corners.push_back(offset + ci - 1);
           }
         }
     }
