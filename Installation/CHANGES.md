@@ -1,5 +1,16 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
+### [Polygon Mesh Processing - Meshing and Remeshing of Polygon Meshes](https://doc.cgal.org/6.4/Manual/packages.html#PkgPMPRemeshing)
+
+- Added a new named parameter `face_patch_map` to the functions
+  [`CGAL::Polygon_mesh_processing::triangulate_face()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__meshing__grp.html)
+  and [`CGAL::Polygon_mesh_processing::triangulate_faces()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__meshing__grp.html).
+  The map is updated so that the faces created by the triangulation of a face have the same patch id as this face.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
