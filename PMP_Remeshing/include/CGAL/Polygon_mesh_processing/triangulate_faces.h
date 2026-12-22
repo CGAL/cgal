@@ -95,6 +95,34 @@ struct Visitor_wrapper
 
 namespace internal {
 
+// assigns to the faces created by the triangulation of a face the patch id of that face
+template <class PolygonMesh, class FacePatchMap, class Triangulation_visitor>
+struct Face_patch_map_updater_visitor
+  : public Triangulation_visitor
+{
+  using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
+  using Patch_id = typename boost::property_traits<FacePatchMap>::value_type;
+
+  FacePatchMap fpmap;
+  Patch_id patch_id;
+
+  Face_patch_map_updater_visitor(const Triangulation_visitor& tvisitor, FacePatchMap fpmap)
+    : Triangulation_visitor(tvisitor), fpmap(fpmap), patch_id()
+  {}
+
+  void before_subface_creations(face_descriptor f_old)
+  {
+    patch_id = get(fpmap, f_old);
+    Triangulation_visitor::before_subface_creations(f_old);
+  }
+
+  void after_subface_created(face_descriptor f_new)
+  {
+    put(fpmap, f_new, patch_id);
+    Triangulation_visitor::after_subface_created(f_new);
+  }
+};
+
 template <typename PolygonMesh>
 class Triangulate_polygon_mesh_modifier
 {
@@ -457,14 +485,39 @@ bool triangulate_faces(const FaceRange& face_range,
   // that invalidates the range [facets_begin(), facets_end()[.
   std::vector<face_descriptor> facets(std::begin(face_range), std::end(face_range));
 
-  internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
-  for(face_descriptor f : facets)
+  auto triangulate_all = [&](const auto& np_)
   {
-    if(!modifier(f, pmesh, np))
-      result = false;
-  }
+    bool result = true;
+    internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
+    for(face_descriptor f : facets)
+    {
+      if(!modifier(f, pmesh, np_))
+        result = false;
+    }
+    return result;
+  };
 
-  return result;
+  if constexpr(parameters::is_default_parameter<NamedParameters, internal_np::face_patch_t>::value)
+  {
+    return triangulate_all(np);
+  }
+  else
+  {
+    using parameters::choose_parameter;
+    using parameters::get_parameter;
+
+    using Visitor = typename internal_np::Lookup_named_param_def<
+                                            internal_np::visitor_t,
+                                            NamedParameters,
+                                            Triangulate_faces::Default_visitor<PolygonMesh> // default
+                                          >::type;
+    Visitor visitor = choose_parameter<Visitor>(get_parameter(np, internal_np::visitor));
+    auto fpmap = get_parameter(np, internal_np::face_patch);
+    using FPMap = decltype(fpmap);
+
+    internal::Face_patch_map_updater_visitor<PolygonMesh, FPMap, Visitor> fpm_visitor(visitor, fpmap);
+    return triangulate_all(np.visitor(fpm_visitor));
+  }
 }
 
 /**
