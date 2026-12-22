@@ -4,6 +4,7 @@
 #include <cstring>
 #include <iostream>
 #include <fstream>
+#include <sstream>
 
 typedef CGAL::Exact_predicates_inexact_constructions_kernel   Kernel;
 typedef Kernel::Point_3                                       Point;
@@ -12,8 +13,53 @@ typedef CGAL::Surface_mesh<Point>                             SMesh;
 typedef boost::graph_traits<SMesh>::vertex_descriptor         vertex_descriptor;
 typedef boost::graph_traits<SMesh>::face_descriptor           face_descriptor;
 
+void test_out_of_range_indices()
+{
+  const std::string header = "ply\nformat ascii 1.0\n"
+                             "element vertex 3\nproperty double x\nproperty double y\nproperty double z\n"
+                             "element face 1\nproperty list uchar int vertex_indices\n";
+  const std::string vertices = "0 0 0\n1 0 0\n0 1 0\n";
+
+  // valid: the last vertex is referenced
+  {
+    std::istringstream is(header + "end_header\n" + vertices + "3 0 1 2\n");
+    SMesh m;
+    bool ok = CGAL::IO::read_PLY(is, m);
+    assert(ok && m.number_of_faces() == 1);
+  }
+
+  // one past the last vertex, in a face
+  {
+    std::istringstream is(header + "end_header\n" + vertices + "3 0 1 3\n");
+    SMesh m;
+    bool ok = CGAL::IO::read_PLY(is, m);
+    assert(!ok);
+  }
+
+  // negative index, in a face
+  {
+    std::istringstream is(header + "end_header\n" + vertices + "3 0 1 -1\n");
+    SMesh m;
+    bool ok = CGAL::IO::read_PLY(is, m);
+    assert(!ok);
+  }
+
+  // one past the last vertex, in an edge and in a halfedge: like edges and halfedges
+  // that are not in the mesh, they are ignored
+  {
+    std::istringstream is(header + "element edge 1\nproperty int vertex1\nproperty int vertex2\n"
+                                   "element halfedge 1\nproperty int source\nproperty int target\n"
+                                   "end_header\n" + vertices + "3 0 1 2\n0 3\n3 0\n");
+    SMesh m;
+    bool ok = CGAL::IO::read_PLY(is, m);
+    assert(ok && m.number_of_faces() == 1);
+  }
+}
+
 int main()
 {
+  test_out_of_range_indices();
+
   std::ifstream in(CGAL::data_file_path("meshes/colored_tetra.ply"));
   SMesh mesh;
   CGAL::IO::read_PLY(in, mesh);
