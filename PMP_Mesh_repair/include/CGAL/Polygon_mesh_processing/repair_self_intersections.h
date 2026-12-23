@@ -38,6 +38,7 @@
 #include <CGAL/boost/graph/selection.h>
 #include <CGAL/boost/graph/border.h>
 #include <CGAL/box_intersection_d.h>
+#include <CGAL/exceptions.h>
 #ifdef CGAL_PMP_REPAIR_SI_USE_OBB_IN_COMPACTIFICATION
 #include <CGAL/Optimal_bounding_box/oriented_bounding_box.h>
 #endif
