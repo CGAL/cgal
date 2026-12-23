@@ -95,6 +95,60 @@ struct Visitor_wrapper
 
 namespace internal {
 
+// assigns to the faces created by the triangulation of a face the patch id of that face
+template <class PolygonMesh, class FacePatchMap, class Triangulation_visitor>
+struct Face_patch_map_updater_visitor
+  : public Triangulation_visitor
+{
+  using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
+  using Patch_id = typename boost::property_traits<FacePatchMap>::value_type;
+
+  FacePatchMap fpmap;
+  Patch_id patch_id;
+
+  Face_patch_map_updater_visitor(const Triangulation_visitor& tvisitor, FacePatchMap fpmap)
+    : Triangulation_visitor(tvisitor), fpmap(fpmap), patch_id()
+  {}
+
+  void before_subface_creations(face_descriptor f_old)
+  {
+    patch_id = get(fpmap, f_old);
+    Triangulation_visitor::before_subface_creations(f_old);
+  }
+
+  void after_subface_created(face_descriptor f_new)
+  {
+    put(fpmap, f_new, patch_id);
+    Triangulation_visitor::after_subface_created(f_new);
+  }
+};
+
+// if a face patch map is given, wraps the visitor of `np` so that it updates the face patch map
+template <typename PolygonMesh, typename NamedParameters>
+auto with_face_patch_map_updater(const NamedParameters& np)
+{
+  if constexpr(parameters::is_default_parameter<NamedParameters, internal_np::face_patch_t>::value)
+  {
+    return np;
+  }
+  else
+  {
+    using parameters::choose_parameter;
+    using parameters::get_parameter;
+
+    using Visitor = typename internal_np::Lookup_named_param_def<
+                                            internal_np::visitor_t,
+                                            NamedParameters,
+                                            Triangulate_faces::Default_visitor<PolygonMesh> // default
+                                          >::type;
+    Visitor visitor = choose_parameter<Visitor>(get_parameter(np, internal_np::visitor));
+    auto fpmap = get_parameter(np, internal_np::face_patch);
+    using FPMap = decltype(fpmap);
+
+    return np.visitor(Face_patch_map_updater_visitor<PolygonMesh, FPMap, Visitor>(visitor, fpmap));
+  }
+}
+
 template <typename PolygonMesh>
 class Triangulate_polygon_mesh_modifier
 {
@@ -368,6 +422,15 @@ public:
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
 *   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of `f`
+*                     have the same patch id as `f`.}
+*   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
 * This function calls `CGAL::Polygon_mesh_processing::triangulate_hole_polyline()`.
@@ -386,7 +449,8 @@ bool triangulate_face(typename boost::graph_traits<PolygonMesh>::face_descriptor
                       const NamedParameters& np = parameters::default_values())
 {
   internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
-  return modifier(f, pmesh, np);
+  const auto np_with_fpm = internal::with_face_patch_map_updater<PolygonMesh>(np);
+  return modifier(f, pmesh, np_with_fpm);
 }
 
 /**
@@ -429,6 +493,15 @@ bool triangulate_face(typename boost::graph_traits<PolygonMesh>::face_descriptor
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
 *   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of a face `f`
+*                     have the same patch id as `f`.}
+*   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
 * This function calls `CGAL::Polygon_mesh_processing::triangulate_hole_polyline()` for each face.
@@ -450,17 +523,18 @@ bool triangulate_faces(const FaceRange& face_range,
 {
   using face_descriptor = typename boost::graph_traits<PolygonMesh>::face_descriptor;
 
-  bool result = true;
-
   // One needs to store the facets into a vector, because the list of
   // facets of the polyhedron will be modified during the loop, and
   // that invalidates the range [facets_begin(), facets_end()[.
   std::vector<face_descriptor> facets(std::begin(face_range), std::end(face_range));
 
+  const auto np_with_fpm = internal::with_face_patch_map_updater<PolygonMesh>(np);
+
+  bool result = true;
   internal::Triangulate_polygon_mesh_modifier<PolygonMesh> modifier;
   for(face_descriptor f : facets)
   {
-    if(!modifier(f, pmesh, np))
+    if(!modifier(f, pmesh, np_with_fpm))
       result = false;
   }
 
@@ -502,6 +576,15 @@ bool triangulate_faces(const FaceRange& face_range,
 *     \cgalParamDefault{`Triangulate_faces::Default_visitor<PolygonMesh>`}
 *     \cgalParamExtra{Note that the visitor will be copied, so
 *                     it must not have any data member that does not have a reference-like type.}
+*   \cgalParamNEnd
+*
+*   \cgalParamNBegin{face_patch_map}
+*     \cgalParamDescription{a property map with the patch ids associated to the faces of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%face_descriptor`
+*                    as key type and the desired property, model of `CopyConstructible`, as value type}
+*     \cgalParamDefault{unused}
+*     \cgalParamExtra{The map is updated so that the faces created by the triangulation of a face `f`
+*                     have the same patch id as `f`.}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
