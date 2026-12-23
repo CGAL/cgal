@@ -383,6 +383,12 @@ class SM_walls : SM_decorator<SMap> {
     Sphere_point ip;
     SM_point_locator P(this->sphere_map());
     Object_handle o = P.ray_shoot(sphere_ray.source(), sphere_ray.sphere_circle(), ip);
+    // No other feature on the circle: shooting wraps 360 degrees back to the start svertex
+    // (e.g., at the tip of a dangling slit edge).
+    if(o.empty()) {
+      ip = sphere_ray.source();
+      o = P.locate(ip);
+    }
     if(compare_to_dir && dir != sphere_ray.source() && dir != ip) {
       Sphere_segment test_seg(sphere_ray.source(), ip, sphere_ray.sphere_circle());
       if(test_seg.has_on(dir)) {
@@ -455,15 +461,16 @@ class SM_walls : SM_decorator<SMap> {
               << " at " << sv1->source()->point() );
 
     bool split_sface = true;
+    bool isolated_loop = (sv1 == sv2 && is_isolated(sv1));
 
     if(is_isolated(sv1)) {
-      split_sface = false;
+      split_sface = isolated_loop;
       if(!is_sm_boundary_object(sv1)) {
         CGAL_NEF_TRACEN( "error " << sv1->point() << "at " << sv1->source()->point() );
       }
       unlink_as_isolated_vertex(sv1);
     }
-    if(is_isolated(sv2)) {
+    if(sv2 != sv1 && is_isolated(sv2)) {
       split_sface = false;
       if(!is_sm_boundary_object(sv2)) {
         CGAL_NEF_TRACEN( "error " << sv2->point() << "at " << sv2->source()->point() );
@@ -476,7 +483,7 @@ class SM_walls : SM_decorator<SMap> {
     SHalfedge_handle cap2 = find_cap(sv2,sv1->point(),c.opposite());
     if(cap2 != SHalfedge_handle()) CGAL_assertion(cap2->source()==sv2);
 
-    if(split_sface &&
+    if(split_sface && !isolated_loop &&
        cap1->incident_sface() == cap2->incident_sface()) {
       SHalfedge_around_sface_circulator sfc(cap1), send(sfc);
       CGAL_For_all(sfc,send)
@@ -512,7 +519,21 @@ class SM_walls : SM_decorator<SMap> {
     */
     SHalfedge_handle se_new;
     if(cap1 != SHalfedge_handle()) {
-      if(cap2 != SHalfedge_handle())
+      if(cap2 == cap1) {
+        // Both ends of the 360-degree loop fall into the same angular wedge around sv1;
+        // insert (se_new, se_new->twin()) in their true cyclic order along cc rather than
+        // always placing se_new->twin() first.
+        Plane_3 pl(Point_3(0,0,0), Vector_3(sv1->point() - CGAL::ORIGIN));
+        Sphere_circle cc(pl);
+        Sphere_segment wedge(cap1->circle().orthogonal_vector(), c.orthogonal_vector(), cc);
+        if(wedge.has_on(c.opposite().orthogonal_vector())) {
+          se_new = new_shalfedge_pair(cap1, cap2, this->AFTER, this->AFTER);
+        } else {
+          se_new = this->new_shalfedge_pair();
+          this->set_adjacency_at_source_between(cap1, se_new, this->cas(cap1));
+          this->set_adjacency_at_source_between(se_new, se_new->twin(), this->cas(se_new));
+        }
+      } else if(cap2 != SHalfedge_handle())
         se_new = new_shalfedge_pair(cap1, cap2, this->AFTER, this->AFTER);
       else
         se_new = new_shalfedge_pair(cap1, sv2, this->AFTER);
@@ -551,9 +572,9 @@ class SM_walls : SM_decorator<SMap> {
     //    SM_io_parser<SM_decorator>::dump(SD,std::cerr);
 
     if(split_sface) {
-      if(cap1->incident_sface() == cap2->incident_sface()) {
+      if(isolated_loop || cap1->incident_sface() == cap2->incident_sface()) {
         SFace_handle sf_new = this->new_sface();
-        SFace_handle sf_old = cap1->incident_sface();
+        SFace_handle sf_old = isolated_loop ? sv1->incident_sface() : cap1->incident_sface();
 
         CGAL_NEF_TRACEN("sf_new->mark()=" << sf_old->mark());
         sf_new->mark() = sf_old->mark();
