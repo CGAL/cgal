@@ -1,5 +1,12 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+### [3D Alpha Shapes](https://doc.cgal.org/6.4/Manual/packages.html#PkgAlphaShapes3)
+
+- Added a constructor of `CGAL::Alpha_shape_3` that takes the triangulation by rvalue reference,
+  so that a temporary or a triangulation passed with `std::move()` can be used directly.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026

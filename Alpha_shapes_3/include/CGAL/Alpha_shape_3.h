@@ -250,6 +250,12 @@ public:
       if (dimension() == 3) initialize_alpha();
     }
 
+  // Same as above, for a triangulation the caller no longer needs.
+  // `dt' is an lvalue here, so this delegates to the `Dt&' constructor.
+  Alpha_shape_3(Dt&& dt, NT alpha = 0, Mode m = REGULARIZED)
+    : Alpha_shape_3(dt, alpha, m)
+    {}
+
   // Introduces an alpha-shape `A' for the alpha-value
   // `alpha' that is initialized with the points in the range
   // from first to last
