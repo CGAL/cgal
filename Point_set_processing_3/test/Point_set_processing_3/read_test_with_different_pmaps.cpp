@@ -1,3 +1,5 @@
+// First include so that warning gets suppressed on gcc
+#include <CGAL/boost/property_map/vector_property_map.h>
 #include <CGAL/Simple_cartesian.h>
 
 #include <CGAL/IO/read_points.h>
