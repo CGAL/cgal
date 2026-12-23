@@ -17,7 +17,7 @@
 
 #include <typeindex>
 
-#include <CGAL/Surface_mesh/Properties.h>
+#include <CGAL/Property_container.h>
 
 #include <CGAL/Point_set_3/IO.h>
 
@@ -54,8 +54,6 @@ namespace internal {
 
   private:
     friend class CGAL::Point_set_3<Point, Vector>;
-    friend class Properties::Property_container<Point_set_3, Point_set_3_index>;
-    template <class> friend class Properties::Property_array;
     template <class> friend struct Property_map;
     friend class std::vector<Point_set_3_index>;
     size_type value;
@@ -74,6 +72,9 @@ namespace internal {
     Point_set_3_index& operator-- () { --value; return *this; }
     Point_set_3_index operator++ (int) { Point_set_3_index tmp(*this); ++value; return tmp; }
     Point_set_3_index operator-- (int) { Point_set_3_index tmp(*this); --value; return tmp; }
+
+    // found by argument-dependent lookup, for `boost::hash`
+    friend std::size_t hash_value(const Point_set_3_index& i) { return static_cast<std::size_t>(i.value); }
 };
 } // namespace internal
 /// \endcond
@@ -85,8 +86,8 @@ namespace internal {
   \brief A collection of points with dynamically associated
   properties.
 
-  An instance of this class stores a set of indices of type `Index`,
-  each representing a point.  Properties can be associated to each
+  An instance of this class stores a set of indices of type
+  \link CGAL::Point_set_3::Index `Index`\endlink, each representing a point.  Properties can be associated to each
   point and can be retrieved using the index of the point.  There are
   two particular properties that are hard coded by this class: the
   coordinates of the points and the normal vectors.
@@ -138,15 +139,49 @@ public:
   using Index = internal::Point_set_3_index<Point, Vector>;
 #endif
 
-  typedef typename Properties::Property_container<Point_set, Index> Base;
+  // The point set removes points by permuting the index property, so
+  // its container does not keep track of removed elements.
+  typedef CGAL::Property_container<Index> Base;
 
+  // A property map on a property of the container. It refers to the
+  // values of the property, and is cheap to copy.
   template <class Type>
-  struct Property_map
-    : public Properties::Property_map_base<Index, Type, Property_map<Type> >
+  class Property_map
   {
-    typedef Properties::Property_map_base<Index, Type, Property_map<Type> > Base;
-    Property_map() : Base() {}
-    Property_map(const Base& pm): Base(pm) {}
+    using Handle = Property_array_handle<Index, Type>;
+    using Array = Property_array<Index, Type>;
+    friend class Point_set_3;
+
+  public:
+    typedef Index key_type;
+    typedef Type value_type;
+    typedef boost::lvalue_property_map_tag category;
+    typedef typename Array::reference reference;
+    typedef typename Array::const_reference const_reference;
+    typedef typename Array::iterator iterator;
+    typedef typename Array::const_iterator const_iterator;
+
+    Property_map() = default;
+    explicit Property_map(const Handle& h) : m_handle(h) {}
+
+    explicit operator bool() const { return bool(m_handle); }
+    bool operator==(const Property_map& pm) const { return m_handle == pm.m_handle; }
+    bool operator!=(const Property_map& pm) const { return m_handle != pm.m_handle; }
+
+    reference operator[](const Index& i) const { return m_handle[i]; }
+
+    // over all indices, removed points included
+    iterator begin() { return m_handle.array().begin(); }
+    iterator end() { return m_handle.array().end(); }
+    const_iterator begin() const { return std::as_const(m_handle.array()).begin(); }
+    const_iterator end() const { return std::as_const(m_handle.array()).end(); }
+    const Type* data() const { return std::as_const(m_handle.array()).data(); }
+
+    friend reference get(const Property_map& pm, const Index& i) { return pm[i]; }
+    friend void put(const Property_map& pm, const Index& i, const Type& v) { pm[i] = v; }
+
+  private:
+    Handle m_handle;
   };
   typedef Property_map<Index> Index_map;
 
@@ -158,7 +193,15 @@ public:
 
 #ifdef DOXYGEN_RUNNING
    /*!
-  \brief This represents a point with associated properties.
+  \brief type of the index of a point.
+
+  The properties of a point are accessed with its index, for example
+  with `point()` and `normal()`, and iterating over the point set gives
+  the indices of its points. An index converts implicitly from and to
+  `std::size_t`. The index of a point does not change when other points
+  are inserted or removed, only when `collect_garbage()` is called, for
+  example by `join()`.
+
   \cgalModels{::Index,LessThanComparable,Hashable}
   */
   typedef undefined_type Index;
@@ -218,7 +261,7 @@ public:
 protected:
 
   /// \cond SKIP_IN_MANUAL
-  Base m_base;
+  Base m_base{ Removal_tracking::OFF };
   Index_map m_indices;
   Point_map m_points;
   Vector_map m_normals;
@@ -238,7 +281,7 @@ public:
     added. If `false` (default value), the normal map can still be
     added later on (see `add_normal_map()`).
    */
-  Point_set_3 (bool with_normal_map = false) : m_base()
+  Point_set_3 (bool with_normal_map = false)
   {
     clear();
     if (with_normal_map)
@@ -253,8 +296,8 @@ public:
     m_base = ps.m_base;
     m_indices = this->property_map<Index> ("index").value();
     m_points = this->property_map<Point> ("point").value();
+    m_normals = this->property_map<Vector> ("normal").value_or(Vector_map());
     m_nb_removed = ps.m_nb_removed;
-    copy_properties(ps);
     return *this;
   }
 
@@ -265,7 +308,7 @@ public:
     m_base = ps.m_base;
     m_indices = this->property_map<Index> ("index").value();
     m_points = this->property_map<Point> ("point").value();
-    copy_properties(ps);
+    m_normals = this->property_map<Vector> ("normal").value_or(Vector_map());
     m_nb_removed = ps.m_nb_removed;
   }
   /// \endcond
@@ -291,7 +334,7 @@ public:
     \note The method `empty()` is also available (see `Range`) and
     does the same thing.
   */
-  bool is_empty() const { return (m_base.size() == m_nb_removed); }
+  bool is_empty() const { return (m_base.num_indices() == m_nb_removed); }
   /// \cond SKIP_IN_MANUAL
   bool empty() const { return is_empty(); }
   /// \endcond
@@ -303,7 +346,7 @@ public:
     \note The method `size()` is also available (see `Range`) and
     does the same thing.
   */
-  std::size_t number_of_points () const { return m_base.size() - m_nb_removed; }
+  std::size_t number_of_points () const { return m_base.num_indices() - m_nb_removed; }
   /// \cond SKIP_IN_MANUAL
   std::size_t size () const { return number_of_points(); }
   /// \endcond
@@ -328,11 +371,10 @@ public:
   {
     collect_garbage();
     other.collect_garbage();
-    resize (number_of_points() + other.number_of_points());
-    m_base.transfer (other.m_base);
+    m_base.append (other.m_base);
 
     // Reset indices
-    for (std::size_t i = 0; i < this->m_base.size(); ++ i)
+    for (std::size_t i = 0; i < this->m_base.num_indices(); ++ i)
       this->m_indices[i] = i;
 
     return true;
@@ -347,9 +389,11 @@ public:
    */
   void clear()
   {
+    m_base.remove_all_properties();
     m_base.clear();
     m_indices = this->add_property_map<Index>("index", typename Index::size_type(-1)).first;
     m_points = this->add_property_map<Point>("point", CGAL::ORIGIN).first;
+    m_normals = Vector_map(); // the normal property was removed
     m_nb_removed = 0;
   }
 
@@ -361,14 +405,8 @@ public:
    */
   void clear_properties()
   {
-    Base other;
-    other.template add<Index>("index", typename Index::size_type(-1));
-    other.template add<Point>("point", CGAL::ORIGIN);
-    other.resize(m_base.size());
-    other.transfer(m_base);
-    m_base.swap(other);
-    m_indices = this->property_map<Index>("index").value();
-    m_points = this->property_map<Point>("point").value();
+    m_base.remove_all_properties_except({ "index", "point" });
+    m_normals = Vector_map(); // the normal property was removed
   }
 
   /*!
@@ -437,7 +475,7 @@ public:
   {
     if (m_nb_removed == 0)
       {
-        m_base.push_back();
+        m_base.emplace_back();
         m_indices[size()-1] = size()-1;
         return m_indices.end() - 1;
       }
@@ -446,7 +484,11 @@ public:
         -- m_nb_removed;
         iterator out = m_indices.end() - m_nb_removed - 1;
         Index idx = *out;
-        m_base.reset(*out);
+        // Resetting the properties of `idx` also resets the entry at position
+        // `idx` of the index property, which belongs to another point.
+        Index at_idx = m_indices[idx];
+        m_base.reset(idx);
+        m_indices[idx] = at_idx;
         *out = idx;
         return out;
       }
@@ -471,7 +513,7 @@ public:
   iterator insert (const Point& p)
   {
     iterator out = insert();
-    m_points[size()-1] = p;
+    m_points[*out] = p;
     return out;
   }
 
@@ -499,7 +541,7 @@ public:
   iterator insert (const Point& p, const Vector& n)
   {
     iterator out = insert (p);
-    normal_map()[size()-1] = n;
+    normal_map()[*out] = n;
     return out;
   }
 
@@ -530,7 +572,7 @@ public:
   {
     iterator out = insert();
     Index new_idx = *out;
-    m_base.transfer(other.base(), idx, new_idx);
+    m_base.copy_element(other.base(), idx, new_idx);
     *out = new_idx; // Do not copy index from other point set
     return out;
   }
@@ -612,7 +654,6 @@ public:
         while (source != last // All elements have been moved
                && dest != last - 1) // All elements are at the end of the container
           {
-            std::cerr << "Swapping " << *source << " and " << *dest << std::endl;
             std::swap (*(source ++), *(dest --));
           }
       }
@@ -725,16 +766,16 @@ public:
   void collect_garbage ()
   {
     // Indices indicate where to get the properties
-    std::vector<std::size_t> indices (m_base.size());
-    for (std::size_t i = 0; i < m_base.size(); ++ i)
+    std::vector<std::size_t> indices (m_base.num_indices());
+    for (std::size_t i = 0; i < m_base.num_indices(); ++ i)
       indices[m_indices[i]] = i;
 
     // Indices now indicate where to put the properties
-    for (std::size_t i = 0; i < m_base.size(); ++ i)
+    for (std::size_t i = 0; i < m_base.num_indices(); ++ i)
       m_indices[i] = indices[i];
 
     // Sorting based on the indices reorders the point set correctly
-    quick_sort_on_indices ((std::ptrdiff_t)0, (std::ptrdiff_t)(m_base.size() - 1));
+    quick_sort_on_indices ((std::ptrdiff_t)0, (std::ptrdiff_t)(m_base.num_indices() - 1));
 
     m_base.resize (size ());
     m_base.shrink_to_fit ();
@@ -758,300 +799,8 @@ public:
   void cancel_removals()
   {
     m_nb_removed = 0;
-    for (std::size_t i = 0; i < this->m_base.size(); ++ i)
+    for (std::size_t i = 0; i < this->m_base.num_indices(); ++ i)
       this->m_indices[i] = i;
-  }
-
-  /// @}
-
-
-  /*! \name Property Handling
-
-    A property `Property_map<Type>` allows to associate properties of
-    type `Type` to a point. Properties can be added, looked up with a
-    string and removed at runtime.
-  */
-
-  /// @{
-
-#ifdef DOXYGEN_RUNNING
-  /// Model of `LvaluePropertyMap` with `Index` as a key type and `Type`
-  /// as value type.
-  template <class Type>
-  using Property_map = unspecified_type;
-#endif
-
-
-  /*!
-    \brief tests whether property `name` of type `T` already exists.
-
-    \tparam T type of the property.
-
-    \param name Name of the property.
-  */
-  template <typename T>
-  bool has_property_map (const std::string& name) const
-  {
-    std::optional<Property_map<T>>
-      pm = m_base.template get<T> (name);
-    return pm.has_value();
-  }
-
-  /*!
-    \brief adds a new property `name` of type `T` with given default value.
-
-    \tparam T type of the property.
-
-    \param name Name of the property.
-
-    \param t Value taken by the property on already created elements.
-
-    \return Returns a pair containing the property map and a Boolean
-    that is `true` if the property was added and `false` if it already
-    exists (and was therefore not added but only returned).
-  */
-  template <class T>
-  std::pair<Property_map<T>, bool>
-  add_property_map (const std::string& name, const T t=T())
-  {
-    return m_base.template add<T>(name, t);
-  }
-
-  /*!
-    \brief returns the property `name` of type `T`.
-
-    \tparam T type of the property.
-
-    \param name Name of the property.
-
-    \return Returns an optional property map (empty if the property was not found).
-  */
-  template <class T>
-  std::optional<Property_map<T>>
-  property_map (const std::string& name) const
-  {
-    return m_base.template get<T>(name);
-  }
-
-  /*!
-    \brief removes the specified property.
-
-    \tparam T type of the property.
-
-    \param prop The property.
-
-    \return Returns `true` if the property was removed and `false` if
-    the property was not found.
-  */
-  template <class T>
-  bool remove_property_map (Property_map<T>& prop)
-  {
-    return m_base.template remove<T> (prop);
-  }
-
-  /*!
-    \brief Convenience method that tests whether the point set has normals.
-
-    This method tests whether a property of type `Vector` and named
-    `normal` exists.
-  */
-  bool has_normal_map() const
-  {
-    std::optional<Vector_map> pm = this->property_map<Vector> ("normal");
-    return pm.has_value();
-  }
-  /*!
-    \brief Convenience method that adds a normal property.
-
-    This method adds a property of type `Vector` and named
-    `normal`.
-
-    \return Returns a pair containing the normal map and a Boolean
-    that is `true` if the property was added and `false` if it already
-    exists (and was therefore not added but only returned).
-  */
-  std::pair<Vector_map, bool> add_normal_map (const Vector& default_value = CGAL::NULL_VECTOR)
-  {
-    bool out = false;
-    std::tie (m_normals, out) = this->add_property_map<Vector> ("normal", default_value);
-    return std::make_pair (m_normals, out);
-  }
-  /*!
-    \brief returns the property map of the normal property.
-
-    \note If the normal property has not been added yet to the point set
-    before calling this method, the property map is automatically added
-    with `add_normal_map()`.
-  */
-  Vector_map normal_map ()
-  {
-    if (!m_normals)
-      add_normal_map();
-    return m_normals;
-  }
-  /*!
-    \brief returns the property map of the normal property (constant version).
-
-    \note The normal property must have been added to the point set
-    before calling this method (see `add_normal_map()`).
-  */
-  const Vector_map normal_map () const
-  {
-    return m_normals;
-  }
-  /*!
-    \brief Convenience method that removes the normal property.
-
-    \return Returns `true` if the property was removed and `false` if
-    the property was not found.
-  */
-  bool remove_normal_map()
-  {
-    return m_base.template remove<Vector> (m_normals);
-  }
-  /*!
-    \brief returns the property map of the point property.
-  */
-  Point_map point_map()
-  {
-    return m_points;
-  }
-
-  /*!
-    \brief returns the property map of the point property (constant version).
-  */
-  const Point_map point_map() const
-  {
-    return m_points;
-  }
-
-  /*!
-    \brief Copies the properties from another point set.
-
-    All properties from `other` that do not already exist in this
-    point set are added and filled to their default values. Properties
-    that exist in both point sets are left unchanged.
-  */
-  void copy_properties (const Point_set_3& other)
-  {
-    m_base.copy_properties (other.base());
-
-    auto normals = this->property_map<Vector>("normal");
-    if (normals.has_value())
-      m_normals = *normals; // In case normal was added
-  }
-
-
-  /*!
-    \brief returns a vector with all strings that describe properties.
-  */
-  std::vector<std::string> properties() const
-  {
-    std::vector<std::string> out = m_base.properties();
-    out.erase (out.begin()); // remove "index"
-    out.erase (out.begin()); // remove "point"
-    return out;
-  }
-
-  /*!
-    \brief returns a vector of pairs that describe properties and associated types.
-  */
-  std::vector<std::pair<std::string, std::type_index> > properties_and_types() const
-  {
-    std::vector<std::string> prop = m_base.properties();
-    prop.erase (prop.begin()); // remove "index"
-    prop.erase (prop.begin()); // remove "point"
-
-    std::vector<std::pair<std::string, std::type_index> > out; out.reserve (prop.size());
-    for (std::size_t i = 0; i < prop.size(); ++ i)
-      out.push_back (std::make_pair (prop[i], std::type_index(m_base.get_type(prop[i]))));
-    return out;
-  }
-
-
-  /*!
-    \brief returns a sequence of \ref bgl_namedparameters "Named Parameters" to be used in Point Set Processing algorithms.
-
-    The following named parameters are used:
-    - `point_map`: contains the point property map (see `point_map()`)
-    - `normal_map`: contains the normal map (see `normal_map()`)
-    - `geom_traits`: contains the kernel `typename Kernel_traits<Point>`::`Kernel`
-
-    \warning this method does not check if the normal map was
-    instantiated or not. The normal map named parameter should not be
-    used if this property was not instantiated first.
-  */
-#ifdef DOXYGEN_RUNNING
-  unspecified_type
-#else
-  Named_function_parameters
-  <typename Kernel_traits<Point>::Kernel,
-   internal_np::geom_traits_t,
-   Named_function_parameters
-   <typename CGAL::Point_set_3<Point, Vector>::template Property_map<Vector>,
-    internal_np::normal_t,
-    Named_function_parameters
-    <typename CGAL::Point_set_3<Point, Vector>::template Property_map<Point>,
-     internal_np::point_t> > >
-#endif
-  inline parameters() const
-  {
-    return CGAL::parameters::point_map (m_points).
-      normal_map (normal_map()).
-      geom_traits (typename Kernel_traits<Point>::Kernel());
-  }
-
-
-  /// \cond SKIP_IN_MANUAL
-  std::string info() const
-  {
-    std::ostringstream oss;
-    oss << "CGAL::Point_set_3<" << CGAL::demangle(typeid(Point).name())
-        << "> with " << size() << " point(s) ("
-        << number_of_removed_points() << " removed point(s) waiting to be deleted)" << std::endl;
-    std::vector<std::string> prop = m_base.properties();
-    for (std::size_t i = 0; i < prop.size(); ++ i)
-      oss << " * \"" << prop[i] << "\" property of type "
-          << CGAL::demangle(m_base.get_type(prop[i]).name()) << std::endl;
-
-    return oss.str();
-  }
-  /// \endcond
-  /// @}
-
-  /// \name Ranges
-  /// @{
-
-#ifdef DOXYGEN_RUNNING
-  /// Model of `ConstRange` that handles constant ranges for property
-  /// maps with value type `Type`.
-  template <class Type>
-  using Property_range = unspecified_type;
-#endif
-
-  /*!
-    \brief returns a property as a range.
-  */
-  template <class T>
-  Property_range<T> range (const Property_map<T>& pmap) const
-  {
-    return Property_range<T> (pmap, begin(), end(), number_of_points());
-  }
-
-  /*!
-    \brief returns a constant range of points.
-  */
-  Point_range points () const
-  {
-    return this->range<Point> (m_points);
-  }
-
-  /*!
-    \brief returns a constant range of normals.
-  */
-  Vector_range normals () const
-  {
-    return this->range<Vector> (normal_map());
   }
 
   /// @}
@@ -1247,6 +996,300 @@ public:
   /// @}
 
 
+  /*! \name Property Handling
+
+    A property `Property_map<Type>` allows to associate properties of
+    type `Type` to a point. Properties can be added, looked up with a
+    string and removed at runtime.
+  */
+
+  /// @{
+
+#ifdef DOXYGEN_RUNNING
+  /// Model of `LvaluePropertyMap` with `Index` as a key type and `Type`
+  /// as value type.
+  template <class Type>
+  using Property_map = unspecified_type;
+#endif
+
+
+  /*!
+    \brief tests whether property `name` of type `T` already exists.
+
+    \tparam T type of the property.
+
+    \param name Name of the property.
+  */
+  template <typename T>
+  bool has_property_map (const std::string& name) const
+  {
+    return m_base.template get_property<T> (name).has_value();
+  }
+
+  /*!
+    \brief adds a new property `name` of type `T` with given default value.
+
+    \tparam T type of the property.
+
+    \param name Name of the property.
+
+    \param t Value taken by the property on already created elements.
+
+    \return Returns a pair containing the property map and a Boolean
+    that is `true` if the property was added and `false` if it already
+    exists (and was therefore not added but only returned).
+  */
+  template <class T>
+  std::pair<Property_map<T>, bool>
+  add_property_map (const std::string& name, const T t=T())
+  {
+    auto res = m_base.template get_or_add_property<T>(name, t);
+    return std::make_pair (Property_map<T>(res.first), res.second);
+  }
+
+  /*!
+    \brief returns the property `name` of type `T`.
+
+    \tparam T type of the property.
+
+    \param name Name of the property.
+
+    \return Returns an optional property map (empty if the property was not found).
+  */
+  template <class T>
+  std::optional<Property_map<T>>
+  property_map (const std::string& name) const
+  {
+    auto h = m_base.template get_property<T>(name);
+    if (!h)
+      return std::nullopt;
+    return Property_map<T>(*h);
+  }
+
+  /*!
+    \brief removes the specified property.
+
+    \tparam T type of the property.
+
+    \param prop The property.
+
+    \return Returns `true` if the property was removed and `false` if
+    the property was not found.
+  */
+  template <class T>
+  bool remove_property_map (Property_map<T>& prop)
+  {
+    return m_base.remove_property (prop.m_handle);
+  }
+
+  /*!
+    \brief Convenience method that tests whether the point set has normals.
+
+    This method tests whether a property of type `Vector` and named
+    `normal` exists.
+  */
+  bool has_normal_map() const
+  {
+    std::optional<Vector_map> pm = this->property_map<Vector> ("normal");
+    return pm.has_value();
+  }
+  /*!
+    \brief Convenience method that adds a normal property.
+
+    This method adds a property of type `Vector` and named
+    `normal`.
+
+    \return Returns a pair containing the normal map and a Boolean
+    that is `true` if the property was added and `false` if it already
+    exists (and was therefore not added but only returned).
+  */
+  std::pair<Vector_map, bool> add_normal_map (const Vector& default_value = CGAL::NULL_VECTOR)
+  {
+    bool out = false;
+    std::tie (m_normals, out) = this->add_property_map<Vector> ("normal", default_value);
+    return std::make_pair (m_normals, out);
+  }
+  /*!
+    \brief returns the property map of the normal property.
+
+    \note If the normal property has not been added yet to the point set
+    before calling this method, the property map is automatically added
+    with `add_normal_map()`.
+  */
+  Vector_map normal_map ()
+  {
+    if (!m_normals)
+      add_normal_map();
+    return m_normals;
+  }
+  /*!
+    \brief returns the property map of the normal property (constant version).
+
+    \note The normal property must have been added to the point set
+    before calling this method (see `add_normal_map()`).
+  */
+  const Vector_map normal_map () const
+  {
+    return m_normals;
+  }
+  /*!
+    \brief Convenience method that removes the normal property.
+
+    \return Returns `true` if the property was removed and `false` if
+    the property was not found.
+  */
+  bool remove_normal_map()
+  {
+    return m_base.remove_property (m_normals.m_handle);
+  }
+  /*!
+    \brief returns the property map of the point property.
+  */
+  Point_map point_map()
+  {
+    return m_points;
+  }
+
+  /*!
+    \brief returns the property map of the point property (constant version).
+  */
+  const Point_map point_map() const
+  {
+    return m_points;
+  }
+
+  /*!
+    \brief Copies the properties from another point set.
+
+    All properties from `other` that do not already exist in this
+    point set are added and filled to their default values. Properties
+    that exist in both point sets are left unchanged.
+  */
+  void copy_properties (const Point_set_3& other)
+  {
+    m_base.copy_properties (other.base());
+
+    auto normals = this->property_map<Vector>("normal");
+    if (normals.has_value())
+      m_normals = *normals; // In case normal was added
+  }
+
+
+  /*!
+    \brief returns a vector with all strings that describe properties.
+  */
+  std::vector<std::string> properties() const
+  {
+    std::vector<std::string> out = m_base.properties();
+    out.erase (out.begin()); // remove "index"
+    out.erase (out.begin()); // remove "point"
+    return out;
+  }
+
+  /*!
+    \brief returns a vector of pairs that describe properties and associated types.
+  */
+  std::vector<std::pair<std::string, std::type_index> > properties_and_types() const
+  {
+    std::vector<std::string> prop = m_base.properties();
+    prop.erase (prop.begin()); // remove "index"
+    prop.erase (prop.begin()); // remove "point"
+
+    std::vector<std::pair<std::string, std::type_index> > out; out.reserve (prop.size());
+    for (std::size_t i = 0; i < prop.size(); ++ i)
+      out.push_back (std::make_pair (prop[i], std::type_index(m_base.property_type(prop[i]))));
+    return out;
+  }
+
+
+  /*!
+    \brief returns a sequence of \ref bgl_namedparameters "Named Parameters" to be used in Point Set Processing algorithms.
+
+    The following named parameters are used:
+    - `point_map`: contains the point property map (see `point_map()`)
+    - `normal_map`: contains the normal map (see `normal_map()`)
+    - `geom_traits`: contains the kernel `typename Kernel_traits<Point>`::`Kernel`
+
+    \warning this method does not check if the normal map was
+    instantiated or not. The normal map named parameter should not be
+    used if this property was not instantiated first.
+  */
+#ifdef DOXYGEN_RUNNING
+  unspecified_type
+#else
+  Named_function_parameters
+  <typename Kernel_traits<Point>::Kernel,
+   internal_np::geom_traits_t,
+   Named_function_parameters
+   <typename CGAL::Point_set_3<Point, Vector>::template Property_map<Vector>,
+    internal_np::normal_t,
+    Named_function_parameters
+    <typename CGAL::Point_set_3<Point, Vector>::template Property_map<Point>,
+     internal_np::point_t> > >
+#endif
+  inline parameters() const
+  {
+    return CGAL::parameters::point_map (m_points).
+      normal_map (normal_map()).
+      geom_traits (typename Kernel_traits<Point>::Kernel());
+  }
+
+
+  /// \cond SKIP_IN_MANUAL
+  std::string info() const
+  {
+    std::ostringstream oss;
+    oss << "CGAL::Point_set_3<" << CGAL::demangle(typeid(Point).name())
+        << "> with " << size() << " point(s) ("
+        << number_of_removed_points() << " removed point(s) waiting to be deleted)" << std::endl;
+    std::vector<std::string> prop = m_base.properties();
+    for (std::size_t i = 0; i < prop.size(); ++ i)
+      oss << " * \"" << prop[i] << "\" property of type "
+          << CGAL::demangle(m_base.property_type(prop[i]).name()) << std::endl;
+
+    return oss.str();
+  }
+  /// \endcond
+  /// @}
+
+  /// \name Ranges
+  /// @{
+
+#ifdef DOXYGEN_RUNNING
+  /// Model of `ConstRange` that handles constant ranges for property
+  /// maps with value type `Type`.
+  template <class Type>
+  using Property_range = unspecified_type;
+#endif
+
+  /*!
+    \brief returns a property as a range.
+  */
+  template <class T>
+  Property_range<T> range (const Property_map<T>& pmap) const
+  {
+    return Property_range<T> (pmap, begin(), end(), number_of_points());
+  }
+
+  /*!
+    \brief returns a constant range of points.
+  */
+  Point_range points () const
+  {
+    return this->range<Point> (m_points);
+  }
+
+  /*!
+    \brief returns a constant range of normals.
+  */
+  Vector_range normals () const
+  {
+    return this->range<Vector> (normal_map());
+  }
+
+  /// @}
+
+
 private:
   /// \cond SKIP_IN_MANUAL
   void quick_sort_on_indices (std::ptrdiff_t begin, std::ptrdiff_t end)
@@ -1273,15 +1316,15 @@ private:
 
   std::ptrdiff_t quick_sort_partition (std::ptrdiff_t begin, std::ptrdiff_t end, std::ptrdiff_t p)
   {
-    m_base.swap (p, end);
+    m_base.swap (Index(p), Index(end));
     std::ptrdiff_t j = begin;
     for (std::ptrdiff_t i = begin; i < end; ++ i)
       if (m_indices[i] <= m_indices[end])
         {
-          m_base.swap (i, j);
+          m_base.swap (Index(i), Index(j));
           j ++;
         }
-    m_base.swap (end, j);
+    m_base.swap (Index(end), Index(j));
     return j;
   }
   /// \endcond
@@ -1384,14 +1427,6 @@ struct Point_set_processing_3_np_helper<Point_set_3<Point, Vector>, NamedParamet
 /// \endcond
 
 } // namespace CGAL
-
-namespace boost {
-template <typename Point, typename Vector>
-std::size_t hash_value(const typename CGAL::internal::Point_set_3_index<Point, Vector>& i)
-{
-  return i;
-}
-} // namespace boost
 
 namespace std {
 template <typename Point, typename Vector>

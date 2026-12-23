@@ -920,7 +920,7 @@ private:
     dock_widget->scalY_slider->setValue(1000);
     dock_widget->rot_slider->setValue(0);
     translation = EPICK::Vector_2(0,0);
-    uv_map_3.reset();
+    uv_map_3 = SMesh::Property_map<SMesh::Vertex_index, Point_3>(); // null map; the mesh is deleted below
     if(graphics_scene)
       graphics_scene->clear();
     if(sel_item)

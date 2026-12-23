@@ -1,5 +1,10 @@
 /// \defgroup PkgPropertyMapRef Reference Manual
 
+/// \defgroup PkgPropertyMapContainerRef Property Container
+/// \ingroup PkgPropertyMapRef
+/// A container of named properties of elements that share one index space,
+/// with removal, reuse and garbage collection of elements.
+
 /*!
 \addtogroup PkgPropertyMapRef
 

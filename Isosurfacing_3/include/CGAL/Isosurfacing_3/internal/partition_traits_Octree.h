@@ -254,7 +254,7 @@ public:
                        const Orthtree& o)
   {
     std::size_t dim_ = std::size_t(1) << o.depth();
-    const auto bbox = o.bbox(0);
+    const auto bbox = o.bbox(o.root());
     FT hx_ = (bbox.xmax() - bbox.xmin()) / dim_;
     std::size_t i, j, k;
     std::tie(i, j, k) = ijk_index(v, o.depth());
@@ -435,7 +435,7 @@ public:
     }
 
     for (const cell_descriptor c : cells) {
-      const Uniform_coords uc = uniform_coordinates(c, o);
+      const Uniform_coords uc = uniform_coordinates(Node_index(c), o);
       f(lex_index(uc[0], uc[1], uc[2], o.depth()));
     }
   }

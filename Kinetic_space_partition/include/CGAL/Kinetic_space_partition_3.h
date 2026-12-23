@@ -2031,7 +2031,7 @@ private:
 
     Timer timer;
     timer.start();
-    make_conformal(0);
+    make_conformal(m_octree->root());
     conformal_time = timer.time();
 
     if (m_parameters.verbose)

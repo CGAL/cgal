@@ -23,6 +23,8 @@
 #include <CGAL/NT_converter.h>
 #include <CGAL/Cartesian_converter.h>
 #include <CGAL/Property_container.h>
+
+#include <limits>
 #include <CGAL/property_map.h>
 #include <CGAL/intersections.h>
 #include <CGAL/squared_distance_3.h>
@@ -61,7 +63,9 @@ struct Node_data_wrapper<GT, true>
 {
   using Node_index = typename GT::Node_index;
   using Node_data = typename GT::Node_data;
-  typename CGAL::Properties::Experimental::Property_container<Node_index>::template Array<Node_data>& m_node_contents;
+  CGAL::Property_array_handle<Node_index, Node_data> m_node_contents;
+
+  Node_data_wrapper() = default;
 
   template <class Property_container>
   Node_data_wrapper(Property_container& node_properties)
@@ -84,6 +88,8 @@ struct Node_data_wrapper<GT, false>
 {
   using Node_index = typename GT::Node_index;
   using Node_data = void*;
+
+  Node_data_wrapper() = default;
 
   template <class Property_container>
   Node_data_wrapper(Property_container&) {}
@@ -205,7 +211,7 @@ public:
   using Property_map = unspecified_type;
 #else
   template <class T>
-  using Property_map = Properties::Experimental::Property_array_handle<Node_index, T>;
+  using Property_map = CGAL::Property_array_handle<Node_index, T>;
 #endif
 
   /// @}
@@ -213,26 +219,37 @@ public:
 private: // data members :
 
   using Cartesian_ranges = Orthtrees::internal::Cartesian_ranges<Traits>;
-  using Node_property_container = Properties::Experimental::Property_container<Node_index>;
-
-  template <typename T>
-  using Property_array = typename Properties::Experimental::Property_container<Node_index>::template Array<T>;
+  using Node_property_container = CGAL::Property_container<Node_index>;
 
   Traits m_traits; /* the tree traits */
   Kernel m_kernel;
 
-  Node_property_container m_node_properties;
+  Node_property_container m_node_properties{ CGAL::Removal_tracking::OFF }; // nodes are never removed
   Orthtree_impl::Node_data_wrapper<Traits, has_data> m_node_contents;
-  Property_array<std::uint8_t>& m_node_depths;
-  Property_array<Global_coordinates>& m_node_coordinates;
-  Property_array<std::optional<Node_index>>& m_node_parents;
-  Property_array<std::optional<Node_index>>& m_node_children;
+  Property_map<std::uint8_t> m_node_depths;
+  Property_map<Global_coordinates> m_node_coordinates;
+  Property_map<Node_index> m_node_parents;   // `invalid_node()` for the root
+  Property_map<Node_index> m_node_children;  // first child, `invalid_node()` for a leaf
 
   using Bbox_dimensions = std::array<FT, dimension>;
   Bbox m_bbox;
   std::vector<Bbox_dimensions> m_side_per_depth;      /* precomputed (potentially approximated) side length per node's depth */
 
   Cartesian_ranges cartesian_range; /* a helper to easily iterate over coordinates of points */
+
+  // the parent of the root and the first child of a leaf; works for any model of `Index`
+  static Node_index invalid_node() {
+    return Node_index((std::numeric_limits<std::size_t>::max)());
+  }
+
+  // adds the built-in properties if they do not exist, and gets their handles
+  void init_properties() {
+    m_node_contents = Orthtree_impl::Node_data_wrapper<Traits, has_data>(m_node_properties);
+    m_node_depths = m_node_properties.template get_or_add_property<std::uint8_t>("depths", 0).first;
+    m_node_coordinates = m_node_properties.template get_or_add_property<Global_coordinates>("coordinates").first;
+    m_node_parents = m_node_properties.template get_or_add_property<Node_index>("parents", invalid_node()).first;
+    m_node_children = m_node_properties.template get_or_add_property<Node_index>("children", invalid_node()).first;
+  }
 
 public:
 
@@ -254,13 +271,9 @@ public:
     \param traits the traits object.
   */
   explicit Orthtree(Traits traits) :
-    m_traits(traits),
-    m_node_contents(m_node_properties),
-    m_node_depths(m_node_properties.template get_or_add_property<std::uint8_t>("depths", 0).first),
-    m_node_coordinates(m_node_properties.template get_or_add_property<Global_coordinates>("coordinates").first),
-    m_node_parents(m_node_properties.template get_or_add_property<std::optional<Node_index>>("parents").first),
-    m_node_children(m_node_properties.template get_or_add_property<std::optional<Node_index>>("children").first) {
+    m_traits(traits) {
 
+    init_properties();
     m_node_properties.emplace();
 
     // init bbox with first values found
@@ -292,24 +305,20 @@ public:
   explicit Orthtree(const Orthtree& other) :
     m_traits(other.m_traits),
     m_node_properties(other.m_node_properties),
-    m_node_contents(m_node_properties),
-    m_node_depths(m_node_properties.template get_property<std::uint8_t>("depths")),
-    m_node_coordinates(m_node_properties.template get_property<Global_coordinates>("coordinates")),
-    m_node_parents(m_node_properties.template get_property<std::optional<Node_index>>("parents")),
-    m_node_children(m_node_properties.template get_property<std::optional<Node_index>>("children")),
-    m_bbox(other.m_bbox), m_side_per_depth(other.m_side_per_depth) {}
+    m_bbox(other.m_bbox), m_side_per_depth(other.m_side_per_depth) {
+    init_properties(); // the handles of the copied built-in properties
+  }
 
   /// move constructor
   explicit Orthtree(Orthtree&& other) :
     m_traits(other.m_traits),
     m_node_properties(std::move(other.m_node_properties)),
-    m_node_contents(m_node_properties),
-    m_node_depths(m_node_properties.template get_property<std::uint8_t>("depths")),
-    m_node_coordinates(m_node_properties.template get_property<Global_coordinates>("coordinates")),
-    m_node_parents(m_node_properties.template get_property<std::optional<Node_index>>("parents")),
-    m_node_children(m_node_properties.template get_property<std::optional<Node_index>>("children")),
     m_bbox(other.m_bbox), m_side_per_depth(other.m_side_per_depth)
   {
+    init_properties(); // the handles of the moved built-in properties
+
+    // `other` lost its properties: it gets new built-in properties and a root
+    other.init_properties();
     other.m_node_properties.emplace();
   }
 
@@ -342,7 +351,7 @@ public:
 
     // Initialize a queue of nodes that need to be refined
     std::queue<Node_index> todo;
-    todo.push(0);
+    todo.push(root());
 
     // Process items in the queue until it's consumed fully
     while (!todo.empty()) {
@@ -474,7 +483,7 @@ public:
     \brief provides access to the root node, and by
     extension the rest of the tree.
    */
-  Node_index root() const { return 0; }
+  Node_index root() const { return Node_index(0); }
 
   /*!
     \brief returns the deepest level reached by a leaf node in this tree (root being level 0).
@@ -584,15 +593,17 @@ public:
 
     \tparam T the type of the property to add
 
-    \param name the name of the new property
+    \param name the name of the new property. If it is empty, a unique name is
+    generated, which the `name()` member function of the property map returns.
     \param default_value the default value assigned to nodes for this property
 
-    \return pair of the property map and a Boolean which is `true` if the property needed to be created
+    \return pair of the property map and a Boolean which is `true` if the property needed to be created.
+    If a property named `name` exists with another value type, the property map is null
+    and the Boolean is `false`.
    */
   template <typename T>
   std::pair<Property_map<T>, bool> add_property(const std::string& name, const T default_value = T()) {
-    auto p = m_node_properties.get_or_add_property(name, default_value);
-    return std::pair<Property_map<T>, bool>(Property_map<T>(p.first), p.second);
+    return m_node_properties.get_or_add_property(name, default_value);
   }
 
   /*!
@@ -606,11 +617,7 @@ public:
    */
   template <typename T>
   std::optional<Property_map<T>> property(const std::string& name) const {
-    auto p = m_node_properties.template get_property_if_exists<T>(name);
-    if (p)
-      return std::optional<Property_map<T> >(Property_map<T>(*p));
-    else
-      return std::nullopt;
+    return m_node_properties.template get_property<T>(name);
   }
 
   /*!
@@ -631,7 +638,7 @@ public:
    */
   template <typename T>
   bool remove_property(Property_map<T> property) {
-    return m_node_properties.remove_property(property.array());
+    return m_node_properties.remove_property(property);
   }
 
   /// @}
@@ -882,14 +889,14 @@ public:
     \brief determines whether the node specified by index `n` is a leaf node.
    */
   bool is_leaf(Node_index n) const {
-    return !m_node_children[n].has_value();
+    return m_node_children[n] == invalid_node();
   }
 
   /*!
     \brief determines whether the node specified by index `n` is the root node.
    */
   bool is_root(Node_index n) const {
-    return n == 0;
+    return n == root();
   }
 
   /*!
@@ -949,7 +956,7 @@ public:
    */
   Node_index parent(Node_index n) const {
     CGAL_precondition (!is_root(n));
-    return *m_node_parents[n];
+    return m_node_parents[n];
   }
 
   /*!
@@ -964,7 +971,7 @@ public:
    */
   Node_index child(Node_index n, std::size_t i) const {
     CGAL_precondition (!is_leaf(n));
-    return *m_node_children[n] + i;
+    return Node_index(m_node_children[n] + i);
   }
 
   /*!
@@ -1037,7 +1044,7 @@ public:
   const std::optional<Node_index> next_sibling_up(Node_index n) const {
 
     // the root node has no next sibling up
-    if (n == 0) return {};
+    if (is_root(n)) return {};
 
     auto up = std::optional<Node_index>{parent(n)};
     while (up) {
@@ -1119,10 +1126,10 @@ public:
     m_node_children[n] = m_node_properties.emplace_group(degree);
     for (std::size_t i = 0; i < degree; i++) {
 
-      Node_index c = *m_node_children[n] + i;
+      Node_index c = Node_index(m_node_children[n] + i);
 
       // Make sure the node isn't one of its own children
-      CGAL_assertion(n != *m_node_children[n] + i);
+      CGAL_assertion(n != c);
 
       Local_coordinates local_coordinates{i};
       for (int i = 0; i < dimension; i++)

@@ -50,7 +50,7 @@ public:
    *
    * \todo
    */
-  using Traversal_function = std::function<std::optional<std::size_t>(const Tree&, std::size_t)>;
+  using Traversal_function = std::function<std::optional<typename Tree::Node_index>(const Tree&, typename Tree::Node_index)>;
 
   using Node_index = typename Tree::Node_index;
 
@@ -102,7 +102,7 @@ private:
 private:
 
   const Tree* m_tree = nullptr;
-  std::optional<std::size_t> m_index;
+  std::optional<Node_index> m_index;
   Traversal_function m_next;
 
 };
