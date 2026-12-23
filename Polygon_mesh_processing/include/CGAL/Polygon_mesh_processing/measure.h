@@ -1120,7 +1120,7 @@ void match_faces(const PolygonMesh1& m1,
 }
 
 /*!
- * \ingroup PMP_mesh_repair_grp
+ * \ingroup PMP_predicates_grp
  *
  * tests whether two polygon meshes are equal.
  *
@@ -1130,8 +1130,8 @@ void match_faces(const PolygonMesh1& m1,
  * @tparam PolygonMesh1 a model of `HalfedgeListGraph` and `FaceListGraph`
  * @tparam PolygonMesh2 a model of `HalfedgeListGraph` and `FaceListGraph`
  *
- * @param m1_only output iterator collecting the faces that are only in `m1`
- * @param m2_only output iterator collecting the faces that are only in `m2`
+ * @param m1 first mesh to compare
+ * @param m2 second mesh to compare
  * @param np1 an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
  * @param np2 an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
  *

@@ -97,6 +97,7 @@ The page \ref bgl_namedparameters "Named Parameters" describes their usage.
 - `CGAL::Polygon_mesh_processing::degenerate_faces()`
 - `CGAL::Polygon_mesh_processing::is_needle_triangle_face()`
 - `CGAL::Polygon_mesh_processing::is_cap_triangle_face()`
+- `CGAL::Polygon_mesh_processing::are_equal()`
 - `CGAL::Polyhedral_envelope`
 - `CGAL::Side_of_triangle_mesh`
 
