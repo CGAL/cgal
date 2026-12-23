@@ -312,12 +312,12 @@ OutputIterator range_search(Dt& delau,
        Vertex_iterator vit = delau.finite_vertices_begin();
        Point p = vit->point();
 
-       if (! (test(C, p) == ON_UNBOUNDED_SIDE)){
+       bool found = (test(C, p) != ON_UNBOUNDED_SIDE) && pred(p);
+       if (found){
         *res= vit; res++;
        }
 
-       bool val = pred(p);
-       pred.set_result(val);
+       pred.set_result(found);
 
        return res;
    }
