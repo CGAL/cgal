@@ -1,0 +1,4 @@
+/*!
+\example Feature_graph/feature_graph_from_multidomain_image.cpp
+\example Feature_graph/lines_to_protect_from_multidomain_image.cpp
+*/
