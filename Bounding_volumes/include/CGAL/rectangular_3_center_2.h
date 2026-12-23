@@ -1313,17 +1313,21 @@ CGAL_3CENTER_REPEAT_CHECK:
     for (;;) {
       q_t_at_rho_max = q_t, q_r_at_rho_max = q_r;
 
-      if (t == s)
-        break;
+      FT try_rho;
+      if (t == s) {
+        if (rho_max == FT(0))
+          break;
+        try_rho = FT(0);
+      } else {
+        // these get uncovered now
+        do {
+          q_t_afap = op.update_x_square(q_t_afap, *t);
+          q_r_afap = op.update_y_square(q_r_afap, *t);
+        } while (t != s && op.delta()(*--t) == rho_max);
 
-      // these get uncovered now
-      do {
-        q_t_afap = op.update_x_square(q_t_afap, *t);
-        q_r_afap = op.update_y_square(q_r_afap, *t);
-      } while (t != s && op.delta()(*--t) == rho_max);
-
-      // try the next possible diameter value
-      FT try_rho = op.delta()(*t);
+        // try the next possible diameter value
+        try_rho = op.delta()(*t);
+      }
       CGAL_assertion(t == s || try_rho < rho_max);
       q_t = op.place_x_square(q_t_afap, r, try_rho);
       q_r = op.place_y_square(q_r_afap, r, try_rho);
