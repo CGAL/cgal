@@ -45,17 +45,18 @@ public:
     CGAL_BRANCH_PROFILER_3(std::string("semi-static failures/attempts/calls to   : ") +
       std::string(CGAL_PRETTY_FUNCTION), tmp);
 
-    Get_approx<Point_3> get_approx; // Identity functor for all points
-    const Point_3& c = s.center();
+    Get_approx<Sphere_3> get_approx; // Identity functor for all spheres
+                                     // but lazy spheres
+    const auto& c = get_approx(s).center();
 
     double scx, scy, scz, ssr;
     double bxmin = b.xmin(), bymin = b.ymin(), bzmin = b.zmin(),
       bxmax = b.xmax(), bymax = b.ymax(), bzmax = b.zmax();
 
-    if (fit_in_double(get_approx(c).x(), scx) &&
-      fit_in_double(get_approx(c).y(), scy) &&
-      fit_in_double(get_approx(c).z(), scz) &&
-      fit_in_double(s.squared_radius(), ssr))
+    if (fit_in_double(c.x(), scx) &&
+      fit_in_double(c.y(), scy) &&
+      fit_in_double(c.z(), scz) &&
+      fit_in_double(get_approx(s).squared_radius(), ssr))
     {
       CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
       bool center_inside = true;

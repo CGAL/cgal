@@ -28,7 +28,6 @@ class Coplanar_3
   typedef typename K_base::Boolean    Boolean;
   typedef typename K_base::Point_3    Point_3;
 
-  typedef typename K_base::Coplanar_3 Base;
   typedef typename SFK::Orientation_3 Orientation_3;
 
 public:
