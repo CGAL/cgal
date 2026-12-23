@@ -32,6 +32,7 @@
 #include <vtkSmartPointer.h>
 #include <vtkCommand.h>
 #include <vtkCell.h>
+#include <vtkIdList.h>
 #include <vtkXMLPolyDataReader.h>
 #include <vtkDataSetReader.h>
 #include <vtkPointSet.h>
@@ -69,6 +70,7 @@ bool vtkPointSet_to_polygon_soup(vtkPointSet* poly_data,
   }
 
   // extract cells
+  vtkSmartPointer<vtkIdList> cell_ids = vtkSmartPointer<vtkIdList>::New();
   for(vtkIdType i=0; i<nb_cells; ++i)
   {
     int cell_type = poly_data->GetCellType(i);
@@ -77,9 +79,9 @@ bool vtkPointSet_to_polygon_soup(vtkPointSet* poly_data,
        && cell_type != 9) // only supported cells are triangles, quads and polygons
       continue;
 
-    vtkCell* cell_ptr = poly_data->GetCell(i);
+    poly_data->GetCellPoints(i, cell_ids);
 
-    vtkIdType nb_vertices = cell_ptr->GetNumberOfPoints();
+    vtkIdType nb_vertices = cell_ids->GetNumberOfIds();
     if(nb_vertices < 3)
       return false;
 
@@ -87,7 +89,9 @@ bool vtkPointSet_to_polygon_soup(vtkPointSet* poly_data,
     CGAL::internal::resize(ids, nb_vertices);
     for(vtkIdType k=0; k<nb_vertices; ++k)
     {
-      vtkIdType id = cell_ptr->GetPointId(k);
+      vtkIdType id = cell_ids->GetId(k);
+      if(id < 0 || id >= nb_points)
+        return false;
       ids[k] = Index(id+initial_number_of_pts);
     }
     polygons.push_back(ids);
@@ -175,7 +179,7 @@ bool read_VTK(const std::filesystem::path& fname,
   if (!data)
     data = vtkUnstructuredGrid::SafeDownCast(reader->GetOutput());
 
-  if (obs->GetError())
+  if (obs->GetError() || !data)
     return false;
 
   return internal::vtkPointSet_to_polygon_soup(data, points, polygons, np);

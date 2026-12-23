@@ -19,6 +19,7 @@
 #include <CGAL/Delaunay_triangulation_2.h>
 #include <CGAL/Random.h>
 #include <fstream>
+#include <sstream>
 
 // #define LCC_TRACE_TEST_BEGIN 1
 
@@ -384,6 +385,14 @@ bool test_LCC_2()
     }
     CGAL::read_plane_graph_in_lcc<LCC>(lcc,in);
     if ( !check_number_of_cells_2(lcc, 66, 166, 104, 2) )
+      return false;
+    lcc.clear();
+  }
+
+  // Plane graph with an edge to a vertex that does not exist
+  {
+    std::istringstream in("3 3\n0 0 1 0 0 1\n0 1 1 2 2 3\n");
+    if ( CGAL::read_plane_graph_in_lcc<LCC>(lcc,in)!=lcc.null_descriptor )
       return false;
     lcc.clear();
   }

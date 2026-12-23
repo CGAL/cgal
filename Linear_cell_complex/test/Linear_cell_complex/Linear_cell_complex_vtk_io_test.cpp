@@ -1,6 +1,8 @@
 #include <CGAL/Linear_cell_complex_for_combinatorial_map.h>
 #include <CGAL/Linear_cell_complex/IO/VTK.h>
 #include <cassert>
+#include <sstream>
+#include <string>
 #include <vector>
 #include <cstdlib>
 
@@ -158,9 +160,54 @@ bool test_different_scalars()
   return res;
 }
 
+bool test_out_of_range_indices()
+{
+  const std::string points="# vtk DataFile Version 2.0\ntest\nASCII\nDATASET UNSTRUCTURED_GRID\n"
+                           "POINTS 4 double\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n";
+  LCC lcc;
+
+  // valid: the last vertex is used, by a tetrahedron
+  std::istringstream tetra_valid(points+"CELLS 1 5\n4 0 1 2 3\nCELL_TYPES 1\n10\n");
+  if(!CGAL::IO::internal::read_lcc_from_vtk_ascii(tetra_valid, lcc))
+  { return false; }
+
+  // valid: the last vertex is used, by a polyhedron
+  lcc.clear();
+  std::istringstream polyhedron_valid(points+"CELLS 1 18\n17 4 3 0 2 1 3 0 1 3 3 0 3 2 3 1 2 3\n"
+                                      "CELL_TYPES 1\n42\n");
+  if(!CGAL::IO::internal::read_lcc_from_vtk_ascii(polyhedron_valid, lcc))
+  { return false; }
+
+  // one past the last vertex, in a tetrahedron
+  lcc.clear();
+  std::istringstream tetra_past_end(points+"CELLS 1 5\n4 0 1 2 4\nCELL_TYPES 1\n10\n");
+  if(CGAL::IO::internal::read_lcc_from_vtk_ascii(tetra_past_end, lcc))
+  { return false; }
+
+  // one past the last vertex, in a polyhedron
+  lcc.clear();
+  std::istringstream polyhedron_past_end(points+"CELLS 1 18\n17 4 3 0 2 1 3 0 1 3 3 0 3 2 3 1 2 4\n"
+                                         "CELL_TYPES 1\n42\n");
+  if(CGAL::IO::internal::read_lcc_from_vtk_ascii(polyhedron_past_end, lcc))
+  { return false; }
+
+  // a face of a polyhedron that has more vertices than the cell has values
+  lcc.clear();
+  std::istringstream face_past_end(points+"CELLS 1 6\n5 1 4 0 1 2\nCELL_TYPES 1\n42\n");
+  if(CGAL::IO::internal::read_lcc_from_vtk_ascii(face_past_end, lcc))
+  { return false; }
+
+  return true;
+}
+
 int main()
 {
   bool res=true;
+  if(!test_out_of_range_indices())
+  {
+    std::cerr<<"[ERROR] LCC_vtk_io_test error in test_out_of_range_indices"<<std::endl;
+    res=false;
+  }
   if(!test_file("data/2tetra.vtk"))
   {
     std::cerr<<"[ERROR] LCC_vtk_io_test error for file data/2tetra.vtk"<<std::endl;
