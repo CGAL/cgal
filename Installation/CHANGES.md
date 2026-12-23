@@ -1,5 +1,9 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
