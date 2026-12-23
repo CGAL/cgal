@@ -22,6 +22,7 @@
 
 #include <CGAL/Periodic_3_offset_3.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
@@ -195,49 +196,52 @@ public:
           double domy = domymax - domymin;
           double domz = domzmax - domzmin;
 
-          double pqx = qx - px + domx * ( o_q.x() - opx );
-          double pqy = qy - py + domy * ( o_q.y() - opy );
-          double pqz = qz - pz + domz * ( o_q.z() - opz );
-          double prx = rx - px + domx * ( o_r.x() - opx );
-          double pry = ry - py + domy * ( o_r.y() - opy );
-          double prz = rz - pz + domz * ( o_r.z() - opz );
-          double psx = sx - px + domx * ( o_s.x() - opx );
-          double psy = sy - py + domy * ( o_s.y() - opy );
-          double psz = sz - pz + domz * ( o_s.z() - opz );
+          double dqx = qx - px;
+          double oqx = domx * ( o_q.x() - opx );
+          double pqx = dqx + oqx;
+          double dqy = qy - py;
+          double oqy = domy * ( o_q.y() - opy );
+          double pqy = dqy + oqy;
+          double dqz = qz - pz;
+          double oqz = domz * ( o_q.z() - opz );
+          double pqz = dqz + oqz;
 
-          // Then semi-static filter.
-          double maxx = CGAL::abs(pqx);
-          double maxy = CGAL::abs(pqy);
-          double maxz = CGAL::abs(pqz);
+          double drx = rx - px;
+          double orx = domx * ( o_r.x() - opx );
+          double prx = drx + orx;
+          double dry = ry - py;
+          double ory = domy * ( o_r.y() - opy );
+          double pry = dry + ory;
+          double drz = rz - pz;
+          double orz = domz * ( o_r.z() - opz );
+          double prz = drz + orz;
 
-          double aprx = CGAL::abs(prx);
-          double apry = CGAL::abs(pry);
-          double aprz = CGAL::abs(prz);
+          double dsx = sx - px;
+          double osx = domx * ( o_s.x() - opx );
+          double psx = dsx + osx;
+          double dsy = sy - py;
+          double osy = domy * ( o_s.y() - opy );
+          double psy = dsy + osy;
+          double dsz = sz - pz;
+          double osz = domz * ( o_s.z() - opz );
+          double psz = dsz + osz;
 
-          double apsx = CGAL::abs(psx);
-          double apsy = CGAL::abs(psy);
-          double apsz = CGAL::abs(psz);
-
-#ifdef CGAL_USE_SSE2_MAX
-          CGAL::Max<double> mmax;
-          maxx = mmax(maxx, aqtx, artx, astx);
-          maxy = mmax(maxy, aqty, arty, asty);
-          maxz = mmax(maxz, aqtz, artz, astz);
-#else
-          if (maxx < aprx) maxx = aprx;
-          if (maxx < apsx) maxx = apsx;
-
-          if (maxy < apry) maxy = apry;
-          if (maxy < apsy) maxy = apsy;
-
-          if (maxz < aprz) maxz = aprz;
-          if (maxz < apsz) maxz = apsz;
-#endif
+          // Bound by pre-cancellation magnitudes so cancellation in dq + oq
+          // does not shrink the error bound.
+          double maxx = (std::max)({CGAL::abs(pqx), CGAL::abs(dqx), CGAL::abs(oqx),
+                                    CGAL::abs(prx), CGAL::abs(drx), CGAL::abs(orx),
+                                    CGAL::abs(psx), CGAL::abs(dsx), CGAL::abs(osx)});
+          double maxy = (std::max)({CGAL::abs(pqy), CGAL::abs(dqy), CGAL::abs(oqy),
+                                    CGAL::abs(pry), CGAL::abs(dry), CGAL::abs(ory),
+                                    CGAL::abs(psy), CGAL::abs(dsy), CGAL::abs(osy)});
+          double maxz = (std::max)({CGAL::abs(pqz), CGAL::abs(dqz), CGAL::abs(oqz),
+                                    CGAL::abs(prz), CGAL::abs(drz), CGAL::abs(orz),
+                                    CGAL::abs(psz), CGAL::abs(dsz), CGAL::abs(osz)});
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
                                          psx, psy, psz);
 
-          double eps = 4.111024169857068197e-15 * maxx * maxy * maxz;
+          double eps = 1.0885498231971727267e-14 * maxx * maxy * maxz;
 
 #ifdef CGAL_USE_SSE2_MAX
           /*
@@ -279,7 +283,10 @@ public:
   static double compute_epsilon()
   {
     typedef Static_filter_error F;
-    F t1 = F(1, F::ulp()/4);         // First translation
+    F dom(1, F::ulp()/2);            // domxmax - domxmin
+    F oq = dom * F(1, 0);            // domx * (o_q.x() - opx)
+    F dq(1, F::ulp()/2);             // qx - px
+    F t1(1, dq.error() + oq.error() + F::ulp()/2); // dqx + oqx, bounded by pre-cancellation max
     F det = CGAL::determinant(t1, t1, t1,
                               t1, t1, t1,
                               t1, t1, t1); // Full det
