@@ -23,6 +23,7 @@
 #include <CGAL/algorithm.h>
 #include <CGAL/assertions.h>
 #include <CGAL/Bbox_3.h>
+#include <CGAL/boost/graph/generators.h>
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/boost/graph/properties.h>
 #include <CGAL/Cartesian_converter.h>
@@ -103,6 +104,8 @@ auto centroid(const PolygonMesh& pm, const GetPointFunctor& gpf)
     }
   }
 
+  if(possibly(is_zero(total_volume)))
+    return barycenter_of_points<GT>(pm, gpf);
   return CGAL::ORIGIN + (weighted_center / total_volume);
 }
 
@@ -207,6 +210,44 @@ typename GT::Point_3 find_intern_point(const PolygonMesh& pm,const GetPointFunct
 #endif
 }
 
+// Builds the starting shape of the kernel from a bounding box.
+// dim = 3 -> cube, dim = 2 -> quad, dim = 1 -> segment, dim = 0 -> point
+template<typename GT, typename PolygonMesh, typename VertexPointMap>
+void make_starting_shape(const Bbox_3& bb, PolygonMesh& pm, VertexPointMap vpm)
+{
+  using BGT = boost::graph_traits<PolygonMesh>;
+  using vertex_descriptor = typename BGT::vertex_descriptor;
+
+  int dim = 0;
+  for(int i = 0; i < 3; ++i)
+    if((bb.min_coord)(i) != (bb.max_coord)(i))
+      dim++;
+
+  if(dim == 3) {
+    make_hexahedron(bb, pm, parameters::vertex_point_map(vpm));
+    return;
+  }
+
+  auto point = GT().construct_point_3_object();
+  if(dim == 2) {
+    // We exploit that min=max for degenerate axes to minimize the number of cases
+    bool x_degen = bb.xmin() == bb.xmax();
+    CGAL::make_quad(point(bb.xmin(), bb.ymin(), bb.zmin()),
+                    point(bb.xmax(), x_degen ? bb.ymax() : bb.ymin(), bb.zmin()),
+                    point(bb.xmax(), bb.ymax(), bb.zmax()),
+                    point(bb.xmin(), x_degen ? bb.ymin() : bb.ymax(), bb.zmax()),
+                    pm, parameters::vertex_point_map(vpm));
+  } else {
+    vertex_descriptor v0 = add_vertex(pm);
+    put(vpm, v0, point(bb.xmin(), bb.ymin(), bb.zmin()));
+    if(dim == 1)
+    {
+      vertex_descriptor v1 = add_vertex(pm);
+      put(vpm, v1, point(bb.xmax(), bb.ymax(), bb.zmax()));
+    }
+  }
+}
+
 template <bool used_to_find_a_point = false,
           typename PolygonMesh,
           typename FaceRange,
@@ -268,7 +309,7 @@ kernel(const FaceRange& face_range,
   // Build the starting cube
   KernelPointMap kvpm = get(CGAL::dynamic_vertex_property_t<EPoint_3>(), kernel);
   if(is_empty(kernel))
-    make_hexahedron(bbox(pm, parameters::vertex_point_map(vpm)), kernel, parameters::vertex_point_map(vpm_out));
+    make_starting_shape<GT>(bbox(pm, parameters::vertex_point_map(vpm)), kernel, vpm_out);
   for(vertex_descriptor v: vertices(kernel))
     put(kvpm, v, to_exact(get(vpm_out, v)));
   Bbox_3 bb3 = bbox(kernel, parameters::vertex_point_map(kvpm));

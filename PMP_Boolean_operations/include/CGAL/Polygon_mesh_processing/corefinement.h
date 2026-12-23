@@ -46,7 +46,7 @@ namespace Corefinement {
  *  overridden.
  */
 template <class TriangleMesh>
-struct Default_visitor;
+struct Default_user_visitor;
 
 #ifdef DOXYGEN_RUNNING
 /** \ingroup PMP_corefinement_grp
@@ -455,7 +455,7 @@ corefine_and_compute_boolean_operations(
   typedef typename internal_np::Lookup_named_param_def <
     internal_np::visitor_t,
     NPIn1,
-    Corefinement::Default_visitor<TriangleMesh>//default
+    Corefinement::Default_user_visitor<TriangleMesh>//default
   > ::type User_visitor;
   User_visitor uv(choose_parameter<User_visitor>(get_parameter(np1, internal_np::visitor)));
 
@@ -852,7 +852,7 @@ corefine(      TriangleMesh& tm1,
   typedef typename internal_np::Lookup_named_param_def <
     internal_np::visitor_t,
     NamedParameters1,
-    Corefinement::Default_visitor<TriangleMesh>//default
+    Corefinement::Default_user_visitor<TriangleMesh>//default
   > ::type User_visitor;
   User_visitor uv(choose_parameter<User_visitor>(get_parameter(np1, internal_np::visitor)));
 
@@ -964,7 +964,7 @@ autorefine(      TriangleMesh& tm,
   typedef typename internal_np::Lookup_named_param_def <
     internal_np::visitor_t,
     NamedParameters,
-    Corefinement::Default_visitor<TriangleMesh>//default
+    Corefinement::Default_user_visitor<TriangleMesh>//default
   > ::type User_visitor;
   User_visitor uv(choose_parameter<User_visitor>(get_parameter(np, internal_np::visitor)));
 
@@ -1073,7 +1073,7 @@ autorefine_and_remove_self_intersections(      TriangleMesh& tm,
   typedef typename internal_np::Lookup_named_param_def <
     internal_np::visitor_t,
     NamedParameters,
-    Corefinement::Default_visitor<TriangleMesh>//default
+    Corefinement::Default_user_visitor<TriangleMesh>//default
   > ::type User_visitor;
   User_visitor uv(choose_parameter<User_visitor>(get_parameter(np, internal_np::visitor)));
 

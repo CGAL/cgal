@@ -174,7 +174,7 @@ public:
   Boolean
   operator()(const Iso_rectangle_2& r, const Circle_2& c) const
   {
-    this->operator()(c, r);
+    return this->operator()(c, r);
   }
 
 }; // end class Has_on_bounded_side_2

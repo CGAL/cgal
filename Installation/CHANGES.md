@@ -10,6 +10,26 @@ Release date: June 2027
   [`CGAL::Polygon_mesh_processing::split_long_edges()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__local__remeshing__grp.html),
   to split edges without triangulating the incident faces, which then become polygonal faces.
 
+### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
+- Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
+  (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
+  a quality measure between -1 and 1.
+
+### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
+- In the same way, a drawer can attach a value to each volume through the new members
+  `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
+  [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
+  The linear cell complex drawer supports both face and volume values.
+
+### [Number Types](https://doc.cgal.org/6.4/Manual/packages.html#PkgNumberTypes)
+
+- **Breaking change**: The precisions of `CORE` (the default relative and absolute precisions of `CORE::Expr`, and the
+  precisions of `CORE::BigFloat` division and square root), which `CGAL::set_precision()` sets for `CORE::BigFloat`
+  intervals, are now thread-local: setting them affects only the calling thread, and every thread starts with the default
+  precisions. Previously they were shared by all threads, so concurrent computations with algebraic numbers (e.g.,
+  arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
+  other, which could produce wrong results or failed assertions.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026

@@ -48,6 +48,8 @@ int main()
     for( int i = 0; i < 10; ++i )
         l.push_back(rand());
     test(3, l.begin(), l.end());
+    test(10, l.begin(), l.end()); // the unique set with all the elements
+    test(1, l.begin(), l.begin() + 1); // a single singleton
     cout << endl;
     return EXIT_SUCCESS;
 }

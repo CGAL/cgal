@@ -1,12 +1,19 @@
 #include <CGAL/Polygon_mesh_processing/remesh.h>
 #include <CGAL/Polygon_mesh_processing/Adaptive_sizing_field.h>
 #include <CGAL/Polygon_mesh_processing/IO/polygon_mesh_io.h>
+#include <CGAL/Polygon_mesh_processing/shape_predicates.h>
 
 #include <CGAL/Surface_mesh.h>
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <limits>
 
 typedef CGAL::Exact_predicates_inexact_constructions_kernel K;
@@ -45,68 +52,65 @@ int main(int argc, char* argv[])
    * More information on quality metrics can be found here: https://ieeexplore.ieee.org/document/9167456
    */
   std::cout << "Remeshing done, checking triangle quality...\n" << std::endl;
-  double qmin = (std::numeric_limits<double>::max)();      // minimum triangle quality
-  double qavg = 0.;           // average quality
-  double min_angle = (std::numeric_limits<double>::max)(); // minimum angle
-  double avg_min_angle = 0.; // average minimum angle
-  for (auto face : mesh.faces())
+  double qmin = (std::numeric_limits<double>::max)(); // minimum triangle quality
+  double qavg = 0.;                                   // average quality
+  double min_angle = 180.;                            // minimum angle (deg)
+  double avg_min_angle = 0.;                          // average minimum angle (deg)
+  std::size_t nb_degenerate = 0, nb_measured = 0;
+
+  for (auto f : faces(mesh))
   {
-    if (PMP::is_degenerate_triangle_face(face, mesh))
+    if (PMP::is_degenerate_triangle_face(f, mesh))
     {
-      std::cout << "Found degenerate triangle!" << std::endl;
+      ++nb_degenerate;
       continue;
     }
 
-    // Calculate Q(t) triangle quality indicator
-    std::vector<Mesh::Point> pts; pts.reserve(3);
-    for (auto vx : mesh.vertices_around_face(mesh.halfedge(face)))
-      pts.push_back(mesh.point(vx));
+    std::array<Point_3, 3> pts;
+    int k = 0;
+    for (auto v : vertices_around_face(halfedge(f, mesh), mesh))
+      pts[k++] = mesh.point(v);
 
+    // Q(t) = 6/sqrt(3) * area / (half_perimeter * longest_edge)
     double half_perim = 0.; // half-perimeter
     double lmax = 0.;       // longest edge
     for (int i = 0; i < 3; ++i)
     {
-      const double length = CGAL::sqrt(CGAL::squared_distance(pts[i], pts[(i + 1) % 2]));
-
-      half_perim += length;
-      if (length > lmax) lmax = length;
+      const double l = std::sqrt(CGAL::squared_distance(pts[i], pts[(i + 1) % 3]));
+      half_perim += l;
+      lmax = (std::max)(lmax, l);
     }
     half_perim /= 2.;
-    const double area = CGAL::sqrt(CGAL::squared_area(pts[0], pts[1], pts[2]));
-
-    const double face_quality = 6. / CGAL::sqrt(3.) * area / half_perim / lmax;
+    const double area = std::sqrt(CGAL::squared_area(pts[0], pts[1], pts[2]));
+    const double face_quality = 6. / std::sqrt(3.) * area / (half_perim * lmax);
 
     qavg += face_quality;
-    if (face_quality < qmin) qmin = face_quality;
+    qmin = (std::min)(qmin, face_quality);
 
-    // Calculate minimum angle
-    const auto v0 = pts[1] - pts[0];
-    const auto v1 = pts[2] - pts[0];
-    const auto v2 = pts[2] - pts[1];
-
-    const double dotp0 = CGAL::scalar_product(v0,v1);
-    const double angle0 = acos(dotp0 / (sqrt(v0.squared_length()) * sqrt(v1.squared_length())));
-    const double dotp1 = CGAL::scalar_product(-v0, v2);
-    const double angle1 = acos(dotp1 / (sqrt(v0.squared_length()) * sqrt(v2.squared_length())));
-    const double angle2 = CGAL_PI - (angle0 + angle1);
-
-    double curr_min_angle = angle1;
-    if (angle1 < curr_min_angle) curr_min_angle = angle1;
-    if (angle2 < curr_min_angle) curr_min_angle = angle2;
+    // minimum angle, in degrees (approximate_angle clamps the cosine internally)
+    const double a0 = CGAL::approximate_angle(pts[1], pts[0], pts[2]);
+    const double a1 = CGAL::approximate_angle(pts[0], pts[1], pts[2]);
+    const double a2 = 180. - (a0 + a1);
+    const double curr_min_angle = (std::min)({a0, a1, a2});
 
     avg_min_angle += curr_min_angle;
-    if (curr_min_angle < min_angle) min_angle = curr_min_angle;
+    min_angle = (std::min)(min_angle, curr_min_angle);
+    ++nb_measured;
   }
-  qavg /= mesh.number_of_faces();
-  avg_min_angle /= mesh.number_of_faces();
 
-  std::cout << "Mesh size: " << mesh.number_of_faces() << std::endl;
+  assert(nb_measured > 0);
+  qavg /= nb_measured;
+  avg_min_angle /= nb_measured;
+
+  std::cout << "Mesh size: " << nb_measured+nb_degenerate
+            << " (" << nb_degenerate << " degenerate)" << std::endl;
   std::cout << "Average quality: " << qavg << std::endl;
   std::cout << "Minimum quality: " << qmin << std::endl;
-  std::cout << "Average minimum angle: " << avg_min_angle * 180. / CGAL_PI
-    << " deg" << std::endl;
-  std::cout << "Minimum angle: " << min_angle * 180. / CGAL_PI
-    << " deg" << std::endl;
+  std::cout << "Average minimum angle: " << avg_min_angle << " deg" << std::endl;
+  std::cout << "Minimum angle: " << min_angle << " deg" << std::endl;
+
+  assert(nb_degenerate == 0);
+  assert(qmin > 0.);
 
   return 0;
 }
