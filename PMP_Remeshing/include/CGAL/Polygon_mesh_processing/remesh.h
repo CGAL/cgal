@@ -554,8 +554,15 @@ void split_long_edges(const EdgeRange& edges
                     , PolygonMesh& pmesh
                     , const NamedParameters& np = parameters::default_values())
 {
+  using parameters::choose_parameter;
+  using parameters::get_parameter;
+
+  typedef typename GetVertexPointMap<PolygonMesh, NamedParameters>::type VPMap;
+  VPMap vpmap = choose_parameter(get_parameter(np, internal_np::vertex_point),
+    get_property_map(vertex_point, pmesh));
+
   // construct the uniform field, 3/4 as m_sq_long is stored with 4/3 of length
-  Uniform_sizing_field sizing(3. / 4. * max_length, pmesh);
+  Uniform_sizing_field<PolygonMesh, VPMap> sizing(3. / 4. * max_length, vpmap);
   split_long_edges(edges, sizing, pmesh, np);
 }
 
