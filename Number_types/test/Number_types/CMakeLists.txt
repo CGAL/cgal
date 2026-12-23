@@ -3,7 +3,7 @@
 # that dependency so as to test all the number types not depending on CORE
 # when it is not installed
 
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Number_types_Tests)
 
 find_package(CGAL REQUIRED)
@@ -16,6 +16,7 @@ create_single_source_cgal_program("constant.cpp")
 create_single_source_cgal_program("Counted_number.cpp")
 create_single_source_cgal_program("double.cpp")
 create_single_source_cgal_program("doubletst.cpp")
+create_single_source_cgal_program("split_double_subnormal.cpp")
 create_single_source_cgal_program("float.cpp")
 create_single_source_cgal_program("floattst.cpp")
 create_single_source_cgal_program("Gmpfr.cpp")
@@ -70,6 +71,7 @@ create_single_source_cgal_program("CORE_BigFloat.cpp")
 create_single_source_cgal_program("CORE_BigInt.cpp")
 create_single_source_cgal_program("CORE_BigRat.cpp")
 create_single_source_cgal_program("CORE_Expr.cpp")
+create_single_source_cgal_program("CORE_thread_local_precision.cpp")
 find_package(MPFI QUIET)
 if( MPFI_FOUND )
   include( ${MPFI_USE_FILE} )

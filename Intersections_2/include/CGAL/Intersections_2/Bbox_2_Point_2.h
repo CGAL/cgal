@@ -30,9 +30,7 @@ do_intersect(const Bbox_2 &bbox,
              const Point_2<K> &pt,
              const K& k)
 {
-  Point_2<K> bl(bbox.xmin(), bbox.ymin()),
-             tr(bbox.xmax(), bbox.ymax());
-  Iso_rectangle_2<K> ic(bl,tr);
+  const Iso_rectangle_2<K> ic(bbox);
 
   return k.do_intersect_2_object()(ic, pt);
 }

@@ -14,7 +14,7 @@
 #ifndef CGAL_POLYGON_MESH_PROCESSING_REMESH_IMPL_H
 #define CGAL_POLYGON_MESH_PROCESSING_REMESH_IMPL_H
 
-#include <CGAL/license/Polygon_mesh_processing/hole_filling.h>
+#include <CGAL/license/Polygon_mesh_processing/remeshing.h>
 
 #include <CGAL/Polygon_mesh_processing/compute_normal.h>
 #include <CGAL/Polygon_mesh_processing/repair_degeneracies.h>
@@ -885,6 +885,8 @@ namespace internal {
         vertex_descriptor t = target(h, mesh_);
         put(degree, t, get(degree,t)+1);
       }
+      CGAL_assertion_code(auto degree_is_valid = [&](vertex_descriptor v)
+      { return get(degree, v) == static_cast<int>(halfedges_around_target(v, mesh_).size()); };)
 
       const double cap_threshold = std::cos(160. / 180 * CGAL_PI);
 
@@ -941,18 +943,17 @@ namespace internal {
         CGAL_assertion(!get(feature_edges_pmap_, edge(he, mesh_)));
         CGAL::Euler::flip_edge(he, mesh_);
 
-        if (!badly_shaped)
-        {
-          vva -= 1;
-          vvb -= 1;
-          vvc += 1;
-          vvd += 1;
-        }
+        vva -= 1;
+        vvb -= 1;
+        vvc += 1;
+        vvd += 1;
 
         put(degree, va, vva);
         put(degree, vb, vvb);
         put(degree, vc, vvc);
         put(degree, vd, vvd);
+        CGAL_assertion(degree_is_valid(va) && degree_is_valid(vb)
+                    && degree_is_valid(vc) && degree_is_valid(vd));
 
 #ifdef CGAL_PMP_REMESHING_VERBOSE
         ++nb_flips;
@@ -1004,6 +1005,8 @@ namespace internal {
           put(degree, vb, vvb);
           put(degree, vc, vvc);
           put(degree, vd, vvd);
+          CGAL_assertion(degree_is_valid(va) && degree_is_valid(vb)
+                      && degree_is_valid(vc) && degree_is_valid(vd));
 
 #ifdef CGAL_PMP_REMESHING_VERBOSE
           --nb_flips;

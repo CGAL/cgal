@@ -19,7 +19,7 @@ typedef Kernel::Direction_2               Direction_2;
 /* define the struct for edge property */
 struct Edge_property {
   /* record the Euclidean length of the edge */
-  double euclidean_length;
+  double euclidean_length = 0;
 };
 
 // define the Graph (e.g., to be undirected,

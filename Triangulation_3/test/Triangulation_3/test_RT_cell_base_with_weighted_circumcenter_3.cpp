@@ -61,12 +61,11 @@ void test_default_constructor ()
 
 void test_constructor_1 ()
 {
-  Tds::Vertex v0, v1, v2, v3;
   Tds tds;
-  Vertex_handle vh0 = tds.create_vertex(v0);
-  Vertex_handle vh1 = tds.create_vertex(v1);
-  Vertex_handle vh2 = tds.create_vertex(v2);
-  Vertex_handle vh3 = tds.create_vertex(v3);
+  Vertex_handle vh0 = tds.create_vertex();
+  Vertex_handle vh1 = tds.create_vertex();
+  Vertex_handle vh2 = tds.create_vertex();
+  Vertex_handle vh3 = tds.create_vertex();
 
   Cell_type cell(vh0, vh1, vh2, vh3);
 
@@ -82,13 +81,12 @@ void test_constructor_1 ()
 
 void test_constructor_2 ()
 {
-  Tds::Vertex v0, v1, v2, v3;
   Tds::Cell c0, c1, c2, c3;
   Tds tds;
-  Vertex_handle vh0 = tds.create_vertex(v0);
-  Vertex_handle vh1 = tds.create_vertex(v1);
-  Vertex_handle vh2 = tds.create_vertex(v2);
-  Vertex_handle vh3 = tds.create_vertex(v3);
+  Vertex_handle vh0 = tds.create_vertex();
+  Vertex_handle vh1 = tds.create_vertex();
+  Vertex_handle vh2 = tds.create_vertex();
+  Vertex_handle vh3 = tds.create_vertex();
   Cell_handle ch0 = tds.create_cell(c0);
   Cell_handle ch1 = tds.create_cell(c1);
   Cell_handle ch2 = tds.create_cell(c2);

@@ -82,7 +82,7 @@ int test_limited_self_intersections(const std::filesystem::path& filename)
   std::vector<std::pair<std::size_t, std::size_t> > intersected_tris;
 
 #ifdef CGAL_LINKED_WITH_TBB
-  PMP::triangle_soup_self_intersections()<CGAL::Parallel_if_available_tag>(
+  PMP::triangle_soup_self_intersections<CGAL::Parallel_if_available_tag>(
         points, triangles,
         std::back_inserter(intersected_tris), CGAL::parameters::maximum_number(40));
   std::cout << "self_intersections test for 40 SI took " << timer.time() << " sec." << std::endl;
@@ -188,6 +188,19 @@ int main(int argc, char** argv)
   r += test_limited_self_intersections<EPECK>(filename);
 
   // extra hand written tests
+  {
+    // Empty test
+    std::vector<EPICK::Point_3> points;
+    std::vector< std::array<std::size_t, 3> > triangles;
+    assert(!PMP::does_triangle_soup_self_intersect(points, triangles));
+  }
+  {
+    // Singleton
+    typedef EPICK::Point_3 Point_3;
+    std::vector<EPICK::Point_3> points = {Point_3(0,0,0), Point_3(1,0,0), Point_3(0,1,0)};
+    std::vector< std::array<std::size_t, 3> > triangles={{0,1,2}};
+    assert(!PMP::does_triangle_soup_self_intersect(points, triangles));
+  }
   {
     // shared edge with same point: no self-intersection
     typedef EPICK::Point_3 Point_3;

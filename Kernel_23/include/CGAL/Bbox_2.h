@@ -71,6 +71,8 @@ public:
   inline Bbox_2     operator+(const Bbox_2 &b) const;
   inline Bbox_2&     operator+=(const Bbox_2 &b);
 
+  inline const Bbox_2& bbox() const;
+
   inline int largest_span_index() const;
 
   inline void dilate(int dist);
@@ -153,6 +155,12 @@ Bbox_2::max BOOST_PREVENT_MACRO_SUBSTITUTION (int i) const
 }
 
 inline
+const Bbox_2&
+Bbox_2::bbox() const{
+  return *this;
+}
+
+inline
 Bbox_2
 Bbox_2::operator+(const Bbox_2 &b) const
 {
@@ -181,7 +189,6 @@ Bbox_2::dilate(int dist)
   rep[1] = float_advance(rep[1],-dist);
   rep[2] = float_advance(rep[2],dist);
   rep[3] = float_advance(rep[3],dist);
-  CGAL_postcondition(rep[0] < rep[2] && rep[1] < rep[3]);
 }
 
 inline
@@ -214,7 +221,6 @@ Bbox_2::pad(double offset)
   rep[1] -= offset;
   rep[2] += offset;
   rep[3] += offset;
-  CGAL_postcondition(rep[0] < rep[2] && rep[1] < rep[3]);
 }
 
 inline

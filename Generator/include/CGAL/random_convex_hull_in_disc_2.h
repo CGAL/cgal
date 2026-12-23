@@ -58,9 +58,7 @@ void generate_points_annulus(long n, double a, double b, double small_radius,
                              GEN& gen) {  // generate n points between a and b
   if (n > 1) {
     boost::binomial_distribution<long> bin_distribution(n, .5);
-    boost::variate_generator<GEN&, boost::binomial_distribution<long> >
-        g(gen, bin_distribution);
-    long nb = g();
+    long nb = bin_distribution(gen);
     generate_points_annulus(nb, a, (a + b) / 2.0, small_radius, big_radius, l,
                             gen);
     generate_points_annulus(n - nb, (a + b) / 2.0, b, small_radius, big_radius,
@@ -218,11 +216,9 @@ void random_convex_hull_in_disc_2(std::size_t n, double radius, std::list<typena
       nb = static_cast<long>((std::min)(T, n - simulated_points));
     }
     boost::binomial_distribution<long> dbin(nb, to_double(p_disc));
-    boost::variate_generator<
-        GEN&, boost::binomial_distribution<long> > bin(gen, dbin);
 
     // How many points are falling in the small disc and won't be generated:
-    long k_disc = bin();
+    long k_disc = dbin(gen);
     simulated_points += k_disc;
 
     std::list<P> m;
