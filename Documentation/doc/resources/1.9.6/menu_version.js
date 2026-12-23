@@ -43,8 +43,7 @@
       let OK = top_elt.insertBefore(new_div, first_element);
     }
     var buf = ['<select>'];
-    $.each(all_versions, function(id) {
-      var version = all_versions[id];
+    all_versions.forEach(function(version) {
       buf.push('<option value="' + version + '"');
       if (version == current_version) {
         buf.push(' selected="selected">' + version);
@@ -72,7 +71,7 @@
   }
 
   function on_switch() {
-    var selected = $(this).children('option:selected').attr('value');
+    var selected = this.value;
     var url = window.location.href,
         new_url = patch_url(url, selected);
     if (new_url != url) {
@@ -80,8 +79,8 @@
     }
   }
 
-  $(document).ready(function() {
-      var motherNode=$("#back-nav ul")[0];
+  function init() {
+      var motherNode=document.querySelector('#back-nav ul');
       var node = document.createElement("LI");
       var spanNode = document.createElement("SPAN");
       var titleNode =document.createTextNode("CGAL Version: ");
@@ -91,13 +90,14 @@
       node.appendChild(titleNode);
       node.appendChild(spanNode);
       motherNode.insertBefore(node, motherNode.firstChild);
-      $("#back-nav").css("padding-top", "0").css("padding-bottom", "0");
+      document.getElementById('back-nav').style.paddingTop = '0';
+      document.getElementById('back-nav').style.paddingBottom = '0';
       var match = url_re.exec(window.location.href);
       if (match) {
         var version = match[2];
         var select = build_select(version);
         spanNode.innerHTML=select;
-        $('.version_menu select').bind('change', on_switch);
+        spanNode.querySelector('select').addEventListener('change', on_switch);
       }
       else {
         match = url_local.exec(window.location.href);
@@ -105,8 +105,17 @@
           var version = current_version_local;
           var select = build_select(version);
           spanNode.innerHTML=select;
-          $('.version_menu select').bind('change', on_switch);
+          spanNode.querySelector('select').addEventListener('change', on_switch);
         }
      }
-  });
+  }
+
+  // This script is loaded dynamically by hacks.js, possibly after DOMContentLoaded.
+  // It must not rely on any library: on doc.cgal.org, the pages of all versions
+  // of the documentation load the one of the latest release.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

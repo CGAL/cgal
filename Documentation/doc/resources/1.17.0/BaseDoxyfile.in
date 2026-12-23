@@ -463,10 +463,6 @@ ALPHABETICAL_INDEX     = NO
 # Configuration options related to the HTML output
 #---------------------------------------------------------------------------
 
-# Doxygen does not use nor ship jQuery anymore, but hacks.js and menu_version.js
-# still need it.
-HTML_EXTRA_FILES += ${CGAL_DOC_RESOURCE_DIR}/jquery.js
-
 #
 # To get valid HTML the header file that includes any scripts and style sheets
 # that Doxygen needs, which is dependent on the configuration options used (e.g.
