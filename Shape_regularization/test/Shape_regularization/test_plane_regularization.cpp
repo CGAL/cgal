@@ -32,9 +32,9 @@ void generate_random_points(
 
   // Vector noise = 0.00001 * normal;
   for (std::size_t i = 0; i < nb_pts; ++i) {
-    const Point point = origin
-      + CGAL::get_default_random().get_double() * base1
-      + CGAL::get_default_random().get_double() * base2;
+    const double s = CGAL::get_default_random().get_double();
+    const double t = CGAL::get_default_random().get_double();
+    const Point point = origin + s * base1 + t * base2;
       // + CGAL::get_default_random().get_double() * noise;
       *(output++) = std::make_pair(point, normal);
   }
@@ -143,7 +143,7 @@ int main() {
   const std::size_t nb_pts = 5000;
 
   Efficient_RANSAC::Parameters op;
-  op.probability = 0.05;
+  op.probability = 0.005;
   op.min_points = nb_pts / 2;
   op.epsilon = 0.02;
   op.cluster_epsilon = 0.2;

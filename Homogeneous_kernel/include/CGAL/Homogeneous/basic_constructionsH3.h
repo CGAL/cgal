@@ -46,7 +46,7 @@ _projection(const typename R::Point_3& p, const PlaneH3<R>& pl)
   return typename R::Point_3( num * A  -  den * phx,
                               num * B  -  den * phy,
                               num * C  -  den * phz,
-                             -den );
+                             -den * phw );
 }
 
 template <class R>
