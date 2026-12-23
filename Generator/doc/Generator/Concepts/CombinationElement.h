@@ -75,8 +75,8 @@ Equivalent to calling `--(*this)` `-i` times if i is negative.
 CombinationElement operator+(int i);
 
 /*!
-Equivalent to calling `--(*this)` `i` times if i is positive.
-Equivalent to calling `++(*this)` `-i` times if i is negative.
+Equivalent to calling `--(*this)` `i` times if `i` is positive.
+Equivalent to calling `++(*this)` `-i` times if `i` is negative.
 */
 CombinationElement operator-(int i);
 
