@@ -18,6 +18,7 @@ if(TARGET CGAL::Eigen3_support)
   create_single_source_cgal_program("k_ring_roi_translate_rotate_example.cpp")
   create_single_source_cgal_program("k_ring_roi_translate_rotate_Surface_mesh.cpp")
   create_single_source_cgal_program("deform_mesh_for_botsch08_format_sre_arap.cpp")
+  create_single_source_cgal_program("deform_mesh_for_botsch08_format_smoothed_jacobian_arap.cpp")
 
   foreach(
     target
@@ -28,7 +29,8 @@ if(TARGET CGAL::Eigen3_support)
     deform_polyhedron_with_custom_pmap_example
     k_ring_roi_translate_rotate_example
     k_ring_roi_translate_rotate_Surface_mesh
-    deform_mesh_for_botsch08_format_sre_arap)
+    deform_mesh_for_botsch08_format_sre_arap
+    deform_mesh_for_botsch08_format_smoothed_jacobian_arap)
     target_link_libraries(${target} PRIVATE CGAL::Eigen3_support)
   endforeach()
 

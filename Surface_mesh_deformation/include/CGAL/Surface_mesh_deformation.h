@@ -7,7 +7,7 @@
 // $Id$
 // SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-Commercial
 //
-// Author(s)     : Yin Xu, Andreas Fabri and Ilker O. Yaz
+// Author(s)     : Yin Xu, Andreas Fabri, Ilker O. Yaz and Ugo Finnendahl
 
 #ifndef CGAL_SURFACE_MESH_DEFORMATION_H
 #define CGAL_SURFACE_MESH_DEFORMATION_H
@@ -17,6 +17,7 @@
 #include <CGAL/disable_warnings.h>
 
 #include <CGAL/assertions.h>
+#include <CGAL/boost/graph/iterator.h>
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/config.h>
 #include <CGAL/Default.h>
@@ -50,7 +51,8 @@ enum Deformation_algorithm_tag
 {
   ORIGINAL_ARAP,   /**< use original as-rigid-as possible algorithm */
   SPOKES_AND_RIMS, /**< use spokes and rims version of as-rigid-as possible algorithm */
-  SRE_ARAP         /**< use smooth rotation enhanced As-rigid-as-possible */
+  SRE_ARAP,        /**< use smooth rotation enhanced As-rigid-as-possible */
+  SMOOTHED_JACOBIAN_ARAP /**< use smoothed Jacobian As-rigid-as-possible \cgalCite{finnendahl2026bending}, with a mesh independent bending penalty */
 };
 
 /// @cond CGAL_DOCUMENT_INTERNAL
@@ -79,6 +81,21 @@ struct SC_on_the_fly_pmap
     return value_type(base[0], base[1], base[2]);
   }
 };
+
+// total area of the faces of `tm`
+template <class TriangleMesh, class VertexPointMap>
+double surface_area(const TriangleMesh& tm, const VertexPointMap& vpm)
+{
+  double area = 0;
+  for(typename boost::graph_traits<TriangleMesh>::face_descriptor f : faces(tm))
+  {
+    typename boost::graph_traits<TriangleMesh>::halfedge_descriptor h = halfedge(f, tm);
+    area += std::sqrt(CGAL::squared_area(get(vpm, source(h, tm)),
+                                         get(vpm, target(h, tm)),
+                                         get(vpm, target(next(h, tm), tm))));
+  }
+  return area;
+}
 
 template<typename TriangleMesh, typename VertexPointMap,
          Deformation_algorithm_tag deformation_algorithm_tag>
@@ -128,18 +145,7 @@ struct Types_selectors<TriangleMesh, VertexPointMap, CGAL::SRE_ARAP>
 
     void init(const TriangleMesh &triangle_mesh, const VertexPointMap& vpmap)
     {
-      // calculate area
-      m_area = 0;
-      typedef typename boost::graph_traits<TriangleMesh>::face_descriptor face_descriptor;
-      for(face_descriptor f : faces(triangle_mesh))
-      {
-        typename boost::graph_traits<TriangleMesh>::halfedge_descriptor
-          h = halfedge(f, triangle_mesh);
-        m_area += std::sqrt(CGAL::squared_area(
-                        get(vpmap, source(h, triangle_mesh) ),
-                        get(vpmap, target(h, triangle_mesh) ),
-                        get(vpmap, target(next(h, triangle_mesh), triangle_mesh) ) ));
-      }
+      m_area = surface_area(triangle_mesh, vpmap);
     }
 
     void rotation_matrix_pre(
@@ -163,6 +169,38 @@ struct Types_selectors<TriangleMesh, VertexPointMap, CGAL::SRE_ARAP>
     void set_sre_arap_alpha(double a){ m_alpha=a; }
   };
 };
+
+// the energy is a sum over triangles, hence a weight per halfedge (cotangent of the opposite angle in its face)
+template<class TriangleMesh, typename VertexPointMap>
+struct Types_selectors<TriangleMesh, VertexPointMap, CGAL::SMOOTHED_JACOBIAN_ARAP>
+{
+  typedef CGAL::Weights::Single_cotangent_weight<TriangleMesh> Weight_calculator;
+
+  typedef typename Types_selectors<TriangleMesh, VertexPointMap, CGAL::SPOKES_AND_RIMS>::ARAP_visitor ARAP_visitor;
+};
+
+// state of the SMOOTHED_JACOBIAN_ARAP technique: rotations are per face, for the faces incident to a roi vertex
+template <class FaceDescriptor, class CR_matrix, class SparseLinearSolver>
+struct Smoothed_jacobian_data
+{
+  typedef typename SparseLinearSolver::Vector Vector;
+  static constexpr std::size_t invalid_id = (std::numeric_limits<std::size_t>::max)();
+
+  std::vector<FaceDescriptor> roi_faces;          ///< faces incident to a roi vertex
+  std::vector<std::size_t> roi_face_id;           ///< index in roi_faces of the face of each halfedge, max if none (size: num halfedges)
+  std::vector<double> roi_face_area;              ///< original area of roi faces (size: roi faces)
+  std::vector<CR_matrix> face_local_rot_mtr;      ///< rotation matrices R_bar of roi faces, before smoothing (size: roi faces)
+  std::vector<CR_matrix> face_rot_mtr;            ///< smoothed rotation matrices R_tilde of roi faces, not orthogonal (size: roi faces)
+  std::vector<Vector> smoothed_cov_coefs;         ///< the nine coefficients of the smoothed covariance matrices S_bar of the last local step
+  std::vector<double> sq_norms;                   ///< r of the last local step, sum w12 * (|p12|^2 + |q12|^2) per roi face
+  bool has_local_step = false;                    ///< are the members above those of the current positions
+  mutable SparseLinearSolver face_solver;         ///< prefactored face smoothing system M_F - lambda * L_F (mutable as also used in energy())
+  double lambda = 0;                              ///< smoothing parameter lambda (an area)
+  bool need_preprocess_face_smoothing = true;     ///< is there any need to factorize the face smoothing system
+};
+
+// the other techniques have no per-face state
+struct No_smoothed_jacobian_data {};
 
 }//namespace internal
 /// @endcond
@@ -340,6 +378,14 @@ private:
 
   bool last_preprocess_successful;                    ///< stores the result of last call to preprocess()
 
+  // state of SMOOTHED_JACOBIAN_ARAP, an empty struct for the other techniques
+  // (declared after the bools above so that the empty struct fits in their padding)
+  typedef typename boost::graph_traits<Triangle_mesh>::face_descriptor face_descriptor;
+  typedef std::conditional_t<TAG == SMOOTHED_JACOBIAN_ARAP,
+                             internal::Smoothed_jacobian_data<face_descriptor, CR_matrix, Sparse_linear_solver>,
+                             internal::No_smoothed_jacobian_data> Smoothed_jacobian_data;
+  Smoothed_jacobian_data m_sj;
+
   Vertex_point_map vertex_point_map;
   Weight_calculator weight_calculator;
 
@@ -448,6 +494,14 @@ private:
       hedge_weight.push_back(this->weight_calculator(he, m_triangle_mesh, Wrapper(vertex_point_map)));
 
     arap_visitor.init(m_triangle_mesh, vertex_point_map);
+
+    if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+    {
+      // default lambda: A / (8 * 100), with A the surface area. On a mesh with N faces, the implicit bending penalty
+      // of spokes and rims is close to the one of this energy with lambda = A / (8 * N): the default gives
+      // the bending resistance of spokes and rims on a coarse mesh of about 100 faces, whatever the resolution.
+      m_sj.lambda = internal::surface_area(m_triangle_mesh, Wrapper(vertex_point_map)) / 800.;
+    }
   }
 
 public:
@@ -809,6 +863,9 @@ public:
     // also set rotation matrix to identity
     std::fill(rot_mtr.begin(), rot_mtr.end(),
               Closest_rotation_traits().identity_matrix());
+    if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+      std::fill(m_sj.face_rot_mtr.begin(), m_sj.face_rot_mtr.end(),
+                Closest_rotation_traits().identity_matrix());
   }
 
   /**
@@ -863,6 +920,8 @@ public:
 
     // also set rotation matrix to identity
     std::fill(rot_mtr.begin(), rot_mtr.end(), Closest_rotation_traits().identity_matrix());
+    if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+      std::fill(m_sj.face_rot_mtr.begin(), m_sj.face_rot_mtr.end(), Closest_rotation_traits().identity_matrix());
 
     need_preprocess_both(); // now we need reprocess
   }
@@ -940,6 +999,35 @@ public:
   void set_sre_arap_alpha(double a)
   {
     arap_visitor.set_sre_arap_alpha(a);
+  }
+
+  /**
+   * Sets the smoothing parameter lambda of the Smoothed Jacobian ARAP deformation technique (`SMOOTHED_JACOBIAN_ARAP`).
+   * The range of values can be from 0 to infinity. When lambda=0, the method reverts to the per-face ARAP energy.
+   * When lambda is increased, the resistance to bending grows and the rotations of nearby faces become similar,
+   * where lambda=infinity results in a global rigid transformation of the ROI.
+   * Lambda has the dimension of an area (a squared smoothing radius), so it must be scaled together with the mesh;
+   * its effect does not depend on the resolution of the mesh.
+   * The default value for lambda is the surface area of the triangle mesh at construction time divided by 800 (0.125%),
+   * which gives about the bending resistance of the Spokes and Rims technique on a mesh of 100 faces
+   * (see Section \ref SMD_Overview_SMOOTHED_JACOBIAN_ARAP of the user manual).
+   * \pre `TAG` is `SMOOTHED_JACOBIAN_ARAP` (checked at compile time)
+   */
+  void set_smoothed_jacobian_arap_lambda(double lambda)
+  {
+    static_assert(TAG == SMOOTHED_JACOBIAN_ARAP, "the smoothing parameter lambda is only available for SMOOTHED_JACOBIAN_ARAP");
+    m_sj.lambda = lambda;
+    m_sj.need_preprocess_face_smoothing = true;
+  }
+
+  /**
+   * Gets the smoothing parameter lambda of the Smoothed Jacobian ARAP deformation technique (`SMOOTHED_JACOBIAN_ARAP`).
+   * \pre `TAG` is `SMOOTHED_JACOBIAN_ARAP` (checked at compile time)
+   */
+  double smoothed_jacobian_arap_lambda() const
+  {
+    static_assert(TAG == SMOOTHED_JACOBIAN_ARAP, "the smoothing parameter lambda is only available for SMOOTHED_JACOBIAN_ARAP");
+    return m_sj.lambda;
   }
 
 /// @} Utilities
@@ -1081,9 +1169,13 @@ private:
   /// Assemble Laplacian matrix A of linear system A*X=B
   void assemble_laplacian_and_factorize()
   {
-    if(TAG == SPOKES_AND_RIMS)
+    if constexpr(TAG == SPOKES_AND_RIMS)
     {
       assemble_laplacian_and_factorize_spokes_and_rims();
+    }
+    else if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+    {
+      assemble_laplacian_and_factorize_smoothed_jacobian();
     }
     else
     {
@@ -1193,9 +1285,13 @@ private:
   /// Local step of iterations, computing optimal rotation matrices
   void optimal_rotations()
   {
-    if(TAG == SPOKES_AND_RIMS)
+    if constexpr(TAG == SPOKES_AND_RIMS)
     {
       optimal_rotations_spokes_and_rims();
+    }
+    else if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+    {
+      optimal_rotations_smoothed_jacobian();
     }
     else
     {
@@ -1314,9 +1410,13 @@ private:
   /// Global step of iterations, updating solution
   void update_solution()
   {
-    if(TAG == SPOKES_AND_RIMS)
+    if constexpr(TAG == SPOKES_AND_RIMS)
     {
       update_solution_spokes_and_rims();
+    }
+    else if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+    {
+      update_solution_smoothed_jacobian();
     }
     else
     {
@@ -1474,9 +1574,13 @@ private:
   /// Compute modeling energy
   double energy() const
   {
-    if(TAG == SPOKES_AND_RIMS)
+    if constexpr(TAG == SPOKES_AND_RIMS)
     {
       return energy_spokes_and_rims();
+    }
+    else if constexpr(TAG == SMOOTHED_JACOBIAN_ARAP)
+    {
+      return energy_smoothed_jacobian();
     }
     else
     {
@@ -1545,6 +1649,306 @@ private:
 
         } while( (hedge_around_facet = next(hedge_around_facet, m_triangle_mesh)) != he);
       }
+    }
+    return sum_of_energy;
+  }
+
+  /// SMOOTHED_JACOBIAN_ARAP: smoothed Jacobian As-Rigid-As-Possible \cgalCite{finnendahl2026bending}.
+
+  typedef typename Sparse_linear_solver::Vector Solver_vector;
+  typedef CGAL::Simple_cartesian<double>::Point_3 SC_point;
+
+  static SC_point to_sc_point(const Point& p)
+  {
+    return SC_point(p[0], p[1], p[2]);
+  }
+
+  /// Collect the faces incident to roi vertices, build and factorize the face smoothing system,
+  /// and factorize the cotangent Laplacian of the global step (same as the spokes and rims one)
+  void assemble_laplacian_and_factorize_smoothed_jacobian()
+  {
+    constexpr std::size_t invalid_id = Smoothed_jacobian_data::invalid_id;
+
+    if(need_preprocess_factorization)
+    {
+      assemble_laplacian_and_factorize_spokes_and_rims(); // resets need_preprocess_factorization
+      if(!last_preprocess_successful) { return; }
+
+      // collect the faces incident to roi vertices, faces previously collected keep their rotation
+      std::vector<std::size_t> old_roi_face_id = std::move(m_sj.roi_face_id);
+      std::vector<CR_matrix> old_face_rot_mtr = std::move(m_sj.face_rot_mtr);
+      old_roi_face_id.resize(num_halfedges(m_triangle_mesh), invalid_id);
+
+      m_sj.roi_faces.clear();
+      m_sj.roi_face_area.clear();
+      m_sj.face_rot_mtr.clear();
+      m_sj.roi_face_id.assign(num_halfedges(m_triangle_mesh), invalid_id);
+      for(vertex_descriptor vi : roi)
+      {
+        for(halfedge_descriptor he : halfedges_around_target(vi, m_triangle_mesh))
+        {
+          if(is_border(he, m_triangle_mesh)) { continue; } // no facet
+          if(m_sj.roi_face_id[id(he)] != invalid_id) { continue; } // already collected
+
+          const face_descriptor f = face(he, m_triangle_mesh);
+          const std::size_t f_id = m_sj.roi_faces.size();
+          m_sj.roi_faces.push_back(f);
+
+          const halfedge_descriptor h0 = halfedge(f, m_triangle_mesh);
+          m_sj.roi_face_area.push_back(std::sqrt(CGAL::squared_area(
+            to_sc_point(original[ros_id(source(h0, m_triangle_mesh))]),
+            to_sc_point(original[ros_id(target(h0, m_triangle_mesh))]),
+            to_sc_point(original[ros_id(target(next(h0, m_triangle_mesh), m_triangle_mesh))]))));
+
+          const std::size_t old_f_id = old_roi_face_id[id(h0)];
+          m_sj.face_rot_mtr.push_back(old_f_id < old_face_rot_mtr.size() ? old_face_rot_mtr[old_f_id]
+                                                                         : Closest_rotation_traits().identity_matrix());
+
+          for(halfedge_descriptor hf : halfedges_around_face(h0, m_triangle_mesh))
+            m_sj.roi_face_id[id(hf)] = f_id;
+        }
+      }
+
+      const std::size_t nb_faces = m_sj.roi_faces.size();
+      m_sj.face_local_rot_mtr.assign(nb_faces, Closest_rotation_traits().identity_matrix());
+      m_sj.smoothed_cov_coefs.clear(); // no assign() nor resize(): the solver vectors are not copy assignable
+      for(int k = 0; k < 9; ++k)
+        m_sj.smoothed_cov_coefs.emplace_back(nb_faces);
+      m_sj.sq_norms.assign(nb_faces, 0);
+      m_sj.need_preprocess_face_smoothing = true;
+    }
+
+    if(m_sj.need_preprocess_face_smoothing)
+    {
+      m_sj.need_preprocess_face_smoothing = false;
+      m_sj.has_local_step = false;
+
+      // M_F - lambda * L_F, with L_F the face Laplacian with weights 3 |e|^2 / (A_1 + A_2)
+      // on edges shared by two roi faces. It is symmetric positive definite for lambda >= 0.
+      typename Sparse_linear_solver::Matrix A(m_sj.roi_faces.size());
+      for(std::size_t f_id = 0; f_id < m_sj.roi_faces.size(); ++f_id)
+      {
+        double diagonal = m_sj.roi_face_area[f_id];
+        for(halfedge_descriptor he : halfedges_around_face(halfedge(m_sj.roi_faces[f_id], m_triangle_mesh), m_triangle_mesh))
+        {
+          const halfedge_descriptor opp = opposite(he, m_triangle_mesh);
+          if(is_border(opp, m_triangle_mesh)) { continue; }
+          const std::size_t g_id = m_sj.roi_face_id[id(opp)];
+          if(g_id == invalid_id) { continue; } // the edge is not shared with another roi face
+
+          const double sq_length = CGAL::squared_distance(to_sc_point(original[ros_id(target(he, m_triangle_mesh))]),
+                                                          to_sc_point(original[ros_id(source(he, m_triangle_mesh))]));
+          const double w = m_sj.lambda * 3.0 * sq_length / (m_sj.roi_face_area[f_id] + m_sj.roi_face_area[g_id]);
+          A.set_coef(f_id, g_id, -w, true); // off-diagonal coefficient
+          diagonal += w;
+        }
+        A.set_coef(f_id, f_id, diagonal, true);
+      }
+
+      double D;
+      last_preprocess_successful = m_sj.face_solver.factor(A, D);
+      CGAL_warning(last_preprocess_successful);
+    }
+  }
+
+  /// Returns the matrix of the face `f_id` stored in `coefs`
+  CR_matrix matrix_from_coefs(const std::vector<Solver_vector>& coefs, std::size_t f_id) const
+  {
+    Closest_rotation_traits cr_traits;
+    const CR_vector unit[3] = { cr_traits.vector(1, 0, 0), cr_traits.vector(0, 1, 0), cr_traits.vector(0, 0, 1) };
+    CR_matrix m = cr_traits.zero_matrix();
+    for(int r = 0; r < 3; ++r)
+      for(int c = 0; c < 3; ++c) // m(r,c) = coefs[3*r+c][f_id]
+        cr_traits.add_scalar_t_vector_t_vector_transpose(m, coefs[3*r+c][f_id], unit[r], unit[c]);
+    return m;
+  }
+
+  /// Writes the coefficients of `m` in `coefs`, `coefs[3*r+c] = m(r,c)`
+  void coefs_of_matrix(const CR_matrix& m, double coefs[9]) const
+  {
+    Closest_rotation_traits cr_traits;
+    for(int c = 0; c < 3; ++c)
+    {
+      CR_vector col = cr_traits.vector(0, 0, 0); // column c of m
+      cr_traits.add__scalar_t_matrix_p_scalar_t_matrix__t_vector(col, 1, m, 0, m, cr_traits.vector(c == 0 ? 1. : 0., c == 1 ? 1. : 0., c == 2 ? 1. : 0.));
+      for(int r = 0; r < 3; ++r)
+        coefs[3*r+c] = cr_traits.vector_coordinate(col, r);
+    }
+  }
+
+  /// Solves (M_F - lambda * L_F) X[k] = B[k] for the nine coefficients
+  bool smooth_face_matrices(const std::vector<Solver_vector>& B, std::vector<Solver_vector>& X) const
+  {
+    for(int k = 0; k < 9; ++k)
+      if(!m_sj.face_solver.linear_solver(B[k], X[k]))
+        return false;
+    return true;
+  }
+
+  /// Per-face covariance matrices S_t = sum w12 * (p12 * q12^T), stored as nine vectors (one per coefficient),
+  /// and per-face r_t = sum w12 * (|p12|^2 + |q12|^2), used by the energy
+  void smoothed_jacobian_covariances(std::vector<Solver_vector>& cov_coefs, std::vector<double>& sq_norms) const
+  {
+    for(std::size_t f_id = 0; f_id < m_sj.roi_faces.size(); ++f_id)
+    {
+      double cov[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+      double sq_norm = 0;
+      for(halfedge_descriptor he : halfedges_around_face(halfedge(m_sj.roi_faces[f_id], m_triangle_mesh), m_triangle_mesh))
+      {
+        const std::size_t v1_id = ros_id(target(he, m_triangle_mesh));
+        const std::size_t v2_id = ros_id(source(he, m_triangle_mesh));
+        const double w12 = hedge_weight[id(he)];
+        double p12[3], q12[3];
+        for(int k = 0; k < 3; ++k)
+        {
+          p12[k] = original[v1_id][k] - original[v2_id][k];
+          q12[k] = solution[v1_id][k] - solution[v2_id][k];
+          sq_norm += w12 * (p12[k] * p12[k] + q12[k] * q12[k]);
+        }
+        for(int r = 0; r < 3; ++r)
+          for(int c = 0; c < 3; ++c) // cov += w12 * (p12 * q12^T)
+            cov[3*r+c] += w12 * p12[r] * q12[c];
+      }
+
+      for(int k = 0; k < 9; ++k)
+        cov_coefs[k][f_id] = cov[k];
+      sq_norms[f_id] = sq_norm;
+    }
+  }
+
+  /// Local step: compute the per-face covariance matrices, smooth them on the face adjacency graph
+  /// extract the per-face rotation matrices and smooth them again.
+  void optimal_rotations_smoothed_jacobian()
+  {
+    Closest_rotation_traits cr_traits;
+    const std::size_t nb_faces = m_sj.roi_faces.size();
+    m_sj.has_local_step = false;
+
+    // smooth the covariance matrices: (M_F - lambda * L_F) S_bar = S
+    // (M_F is missing on the right-hand side as S is already integrated over the faces)
+    std::vector<Solver_vector> coefs(9, Solver_vector(nb_faces));
+    smoothed_jacobian_covariances(coefs, m_sj.sq_norms);
+    if(!smooth_face_matrices(coefs, m_sj.smoothed_cov_coefs)) {
+      CGAL_warning(false);
+      return;
+    }
+
+    // extract the rotations R_bar from the smoothed covariance matrices
+    for(std::size_t f_id = 0; f_id < nb_faces; ++f_id)
+      cr_traits.compute_close_rotation(matrix_from_coefs(m_sj.smoothed_cov_coefs, f_id), m_sj.face_local_rot_mtr[f_id]);
+
+    // smooth the rotations with the same system: (M_F - lambda * L_F) R_tilde = M_F R_bar
+    for(std::size_t f_id = 0; f_id < nb_faces; ++f_id)
+    {
+      double r_bar[9];
+      coefs_of_matrix(m_sj.face_local_rot_mtr[f_id], r_bar);
+      for(int k = 0; k < 9; ++k)
+        coefs[k][f_id] = m_sj.roi_face_area[f_id] * r_bar[k];
+    }
+    std::vector<Solver_vector> smoothed_rot_coefs(9, Solver_vector(nb_faces));
+    if(!smooth_face_matrices(coefs, smoothed_rot_coefs)) {
+      CGAL_warning(false);
+      return;
+    }
+    for(std::size_t f_id = 0; f_id < nb_faces; ++f_id)
+      m_sj.face_rot_mtr[f_id] = matrix_from_coefs(smoothed_rot_coefs, f_id);
+
+    m_sj.has_local_step = true;
+  }
+
+  /// Global step: calculate the right-hand side with per-face rotations and solve the system
+  void update_solution_smoothed_jacobian()
+  {
+    Solver_vector X(ros.size()), Bx(ros.size());
+    Solver_vector Y(ros.size()), By(ros.size());
+    Solver_vector Z(ros.size()), Bz(ros.size());
+
+    Closest_rotation_traits cr_traits;
+    const CR_matrix identity = cr_traits.identity_matrix();
+
+    // assemble right columns of linear system
+    for(vertex_descriptor vi : ros)
+    {
+      const std::size_t vi_id = ros_id(vi);
+
+      if(is_roi_vertex(vi) && !is_control_vertex(vi))
+      {// free vertices
+        CR_vector xyz = cr_traits.vector(0, 0, 0);
+
+        for(halfedge_descriptor he : halfedges_around_target(vi, m_triangle_mesh)) // edge(pj - pi), in the face of he
+        {
+          const halfedge_descriptor opp = opposite(he, m_triangle_mesh);  // edge(pi - pj), in the face of opp
+          const std::size_t vj_id = ros_id(source(he, m_triangle_mesh));
+
+          const CR_vector& pij = sub_to_CR_vector(original[vi_id], original[vj_id]);
+
+          // free vertices only have roi faces around them, a border halfedge has a null weight
+          const bool he_border = is_border(he, m_triangle_mesh);
+          const bool opp_border = is_border(opp, m_triangle_mesh);
+          const double wij = he_border ? 0 : hedge_weight[id(he)];
+          const double wji = opp_border ? 0 : hedge_weight[id(opp)];
+          const CR_matrix& rij = he_border ? identity : m_sj.face_rot_mtr[m_sj.roi_face_id[id(he)]];
+          const CR_matrix& rji = opp_border ? identity : m_sj.face_rot_mtr[m_sj.roi_face_id[id(opp)]];
+
+          cr_traits.add__scalar_t_matrix_p_scalar_t_matrix__t_vector(xyz, wij, rij, wji, rji, pij);
+          // corresponds xyz += (wij*R_face(he) + wji*R_face(opp)) * pij
+        }
+        Bx[vi_id] = cr_traits.vector_coordinate(xyz, 0);
+        By[vi_id] = cr_traits.vector_coordinate(xyz, 1);
+        Bz[vi_id] = cr_traits.vector_coordinate(xyz, 2);
+      }
+      else
+      {// constrained vertex
+        Bx[vi_id] = solution[vi_id][0]; By[vi_id] = solution[vi_id][1]; Bz[vi_id] = solution[vi_id][2];
+      }
+    }
+
+    // solve "A*X = B".
+    bool is_all_solved = m_solver.linear_solver(Bx, X) && m_solver.linear_solver(By, Y) && m_solver.linear_solver(Bz, Z);
+    if(!is_all_solved) {
+      CGAL_warning(false);
+      return;
+    }
+    // copy to solution
+    for (std::size_t i = 0; i < ros.size(); i++)
+    {
+      std::size_t v_id = ros_id(ros[i]);
+      Point p(X[v_id], Y[v_id], Z[v_id]);
+      if (!is_ctrl_map[id(ros[i])])
+        solution[v_id] = p;
+    }
+  }
+
+  /// Smoothed energy (eq. 44 of \cgalCite{finnendahl2026bending}) with the rotations R_bar of the last local step:
+  /// sum_s A_s/4 * ( r_bar_s - 2 tr(R_bar_s^T S_bar_s) ), where r_t = sum w12 * (|p12|^2 + |q12|^2),
+  /// and r_bar and S_bar are r and S smoothed with (M_F - lambda * L_F).
+  /// (The factor 1/4 instead of 1/2 accounts for the halfedge weights being full cotangents.)
+  /// `deform()` calls `energy()` right after the local step, so S_bar, r, and R_bar of the local step
+  /// are those of the current positions and are reused: only r is smoothed here.
+  double energy_smoothed_jacobian() const
+  {
+    if(!m_sj.has_local_step) { return 0; } // no local step since the last preprocessing
+
+    const std::size_t nb_faces = m_sj.roi_faces.size();
+    Solver_vector sq_norms(nb_faces), smoothed_sq_norms(nb_faces);
+    for(std::size_t f_id = 0; f_id < nb_faces; ++f_id)
+      sq_norms[f_id] = m_sj.sq_norms[f_id];
+    if(!m_sj.face_solver.linear_solver(sq_norms, smoothed_sq_norms)) {
+      CGAL_warning(false);
+      return 0;
+    }
+
+    double sum_of_energy = 0;
+    for(std::size_t f_id = 0; f_id < nb_faces; ++f_id)
+    {
+      // coupling = tr(R_bar^T S_bar) = sum_{r,c} cov(r,c) * R_bar(c,r), as cov = sum w12 * (p12 * q12^T) = S_bar^T
+      double r_bar[9];
+      coefs_of_matrix(m_sj.face_local_rot_mtr[f_id], r_bar);
+      double coupling = 0;
+      for(int r = 0; r < 3; ++r)
+        for(int c = 0; c < 3; ++c)
+          coupling += m_sj.smoothed_cov_coefs[3*r+c][f_id] * r_bar[3*c+r];
+      sum_of_energy += 0.25 * m_sj.roi_face_area[f_id] * (smoothed_sq_norms[f_id] - 2 * coupling);
     }
     return sum_of_energy;
   }

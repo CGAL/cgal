@@ -26,7 +26,7 @@ under positional constraints of some of its vertices, without requiring any addi
 
 
 \cgalCRPSection{Main Class}
-- `#CGAL::Surface_mesh_deformation`
+- `CGAL::Surface_mesh_deformation`
 
 \cgalCRPSection{Concepts}
 - `DeformationClosestRotationTraits_3`
@@ -34,8 +34,8 @@ under positional constraints of some of its vertices, without requiring any addi
 - `SurfaceMeshDeformationWeights`
 
 \cgalCRPSection{Algebraic Traits}
-- `#CGAL::Deformation_Eigen_closest_rotation_traits_3`
-- `#CGAL::Deformation_Eigen_polar_closest_rotation_traits_3`
+- `CGAL::Deformation_Eigen_closest_rotation_traits_3`
+- `CGAL::Deformation_Eigen_polar_closest_rotation_traits_3`
 
 */
 
