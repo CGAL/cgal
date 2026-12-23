@@ -4,8 +4,10 @@ include(AddFileDependencies)
 include(${CGAL_MODULES_DIR}/CGAL_add_test.cmake)
 
 add_custom_target(CGALlab_all_plugins)
-add_executable(CGALlab_compile_all_plugins CGALlab_compile_all_plugins.cpp)
-add_dependencies(CGALlab_compile_all_plugins CGALlab_all_plugins)
+if(NOT cgal_lab_FOUND)
+  add_executable(CGALlab_compile_all_plugins "${CMAKE_CURRENT_LIST_DIR}/CGALlab_compile_all_plugins.cpp")
+  add_dependencies(CGALlab_compile_all_plugins CGALlab_all_plugins)
+endif()
 
   macro(cgal_lab_plugin plugin_name plugin_implementation_base_name)
     cmake_parse_arguments(ARG "" "" "KEYWORDS" ${ARGN})
@@ -30,9 +32,11 @@ add_dependencies(CGALlab_compile_all_plugins CGALlab_all_plugins)
     endif()
 
     add_library(${plugin_name} MODULE ${option} ${moc_file_name} ${plugin_implementation_base_name}.cpp ${other_sources})
-    set_property(TARGET ${plugin_name}
-      PROPERTY LIBRARY_OUTPUT_DIRECTORY
-      "${CGAL_LAB_DEMO_PLUGINS_DIR}")
+    if(CGAL_LAB_DEMO_PLUGINS_DIR)
+      set_property(TARGET ${plugin_name}
+        PROPERTY LIBRARY_OUTPUT_DIRECTORY
+        "${CGAL_LAB_DEMO_PLUGINS_DIR}")
+    endif()
     cgal_add_compilation_test(${plugin_name})
     add_to_cached_list( CGAL_EXECUTABLE_TARGETS ${plugin_name} )
     # Link with Qt
@@ -42,8 +46,7 @@ add_dependencies(CGALlab_compile_all_plugins CGALlab_all_plugins)
       target_link_libraries( ${plugin_name} PUBLIC demo_framework)
       add_dependencies(${plugin_name} demo_framework)
     else()
-      target_link_libraries( ${plugin_name} PUBLIC CGAL_Lab_framework)
-      add_dependencies(${plugin_name} CGAL_Lab_framework)
+      target_link_libraries( ${plugin_name} PUBLIC Lab_demo_framework)
     endif()
     if(TARGET "compilation_of__demo_framework" AND TEST "compilation of  ${plugin_name}")
       set_property(TEST "compilation of  ${plugin_name}" APPEND PROPERTY FIXTURES_REQUIRED demo_framework_SetupFixture)
