@@ -49,10 +49,8 @@ class Polyhedral_envelope_filter
 {
   typedef GeomTraits                                                          Geom_traits;
   typedef typename Geom_traits::FT                                            FT;
-  typedef typename Geom_traits::Point_3                                       Point_3;
 
   typedef CGAL::Polyhedral_envelope<GeomTraits>                               Envelope;
-  typedef typename Envelope::Vector3i                                         Vector3i;
 
 private:
   template <typename Profile>
@@ -60,34 +58,9 @@ private:
   {
     static_assert(std::is_same<GeomTraits, typename Profile::Geom_traits>::value);
 
-    typedef typename Profile::Triangle_mesh                                   Triangle_mesh;
-    typedef typename boost::graph_traits<Triangle_mesh>::halfedge_descriptor  halfedge_descriptor;
-    typedef typename boost::graph_traits<Triangle_mesh>::face_descriptor      face_descriptor;
-    typedef typename boost::graph_traits<Triangle_mesh>::vertex_descriptor    vertex_descriptor;
-
-    const Triangle_mesh& tm = profile.surface_mesh();
-
-    m_vertices.reserve(num_vertices(tm));
-    m_faces.reserve(num_faces(tm));
-
-    for(vertex_descriptor v : vertices(tm)){
-      m_vertices.emplace_back(get(profile.vertex_point_map(),v));
-    }
-
-    auto vim = get(vertex_index, tm);
-    for(face_descriptor f : faces(tm))
-    {
-      halfedge_descriptor h = halfedge(f, tm);
-      CGAL_assertion(!is_border(h, tm));
-      int i = get(vim, source(h, tm));
-      int j = get(vim, target(h, tm));
-      int k = get(vim, target(next(h, tm), tm));
-
-      Vector3i face = { i, j, k };
-      m_faces.push_back(face);
-    }
-
-    m_envelope = new Envelope(m_vertices, m_faces, m_dist);
+    m_envelope = new Envelope(profile.surface_mesh(),
+                              CGAL::to_double(m_dist),
+                              CGAL::parameters::vertex_point_map(profile.vertex_point_map()));
   }
 
 
@@ -154,8 +127,6 @@ public:
 private:
   const FT m_dist;
   mutable Envelope* m_envelope;
-  mutable std::vector<Point_3> m_vertices;
-  mutable std::vector<Vector3i> m_faces;
 
   const BaseFilter m_base_filter;
 };
