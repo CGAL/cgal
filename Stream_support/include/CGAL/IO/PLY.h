@@ -328,7 +328,7 @@ bool read_PLY(std::istream& is,
                             choose_parameter<CGAL::Emptyset_iterator>(get_parameter(np, internal_np::face_color_output_iterator)),
                             choose_parameter<CGAL::Emptyset_iterator>(get_parameter(np, internal_np::vertex_color_output_iterator)),
                             std::back_inserter(dummy_pf),
-                            choose_parameter(get_parameter(np, internal_np::verbose), true));
+                            choose_parameter(get_parameter(np, internal_np::verbose), false));
 }
 
 template <class PointRange, class PolygonRange, typename CGAL_NP_TEMPLATE_PARAMETERS>

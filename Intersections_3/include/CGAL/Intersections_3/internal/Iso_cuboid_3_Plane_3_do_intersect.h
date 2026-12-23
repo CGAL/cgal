@@ -27,25 +27,26 @@ Uncertain<bool> get_min_max(const typename K::Vector_3& p,
                             typename K::Point_3& p_min,
                             typename K::Point_3& p_max)
 {
+  typedef typename K::FT FT;
   if(certainly(p.x() > 0)) {
     if(certainly(p.y() > 0)) {
       if(certainly(p.z() > 0)) {
-        p_min = typename K::Point_3(bbox.xmin(), bbox.ymin(),bbox.zmin());
-        p_max = typename K::Point_3(bbox.xmax(), bbox.ymax(),bbox.zmax());
+        p_min = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmin()));
+        p_max = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmax()));
         return true;
       } else if(certainly(p.z() <= 0)) {
-        p_min = typename K::Point_3(bbox.xmin(), bbox.ymin(),bbox.zmax());
-        p_max = typename K::Point_3(bbox.xmax(), bbox.ymax(),bbox.zmin());
+        p_min = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmax()));
+        p_max = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmin()));
         return true;
       }
     } else if(certainly(p.y() <= 0)) {
       if(certainly(p.z() > 0)) {
-        p_min = typename K::Point_3(bbox.xmin(), bbox.ymax(),bbox.zmin());
-        p_max = typename K::Point_3(bbox.xmax(), bbox.ymin(),bbox.zmax());
+        p_min = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmin()));
+        p_max = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmax()));
         return true;
       } else if(certainly(p.z() <= 0)) {
-        p_min = typename K::Point_3(bbox.xmin(), bbox.ymax(),bbox.zmax());
-        p_max = typename K::Point_3(bbox.xmax(), bbox.ymin(),bbox.zmin());
+        p_min = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmax()));
+        p_max = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmin()));
         return true;
       }
     }
@@ -53,23 +54,23 @@ Uncertain<bool> get_min_max(const typename K::Vector_3& p,
   else if(certainly(p.x() <= 0)) {
     if(certainly(p.y() > 0)) {
       if(certainly(p.z() > 0)) {
-        p_min = typename K::Point_3(bbox.xmax(), bbox.ymin(),bbox.zmin());
-        p_max = typename K::Point_3(bbox.xmin(), bbox.ymax(),bbox.zmax());
+        p_min = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmin()));
+        p_max = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmax()));
         return true;
       } else if(certainly(p.z() <= 0)) {
-        p_min = typename K::Point_3(bbox.xmax(), bbox.ymin(),bbox.zmax());
-        p_max = typename K::Point_3(bbox.xmin(), bbox.ymax(),bbox.zmin());
+        p_min = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmax()));
+        p_max = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmin()));
         return true;
       }
     }
     else if(certainly(p.y() <= 0)) {
       if(certainly(p.z() > 0)) {
-        p_min = typename K::Point_3(bbox.xmax(), bbox.ymax(),bbox.zmin());
-        p_max = typename K::Point_3(bbox.xmin(), bbox.ymin(),bbox.zmax());
+        p_min = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmin()));
+        p_max = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmax()));
         return true;
       } else if(certainly(p.z() <= 0)) {
-        p_min = typename K::Point_3(bbox.xmax(), bbox.ymax(),bbox.zmax());
-        p_max = typename K::Point_3(bbox.xmin(), bbox.ymin(),bbox.zmin());
+        p_min = typename K::Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmax()));
+        p_max = typename K::Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmin()));
         return true;
       }
     }
@@ -83,6 +84,7 @@ typename K::Boolean do_intersect_plane_box(const typename K::Plane_3& plane,
                                            const Box3& bbox,
                                            const K&)
 {
+  typedef typename K::FT FT;
   typedef typename K::Point_3 Point_3;
 
   Point_3 p_max, p_min;
@@ -93,22 +95,22 @@ typename K::Boolean do_intersect_plane_box(const typename K::Plane_3& plane,
               plane.oriented_side(p_min) == ON_POSITIVE_SIDE);
   }
 
-  CGAL::Oriented_side side = plane.oriented_side(Point_3(bbox.xmin(), bbox.ymin(),bbox.zmin()));
+  CGAL::Oriented_side side = plane.oriented_side(Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmin())));
   if(side == ON_ORIENTED_BOUNDARY) return true;
 
-  CGAL::Oriented_side s = plane.oriented_side(Point_3(bbox.xmax(), bbox.ymax(),bbox.zmax()));
+  CGAL::Oriented_side s = plane.oriented_side(Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmax())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmin(), bbox.ymin(),bbox.zmax()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmin()), FT(bbox.ymin()),FT(bbox.zmax())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmax(), bbox.ymax(),bbox.zmin()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmax()), FT(bbox.ymax()),FT(bbox.zmin())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmin(), bbox.ymax(),bbox.zmin()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmin())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmax(), bbox.ymin(),bbox.zmax()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmax())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmin(), bbox.ymax(),bbox.zmax()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmin()), FT(bbox.ymax()),FT(bbox.zmax())));
   if(s != side) return true;
-  s = plane.oriented_side(Point_3(bbox.xmax(), bbox.ymin(),bbox.zmin()));
+  s = plane.oriented_side(Point_3(FT(bbox.xmax()), FT(bbox.ymin()),FT(bbox.zmin())));
   if(s != side) return true;
 
   return false;

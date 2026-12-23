@@ -115,10 +115,16 @@ public:
   Two_trees_listing_intersecting_primitives_traits_with_transformation(const AABBTraits1& traits1, const AABBTraits2& traits2,
                                                                        OutputIterator& out_,
                                                                        const AffTransformation &tr1, const AffTransformation &tr2)
+          : Two_trees_listing_intersecting_primitives_traits_with_transformation(traits1, traits2, out_, tr1, tr2, tr1.has_rotation(), tr2.has_rotation())
+  {}
+  Two_trees_listing_intersecting_primitives_traits_with_transformation(const AABBTraits1& traits1, const AABBTraits2& traits2,
+                                                                       OutputIterator& out_,
+                                                                       const AffTransformation &tr1, const AffTransformation &tr2,
+                                                                       bool tr1_has_rotation, bool tr2_has_rotation)
     : m_traits1(traits1), m_traits2(traits2),
       out(out_),
       m_tr1(tr1), m_tr2(tr2),
-      m_tr1_has_rotation(tr1.has_rotation()), m_tr2_has_rotation(tr2.has_rotation())
+      m_tr1_has_rotation(tr1_has_rotation), m_tr2_has_rotation(tr2_has_rotation)
   {
     if constexpr(Use_inverse_transformation::value)
     {
@@ -234,24 +240,24 @@ public:
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), primitive2);
+    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits2);
+    traits.intersection(internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).bbox(), primitive2);
   }
 
   void intersection(const Primitive1& primitive1, const Node2& node2, std::size_t nb_primitives_2)
   {
     using Wrap_iterator = Wrap_output_iterator<true, typename Primitive1::Id, typename Primitive2::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive1.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits2);
-    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1), traits, nb_primitives_2);
+    Listing_bbox_primitive_traits<AABBTraits2, typename AABBTraits1::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits2);
+    node2.traversal( internal::Primitive_helper<AABBTraits1>::get_datum(primitive1, m_traits1).bbox(), traits, nb_primitives_2);
   }
 
   void intersection(const Node1& node1, std::size_t nb_primitives_1, const Primitive2& primitive2)
   {
     using Wrap_iterator= Wrap_output_iterator<false, typename Primitive2::Id, typename Primitive1::Id, OutputIterator>;
     Wrap_iterator wrap_out(primitive2.id(), out);
-    Listing_bbox_primitive_traits<AABBTraits1, typename AABBTraits2::Primitive::Datum, Wrap_iterator> traits(wrap_out, m_traits1);
-    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2), traits, nb_primitives_1);
+    Listing_bbox_primitive_traits<AABBTraits1, typename AABBTraits2::Bounding_box, Wrap_iterator> traits(wrap_out, m_traits1);
+    node1.traversal( internal::Primitive_helper<AABBTraits2>::get_datum(primitive2, m_traits2).bbox(), traits, nb_primitives_1);
   }
 
   bool do_intersect(const Node1& node1, const Node2& node2) const
@@ -334,10 +340,16 @@ class Two_trees_do_intersect_traits_with_transformation
   typedef ::CGAL::AABB_node<AABBTraits2> Node2;
 
 public:
-  Two_trees_do_intersect_traits_with_transformation(const AABBTraits1& traits1, const AABBTraits2& traits2, const AffTransformation &tr1, const AffTransformation &tr2)
+  Two_trees_do_intersect_traits_with_transformation(const AABBTraits1& traits1, const AABBTraits2& traits2,
+                                                    const AffTransformation &tr1, const AffTransformation &tr2)
+    : Two_trees_do_intersect_traits_with_transformation(traits1, traits2, tr1, tr2, tr1.has_rotation(), tr2.has_rotation())
+  {}
+  Two_trees_do_intersect_traits_with_transformation(const AABBTraits1& traits1, const AABBTraits2& traits2,
+                                                    const AffTransformation &tr1, const AffTransformation &tr2,
+                                                    bool tr1_has_rotation, bool tr2_has_rotation)
     : m_traits1(traits1), m_traits2(traits2),
       m_tr1(tr1), m_tr2(tr2),
-      m_tr1_has_rotation(tr1.has_rotation()), m_tr2_has_rotation(tr2.has_rotation()),
+      m_tr1_has_rotation(tr1_has_rotation), m_tr2_has_rotation(tr2_has_rotation),
       m_is_found(false)
   {
     if constexpr(Use_inverse_transformation::value)

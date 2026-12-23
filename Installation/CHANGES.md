@@ -1,5 +1,41 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
+### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
+- Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
+  (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
+  a quality measure between -1 and 1.
+
+### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
+- In the same way, a drawer can attach a value to each volume through the new members
+  `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
+  [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
+  The linear cell complex drawer supports both face and volume values.
+
+### [Number Types](https://doc.cgal.org/6.4/Manual/packages.html#PkgNumberTypes)
+
+- **Breaking change**: The precisions of `CORE` (the default relative and absolute precisions of `CORE::Expr`, and the
+  precisions of `CORE::BigFloat` division and square root), which `CGAL::set_precision()` sets for `CORE::BigFloat`
+  intervals, are now thread-local: setting them affects only the calling thread, and every thread starts with the default
+  precisions. Previously they were shared by all threads, so concurrent computations with algebraic numbers (e.g.,
+  arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
+  other, which could produce wrong results or failed assertions.
+
+### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
+
+- Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query
+  that approximates the Minkowski sum of the segment and a pixel, rather than its bounding box. The running time
+  no longer depends on the orientation of the input, and the parameter `number_of_kd_trees` of the deprecated
+  function `CGAL::snap_rounding_2()` is ignored. The following types, which are no longer used, have been
+  removed from the concept `HotPixelSnapRoundingTraits_2` and from the traits class
+  `CGAL::Hot_pixel_snap_rounding_traits_2`: `Minkowski_sum_with_pixel_2`, `Iso_rectangle_2`,
+  `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
+  `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
+  `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
+  
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
@@ -36,7 +72,8 @@ Release date: December 2026
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_union()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga95f618914f8d54d840065204b029492f)
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_difference()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga02fa6ed9116a759ecfb87063392f5455)
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_intersection()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga3ff96d36cad8f37efcdada916c46fbbe)
-  - [`CGAL::Polygon_mesh_processing::corefine_and_compute_boolean_operations()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga7c9ebe739f9b4eb2961ff4a9733258d0)<br>
+  - [`CGAL::Polygon_mesh_processing::corefine_and_compute_boolean_operations()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga7c9ebe739f9b4eb2961ff4a9733258d0)
+
   A named parameter `concurrency_tag` is used to control whether the task should be performed
   using a single or multiple threads.
 - All functions above have had their runtime significantly improved.
@@ -76,16 +113,7 @@ Release date: December 2026
   [`CGAL::Hot_pixel_snap_rounding_traits_2`](https://doc.cgal.org/6.3/Snap_rounding_2/classCGAL_1_1Hot__pixel__snap__rounding__traits__2.html).
   Similarly, the concept `SnapRoundingTraits_2` has been renamed
   [`HotPixelSnapRoundingTraits_2`](https://doc.cgal.org/6.3/Snap_rounding_2/classHotPixelSnapRoundingTraits__2.html).
-- Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query
-  that approximates the Minkowski sum of the segment and a pixel, rather than its bounding box. The running time
-  no longer depends on the orientation of the input, and the parameter `number_of_kd_trees` of the deprecated
-  function `CGAL::snap_rounding_2()` is ignored. The following types, which are no longer used, have been
-  removed from the concept `HotPixelSnapRoundingTraits_2` and from the traits class
-  `CGAL::Hot_pixel_snap_rounding_traits_2`: `Minkowski_sum_with_pixel_2`, `Iso_rectangle_2`,
-  `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
-  `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
-  `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
-  
+
 ### [Kinetic Space Partition](https://doc.cgal.org/6.3/Manual/packages.html#PkgKineticSpacePartition) (major changes)
 
 - **Breaking change**: The concept `KineticLCCFaceAttribute` requires a new member `input_plane_index`.
@@ -133,7 +161,7 @@ Release date: December 2026
   by default). When [`CGAL::Parallel_tag`](https://doc.cgal.org/6.3/STL_Extension/structCGAL_1_1Parallel__tag.html)
   is specified, the tree construction is performed in parallel.
 - Added the functions [`CGAL::AABB_trees::do_intersect()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#ga7434a520645c7a8cc2be71cf33d14a85)
-  and [`CGAL::AABB_trees::all_pairs_of_intersecting_primitives()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#ga00e13d3ea9a2adc9726e5df5902952c5).
+  and [`CGAL::AABB_trees::all_pairs_of_intersecting_primitives()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#gac1f3e1538c56bcb0fe80dc20d2ced376).
   These functions respectively determine whether two AABB trees intersect and compute all pairs
   of intersecting primitives between two AABB trees.
 - Added a new primitive type, [`CGAL::AABB_indexed_triangle_primitive_3`](https://doc.cgal.org/6.3/AABB_tree/classCGAL_1_1AABB__indexed__triangle__primitive__3.html),
@@ -3131,7 +3159,7 @@ Release date: May 2017
     sets based on the assumption that they sample a curve in 2D or a
     surface in 3D.
 
-### CGAL and the Boost Graph Library (BGL)
+### CGAL and the Boost Graph Library (BGL), other changes
 
 - Add function `CGAL::convert_nef_polyhedron_to_polygon_mesh()` to
     convert a `Nef_polyhedron_3` to any model of the `MutableFaceGraph`

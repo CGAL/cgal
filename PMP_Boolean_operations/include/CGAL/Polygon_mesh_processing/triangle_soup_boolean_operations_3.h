@@ -16,6 +16,7 @@
 #include <CGAL/license/Polygon_mesh_processing/autorefinement.h>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
+#include <CGAL/Projection_traits_xy_3.h>
 #include <CGAL/Polygon_mesh_processing/autorefinement.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/predicates.h>
 #include <CGAL/Union_find.h>
@@ -33,17 +34,32 @@
 namespace CGAL {
 namespace boolops_3 {
 
+// Dummy input ids used when all triangles come from the same input (self-union)
+struct Single_input_ids
+{
+  unsigned int operator[](std::size_t) const { return 0; }
+};
+
 //TODO: update nm_edges for identical coplanar status (less test below then)
-template <class EdgeConnectivity, class FaceConnectivity>
+// Connected components are bounded by non-manifold edges and by edges shared
+// by two triangles coming from different inputs. The latter guarantees that a
+// connected component never contains triangles from two inputs, which in turn
+// guarantees that explorations seeded from different inputs never overlap
+// (and can therefore safely run concurrently).
+// If `considered_id` is not -1, only triangles from that input are used as seeds.
+template <class EdgeConnectivity, class FaceConnectivity, class InputIds>
 std::vector<std::size_t>
 connected_components(std::size_t begin,
                      std::size_t end,
-                     int offset,
-                     int increment,
+                     std::size_t offset,
+                     std::size_t increment,
                      const EdgeConnectivity& adjacent_edges,
                      const FaceConnectivity& adjacent_faces,
+                     const InputIds& input_ids,
+                     unsigned int considered_id,
                      std::vector<std::size_t>& ccids)
 {
+  constexpr unsigned int all_id = static_cast<unsigned int>(-1);
   auto is_handled = [&](std::size_t tid){ return ccids[tid]!=std::size_t(-1); };
   std::vector<std::size_t> one_triangle_per_cc;
 
@@ -52,7 +68,7 @@ connected_components(std::size_t begin,
   std::vector<std::size_t> queue;
   for (std::size_t tid=begin; tid<end; ++tid)
   {
-    if (is_handled(tid)) continue;
+    if ((considered_id!=all_id && input_ids[tid]!=considered_id) || is_handled(tid)) continue;
     queue.push_back(tid);
     ccids[tid]=i;
     while(!queue.empty())
@@ -73,7 +89,7 @@ connected_components(std::size_t begin,
           case 2:
           {
             std::size_t n_tid = tids[0]!=q_tid ? tids[0] : tids[1];
-            if (!is_handled(n_tid)){
+            if((input_ids[n_tid]==input_ids[q_tid]) && !is_handled(n_tid)){
               ccids[n_tid]=i;
               queue.push_back(n_tid);
             }
@@ -91,41 +107,42 @@ connected_components(std::size_t begin,
   return one_triangle_per_cc;
 }
 
-template <class EdgeConnectivity, class FaceConnectivity>
+template <class EdgeConnectivity, class FaceConnectivity, class InputIds>
 std::vector<std::size_t>
 connected_components(const EdgeConnectivity& adjacent_edges,
                      const FaceConnectivity& adjacent_faces,
+                     const InputIds& input_ids,
                      std::vector<std::size_t>& ccids)
 {
   std::size_t nb_poly = adjacent_edges.size();
   ccids.resize(nb_poly, std::size_t(-1));
-  return connected_components(0, nb_poly, 0, 1, adjacent_edges, adjacent_faces, ccids);
+  return connected_components(0, nb_poly, 0, 1, adjacent_edges, adjacent_faces, input_ids, static_cast<unsigned int>(-1), ccids);
 }
 
 #ifdef CGAL_LINKED_WITH_TBB
-// we actually only parallelize the exploraton in the triangles of the two (for now)
-// input soups. Since autorefine only creates new triangles, we can seed the exploration
-// with the range of input triangles. Everything not reached will be seeded in a last sequential step.
+// One exploration per input soup. Note that after autorefinement, triangles are NOT
+// sorted by input (untouched triangles are compacted first, new sub-triangles are
+// appended), so seeds are selected using `input_ids` and not using index ranges.
+// Since a connected component never contains triangles from two inputs (see above),
+// the two explorations write to disjoint sets of entries of `ccids`.
 template <class EdgeConnectivity, class FaceConnectivity>
 std::vector<std::size_t>
-parallel_connected_components(const size_t polyids_end1,
-                              const size_t polyids_end2,
-                              const EdgeConnectivity& adjacent_edges,
+parallel_connected_components(const EdgeConnectivity& adjacent_edges,
                               const FaceConnectivity& adjacent_faces,
+                              const std::vector<unsigned int>& input_ids,
                               std::vector<std::size_t>& ccids)
 {
   std::size_t NIN(-1);
   std::size_t nb_poly = adjacent_edges.size();
   ccids.resize(nb_poly, NIN);
-  std::vector<std::size_t> trs_per_cc_1, trs_per_cc_2, trs_per_cc_end;
+  std::vector<std::size_t> trs_per_cc_1, trs_per_cc_2;
 
   tbb::task_group task_group;
   task_group.run([&](){
-    trs_per_cc_1 = connected_components(0, polyids_end1, 0, 2, adjacent_edges, adjacent_faces, ccids);
+    trs_per_cc_1 = connected_components(0, nb_poly, 0, 2, adjacent_edges, adjacent_faces, input_ids, 0, ccids);
   });
-  trs_per_cc_2 = connected_components(polyids_end1, polyids_end2, 1, 2, adjacent_edges, adjacent_faces, ccids);
+  trs_per_cc_2 = connected_components(0, nb_poly, 1, 2, adjacent_edges, adjacent_faces, input_ids, 1, ccids);
   task_group.wait();
-
 
   // re-index cc ids
   std::vector<std::size_t> cc_map(2*(std::max)(trs_per_cc_1.size(), trs_per_cc_2.size()));
@@ -133,15 +150,11 @@ parallel_connected_components(const size_t polyids_end1,
   for(std::size_t i=0; i<trs_per_cc_1.size(); ++i) cc_map[2*i] = ccid++;
   for(std::size_t i=0; i<trs_per_cc_2.size(); ++i) cc_map[2*i+1] = ccid++;
   tbb::parallel_for(std::size_t(0), nb_poly,
-    [&](std::size_t id){ if (ccids[id]!=NIN) ccids[id] = cc_map[ccids[id]]; });
-
-  // now tag cc not reach with the previous seeds
-  trs_per_cc_end = connected_components(polyids_end2, nb_poly, ccid, 1, adjacent_edges, adjacent_faces, ccids);
+    [&](std::size_t id){ CGAL_assertion(ccids[id]!=NIN); ccids[id] = cc_map[ccids[id]]; });
 
   // update one triangle per cc
-  trs_per_cc_1.reserve(trs_per_cc_1.size()+ trs_per_cc_2.size()+trs_per_cc_end.size());
+  trs_per_cc_1.reserve(trs_per_cc_1.size()+ trs_per_cc_2.size());
   std::copy(trs_per_cc_2.begin(), trs_per_cc_2.end(), std::back_inserter(trs_per_cc_1));
-  std::copy(trs_per_cc_end.begin(), trs_per_cc_end.end(), std::back_inserter(trs_per_cc_1));
   return trs_per_cc_1;
 }
 #endif
@@ -160,13 +173,6 @@ Selection_data
 select(const std::vector<Exact_point>& points,
        const std::vector<Triangle>& triangles,
              std::vector<unsigned int>& input_ids,
-#ifdef CGAL_LINKED_WITH_TBB
-             std::size_t polyids_end1,
-             std::size_t polyids_end2,
-#else
-             std::size_t /* polyids_end1 */,
-             std::size_t /* polyids_end2 */,
-#endif
        const unsigned int nb_meshes)
 {
 #ifdef CGAL_BO3_SELECT_TIMERS
@@ -281,7 +287,8 @@ select(const std::vector<Exact_point>& points,
 
         // Skip a group that started in the previous block.
         if(begin != 0)
-          while(std::get<0>(all_triangle_edges[begin-1]) == std::get<0>(all_triangle_edges[begin]) &&
+          while(begin < end &&
+                std::get<0>(all_triangle_edges[begin-1]) == std::get<0>(all_triangle_edges[begin]) &&
                 std::get<1>(all_triangle_edges[begin-1]) == std::get<1>(all_triangle_edges[begin]))
             ++begin;
 
@@ -349,12 +356,12 @@ select(const std::vector<Exact_point>& points,
 #ifdef CGAL_LINKED_WITH_TBB
   if constexpr(Concurrency_tag::is_parallel)
   {
-    one_triangle_per_cc = boolops_3::parallel_connected_components(polyids_end1, polyids_end2, adjacent_edges, adjacent_faces, ccids);
+    one_triangle_per_cc = boolops_3::parallel_connected_components(adjacent_edges, adjacent_faces, input_ids, ccids);
   }
   else
 #endif
   {
-    one_triangle_per_cc = boolops_3::connected_components(adjacent_edges, adjacent_faces, ccids);
+    one_triangle_per_cc = boolops_3::connected_components(adjacent_edges, adjacent_faces, input_ids, ccids);
   }
   std::size_t nb_cc = one_triangle_per_cc.size();
 
@@ -610,18 +617,23 @@ select(const std::vector<Exact_point>& points,
 
   if (nb_cc!=nb_handled)
   {
-    std::vector< std::vector<std::size_t> > triangles_of_intersect_per_cc(nb_cc);
+    std::vector< std::vector<std::size_t> > triangles_of_interest_per_cc(nb_cc);
     std::vector< std::pair<Exact_point, std::size_t> > points_and_cc;
     points_and_cc.reserve(nb_cc-nb_handled);
     for (std::size_t cc=0; cc<nb_cc; ++cc)
     {
       if (!cc_handled[cc])
       {
-        points_and_cc.emplace_back(points[triangles[one_triangle_per_cc[cc]][0]], cc);
+        std::size_t ref_tid = one_triangle_per_cc[cc];
+        // take the centroid to deal with shared vertex
+        points_and_cc.emplace_back(
+          centroid(points[triangles[ref_tid][0]], points[triangles[ref_tid][1]], points[triangles[ref_tid][2]]),
+          cc);
       }
     }
 
     //TODO: we can also filter using
+    std::vector<CGAL::Bbox_3> input_bboxes(nb_meshes);
     std::vector<CGAL::Bbox_3> bb_per_cc(nb_cc);
     for (std::size_t tid=0; tid<triangles.size(); ++tid)
     {
@@ -629,18 +641,19 @@ select(const std::vector<Exact_point>& points,
       t_bbox+=points[triangles[tid][0]].bbox();
       t_bbox+=points[triangles[tid][1]].bbox();
       t_bbox+=points[triangles[tid][2]].bbox();
+      input_bboxes[input_ids[tid]]+=t_bbox;
       bb_per_cc[ccids[tid]]+=t_bbox;
 
-      for (auto [pt, cc] : points_and_cc)
+      for (const auto& [pt, cc] : points_and_cc)
       {
         if (input_ids[tid]==input_ids[one_triangle_per_cc[cc]]) continue;
 
-        //TODO: we might choose a direction depending on the bbox extents (true choose should be based on the number of triangles)
+        //TODO: we might choose a direction depending on the bbox extents (true choice should be based on the number of triangles)
         //      for now we will consider a ray from the point toward z = +infinity
         if (t_bbox.xmin() > pt.x() || t_bbox.xmax() < pt.x() ||
             t_bbox.ymin() > pt.y() || t_bbox.ymax() < pt.y() ||
             t_bbox.zmax() < pt.z() ) continue;
-        triangles_of_intersect_per_cc[cc].push_back(tid);
+        triangles_of_interest_per_cc[cc].push_back(tid);
       }
     }
 
@@ -651,61 +664,71 @@ select(const std::vector<Exact_point>& points,
       if (!cc_handled[cc])
       {
         bool all_disjoint = true;
-        for(std::size_t other_cc=0; other_cc<nb_cc; ++other_cc)
+        for(unsigned int iid=0; iid<nb_meshes; ++iid)
         {
-          if (cc!=other_cc && input_ids[one_triangle_per_cc[cc]]!=input_ids[one_triangle_per_cc[other_cc]])
+          if (input_ids[one_triangle_per_cc[cc]]!=iid && do_overlap(bb_per_cc[cc],input_bboxes[iid]))
           {
-            if (do_overlap(bb_per_cc[cc], bb_per_cc[other_cc]))
-            {
-              all_disjoint=false;
-              break;
-            }
+            all_disjoint=false;
+            break;
           }
         }
         if (all_disjoint) cc_handled[cc]=true;
       }
     }
 
-
-    for (std::size_t cc=0; cc<nb_cc; ++cc)
+    for (const auto& [pt, cc] : points_and_cc)
     {
-      if (!cc_handled[cc])
+      if (cc_handled[cc]) continue;
+
+      std::vector<std::size_t>& subtri=triangles_of_interest_per_cc[cc];
+      using PT = Projection_traits_xy_3<Exact_predicates_exact_constructions_kernel>;
+      const auto orientation_2 = PT().orientation_2_object();
+
+      // Even-odd rule: we shoot a ray from pt -> pt + (0,0,1) and we count the number of triangles
+      // intersected by the ray. Since we need to be able to handle cases when the ray cross a triangle
+      // at a vertex or an edge we use a special intersection predicate.
+      // We project triangles on the xy plane. Then we consider the ray to intersect a triangle
+      // if the 2D ray (pt.x(), pt.y()) + (1,0) intersect only one edge of the triangle.
+      // Requires a closed mesh and `pt` not on the surface. Face orientation is actually ignored so outward/inward
+      // orientation of the solid shall be handled.
+      int nb_crossings=0;
+      for (std::size_t tid : subtri)
       {
-        // TODO: this is a bit naive but works. To begin with, we can use a better do-intersect + use bbox to filter distances
-        std::vector<std::size_t>& subtri=triangles_of_intersect_per_cc[cc];
-        const Exact_point& pt = points[triangles[one_triangle_per_cc[cc]][0]];
-        Exact_predicates_exact_constructions_kernel::Ray_3 ray(pt, Exact_predicates_exact_constructions_kernel::Vector_3(0.,0.,1.));
-        using T3 = Exact_predicates_exact_constructions_kernel::Triangle_3;
-        std::vector<std::pair<std::size_t,T3>> to_sort;
-        for (std::size_t tid : subtri)
+        const Exact_point& a = points[triangles[tid][0]],
+                         & b = points[triangles[tid][1]],
+                         & c = points[triangles[tid][2]];
+        auto crosses = [orientation_2](Exact_point p, Exact_point q, const Exact_point& ref)
         {
-          T3 tr(points[triangles[tid][0]],points[triangles[tid][1]],points[triangles[tid][2]]);
-          if (do_intersect(ray, tr))
-            to_sort.emplace_back(tid, tr);
+          // ignore horizontal edge and edges that does not contain the y projection of pt
+          if ((p.y() > ref.y()) == (q.y() > ref.y())) return 0;
+          if (q.y() < p.y()) std::swap(p, q);
+          return orientation_2(p, q, ref) == CGAL::LEFT_TURN ? 1 : 0;
+        };
+
+        if ((crosses(a, b, pt) + crosses(b, c, pt) + crosses(c, a, pt)) % 2 == 0)
+        {
+          // does not fall in the triangle (only one oriented edge should have the left_turn)
+          continue;
         }
 
-        std::sort(to_sort.begin(), to_sort.end(),
-                  [&pt](const std::pair<std::size_t, T3>& p1, const std::pair<std::size_t, T3>& p2)
-                  {
-                    return compare_distance(pt, p1.second, p2.second) == CGAL::SMALLER;
-                  }
-        );
-
-        bool is_outside = true;
-        for (const std::pair<std::size_t, T3>& p : to_sort)
-        {
-          CGAL::Orientation ori = orientation(p.second[0], p.second[1], p.second[2], pt);
-          if (ori == CGAL::COPLANAR) continue;
-          is_outside = (ori == POSITIVE);
-
-          break;
-        }
-
-        cc_handled[cc]=true;
-        if (!is_outside)
-          // TODO: clearly working only for 2 meshes
-          cc_is_inside_per_mesh[ (input_ids[one_triangle_per_cc[cc]]+1)%2 ][cc]=true;
+        // odd => face not vertical and its projection contains pt: keep it iff pt is below its plane
+        if (CGAL::orientation(a, b, c, pt) == CGAL::opposite(orientation_2(a, b, c)))
+          ++nb_crossings;
       }
+      bool is_outside = (nb_crossings % 2 == 0); // TODO: should depend on the global outward oriented flag
+
+      // outward/inward status is not taken into account.
+      // If we want to, then ++nb_crossings shall become a push_back in a container. Then we compute the intersection
+      // point of the ray pt -> (0,0,1) with all triangles in that container, and sort the intersection points along z
+      // to identical intersection points shall be ignored, and the first triangle with a unique intersection point
+      // then become the reference triangle with which we can decide on the orientation.
+      // But in the case of disjoint components, a global outward/inward flag would be needed and the current code
+      // could still be updated to take into account that flag.
+
+      cc_handled[cc]=true;
+      if (!is_outside)
+        // TODO: clearly working only for 2 meshes (but easy to adapt by having nb_crossings solid_id dependent)
+        cc_is_inside_per_mesh[ (input_ids[one_triangle_per_cc[cc]]+1)%2 ][cc]=true;
     }
   }
 
@@ -797,7 +820,7 @@ prepare_data(const PointRange& points_1, const TriangleRange& triangles_1,
 #ifdef CGAL_BO_AUTOREF_DEBUG
   CGAL::IO::write_OFF("autorefined.off", out_points, out_triangles, CGAL::parameters::stream_precision(17));
 #endif
-  auto res =select<Concurrency_tag>(out_points, out_triangles, input_ids, nbt_1, nbt_1+nbt_2, 2);
+  auto res =select<Concurrency_tag>(out_points, out_triangles, input_ids, 2);
 #ifdef CGAL_BO3_TIMERS
   timer.stop();
   std::cout << "select done in " << timer.time() << "\n";
@@ -938,7 +961,7 @@ void compute_self_union(PointRange& points, TriangleRange& triangles,
   // extract connected_components bounded by non-manifold edges
   std::vector<std::size_t> ccids;
   std::vector<std::size_t> one_triangle_per_cc =
-    boolops_3::connected_components(adjacent_edges, adjacent_faces, ccids);
+    boolops_3::connected_components(adjacent_edges, adjacent_faces, boolops_3::Single_input_ids(), ccids);
   std::size_t nb_cc = one_triangle_per_cc.size();
 
   std::vector<EID> nm_edges;
