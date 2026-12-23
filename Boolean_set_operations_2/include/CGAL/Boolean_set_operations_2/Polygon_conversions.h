@@ -13,6 +13,9 @@
 #ifndef CGAL_BSO_POLYGON_CONVERSIONS_H
 #define CGAL_BSO_POLYGON_CONVERSIONS_H
 
+#include <algorithm>
+#include <set>
+#include <vector>
 #include <boost/range/join.hpp>
 #include <boost/iterator/transform_iterator.hpp>
 
@@ -102,6 +105,43 @@ convert_polygon(const Polygon_2<Kernel, Container>& polygon, const ArrTraits& tr
   return gpgn;
 }
 
+// Convert a Polygon_2 into polylines that are also cut at the vertices in `cuts`
+template <typename Kernel, typename Container, typename ArrTraits>
+General_polygon_2<ArrTraits>
+convert_polygon_cut(const Polygon_2<Kernel, Container>& polygon,
+                    const std::set<typename Kernel::Point_2>& cuts,
+                    const ArrTraits& traits) {
+  if (cuts.empty() || polygon.size() < 2)
+    return convert_polygon(polygon, traits);
+
+  using X_monotone_curve = typename ArrTraits::X_monotone_curve_2;
+  using Make_x_monotone_result =
+    std::variant<typename ArrTraits::Point_2, X_monotone_curve>;
+
+  std::vector<typename Kernel::Point_2> pts(polygon.vertices_begin(),
+                                            polygon.vertices_end());
+  auto first = std::find_if(pts.begin(), pts.end(),
+                            [&](const auto& q) { return cuts.count(q) != 0; });
+  if (first == pts.end()) return convert_polygon(polygon, traits);
+
+  std::rotate(pts.begin(), first, pts.end());  // start at a cut vertex
+  pts.push_back(pts.front());                  // close the boundary
+
+  General_polygon_2<ArrTraits> gpgn;
+  auto ctr = traits.construct_curve_2_object();
+  auto make_x_mtn = traits.make_x_monotone_2_object();
+  auto begin = pts.begin();
+  for (auto it = std::next(begin); it != pts.end(); ++it) {
+    if (! cuts.count(*it)) continue;
+    auto cv = ctr(CGAL::make_range(begin, std::next(it)));
+    make_x_mtn(cv, boost::make_function_output_iterator
+               ([&](const Make_x_monotone_result& obj)
+                { gpgn.push_back(*(std::get_if<X_monotone_curve>(&obj))); }));
+    begin = it;
+  }
+  return gpgn;
+}
+
 // Convert Polygon_with_holes_2 to General_polygon_with_holes_2<Polyline_traits>
   template <typename Kernel, typename Container, typename ArrTraits>
 General_polygon_with_holes_2<General_polygon_2<ArrTraits>>
@@ -109,12 +149,22 @@ convert_polygon(const Polygon_with_holes_2<Kernel, Container>& pwh,
                 const ArrTraits& traits) {
   using General_pgn = General_polygon_2<ArrTraits>;
   using Pgn = Polygon_2<Kernel, Container>;
+  // Vertices used more than once (where boundaries touch) must be curve ends
+  std::set<typename Kernel::Point_2> seen, cuts;
+  auto collect = [&](const Pgn& pgn) {
+    for (auto it = pgn.vertices_begin(); it != pgn.vertices_end(); ++it)
+      if (! seen.insert(*it).second) cuts.insert(*it);
+  };
+  collect(pwh.outer_boundary());
+  for (const auto& hole : pwh.holes()) collect(hole);
+
   auto converter = [&](const Pgn& pgn)->General_pgn
-  { return convert_polygon(pgn, traits); };
-  return General_polygon_with_holes_2<General_polygon_2<ArrTraits>>
-    (convert_polygon(pwh.outer_boundary(), traits),
-     boost::make_transform_iterator(pwh.holes().begin(), converter),
-     boost::make_transform_iterator(pwh.holes().end(), converter));
+  { return convert_polygon_cut(pgn, cuts, traits); };
+  std::vector<General_pgn> holes;
+  holes.reserve(pwh.number_of_holes());
+  for (const auto& hole : pwh.holes()) holes.push_back(converter(hole));
+  return General_polygon_with_holes_2<General_pgn>
+    (converter(pwh.outer_boundary()), holes.begin(), holes.end());
 }
 
 // Convert General_polygon_2<Polyline_traits> to Polygon_2
