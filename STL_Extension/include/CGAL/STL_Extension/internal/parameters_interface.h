@@ -104,6 +104,7 @@ CGAL_add_named_parameter(relax_constraints_t, relax_constraints, relax_constrain
 CGAL_add_named_parameter(collapse_constraints_t, collapse_constraints, collapse_constraints)
 CGAL_add_named_parameter(vertex_is_constrained_t, vertex_is_constrained, vertex_is_constrained_map)
 CGAL_add_named_parameter(face_patch_t, face_patch, face_patch_map)
+CGAL_add_named_parameter(edge_polyline_t, edge_polyline, edge_polyline_map)
 CGAL_add_named_parameter(random_uniform_sampling_t, random_uniform_sampling, use_random_uniform_sampling)
 CGAL_add_named_parameter(grid_sampling_t, grid_sampling, use_grid_sampling)
 CGAL_add_named_parameter(monte_carlo_sampling_t, monte_carlo_sampling, use_monte_carlo_sampling)
