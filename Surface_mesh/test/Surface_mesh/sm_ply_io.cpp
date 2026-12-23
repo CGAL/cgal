@@ -1,9 +1,13 @@
 #include <CGAL/Surface_mesh/Surface_mesh.h>
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
+#include <CGAL/boost/graph/generators.h>
+
+#include <boost/property_map/property_map.hpp>
 
 #include <cstring>
 #include <iostream>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 typedef CGAL::Exact_predicates_inexact_constructions_kernel   Kernel;
@@ -12,6 +16,39 @@ typedef Kernel::Point_3                                       Point;
 typedef CGAL::Surface_mesh<Point>                             SMesh;
 typedef boost::graph_traits<SMesh>::vertex_descriptor         vertex_descriptor;
 typedef boost::graph_traits<SMesh>::face_descriptor           face_descriptor;
+
+// normals given with `vertex_normal_map` must be written once, override "v:normal",
+// and must not prevent the other vertex properties from being written
+void test_vertex_normal_map()
+{
+  SMesh mesh;
+  CGAL::make_tetrahedron(Point(0,0,0), Point(1,0,0), Point(0,1,0), Point(0,0,1), mesh);
+  mesh.add_property_map<SMesh::Vertex_index, Kernel::Vector_3>("v:normal", Kernel::Vector_3(0,0,-1));
+  auto smap = mesh.add_property_map<SMesh::Vertex_index, double>("v:s").first;
+  std::map<SMesh::Vertex_index, Kernel::Vector_3> normals;
+  for(SMesh::Vertex_index v : vertices(mesh))
+  {
+    normals[v] = Kernel::Vector_3(1, 2, double(v) + 3);
+    smap[v] = double(v) + 0.5;
+  }
+
+  std::stringstream ss;
+  CGAL::IO::write_PLY(ss, mesh, CGAL::parameters::vertex_normal_map(boost::make_assoc_property_map(normals)));
+  const std::string header = ss.str().substr(0, ss.str().find("end_header"));
+  assert(header.find("property double nx") != std::string::npos);
+  assert(header.find("property double nx") == header.rfind("property double nx"));
+
+  SMesh mesh_bis;
+  assert(CGAL::IO::read_PLY(ss, mesh_bis));
+  auto normals_bis = mesh_bis.property_map<SMesh::Vertex_index, Kernel::Vector_3>("v:normal");
+  auto smap_bis = mesh_bis.property_map<SMesh::Vertex_index, double>("v:s");
+  assert(normals_bis.has_value() && smap_bis.has_value());
+  for(SMesh::Vertex_index v : vertices(mesh_bis))
+  {
+    assert(get(*normals_bis, v) == normals[v]);
+    assert(get(*smap_bis, v) == smap[v]);
+  }
+}
 
 void test_out_of_range_indices()
 {
@@ -55,9 +92,9 @@ void test_out_of_range_indices()
     assert(ok && m.number_of_faces() == 1);
   }
 }
-
 int main()
 {
+  test_vertex_normal_map();
   test_out_of_range_indices();
 
   std::ifstream in(CGAL::data_file_path("meshes/colored_tetra.ply"));
