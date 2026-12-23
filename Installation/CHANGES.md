@@ -4,6 +4,17 @@
 
 Release date: June 2027
 
+### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
+- Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
+  (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
+  a quality measure between -1 and 1.
+
+### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
+- In the same way, a drawer can attach a value to each volume through the new members
+  `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
+  [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
+  The linear cell complex drawer supports both face and volume values.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
