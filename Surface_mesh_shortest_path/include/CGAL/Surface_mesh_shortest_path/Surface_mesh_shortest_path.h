@@ -2247,6 +2247,42 @@ private:
 
   }
 
+  static bool snap_coordinates_to_border(Barycentric_coordinates& coords,
+                                         const FT tolerance = std::numeric_limits<FT>::epsilon())
+  {
+    // To still keep a sum roughly equals to 1, keep in memory the small changes
+    FT residue(0);
+    bool snapped = false;
+
+    for(int i=0; i<3; ++i)
+    {
+      if(CGAL::abs(coords[i]) <= tolerance)
+      {
+        snapped = true;
+        residue += coords[i];
+        coords[i] = FT(0);
+      }
+      else if(CGAL::abs(FT(1) - coords[i]) <= tolerance)
+      {
+        snapped = true;
+        residue -= FT(1) - coords[i];
+        coords[i] = FT(1);
+      }
+    }
+
+    // Dump the residue into one of the barycentric values that is neither 0 nor 1
+    for(int i=0; i<3; ++i)
+    {
+      if(coords[i] != FT(0) && coords[i] != FT(1))
+      {
+        coords[i] += residue;
+        break;
+      }
+    }
+
+    return snapped;
+  }
+
 public:
 
   /// \name Constructors
@@ -2909,42 +2945,6 @@ public:
 
   /// \name Nearest Face Location Queries
   /// @{
-
-  static bool snap_coordinates_to_border(Barycentric_coordinates& coords,
-                                         const FT tolerance = std::numeric_limits<FT>::epsilon())
-  {
-    // To still keep a sum roughly equals to 1, keep in memory the small changes
-    FT residue(0);
-    bool snapped = false;
-
-    for(int i=0; i<3; ++i)
-    {
-      if(CGAL::abs(coords[i]) <= tolerance)
-      {
-        snapped = true;
-        residue += coords[i];
-        coords[i] = FT(0);
-      }
-      else if(CGAL::abs(FT(1) - coords[i]) <= tolerance)
-      {
-        snapped = true;
-        residue -= FT(1) - coords[i];
-        coords[i] = FT(1);
-      }
-    }
-
-    // Dump the residue into one of the barycentric values that is neither 0 nor 1
-    for(int i=0; i<3; ++i)
-    {
-      if(coords[i] != FT(0) && coords[i] != FT(1))
-      {
-        coords[i] += residue;
-        break;
-      }
-    }
-
-    return snapped;
-  }
 
   /*!
   \brief returns the nearest face location to the given point.
