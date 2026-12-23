@@ -469,7 +469,8 @@ returned might be affected by an exact computation internally triggered
 The function is defined if the argument type
 is a model of the `RealEmbeddable` concept.
 
-Remark: In order to control the quality of approximation one has to resort to methods that are specific to NT. There are no general guarantees whatsoever.
+\note In order to control the quality of approximation one has to resort to
+methods that are specific to NT. There are no general guarantees whatsoever.
 
 \sa `RealEmbeddable`
 \sa `RealEmbeddableTraits_::ToDouble`

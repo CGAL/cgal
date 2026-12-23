@@ -8,7 +8,7 @@ namespace RealEmbeddableTraits_ {
 `AdaptableUnaryFunction` computes a double approximation of a real
 embeddable number.
 
-Remark: In order to control the quality of approximation one has to resort
+\note In order to control the quality of approximation one has to resort
 to methods that are specific to NT. There are no general guarantees whatsoever.
 
 \cgalRefines{AdaptableUnaryFunction}
