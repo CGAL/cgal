@@ -59,7 +59,7 @@
      <property name="title">
       <string>Isotropic remeshing</string>
      </property>
-     <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0" columnstretch="0,0">
+     <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0" columnstretch="0,0">
       <item row="15" column="1">
        <widget class="QCheckBox" name="curvSmooth_checkbox">
         <property name="text">
@@ -214,6 +214,29 @@
        <widget class="QLabel" name="preserveDuplicates_label">
         <property name="text">
          <string>Preserve duplicated edges</string>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+        </property>
+       </widget>
+      </item>
+      <item row="27" column="1">
+       <widget class="QCheckBox" name="doNotTriangulate_checkbox">
+        <property name="enabled">
+         <bool>false</bool>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+       </widget>
+      </item>
+      <item row="27" column="0">
+       <widget class="QLabel" name="doNotTriangulate_label">
+        <property name="layoutDirection">
+         <enum>Qt::LeftToRight</enum>
+        </property>
+        <property name="text">
+         <string>Do not triangulate faces after split</string>
         </property>
         <property name="alignment">
          <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
@@ -395,6 +418,7 @@
   <tabstop>protect_checkbox</tabstop>
   <tabstop>smooth1D_checkbox</tabstop>
   <tabstop>preserveDuplicates_checkbox</tabstop>
+  <tabstop>doNotTriangulate_checkbox</tabstop>
  </tabstops>
  <resources/>
  <connections>
