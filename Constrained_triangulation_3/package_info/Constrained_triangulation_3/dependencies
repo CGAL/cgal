@@ -1,8 +1,8 @@
+AABB_tree
 Algebraic_foundations
 Arithmetic_kernel
 BGL
 Basic_viewer
-Box_intersection_d
 CGAL_Core
 Cartesian_kernel
 Circulator
@@ -21,6 +21,8 @@ Kernel_d
 Mesh_3
 Modular_arithmetic
 Number_types
+PMP_Mesh_repair
+PMP_Remeshing
 Polygon
 Polygon_mesh_processing
 Principal_component_analysis_LGPL
@@ -30,6 +32,7 @@ Random_numbers
 SMDS_3
 STL_Extension
 Solver_interface
+Spatial_searching
 Spatial_sorting
 Stream_support
 Surface_mesh

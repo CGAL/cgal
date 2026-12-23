@@ -68,7 +68,7 @@ public:
 
   ~SEP_to_ImageIO()
   {
-    if(_cgal_image != 0) delete _cgal_image;
+    delete _cgal_image;
   }
 
   CGAL::Image_3* cgal_image() { return _cgal_image; }
@@ -124,7 +124,7 @@ protected :
     _im->sign = SGN_SIGNED;
     _im->imageFormat = nullptr;
 
-    ::_openReadImage(_im, dataFilename.c_str());
+    _openReadImage(_im, dataFilename.c_str());
     if(!_im->fd) return false;
 
     // Compute number of element

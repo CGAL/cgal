@@ -5,6 +5,7 @@
 #include <CGAL/use.h>
 
 #include <cassert>
+#include <cmath>
 #include <iostream>
 #include <fstream>
 
@@ -20,11 +21,11 @@ int main() {
 
   CGAL::Image_3 image(_createImage(2, 2, 2, 1,
                                    1., 1., 1.,
-                                   1, WK_FIXED, SGN_UNSIGNED));
+                                   1, CGAL::WK_FIXED, CGAL::SGN_UNSIGNED));
 
   Word data[8] = { 0, 0, 0, 0, 0, 0, 0, 0};
 
-  ImageIO_free(image.data());
+  CGAL::ImageIO_free(image.data());
   image.set_data(&data[0]);
 
   std::cerr << std::setprecision(2) << std::fixed;
@@ -107,10 +108,14 @@ int main() {
                                                 0.f);
               std::cerr << "tri(" << d_x << ", " << d_y << " , " << d_z << ") = "
                         << value3 << std::endl;
-              if(value2 != value3)
+              // The two implementations may differ by a few ulps when
+              // intermediate results are kept in extended precision
+              // (x87 FPU, 32-bit builds without SSE math).
+              const float diff = std::abs(value2 - value3);
+              if(diff > 1e-4f)
                 std::cerr << std::setprecision(30)
                           << "   " << value2 << "\n!= " << value3 << std::endl;
-              assert(value2 == value3);
+              assert(diff <= 1e-4f);
             }
 
         data[z * 4 + y * 2 + x] = 0;
@@ -193,7 +198,7 @@ int main() {
   image.set_data(nullptr); // trick to avoid ~Image_3 segfault.
 
 
-  const std::string filename = CGAL::data_file_path("images/skull_2.9.inr");
+  const std::filesystem::path filename = CGAL::data_file_path("images/skull_2.9.inr");
 
   std::cerr << "Opening file " << filename << "...\n";
 
@@ -215,7 +220,7 @@ int main() {
       {
         ++counter;
         const float value1 =
-          ::triLinInterp(image2.image(),
+          CGAL::triLinInterp(image2.image(),
                          d_x,
                          d_y,
                          d_z,

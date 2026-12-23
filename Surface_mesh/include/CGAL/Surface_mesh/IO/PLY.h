@@ -464,32 +464,38 @@ bool fill_simplex_specific_header(std::ostream& os,
       printers.push_back(new Property_printer<VIndex, decltype(fvpm)>(fvpm));
     }
 
+    // normals provided via the named parameter are written once, right after the points
+    if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
+    {
+      auto vnm = get_parameter(np, internal_np::vertex_normal_map);
+      typedef decltype(vnm) Normal_map;
+      typedef typename Kernel_traits<typename boost::property_traits<Normal_map>::value_type>::Kernel::FT FloatDouble;
+      if constexpr (std::is_same<FloatDouble, float>::value)
+      {
+        os << "property float nx" << std::endl
+           << "property float ny" << std::endl
+           << "property float nz" << std::endl;
+        printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
+      }
+      else
+      {
+        os << "property double nx" << std::endl
+           << "property double ny" << std::endl
+           << "property double nz" << std::endl;
+        auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
+        printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
+      }
+    }
+
     return true;
   }
 
+  // the internal normal map is overridden by the named parameter
   if constexpr (!parameters::is_default_parameter<NamedParameter, internal_np::vertex_normal_map_t>::value)
   {
-    auto vnm = get_parameter(np, internal_np::vertex_normal_map);
-    typedef decltype(vnm) Normal_map;
-    typedef typename Kernel_traits<typename Normal_map::value_type>::Kernel::FT FloatDouble;
-    if constexpr (std::is_same<FloatDouble, float>::value)
-    {
-      os << "property float nx" << std::endl
-         << "property float ny" << std::endl
-         << "property float nz" << std::endl;
-      printers.push_back(new Property_printer<VIndex, Normal_map>(vnm));
-    }
-    else
-    {
-      os << "property double nx" << std::endl
-         << "property double ny" << std::endl
-         << "property double nz" << std::endl;
-      auto fvnm = CGAL::make_cartesian_converter_property_map<Epick::Vector_3>(vnm);
-      printers.push_back(new Property_printer<VIndex, decltype(fvnm)>(fvnm));
-    }
-    return true;
+    if(prop == "v:normal")
+      return true;
   }
-
   else if(prop == "v:normal")
   {
     auto pmap = sm.template property_map<VIndex, Vector>(prop);
@@ -743,14 +749,14 @@ void fill_header(std::ostream& os, const Surface_mesh<Point>& sm,
   using parameters::is_default_parameter;
   using parameters::get_parameter;
 
-  VCM vcm = choose_parameter(get_parameter(np, internal_np::vertex_color_map), VCM());
+  VCM vcm = choose_parameter<VCM>(get_parameter(np, internal_np::vertex_color_map));
   bool has_vcolor = !is_default_parameter<CGAL_NP_CLASS, internal_np::vertex_color_map_t>::value;
 
   using FCM = typename internal_np::Lookup_named_param_def<
     internal_np::face_color_map_t,
     CGAL_NP_CLASS,
     typename Surface_mesh<Point>::template Property_map<FIndex, CGAL::IO::Color> >::type;
-  FCM fcm = choose_parameter(get_parameter(np, internal_np::face_color_map), FCM());
+  FCM fcm = choose_parameter<FCM>(get_parameter(np, internal_np::face_color_map));
   bool has_fcolor = !is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value;
 
   std::vector<std::string> prop = sm.template properties<Simplex>();
@@ -866,7 +872,7 @@ bool read_PLY(std::istream& is,
   // static_assert(CGAL::parameters::is_default_parameter<CGAL_NP_CLASS, internal_np::vertex_color_map_t>::value);
   // static_assert(CGAL::parameters::is_default_parameter<CGAL_NP_CLASS, internal_np::face_color_map_t>::value);
 
-  const bool verbose = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::verbose), true);
+  const bool verbose = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::verbose), false);
 
   if(!is.good())
   {

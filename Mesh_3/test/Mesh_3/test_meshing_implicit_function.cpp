@@ -26,7 +26,7 @@ struct Implicit_tester : public Tester<K>
       Concurrency_tag>::type Tr;
     typedef CGAL::Mesh_complex_3_in_triangulation_3<Tr> C3t3;
 
-    typedef CGAL::Mesh_criteria_3<Tr> Mesh_criteria;
+    typedef CGAL::Mesh_criteria_3<C3t3> Mesh_criteria;
     typedef typename Mesh_criteria::Facet_criteria Facet_criteria;
     typedef typename Mesh_criteria::Cell_criteria Cell_criteria;
 
@@ -77,13 +77,13 @@ struct Implicit_tester : public Tester<K>
     // Parallel
     if (std::is_convertible<Concurrency_tag, CGAL::Parallel_tag>::value)
     {
-      this->verify(c3t3, domain, criteria, Bissection_tag(), 40, 65, 60, 110);
+      this->verify(c3t3, domain, criteria, Bisection_tag(), 40, 65, 60, 110);
     }
     else
 #endif //CGAL_LINKED_WITH_TBB
     {
       // Verify
-      this->verify(c3t3, domain, criteria, Bissection_tag(), 50, 58, 80, 90);
+      this->verify(c3t3, domain, criteria, Bisection_tag(), 50, 58, 80, 90);
     }
   }
 };

@@ -597,7 +597,6 @@ construct_point(const Face_location<TriangleMesh, FT>& loc,
 
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters>::const_type  VertexPointMap;
   typedef typename boost::property_traits<VertexPointMap>::value_type            Point;
-  typedef typename boost::property_traits<VertexPointMap>::reference             Point_reference;
 
   using parameters::get_parameter;
   using parameters::choose_parameter;
@@ -609,12 +608,11 @@ construct_point(const Face_location<TriangleMesh, FT>& loc,
   Geom_traits gt = choose_parameter<Geom_traits>(get_parameter(np, internal_np::geom_traits));
 
   halfedge_descriptor hd = halfedge(loc.first, tm);
-  const Point_reference p0 = get(vpm, source(hd, tm));
-  const Point_reference p1 = get(vpm, target(hd, tm));
-  const Point_reference p2 = get(vpm, target(next(hd, tm), tm));
 
   internal::Barycentric_point_constructor<Geom_traits, Point> bp_constructor;
-  return bp_constructor(p0, loc.second[0], p1, loc.second[1], p2, loc.second[2], gt);
+  return bp_constructor(get(vpm, source(hd, tm)), loc.second[0],
+                        get(vpm, target(hd, tm)), loc.second[1],
+                        get(vpm, target(next(hd, tm), tm)), loc.second[2], gt);
 }
 
 /// \name Location Predicates
@@ -1108,7 +1106,7 @@ locate_in_face(const typename internal::Location_traits<TriangleMesh, NamedParam
     std::cerr << "Warning: point " << query << " is not in the input face" << std::endl;
     std::cerr << "Coordinates: " << coords[0] << " " << coords[1] << " " << coords[2] << std::endl;
 
-    // Try to to snap the coordinates, hoping the problem is just a -1e-17ish epsilon
+    // Try to snap the coordinates, hoping the problem is just a -1e-17ish epsilon
     // pushing the coordinates over the edge
     internal::snap_coordinates_to_border(coords, snap_tolerance);
   }
@@ -1547,7 +1545,7 @@ build_AABB_tree(const TriangleMesh& tm,
 ///
 /// \brief returns the face location nearest to the given point, as a location.
 ///
-/// Note that it is possible for the triangle mesh to have ambiant dimension `2` (e.g. the mesh
+/// Note that it is possible for the triangle mesh to have ambient dimension `2` (e.g. the mesh
 /// is a 2D triangulation, or a CGAL::Surface_mesh<CGAL::Point_2<Kernel> >), as long as an appropriate
 /// vertex point property map is passed in the AABB tree, which will convert from 2D to 3D.
 ///

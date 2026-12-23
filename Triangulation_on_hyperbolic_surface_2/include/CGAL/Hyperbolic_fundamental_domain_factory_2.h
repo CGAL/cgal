@@ -140,7 +140,9 @@ Complex_number<float>
 Hyperbolic_fundamental_domain_factory_2<Traits>::
 random_complex_float()
 {
-  Complex_number<float> result (random_float(), random_positive_float());
+  const float re = random_float();
+  const float im = random_positive_float();
+  Complex_number<float> result (re, im);
   while (norm(result) >= 1) {
     result.real(random_float());
     result.imag(random_positive_float());
@@ -189,8 +191,8 @@ try_to_compute_inexact_z0_from_z1_z2_z3(Complex_number<float>& z0,
   float b = (u*(conj(z3-z1))).imag();
   float c = u.imag();
 
-  const float COMPUTATION_TRESHOLD = 0.00001f;
-  if (a+b+c> 0 - COMPUTATION_TRESHOLD) {
+  const float COMPUTATION_THRESHOLD = 0.00001f;
+  if (a+b+c> 0 - COMPUTATION_THRESHOLD) {
     return false;
   }
 

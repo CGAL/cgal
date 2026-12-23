@@ -15,6 +15,7 @@
 
 #include "Scene_surface_mesh_item.h"
 #include "Scene_c3t3_item.h"
+#include "Scene_lcc_item.h"
 #include "Scene_polylines_item.h"
 #include "Scene_points_with_normal_item.h"
 
@@ -31,7 +32,6 @@
 #include <fstream>
 
 #include <boost/graph/graph_traits.hpp>
-#include <unordered_map>
 
 #include <CGAL/boost/graph/properties.h>
 #include <CGAL/boost/graph/Euler_operations.h>
@@ -41,6 +41,8 @@
 #include <CGAL/IO/output_to_vtu.h>
 #include <CGAL/boost/graph/IO/VTK.h>
 #include <CGAL/IO/VTK.h>
+#include<CGAL/Linear_cell_complex/IO/VTK.h>
+#include <CGAL/iterator.h>
 
 #include <vtkSmartPointer.h>
 #include <vtkDataSetReader.h>
@@ -63,6 +65,7 @@
 #include <vtkVersion.h>
 #include <vtkPoints.h>
 #include <vtkCellArray.h>
+#include <vtkCellType.h>
 #include <vtkType.h>
 #include <vtkCommand.h>
 
@@ -129,7 +132,7 @@ namespace CGAL{
     vtkCellArray* const vtk_cells = vtkCellArray::New();
 
     vtk_points->Allocate(num_vertices(pmesh));
-    vtk_cells->Allocate(num_faces(pmesh));
+    vtk_cells->AllocateEstimate(num_faces(pmesh), 3);
 
     std::map<vertex_descriptor, vtkIdType> Vids;
     vtkIdType inum = 0;
@@ -203,7 +206,8 @@ public:
   {
 
     return (qobject_cast<const Scene_facegraph_item*>(item)
-            || qobject_cast<const Scene_c3t3_item*>(item));
+            || qobject_cast<const Scene_c3t3_item*>(item)
+            || qobject_cast<const Scene_lcc_item*>(item));
   }
 
 
@@ -225,7 +229,7 @@ public:
       {
         if(!CGAL::is_triangle_mesh(*poly_item->polyhedron()))
         {
-          QMessageBox::warning(0, "Error",
+          QMessageBox::warning(CGAL::Three::Three::mainWindow(), "Error",
                                "Cannot save a mesh in vtu format if "
                                "it is not pure triangle.");
           return false;
@@ -243,11 +247,9 @@ public:
         CGAL::IO::write_VTP(os, *mesh);
       }
     }
-    else
+    else if (const Scene_c3t3_item* c3t3_item = qobject_cast<const Scene_c3t3_item*>(item))
     {
-      const Scene_c3t3_item* c3t3_item =
-          qobject_cast<const Scene_c3t3_item*>(item);
-      if(!c3t3_item || extension != "vtu")
+      if(extension != "vtu")
         return false;
 
       std::ofstream os(output_filename.data(), std::ios::binary);
@@ -255,6 +257,12 @@ public:
       const C3t3& c3t3 = c3t3_item->c3t3();
 
       CGAL::IO::output_to_vtu(os, c3t3);
+    }
+    else if (Scene_lcc_item* lcc_item = qobject_cast<Scene_lcc_item*>(item))
+    {
+      if(extension != "vtk")
+        return false;
+      CGAL::IO::write_VTK(output_filename.data(), *lcc_item->lcc());
     }
     items.pop_front();
     return true;
@@ -336,12 +344,20 @@ public:
     for(int i = 0; i< data->GetNumberOfCells(); ++i)
     {
       int t = data->GetCellType(i);
-      if( t == 5 || t == 7 || t == 9) //tri, quad or polygon
-        is_polygon_mesh = true;
-      else if(t == 10) //tetrahedron
-        is_c3t3 = true;
-      else if( t == 3 || t == 4) //line or polyline
-        is_polyline = true;
+      switch(t) {
+        case VTK_TRIANGLE:
+        case VTK_POLYGON:
+        case VTK_QUAD:
+          is_polygon_mesh = true;
+          break;
+        case VTK_TETRA:
+          is_c3t3 = true;
+          break;
+        case VTK_LINE:
+        case VTK_POLY_LINE:
+          is_polyline = true;
+          break;
+      }
     }
     Scene_group_item* group = nullptr;
     if((is_polygon_mesh && is_c3t3)
@@ -420,7 +436,7 @@ public:
         subdomains.push_back(si);
       }
       std::map<Facet, int> border_facets;
-      //Preprocessing for build_triangulation
+      //Preprocessing for build_mesh_complex
       //check for orientation and swap in cells if not good.
       for(std::size_t i=0; i<finite_cells.size(); ++i)
       {
@@ -437,10 +453,17 @@ public:
         }
       }
 
-      CGAL::SMDS_3::build_triangulation_with_subdomains_range(
-        c3t3_item->c3t3().triangulation(),
+      std::vector<std::array<int, 3>> feature_edges;
+      std::vector<std::array<int, 2>> corners;
+      std::vector<Tr::Vertex_handle> vertex_handle_vector;
+
+      CGAL::SMDS_3::build_mesh_complex_with_subdomains_range(
+        c3t3_item->c3t3(),
         points, finite_cells, subdomains, border_facets,
-        false, false, true);
+        feature_edges, corners,
+        vertex_handle_vector,
+        CGAL::Emptyset_iterator{},
+        false, false, true, true);
 
       for( C3t3::Triangulation::Finite_cells_iterator
            cit = c3t3_item->c3t3().triangulation().finite_cells_begin();
@@ -451,9 +474,9 @@ public:
           c3t3_item->c3t3().add_to_complex(cit, cit->info());
         for(int i=0; i < 4; ++i)
         {
-          if(cit->surface_patch_index(i)>0)
+          if(c3t3_item->c3t3().surface_patch_index(cit, i) > 0)
           {
-            c3t3_item->c3t3().add_to_complex(cit, i, cit->surface_patch_index(i));
+            c3t3_item->c3t3().add_to_complex(cit, i, c3t3_item->c3t3().surface_patch_index(cit, i));
           }
         }
       }
@@ -472,11 +495,11 @@ public:
           Cell_handle nc = c->neighbor(fit->second);
 
           // By definition, Subdomain_index() is supposed to be the id of the exterior
-          if(c->subdomain_index() != C3t3::Triangulation::Cell::Subdomain_index() &&
-             nc->subdomain_index() == C3t3::Triangulation::Cell::Subdomain_index())
+          if(c3t3_item->c3t3().subdomain_index(c) != C3t3::Subdomain_index() &&
+             c3t3_item->c3t3().subdomain_index(nc) == C3t3::Subdomain_index())
           {
             // Color the border facet with the index of its cell
-            c3t3_item->c3t3().add_to_complex(c, fit->second, c->subdomain_index());
+            c3t3_item->c3t3().add_to_complex(c, fit->second, c3t3_item->c3t3().subdomain_index(c));
           }
         }
       }

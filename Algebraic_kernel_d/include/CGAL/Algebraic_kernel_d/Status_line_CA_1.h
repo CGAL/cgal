@@ -83,7 +83,10 @@ public:
     // constructors
 
     // default constructor ()
-    Status_line_CA_1_rep()
+    Status_line_CA_1_rep() :
+            _m_kernel(nullptr), _m_x(), _m_index(0), _m_ca(),
+            _m_total_arcs(0), _m_vertical_line(false), _m_event(false),
+            _m_num_arcs_minus_inf(0, 0), _m_num_arcs_plus_inf(0, 0)
     {   }
 
     // constructs status line over interval
@@ -273,7 +276,7 @@ public:
 
 
     /*!\brief
-     * constructs a status line at the event with x-coorinate \c x
+     * constructs a status line at the event with x-coordinate \c x
      *
      * \c arcs container defines # of incident arcs to the left and to the
      * right of each intersection point of the curve \c ca with this status
@@ -304,7 +307,7 @@ public:
     }
 
     /*!\brief
-     * constructs a status line at the event with x-coorinate \c x
+     * constructs a status line at the event with x-coordinate \c x
      *
      * arcs and vertical line flag can be set later
      */

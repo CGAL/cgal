@@ -17,12 +17,14 @@
 #ifndef CGAL_HOMOGENEOUS_FUNCTION_OBJECTS_H
 #define CGAL_HOMOGENEOUS_FUNCTION_OBJECTS_H
 
+#include <array>
 #include <CGAL/Kernel/function_objects.h>
 #include <CGAL/Cartesian/function_objects.h>
 #include <CGAL/Kernel/Return_base_tag.h>
 #include <CGAL/predicates/sign_of_determinant.h>
 #include <CGAL/Homogeneous/predicates_on_pointsH2.h>
 #include <CGAL/Homogeneous/predicates_on_pointsH3.h>
+#include <CGAL/Fraction_traits.h>
 
 namespace CGAL {
 
@@ -34,6 +36,7 @@ namespace HomogeneousKernelFunctors {
   using CartesianKernelFunctors::Are_parallel_2;
   using CartesianKernelFunctors::Are_parallel_3;
   using CartesianKernelFunctors::Compute_squared_area_3;
+  using CartesianKernelFunctors::Compare_squared_radius_2;
   using CartesianKernelFunctors::Compare_squared_radius_3;
   using CartesianKernelFunctors::Collinear_3;
   using CartesianKernelFunctors::Construct_line_3;
@@ -1887,6 +1890,12 @@ namespace HomogeneousKernelFunctors {
     typedef typename K::Circle_2         Circle_2;
 
   public:
+    const Bbox_2&
+    operator()(const Bbox_2& b) const
+    {
+      return b;
+    }
+
     Bbox_2
     operator()( const Point_2& p) const
     {
@@ -1951,6 +1960,12 @@ namespace HomogeneousKernelFunctors {
     typedef typename K::Sphere_3         Sphere_3;
 
   public:
+    const Bbox_3&
+    operator()(const Bbox_3& b) const
+    {
+      return b;
+    }
+
     Bbox_3
     operator()(const Point_3& p) const
     {
@@ -2598,8 +2613,9 @@ namespace HomogeneousKernelFunctors {
     Vector_2
     operator()(const Vector_2& v, const FT& f ) const
     {
-      return Vector_2( v.hx()*f.denominator(), v.hy()*f.denominator(),
-                       v.hw()*f.numerator() );
+      RT num, den;
+      typename Fraction_traits<FT>::Decompose()(f, num, den);
+      return Vector_2( v.hx()*den, v.hy()*den, v.hw()*num );
     }
 
     Vector_2
@@ -2620,8 +2636,9 @@ namespace HomogeneousKernelFunctors {
     Vector_3
     operator()(const Vector_3& v, const FT& f ) const
     {
-      return Vector_3( v.hx()*f.denominator(), v.hy()*f.denominator(),
-                       v.hz()*f.denominator(), v.hw()*f.numerator() );
+      RT num, den;
+      typename Fraction_traits<FT>::Decompose()(f, num, den);
+      return Vector_3( v.hx()*den, v.hy()*den, v.hz()*den, v.hw()*num );
     }
 
     Vector_3
@@ -3329,9 +3346,14 @@ namespace HomogeneousKernelFunctors {
                    CGAL::square(c2.center().x()) -
                    CGAL::square(c2.center().y()) + c2.squared_radius();
 
-      const RT aa = a.numerator() * b.denominator() * c.denominator();
-      const RT bb = a.denominator() * b.numerator() * c.denominator();
-      const RT cc = a.denominator() * b.denominator() * c.numerator();
+      RT num_a, den_a, num_b, den_b, num_c, den_c;
+      typename Fraction_traits<FT>::Decompose decomp;
+      decomp(a, num_a, den_a);
+      decomp(b, num_b, den_b);
+      decomp(c, num_c, den_c);
+      const RT aa = num_a * den_b * den_c;
+      const RT bb = den_a * num_b * den_c;
+      const RT cc = den_a * den_b * num_c;
 
       return Line_2(aa, bb, cc);
     }
@@ -3361,10 +3383,16 @@ namespace HomogeneousKernelFunctors {
                    CGAL::square(s2.center().y()) -
                    CGAL::square(s2.center().z()) + s2.squared_radius();
 
-      const RT aa = a.numerator() * b.denominator() * c.denominator() * d.denominator();
-      const RT bb = a.denominator() * b.numerator() * c.denominator() * d.denominator();
-      const RT cc = a.denominator() * b.denominator() * c.numerator() * d.denominator();
-      const RT dd = a.denominator() * b.denominator() * c.denominator() * d.numerator();
+      RT num_a, den_a, num_b, den_b, num_c, den_c, num_d, den_d;
+      typename Fraction_traits<FT>::Decompose decomp;
+      decomp(a, num_a, den_a);
+      decomp(b, num_b, den_b);
+      decomp(c, num_c, den_c);
+      decomp(d, num_d, den_d);
+      const RT aa = num_a * den_b * den_c * den_d;
+      const RT bb = den_a * num_b * den_c * den_d;
+      const RT cc = den_a * den_b * num_c * den_d;
+      const RT dd = den_a * den_b * den_c * num_d;
 
       return Plane_3(aa, bb, cc, dd);
     }
@@ -3387,8 +3415,9 @@ namespace HomogeneousKernelFunctors {
     Vector_2
     operator()( const Vector_2& v, const FT& c) const
     {
-      return Vector_2( v.hx()*c.numerator(), v.hy()*c.numerator(),
-                       v.hw()*c.denominator() ); }
+      RT num, den;
+      typename Fraction_traits<FT>::Decompose()(c, num, den);
+      return Vector_2( v.hx()*num, v.hy()*num, v.hw()*den ); }
   };
 
   template <typename K>
@@ -3408,8 +3437,9 @@ namespace HomogeneousKernelFunctors {
     Vector_3
     operator()( const Vector_3& v, const FT& c) const
     {
-      return Vector_3( v.hx()*c.numerator(), v.hy()*c.numerator(),
-                       v.hz()*c.numerator(), v.hw()*c.denominator() ); }
+      RT num, den;
+      typename Fraction_traits<FT>::Decompose()(c, num, den);
+      return Vector_3( v.hx()*num, v.hy()*num, v.hz()*num, v.hw()*den ); }
   };
 
   template <typename K>
@@ -4346,6 +4376,14 @@ namespace HomogeneousKernelFunctors {
     typedef typename K::Sphere_3       Sphere_3;
 
   public:
+
+    std::array<Orientation,2>
+    operator()( const Point_3& p, const Point_3& q,
+                const Point_3& r, const Point_3& s, const Point_3& t) const
+    {
+      return { (*this)(p, q, r, s), (*this)(p, q, r, t) };
+    }
+
     Orientation
     operator()( const Point_3& p, const Point_3& q,
                 const Point_3& r, const Point_3& s) const

@@ -122,12 +122,6 @@ void test_conflicts(T& T3_13, const P *q)
       std::vector<Vertex_handle> V;
 
       T3_13.vertices_on_conflict_zone_boundary(q[i], c, std::back_inserter(V));
-#ifndef CGAL_NO_DEPRECATED_CODE
-      // test deprecated vertices_in_conflict
-      std::vector<Vertex_handle> V2;
-      T3_13.vertices_in_conflict(q[i], c, std::back_inserter(V2));
-      assert(V2.size() == V.size());
-#endif
 
       T3_13.find_conflicts(q[i], c, std::back_inserter(F),
                            std::back_inserter(C));
@@ -284,7 +278,7 @@ _test_cls_delaunay_3(const Triangulation &)
 
   std::cout << "    Constructor " << std::endl;
   // Beginning with an empty triangulation and adding point until reaching
-  // 3-dimentional triangulation.
+  // 3-dimensional triangulation.
   Cls T0;
   assert(T0.dimension() == -1);
   assert(T0.number_of_vertices() == 0);
@@ -1117,7 +1111,9 @@ _test_cls_delaunay_3(const Triangulation &)
   // non-degenerate cases
   points.clear(); TM_2.clear();
   for(int count=0; count<10; count++) {
-    points.push_back(Point(0, rand()%30000, rand()%30000));
+    const int y = rand()%30000;
+    const int z = rand()%30000;
+    points.push_back(Point(0, y, z));
   }
   TM_2.insert(points.begin(), points.end());
         Vertex_handle vTM_2;
@@ -1125,7 +1121,9 @@ _test_cls_delaunay_3(const Triangulation &)
     for(typename Cls::Finite_vertices_iterator
          fvi = TM_2.finite_vertices_begin();
          fvi != TM_2.finite_vertices_end(); fvi++) {
-      Point p = Point(0, rand()%30000, rand()%30000);
+      const int y = rand()%30000;
+      const int z = rand()%30000;
+      Point p = Point(0, y, z);
       vTM_2 = TM_2.move_if_no_collision(fvi, p);
       assert(TM_2.is_valid());
     }
@@ -1137,7 +1135,10 @@ _test_cls_delaunay_3(const Triangulation &)
   // non-degenerate cases
   points.clear(); TM_3.clear();
   for(int count=0; count<50; count++) {
-    points.push_back(Point(rand()%30000, rand()%30000, rand()%30000));
+    const int x = rand()%30000;
+    const int y = rand()%30000;
+    const int z = rand()%30000;
+    points.push_back(Point(x, y, z));
   }
   TM_3.insert(points.begin(), points.end());
 
@@ -1148,7 +1149,10 @@ _test_cls_delaunay_3(const Triangulation &)
     for(typename Cls::Finite_vertices_iterator
           fvi = TM_3.finite_vertices_begin();
         fvi != TM_3.finite_vertices_end(); fvi++) {
-      Point p = Point(rand()%30000, rand()%30000, rand()%30000);
+      const int x = rand()%30000;
+      const int y = rand()%30000;
+      const int z = rand()%30000;
+      Point p = Point(x, y, z);
       vTM_3 = TM_3.move_if_no_collision(fvi, p);
       assert(TM_3.is_valid());
     }

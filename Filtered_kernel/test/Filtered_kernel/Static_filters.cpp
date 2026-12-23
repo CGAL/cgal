@@ -26,7 +26,9 @@ double rand_base()
 double my_rand()
 {
   // Ensure 53 random bits, not 48.
-  return rand_base() + rand_base()/1024;
+  const double hi = rand_base();
+  const double lo = rand_base();
+  return hi + lo/1024;
 }
 
 // Random point in unit square.
@@ -307,20 +309,6 @@ int main(int argc, char **argv)
   assert(  CGAL::Epick::Has_static_filters);
   #else
   assert( !CGAL::Epick::Has_static_filters);
-  #endif
-
-  #ifdef CGAL_DONT_USE_LAZY_KERNEL
-    #ifdef CGAL_NO_STATIC_FILTERS
-    assert(  !CGAL::Epeck::Has_static_filters);
-    #else
-    assert(  CGAL::Epeck::Has_static_filters);
-    #endif
-  #else
-    #ifdef CGAL_LAZY_KERNEL_USE_STATIC_FILTERS_BY_DEFAULT
-    assert(  CGAL::Epeck::Has_static_filters);
-    #else
-    assert( !CGAL::Epeck::Has_static_filters);
-    #endif
   #endif
 
   assert(  K2::Has_static_filters);

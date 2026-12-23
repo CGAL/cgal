@@ -59,8 +59,8 @@ endif()
 function(expand_list_with_globbing list_name)
   set(input_list ${${list_name}})
 #  message(STATUS "expand_list_with_globbing(${list_name}), ${list_name} is: ${input_list}")
-  list(LENGTH input_list list_lenght)
-  math(EXPR list_last_n "${list_lenght} - 1")
+  list(LENGTH input_list list_length)
+  math(EXPR list_last_n "${list_length} - 1")
   set(output_list)
   foreach(n RANGE ${list_last_n})
 #    message(STATUS "n=${n}")
@@ -228,7 +228,7 @@ function(cgal_setup_test_properties test_name)
       else()
         add_test(NAME "cleanup of ${PROJECT_NAME}"
           COMMAND
-          ${CMAKE_COMMAND} -E remove_directory
+          ${CMAKE_COMMAND} -E rm -R
           ${CMAKE_CURRENT_BINARY_DIR}/__exec_test_dir
           )
       endif()

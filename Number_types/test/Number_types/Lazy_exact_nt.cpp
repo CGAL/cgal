@@ -89,9 +89,12 @@ void delaunay()
 {
   Delaunay D;
   for (int i=0; i<100; i++)
-    D.insert(Delaunay::Point(my_NT(my_rand()),
-                             my_NT(my_rand()),
-                             my_NT(my_rand())));
+  {
+    const int x = my_rand();
+    const int y = my_rand();
+    const int z = my_rand();
+    D.insert(Delaunay::Point(my_NT(x), my_NT(y), my_NT(z)));
+  }
 }
 
 // Tests the precision of to_double()
@@ -151,7 +154,7 @@ int main ()
   // std::cout << "sign(sqrt(2)) = " << CGAL_NTS sign(CGAL_NTS sqrt(NT(2))) << std::endl;
   // std::cout << "sign(square(2)) = " << CGAL_NTS sign(CGAL_NTS square(NT(2))) << std::endl;
   // bool pipo = e < d;
-  std::cout << "sizeof(Exat_NT) = " << sizeof(Exact_NT) << std::endl;
+  std::cout << "sizeof(Exact_NT) = " << sizeof(Exact_NT) << std::endl;
   std::cout << "sizeof(Lazy_exact_nt) = " << sizeof(CGAL::Lazy_exact_nt<int>)
             << std::endl;
   predicates();

@@ -13,7 +13,8 @@
 //
 #include "MainWindow.h"
 #include <CGAL/Delaunay_triangulation_3.h>
-#include <CGAL/Polyhedron_3_to_lcc.h>
+#include <CGAL/import_face_graph_to_lcc.h>
+#include <CGAL/Polyhedron_3.h>
 #include <CGAL/Triangulation_3_to_lcc.h>
 #include <QSettings>
 #include <QHeaderView>
@@ -375,7 +376,12 @@ void MainWindow::load_off (const QString & fileName, bool clear)
 
   std::ifstream ifs (qPrintable (fileName));
 
-  CGAL::polyhedron_3_flux_to_lcc < LCC > (*scene.lcc, ifs);
+  if (ifs.good())
+  {
+    CGAL::Polyhedron_3<LCC::Traits> P;
+    ifs >> P;
+    CGAL::import_face_graph_to_lcc(*scene.lcc, P);
+  }
 
 #ifdef CGAL_PROFILE_LCC_DEMO
   timer.stop();
@@ -1830,10 +1836,7 @@ void MainWindow::onMengerInc()
     {
       LCC::Attribute_descriptor<3>::type ah = (scene.lcc)->create_attribute<3>();
       scene.lcc->set_attribute<3>(mengerVolumes[i], ah);
-      scene.lcc->info<3>(mengerVolumes[i]).color()=
-          (CGAL::IO::Color(myrandom.get_int(0,256),
-                       myrandom.get_int(0,256),
-                       myrandom.get_int(0,256)));
+      scene.lcc->info<3>(mengerVolumes[i]).color()=random_color();
 
         update_volume_list_add(scene.lcc->attribute<3>(mengerVolumes[i]));
     }
@@ -1932,14 +1935,8 @@ void MainWindow::split_vol_in_three(Dart_descriptor dh, bool removecenter)
 
   if (scene.lcc->are_attributes_automatically_managed())
   {
-    scene.lcc->info<3>(f1).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
-    scene.lcc->info<3>(f2).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
+    scene.lcc->info<3>(f1).color()=random_color();
+    scene.lcc->info<3>(f2).color()=random_color();
 
     update_volume_list_add(scene.lcc->attribute<3>(dh));
   }
@@ -1986,14 +1983,8 @@ void MainWindow::split_vol_in_nine(Dart_descriptor dh, bool removecenter)
 
   if (scene.lcc->are_attributes_automatically_managed())
   {
-    scene.lcc->info<3>(f1).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
-    scene.lcc->info<3>(f2).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
+    scene.lcc->info<3>(f1).color()=random_color();
+    scene.lcc->info<3>(f2).color()=random_color();
 
     update_volume_list_add(scene.lcc->attribute<3>(dh));
     if ( !removecenter)
@@ -2046,14 +2037,8 @@ void MainWindow::split_vol_in_twentyseven(Dart_descriptor dh)
 
   if (scene.lcc->are_attributes_automatically_managed())
   {
-    scene.lcc->info<3>(f1).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
-    scene.lcc->info<3>(f2).color()=
-      (CGAL::IO::Color(myrandom.get_int(0,256),
-                   myrandom.get_int(0,256),
-                   myrandom.get_int(0,256)));
+    scene.lcc->info<3>(f1).color()=random_color();
+    scene.lcc->info<3>(f2).color()=random_color();
     update_volume_list_add(scene.lcc->attribute<3>(dh));
     update_volume_list_add(scene.lcc->attribute<3>(f1));
 
@@ -3184,10 +3169,7 @@ void MainWindow::onSierpinskiTriangleInc()
     {
       LCC::Attribute_descriptor<3>::type ah = (scene.lcc)->create_attribute<3>();
       scene.lcc->set_attribute<3>(sierpinskiTriangleSurfaces[i], ah);
-      scene.lcc->info<3>(sierpinskiTriangleSurfaces[i]).color()=
-        (CGAL::IO::Color(myrandom.get_int(0,256),
-                     myrandom.get_int(0,256),
-                     myrandom.get_int(0,256)));
+      scene.lcc->info<3>(sierpinskiTriangleSurfaces[i]).color()=random_color();
 
       update_volume_list_add(scene.lcc->attribute<3>(sierpinskiTriangleSurfaces[i]));
     }

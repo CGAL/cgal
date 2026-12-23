@@ -45,7 +45,7 @@ output_to_tetgen(std::string filename,
   Cell_pmap cell_pmap(c3t3);
   Facet_pmap facet_pmap(c3t3,cell_pmap);
   Facet_pmap_twice facet_pmap_twice(c3t3,cell_pmap);
-  Vertex_pmap vertex_pmap(c3t3,cell_pmap,facet_pmap);
+  Vertex_pmap vertex_pmap(c3t3);
 
   output_to_tetgen(filename,
                    c3t3,
@@ -195,9 +195,9 @@ namespace IO {
  * @brief exports a mesh complex to tetgen format
  * @param filename the path to the output files, without the extension.
  * @param c3t3 the mesh complex
- * @param rebind if true, labels of cells are rebinded into [1..nb_of_labels]
- * @param show_patches if true, patches are labeled with different labels than
- * cells. If false, each surface facet is written twice, using the label of
+ * @param rebind if `true`, labels of cells are rebound into [1..nb_of_labels]
+ * @param show_patches if `true`, patches are labeled with different labels than
+ * cells. If `false`, each surface facet is written twice, using the label of
  * each adjacent cell.
  * \see \ref IOStreamTetgen
  */

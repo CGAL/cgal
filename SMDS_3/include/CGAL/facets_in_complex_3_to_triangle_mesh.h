@@ -94,7 +94,7 @@ void facets_in_complex_3_to_triangle_soup(const C3T3& c3t3,
   {
     const Cell_handle c = fit.first;
     const int s = fit.second;
-    const Surface_patch_index spi = c->surface_patch_index(s);
+    const Surface_patch_index spi = c3t3.surface_patch_index(c, s);
 
     const typename C3T3::Subdomain_index cell_sdi = c3t3.subdomain_index(c);
     const typename C3T3::Subdomain_index opp_sdi = c3t3.subdomain_index(c->neighbor(s));
@@ -186,7 +186,7 @@ void set_face_patches(const Index2FaceMap& i2f,
    *   at the interface of two subdomains.
    *
    * This function exports the surface as a `TriangleMesh` and appends it to `tmesh`, using
-   *   `orient_polygon_soup()`.
+   *   `CGAL::Polygon_mesh_processing::orient_polygon_soup()`.
    *
    * @tparam C3T3 a model of `MeshComplexWithFeatures_3InTriangulation_3`.
    * @tparam TriangleMesh a model of `MutableFaceGraph` with an internal point property map.

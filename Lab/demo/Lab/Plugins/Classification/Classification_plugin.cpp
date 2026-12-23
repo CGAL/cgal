@@ -502,7 +502,7 @@ public Q_SLOTS:
     if (points_item->point_set()->has_property_map<int> ("shape"))
     {
       QMessageBox::StandardButton reply
-        = QMessageBox::question(nullptr, "Point Set Classification",
+        = QMessageBox::question(CGAL::Three::Three::mainWindow(), "Point Set Classification",
                                 "This point set is divided in clusters. Do you want to classify clusters instead of points?",
                                 QMessageBox::Yes|QMessageBox::No, QMessageBox::Yes);
 
@@ -995,11 +995,12 @@ public Q_SLOTS:
 
   void add_new_label (Item_classification_base* classif, const std::string& name)
   {
+    const int r = 64 + rand() % 192;
+    const int g = 64 + rand() % 192;
+    const int b = 64 + rand() % 192;
     add_new_label (LabelButton (dock_widget,
                                 name.c_str(),
-                                QColor (64 + rand() % 192,
-                                        64 + rand() % 192,
-                                        64 + rand() % 192),
+                                QColor (r, g, b),
                                 get_shortcut (label_buttons.size(), name.c_str())));
     QColor color = classif->add_new_label (name.c_str());
     label_buttons.back().change_color (color);
@@ -1049,7 +1050,7 @@ public Q_SLOTS:
     if (classif->number_of_labels() != 0)
     {
       QMessageBox::StandardButton reply
-        = QMessageBox::question(nullptr, "Classification",
+        = QMessageBox::question(CGAL::Three::Three::mainWindow(), "Classification",
                                 "Current labels will be discarded. Continue?",
                                 QMessageBox::Yes|QMessageBox::No, QMessageBox::Yes);
 
@@ -1076,7 +1077,7 @@ public Q_SLOTS:
     if (classif->number_of_labels() != 0)
     {
       QMessageBox::StandardButton reply
-        = QMessageBox::question(nullptr, "Classification",
+        = QMessageBox::question(CGAL::Three::Three::mainWindow(), "Classification",
                                 "Current labels will be discarded. Continue?",
                                 QMessageBox::Yes|QMessageBox::No, QMessageBox::Yes);
 
@@ -1104,7 +1105,7 @@ public Q_SLOTS:
     if (classif->number_of_labels() != 0)
     {
       QMessageBox::StandardButton reply
-        = QMessageBox::question(nullptr, "Classification",
+        = QMessageBox::question(CGAL::Three::Three::mainWindow(), "Classification",
                                 "Current labels will be discarded. Continue?",
                                 QMessageBox::Yes|QMessageBox::No, QMessageBox::Yes);
 
@@ -1145,7 +1146,7 @@ public Q_SLOTS:
     if (classif->number_of_labels() != 0)
     {
       QMessageBox::StandardButton reply
-        = QMessageBox::question(nullptr, "Classification",
+        = QMessageBox::question(CGAL::Three::Three::mainWindow(), "Classification",
                                 "Current labels will be discarded. Continue?",
                                 QMessageBox::Yes|QMessageBox::No, QMessageBox::Yes);
 

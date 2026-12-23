@@ -60,11 +60,10 @@ void save_point_regions_2(
   for (const auto& region : regions) {
 
     // Generate a random color.
-    const Color color =
-      CGAL::make_array(
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256));
+    const unsigned char r = static_cast<unsigned char>(rand() % 256);
+    const unsigned char g = static_cast<unsigned char>(rand() % 256);
+    const unsigned char b = static_cast<unsigned char>(rand() % 256);
+    const Color color = CGAL::make_array(r, g, b);
 
     // Iterate through all region items.
     for (const auto item : region.second) {
@@ -77,12 +76,12 @@ void save_point_regions_2(
   CGAL::IO::set_ascii_mode(out);
   CGAL::IO::write_PLY_with_properties(
     out, pwc,
-    CGAL::make_ply_point_writer(PLY_Point_map()),
+    CGAL::IO::make_ply_point_writer(PLY_Point_map()),
     std::make_tuple(
       PLY_Color_map(),
-      CGAL::PLY_property<unsigned char>("red"),
-      CGAL::PLY_property<unsigned char>("green"),
-      CGAL::PLY_property<unsigned char>("blue")));
+      CGAL::IO::PLY_property<unsigned char>("red"),
+      CGAL::IO::PLY_property<unsigned char>("green"),
+      CGAL::IO::PLY_property<unsigned char>("blue")));
   out.close();
 }
 
@@ -105,11 +104,10 @@ void save_point_regions_3(
   for (const auto& region : regions) {
 
     // Generate a random color.
-    const Color color =
-      CGAL::make_array(
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256));
+    const unsigned char r = static_cast<unsigned char>(rand() % 256);
+    const unsigned char g = static_cast<unsigned char>(rand() % 256);
+    const unsigned char b = static_cast<unsigned char>(rand() % 256);
+    const Color color = CGAL::make_array(r, g, b);
 
     // Iterate through all region items.
     for (const auto item : region.second) {
@@ -122,12 +120,12 @@ void save_point_regions_3(
   CGAL::IO::set_ascii_mode(out);
   CGAL::IO::write_PLY_with_properties(
     out, pwc,
-    CGAL::make_ply_point_writer(PLY_Point_map()),
+    CGAL::IO::make_ply_point_writer(PLY_Point_map()),
       std::make_tuple(
         PLY_Color_map(),
-        CGAL::PLY_property<unsigned char>("red"),
-        CGAL::PLY_property<unsigned char>("green"),
-        CGAL::PLY_property<unsigned char>("blue")));
+        CGAL::IO::PLY_property<unsigned char>("red"),
+        CGAL::IO::PLY_property<unsigned char>("green"),
+        CGAL::IO::PLY_property<unsigned char>("blue")));
   out.close();
 }
 
@@ -150,11 +148,10 @@ void save_segment_regions_2(
   for (const auto& region : regions) {
 
     // Generate a random color.
-    const Color color =
-      CGAL::make_array(
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256));
+    const unsigned char r = static_cast<unsigned char>(rand() % 256);
+    const unsigned char g = static_cast<unsigned char>(rand() % 256);
+    const unsigned char b = static_cast<unsigned char>(rand() % 256);
+    const Color color = CGAL::make_array(r, g, b);
 
     // Iterate through all region items.
     for (const auto item : region.second) {
@@ -170,12 +167,12 @@ void save_segment_regions_2(
   CGAL::IO::set_ascii_mode(out);
   CGAL::IO::write_PLY_with_properties(
     out, pwc,
-    CGAL::make_ply_point_writer(PLY_Point_map()),
+    CGAL::IO::make_ply_point_writer(PLY_Point_map()),
       std::make_tuple(
         PLY_Color_map(),
-        CGAL::PLY_property<unsigned char>("red"),
-        CGAL::PLY_property<unsigned char>("green"),
-        CGAL::PLY_property<unsigned char>("blue")));
+        CGAL::IO::PLY_property<unsigned char>("red"),
+        CGAL::IO::PLY_property<unsigned char>("green"),
+        CGAL::IO::PLY_property<unsigned char>("blue")));
   out.close();
 }
 
@@ -198,11 +195,10 @@ void save_segment_regions_3(
   for (const auto& region : regions) {
 
     // Generate a random color.
-    const Color color =
-      CGAL::make_array(
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256),
-        static_cast<unsigned char>(rand() % 256));
+    const unsigned char r = static_cast<unsigned char>(rand() % 256);
+    const unsigned char g = static_cast<unsigned char>(rand() % 256);
+    const unsigned char b = static_cast<unsigned char>(rand() % 256);
+    const Color color = CGAL::make_array(r, g, b);
 
     // Iterate through all region items.
     for (const auto &item : region.second) {
@@ -216,12 +212,12 @@ void save_segment_regions_3(
   CGAL::IO::set_ascii_mode(out);
   CGAL::IO::write_PLY_with_properties(
     out, pwc,
-    CGAL::make_ply_point_writer(PLY_Point_map()),
+    CGAL::IO::make_ply_point_writer(PLY_Point_map()),
       std::make_tuple(
         PLY_Color_map(),
-        CGAL::PLY_property<unsigned char>("red"),
-        CGAL::PLY_property<unsigned char>("green"),
-        CGAL::PLY_property<unsigned char>("blue")));
+        CGAL::IO::PLY_property<unsigned char>("red"),
+        CGAL::IO::PLY_property<unsigned char>("green"),
+        CGAL::IO::PLY_property<unsigned char>("blue")));
   out.close();
 }
 
@@ -291,10 +287,10 @@ void save_polygon_mesh_regions(
   for (const auto& region : regions) {
 
     // Generate a random color.
-    const Color color(
-      static_cast<unsigned char>(rand() % 256),
-      static_cast<unsigned char>(rand() % 256),
-      static_cast<unsigned char>(rand() % 256));
+    const unsigned char r = static_cast<unsigned char>(rand() % 256);
+    const unsigned char g = static_cast<unsigned char>(rand() % 256);
+    const unsigned char b = static_cast<unsigned char>(rand() % 256);
+    const Color color(r, g, b);
 
     // Iterate through all region items.
     for (const auto &item : region.second) {

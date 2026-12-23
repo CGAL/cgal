@@ -147,7 +147,7 @@ void main()
         Template classes Block and DBlock
         Implement adding and deleting items of the same type in blocks.
 
-        If there there are many items then using Block or DBlock
+        If there are many items then using Block or DBlock
         is more efficient than using 'new' and 'delete' both in terms
         of memory and time since
         (1) On some systems there is some minimum amount of memory
@@ -722,6 +722,8 @@ inline void Graph::clear()
     delete[] arc_rev_block_first -> start;
     arc_rev_block_first = next;
   }
+
+  flow = 0;
 }
 
 inline Graph::~Graph()

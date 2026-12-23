@@ -47,7 +47,7 @@ public:
       CGAL::Kernel_traits<Mesh_domain>::Kernel,
       Concurrency_tag>::type                            Tr;
     typedef CGAL::Mesh_complex_3_in_triangulation_3<Tr> C3t3;
-    typedef CGAL::Mesh_criteria_3<Tr>                   Mesh_criteria;
+    typedef CGAL::Mesh_criteria_3<C3t3>                 Mesh_criteria;
 
     CGAL_USE_TYPE(typename Mesh_domain::Surface_patch_index);
 
@@ -90,7 +90,7 @@ public:
 
     // Verify
     this->verify_c3t3_volume(c3t3, 1236086 * 0.95, 1236086 * 1.05);
-    this->verify(c3t3, domain, criteria, Bissection_tag());
+    this->verify(c3t3, domain, criteria, Bisection_tag());
   }
 };
 

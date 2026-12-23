@@ -52,6 +52,8 @@ struct Graphics_scene_options<DS, VertexDescriptor, EdgeDescriptor, FaceDescript
     colored_face=[](const DS &, face_descriptor)->bool { return false; };
 
     face_wireframe=[](const DS &, face_descriptor)->bool { return false; };
+
+    is_face_valued=[](const DS &, face_descriptor)->bool { return false; };
   }
 
   // The seven following functions should not be null
@@ -64,6 +66,19 @@ struct Graphics_scene_options<DS, VertexDescriptor, EdgeDescriptor, FaceDescript
   std::function<bool(const DS &, face_descriptor)>   colored_face;
 
   std::function<bool(const DS &, face_descriptor)> face_wireframe;
+
+  /// `std::function` that returns `true` if the given face carries a scalar value to
+  /// color it by, `false` otherwise. `false` by default.
+  std::function<bool(const DS &, face_descriptor)>  is_face_valued;
+
+  /// `std::function` that returns the scalar value of the given face. Called only
+  /// when `is_face_valued()` returns `true`. The viewer normalizes the values over their
+  /// range and maps them to a color palette.
+  std::function<float(const DS &, face_descriptor)> face_value;
+
+  /// The name of the value, shown in the viewer's color legend (for example
+  /// "aspect ratio"). Empty by default.
+  std::string face_value_name;
 
   // These functions must be non null if the corresponding colored_XXX function
   // returns true.
@@ -110,12 +125,24 @@ struct Graphics_scene_options:
     draw_volume=[](const DS &, volume_descriptor)->bool { return true; };
     colored_volume=[](const DS &, volume_descriptor)->bool { return false; };
     volume_wireframe=[](const DS &, volume_descriptor)->bool { return false; };
+    is_volume_valued=[](const DS &, volume_descriptor)->bool { return false; };
   }
 
   std::function<bool(const DS &, volume_descriptor)>            draw_volume;
   std::function<bool(const DS &, volume_descriptor)>            colored_volume;
   std::function<bool(const DS &, volume_descriptor)>            volume_wireframe;
   std::function<CGAL::IO::Color(const DS &, volume_descriptor)> volume_color;
+
+  /// `std::function` that returns `true` if the given volume carries a scalar value
+  /// to color it by, `false` otherwise. `false` by default.
+  std::function<bool(const DS &, volume_descriptor)>  is_volume_valued;
+
+  /// `std::function` that returns the scalar value of the given volume (for example a
+  /// quality measure). Called only when `is_volume_valued()` returns `true`.
+  std::function<float(const DS &, volume_descriptor)> volume_value;
+
+  /// The name of the volume value, shown in the viewer's color legend. Empty by default.
+  std::string volume_value_name;
 
   void disable_volumes() { m_enabled_volumes=false; }
   void enable_volumes() { m_enabled_volumes=true; }

@@ -299,7 +299,7 @@ protected:
     } ;
 
 
-    template<typename T> struct Pair_cannonicalize {
+    template<typename T> struct Pair_canonicalize {
 
         std::pair<T,T> operator() (std::pair<T,T> pair) {
 
@@ -318,7 +318,7 @@ protected:
     typedef CGAL::Cache<Pair_of_polynomial_2,
                         Polynomial_2,
                         Gcd<Polynomial_2>,
-                        Pair_cannonicalize<Polynomial_2>,
+                        Pair_canonicalize<Polynomial_2>,
                         Polynomial_2_compare> Gcd_cache_2;
 
     //!@}
@@ -1676,8 +1676,11 @@ public:
             typedef typename Curve_analysis_2::size_type size_type;
             Polynomial_2 gcd = gcd_cache(std::make_pair(f,g));
             size_type n = CGAL::degree(gcd);
-            size_type nc = CGAL::degree(
-                    CGAL::univariate_content_up_to_constant_factor(gcd));
+            // the content of a gcd of degree 0 in y is its only
+            // coefficient; it is computed only in that case
+            size_type nc = (n != 0) ? 0 : CGAL::degree(gcd[0]);
+            CGAL_assertion(n != 0 || nc == CGAL::degree(
+                    CGAL::univariate_content_up_to_constant_factor(gcd)));
             if( n!=0 || nc!=0 ) {
                 Curve_analysis_2 common_curve = cc_2(gcd);
                 *oib++ = common_curve;
@@ -1806,7 +1809,7 @@ public:
 #if CGAL_AK_ENABLE_DEPRECATED_INTERFACE
 
     /*!
-     * \brief computes the x-critical points of of a curve/a polynomial
+     * \brief computes the x-critical points of a curve/a polynomial
      *
      * An x-critical point (x,y) of \c f (or its induced curve)
      * satisfies f(x,y) = f_y(x,y) = 0,
@@ -1885,7 +1888,7 @@ public:
         x_critical_points_2_object);
 
     /*!
-     * \brief computes the y-critical points of of a curve/a polynomial
+     * \brief computes the y-critical points of a curve/a polynomial
      *
      * An y-critical point (x,y) of \c f (or its induced curve)
      * satisfies f(x,y) = f_x(x,y) = 0,

@@ -1,7 +1,7 @@
 # Created by the script cgal_create_cmake_script
 # This is the CMake script for compiling a CGAL application.
 
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Surface_mesh_skeletonization_Examples)
 
 find_package(CGAL REQUIRED)
@@ -41,5 +41,5 @@ if(TARGET CGAL::Eigen3_support)
     message(STATUS "NOTICE: Examples that use OpenMesh will not be compiled.")
   endif()
 else()
-  message("NOTICE: These programs require the Eigen library (3.2 or greater), and will not be compiled.")
+  message("NOTICE: These programs require the Eigen library 3.2 (or greater), and will not be compiled.")
 endif()

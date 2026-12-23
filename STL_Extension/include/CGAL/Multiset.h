@@ -540,7 +540,7 @@ protected:
 
 public:
 
-  /// \name Construction and destruction functions.
+  /// \name Construction and Destruction Functions
   //@{
 
   /*!
@@ -604,7 +604,7 @@ public:
   void swap (Self& tree);
   //@}
 
-  /// \name Comparison operations.
+  /// \name Comparison Operations
   //@{
 
   /*!
@@ -620,7 +620,7 @@ public:
   bool operator< (const Self& tree) const;
   //@}
 
-  /// \name Access functions.
+  /// \name Access Functions
   //@{
 
   /*!
@@ -722,7 +722,7 @@ public:
   }
   //@}
 
-  /// \name Insertion functions.
+  /// \name Insertion Functions
 
   /*!
    * Insert an object into the tree. [takes \cgalBigO{log n} operations]
@@ -785,7 +785,7 @@ public:
   iterator insert_before (iterator position,
                           const Type& object);
 
-  /// \name Erasing functions.
+  /// \name Erasing Functions
   //@{
 
   /*!
@@ -812,7 +812,7 @@ public:
 
   //@}
 
-  /// \name Search functions.
+  /// \name Search Functions
   //@{
 
   /*!
@@ -1158,7 +1158,7 @@ public:
   }
   //@}
 
-  /// \name Special functions.
+  /// \name Special Functions
   //@{
 
   /*!
@@ -1229,7 +1229,7 @@ public:
 
   //@}
 
-  /// \name Debugging utilities.
+  /// \name Debugging Utilities
   //@{
 
   /*!
@@ -1257,7 +1257,7 @@ public:
 
 protected:
 
-  /// \name Auxiliary predicates.
+  /// \name Auxiliary Predicates
   //@{
 
   /*! Check whether a node is valid. */
@@ -1280,7 +1280,7 @@ protected:
   }
   //@}
 
-  /// \name Auxiliary operations.
+  /// \name Auxiliary Operations
   //@{
 
   /*!
@@ -2762,7 +2762,7 @@ void Multiset<Type, Compare, Allocator, UseCompactContainer>::split (iterator po
         }
 
         // We store a black node along the leftmost spine of rightTree whose
-        // black-hieght is exactly iRightBHeight.
+        // black-height is exactly iRightBHeight.
         iRightBHeight = rightTree.iBlackHeight;
         spineRightP = rightTree.rootP;
       }
@@ -2897,7 +2897,7 @@ void Multiset<Type, Compare, Allocator, UseCompactContainer>::split (iterator po
         }
 
         // We store a black node along the rightmost spine of leftTree whose
-        // black-hieght is exactly iLeftBHeight.
+        // black-height is exactly iLeftBHeight.
         iLeftBHeight = leftTree.iBlackHeight;
         spineLeftP = leftTree.rootP;
       }

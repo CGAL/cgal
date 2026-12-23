@@ -17,21 +17,12 @@
 #ifndef CGAL_OPTIMISATION_ACCESS_COORDINATES_BEGIN_3_H
 #define CGAL_OPTIMISATION_ACCESS_COORDINATES_BEGIN_3_H
 
+#include <CGAL/Origin.h>
 #include <cstddef>
 #include <iterator>
 
 namespace CGAL {
 
-// Class declarations
-// ==================
-template < class R_ >
-class Access_coordinates_begin_3;
-
-template < class R_ >
-class Point_3_coordinate_iterator;
-
-// Class interfaces
-// ================
 template < class R_ >
 class Point_3_coordinate_iterator {
   public:
@@ -52,7 +43,10 @@ class Point_3_coordinate_iterator {
                                         iterator_category;
 
     // forward operations
-    Point_3_coordinate_iterator( const Point&  point = Point(),
+    Point_3_coordinate_iterator( )
+        : p( ORIGIN), i( 0) { }
+
+    Point_3_coordinate_iterator( const Point&  point,
                                  int           index = 0)
         : p( point), i( index) { }
 

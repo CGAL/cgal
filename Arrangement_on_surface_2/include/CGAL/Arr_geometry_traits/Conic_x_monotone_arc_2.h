@@ -85,7 +85,7 @@ public:
     FACING_MASK = (0x1 << FACING_UP) | (0x1 << FACING_DOWN)
   };
 
-  /// \name Deprecated Constructions.
+  /// \name Deprecated Constructions
   //@{
 
   // /*! constructs an x-monotone arc from a conic arc.
@@ -260,7 +260,7 @@ private:
     if (this->m_orient == COLLINEAR) return;
 
     // Compute a midpoint between the source and the target and get the y-value
-    // of the arc at its x-coordiante.
+    // of the arc at its x-coordinate.
     Point_2 p_mid =
       ker.construct_midpoint_2_object()(this->source(), this->target());
     Algebraic ys[2];
@@ -301,7 +301,7 @@ private:
   }
 
 public:
-  /// \name Public constructors, assignment operators, and destructors.
+  /// \name Public Constructors, Assignment Operators, and Destructors
   //@{
 
   /*! constructs default.
@@ -350,7 +350,7 @@ public:
 private:
   template <typename, typename, typename> friend class Arr_conic_traits_2;
 
-  /// \name private constructors to be used only by the traits class template.
+  /// \name Private Constructors to Be Used Only by the Traits Class Template
   //@{
 
   /*! constructs an x-monotone arc from a conic arc.
@@ -370,7 +370,7 @@ private:
   //@}
 
 public:
-  /// \name Accessing the arc properties.
+  /// \name Accessing the Arc Properties
   //@{
 
   /*! obtains the facing mask.
@@ -505,11 +505,11 @@ public:
   }
   //@}
 
-  /*! computes a point on an arc with the same \f$x\f$-coordiante as the given
+  /*! computes a point on an arc with the same \f$x\f$-coordinate as the given
    * point.
    * \param p The given point.
    * \pre The arc is not vertical and `p` is in the \f$x\f$-range of the arc.
-   * \return A point on the arc with the same \f$x\f$-coordiante as `p`.
+   * \return A point on the arc with the same \f$x\f$-coordinate as `p`.
    */
   CGAL_DEPRECATED
   Point_2 point_at_x(const Point_2& p) const {
@@ -587,7 +587,7 @@ public:
     return Point_2(p.x(), y);
   }
 
-  /// \name Constructing points on the arc.
+  /// \name Constructing Points on the Arc
   //@{
 
   /*! obtains a polyline approximating the conic arc.
@@ -656,7 +656,7 @@ public:
 
   //@}
 
-  /// \name Constructing x-monotone arcs.
+  /// \name Constructing x-Monotone Arcs
   //@{
 
   /*! flips the arc.
@@ -1057,7 +1057,7 @@ public:
   }
 
 private:
-  /// \name Auxiliary (private) functions.
+  /// \name Auxiliary (Private) Functions
   //@{
 
   /*! checks whether the given point lies on the supporting conic of the arc.

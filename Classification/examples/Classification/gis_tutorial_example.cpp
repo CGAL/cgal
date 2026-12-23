@@ -6,6 +6,7 @@
 #include <CGAL/Triangulation_face_base_with_info_2.h>
 
 #include <CGAL/boost/graph/graph_traits_Delaunay_triangulation_2.h>
+#include <CGAL/boost/graph/border.h>
 #include <CGAL/boost/graph/copy_face_graph.h>
 
 #include <CGAL/Point_set_3.h>
@@ -16,7 +17,6 @@
 #include <CGAL/Polygon_mesh_processing/locate.h>
 
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
-#include <CGAL/Polygon_mesh_processing/border.h>
 #include <CGAL/Polygon_mesh_processing/remesh.h>
 
 #include <boost/graph/adjacency_list.hpp>
@@ -188,7 +188,7 @@ using CTP = CGAL::Constrained_triangulation_plus_2<CDT>;
 
 int main (int argc, char** argv)
 {
-  const std::string fname = argc != 2 ? CGAL::data_file_path("points_3/b9_training.ply") : argv[1];
+  const std::filesystem::path fname = argc != 2 ? CGAL::data_file_path("points_3/b9_training.ply") : argv[1];
   if (argc != 2)
   {
     std::cerr << "Usage: " << argv[0] << " points.ply" << std::endl;
@@ -316,9 +316,10 @@ int main (int argc, char** argv)
                              {
                                // Random color seeded by the component ID
                                CGAL::Random r (ff.first->info());
-                               color_map[ff.second] = CGAL::IO::Color (r.get_int(64, 192),
-                                                                   r.get_int(64, 192),
-                                                                   r.get_int(64, 192));
+                               const int red = r.get_int(64, 192);
+                               const int green = r.get_int(64, 192);
+                               const int blue = r.get_int(64, 192);
+                               color_map[ff.second] = CGAL::IO::Color (red, green, blue);
                              }
                            })));
 
@@ -446,7 +447,7 @@ int main (int argc, char** argv)
 
   // Get all holes
   std::vector<Mesh::Halfedge_index> holes;
-  CGAL::Polygon_mesh_processing::extract_boundary_cycles (dtm_mesh, std::back_inserter (holes));
+  CGAL::extract_boundary_cycles (dtm_mesh, std::back_inserter (holes));
 
   std::cerr << holes.size() << " hole(s) identified" << std::endl;
 

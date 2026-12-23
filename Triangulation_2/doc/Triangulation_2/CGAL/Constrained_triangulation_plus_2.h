@@ -13,7 +13,8 @@ The class `Constrained_triangulation_plus_2<Tr>`
 inherits from its template parameter Tr, which has to be instantiated
 by a constrained or constrained Delaunay triangulation.
 The intersection tag of the base class determines whether
-intersecting input constraints are supported or not.
+intersecting input constraints are supported or not
+(see Section \ref PkgTriangulation2IntersectionTags).
 When intersections of input constraints are supported,
 the base class constructs a triangulation of the arrangement
 of the constraints,
@@ -66,7 +67,7 @@ typedef Tr Triangulation;
 /*!
 The intersection tag as defined in `Tr`.
 */
-  typedef Tr::Intersection_tag Intersection_tag;
+typedef Tr::Intersection_tag Intersection_tag;
 
 /*!
 The identifier of a polyline constraint.
@@ -88,7 +89,6 @@ A range type for iterating over all constraints. The iterator type of
 the range is `Constraint_iterator`.
 */
 typedef unspecified_type Constraints;
-
 
 /*!
 A subconstraint is a pair of vertices that correspond to an `Edge`.
@@ -150,12 +150,12 @@ through a subconstraint.
      */
     Vertices_in_constraint_iterator vertices_begin() const;
 
-  /*!
+    /*!
       returns the past-the-end of the vertices of the enclosing constraint.
      */
     Vertices_in_constraint_iterator vertices_end() const;
 
-  /*!
+    /*!
     returns the iterator `vici`  of the enclosing constraint
     for which `*vici` and `*%std::next(vici)`
     correspond to the two vertices of the subconstraint.
@@ -170,7 +170,7 @@ The value type of this iterator is `Context`.
 typedef unspecified_type Context_iterator;
 
 /*!
-range type for iterating over contexts.
+Range type for iterating over contexts.
 */
 typedef Iterator_range<Context_iterator> Contexts;
 /// @}
@@ -179,7 +179,7 @@ typedef Iterator_range<Context_iterator> Contexts;
 /// @{
 
 /*!
-Introduces an empty triangulation.
+introduces an empty triangulation.
 */
 Constrained_triangulation_plus_2(const Geom_traits& gt=Geom_traits());
 
@@ -189,9 +189,8 @@ Copy constructor.
 Constrained_triangulation_plus_2(const
 Constrained_triangulation_plus_2& ct);
 
-
 /*!
-Introduces a constrained triangulation
+introduces a constrained triangulation
 from the constraints in the range `[first,last)`.
 \tparam ConstraintIterator must be an `InputIterator` with the value type `std::pair<Point,Point>` or `Segment`.
 */
@@ -268,7 +267,7 @@ inserts the constraint `c` in the triangulation.
 If the two points are equal the point is inserted but no constraint,
 and a default constructed `Constraint_id` is returned.
 */
-  void push_back(const std::pair<Point,Point>& c);
+void push_back(const std::pair<Point,Point>& c);
 
 /*!
 inserts a constraint whose endpoints are the vertices
@@ -279,13 +278,14 @@ and a default constructed `Constraint_id` is returned.
 Constraint_id insert_constraint(Vertex_handle va, Vertex_handle vb);
 
 /*!
-inserts a polyline defined by the points in the range `[first,last)`
-and returns the constraint id.
+inserts a polyline defined by the points in the range `[first,last)` and returns the constraint id.
 The polyline is considered as a closed curve if the first and last point are equal or if  `close == true`. This enables for example passing the vertex range of a `Polygon_2`.
 When traversing the vertices of a closed polyline constraint with a  `Vertices_in_constraint_iterator` the first and last vertex are the same.
-In case the range is empty a default constructed `Constraint_id` is returned.
-In case the range contains only one point or all points are equal the point is inserted but no constraint,
-and a default constructed `Constraint_id` is returned.
+All the points of the polyline are first inserted, and then its segments.
+Each segment of the polyline is considered as a constraint.
+If the range is empty, then a default constructed `Constraint_id` is returned.
+If the range contains only one point or all points are equal, then the point is inserted
+but no constraint, and a default constructed `Constraint_id` is returned.
 
 \tparam PointIterator must be an `InputIterator` with the value type `Point`.
 */
@@ -303,7 +303,12 @@ using the vertex handles of its endpoints.
 In case the constraints are degenerate the points are inserted, but no
 constraints.
 
-\tparam ConstraintIterator must be an `InputIterator` with the value type `std::pair<Point,Point>` or `Segment`.
+Inserting the same constraint several times may cause problems in
+case of intersecting segments and non-exact constructions. Indeed, when an inserted segment is subdivided, the resulting subsegments are slightly
+displaced by numerical error and may therefore intersect the next insertion of the same segment, creating additional vertices at each new insertion.
+Consider using the function `insert_unique_constraints()` if this may happen.
+
+\tparam ConstraintIterator is an `InputIterator` with value type `std::pair<Point,Point>` or `Segment`
 
 \return the number of inserted points.
 */
@@ -313,16 +318,43 @@ std::size_t insert_constraints(ConstraintIterator first, ConstraintIterator last
 /*!
 Same as above except that each constraint is given as a pair of indices of the points
 in the range [points_first, points_last). The indices must go from 0 to `std::distance(points_first, points_last)`
-\tparam PointIterator is an `InputIterator` with the value type `Point`.
-\tparam IndicesIterator is an `InputIterator` with `std::pair<Int,
-Int>` where `Int` is an integral type implicitly convertible to
-`std::size_t`
-\note points are inserted even if they are not endpoint of a constraint.
+
+\tparam PointIterator is an `InputIterator` with value type `Point`.
+\tparam IndicesIterator is an `InputIterator` with value type `std::pair<Int, Int>` where
+`Int` is an integral type implicitly convertible to `std::size_t`
+
+\note points are inserted even if they are not an endpoint of a constraint.
 \return the number of inserted points.
 */
 template <class PointIterator, class IndicesIterator>
 std::size_t insert_constraints(PointIterator points_first, PointIterator points_last,
                                IndicesIterator indices_first, IndicesIterator indices_last);
+
+/*!
+Same as `insert_constraints(begin,end)` except that duplicated pairs of points are only considered once,
+regardless of their order.
+
+\return the number of inserted points.
+\tparam ConstraintIterator is an `InputIterator` with value type `std::pair<Point,Point>` or `Segment`.
+*/
+template <class ConstraintIterator>
+std::size_t insert_unique_constraints(ConstraintIterator first, ConstraintIterator last);
+
+
+/*!
+Same as `insert_constraints(points_first, points_last, indices_first, indices_last)` except that duplicated pairs of points are only considered once,
+regardless of their order (see `insert_unique_constraints(first, last)`).
+
+Inserting the same constraint several times may cause problems in
+case of intersecting segments and non-exact constructions.
+
+\return the number of inserted points.
+\tparam PointIterator is an `InputIterator` with value type `Point`.
+\tparam IndicesIterator is an `InputIterator` with value type `std::pair<Int, Int>` where `Int` is an integral type implicitly convertible to `std::size_t`
+*/
+template <class PointIterator, class IndicesIterator>
+std::size_t insert_unique_constraints(PointIterator points_first, PointIterator points_last,
+                                      IndicesIterator indices_first, IndicesIterator indices_last);
 
 
 /*!
@@ -428,8 +460,7 @@ enclosing the subconstraint `(va,vb)`.
 Context context(Vertex_handle va, Vertex_handle vb) const;
 
 /*!
-returns an iterator pointing at the first `Context`
-of the sequence of contexts
+returns an iterator pointing at the first `Context` of the sequence of contexts
 corresponding to the constraints enclosing the subconstraint `(va,vb)`.
 \pre `va` and `vb` refer to the vertices of a constrained edge of the triangulation.
 */
@@ -437,8 +468,7 @@ Context_iterator contexts_begin(Vertex_handle va,
                                 Vertex_handle vb) const;
 
 /*!
-returns an iterator past the end `Context`
-of the sequence of contexts
+returns a past-the-end iterator of the sequence of contexts
 corresponding to the constraints enclosing the subconstraint `(va,vb)`.
 \pre `va` and `vb` refer to the vertices of a constrained edge of the triangulation.
 */
@@ -516,7 +546,7 @@ typedef unspecified_type Points_in_constraint_iterator;
 /*!
 \cgalAdvancedFunction
 \cgalAdvancedBegin
-Returns an iterator to the first point on the constraint before any simplification step.
+returns an iterator to the first point on the constraint before any simplification step.
 \cgalAdvancedEnd
 */
 Points_in_constraint_iterator points_in_constraint_begin(Constraint_id cid) const;
@@ -524,7 +554,7 @@ Points_in_constraint_iterator points_in_constraint_begin(Constraint_id cid) cons
 /*!
 \cgalAdvancedFunction
 \cgalAdvancedBegin
-Returns an iterator past the last point on the constraint before any simplification step.
+returns an iterator past the last point on the constraint before any simplification step.
 \cgalAdvancedEnd
 */
 Points_in_constraint_iterator points_in_constraint_end(Constraint_id cid) const ;
@@ -532,7 +562,7 @@ Points_in_constraint_iterator points_in_constraint_end(Constraint_id cid) const 
 /*!
 \cgalAdvancedFunction
 \cgalAdvancedBegin
-Removes the vertex at `vicq` from the constraint and the triangulation.
+removes the vertex at `vicq` from the constraint and the triangulation.
 The point of that vertex remains stored in the sequence of original points
 of the constraint until `remove_points_without_corresponding_vertex(Constraint_id)`
 or `remove_points_without_corresponding_vertex()` is called.
@@ -556,7 +586,7 @@ simplify(Vertices_in_constraint_iterator vicq);
 /*!
 \cgalAdvancedFunction
 \cgalAdvancedBegin
-Removes the original points that correspond to vertices in the constraint `cid` which have
+removes the original points that correspond to vertices in the constraint `cid` which have
 been removed by the `simplify()` function.
 \cgalAdvancedEnd
 */
@@ -567,7 +597,7 @@ remove_points_without_corresponding_vertex(Constraint_id cid);
 /*!
 \cgalAdvancedFunction
 \cgalAdvancedBegin
-Removes all original points that correspond to vertices in the constraints which have
+removes all original points that correspond to vertices in the constraints which have
 been removed by the `simplify()` function.
 \cgalAdvancedEnd
  */
@@ -576,11 +606,10 @@ remove_points_without_corresponding_vertex();
 
 /// @}
 
-
 }; /* end Constrained_triangulation_plus_2 */
 
 /*!
-Writes the triangulation as for `Tr`, then writes one constraint per line, starting with the number
+writes the triangulation as for `Tr`, then writes one constraint per line, starting with the number
 of vertices and the indices of the vertices of the constraint.
 
 \relates Constrained_triangulation_plus_2
@@ -589,14 +618,12 @@ of vertices and the indices of the vertices of the constraint.
 template <typename  Tr>
 std::ostream & operator<<(std::ostream& os, const Constrained_triangulation_plus_2<Tr> &ctp);
 
-
 /*!
-Reads a triangulation from stream `is` and assigns it to the triangulation.
+reads a triangulation from stream `is` and assigns it to the triangulation.
 
 \relates Constrained_triangulation_plus_2
 */
 template <typename  Tr>
 std::istream & operator>>(std::istream& is, Constrained_triangulation_plus_2<Tr> &ctp);
-
 
 } /* end namespace CGAL */

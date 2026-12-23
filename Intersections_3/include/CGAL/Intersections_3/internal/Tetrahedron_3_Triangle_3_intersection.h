@@ -15,16 +15,18 @@
 #ifndef CGAL_INTERNAL_INTERSECTIONS_3_TETRAHEDRON_3_TRIANGLE_3_INTERSECTIONS_H
 #define CGAL_INTERNAL_INTERSECTIONS_3_TETRAHEDRON_3_TRIANGLE_3_INTERSECTIONS_H
 
+#include <CGAL/enum.h>
+#include <CGAL/Intersection_traits.h>
 #include <CGAL/Intersections_3/internal/Line_3_Plane_3_intersection.h>
-
 #include <CGAL/kernel_basic.h>
+#include <CGAL/Object.h>
 
-#include <algorithm>
-#include <iterator>
-#include <list>
-#include <utility>
-#include <vector>
+#include <array>
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace CGAL {
 namespace Intersections {
@@ -79,7 +81,7 @@ intersection(const typename K::Tetrahedron_3& tet,
         //--
         if (supporting_planes[i].count()==3)
         {
-          for (int b=0; i<4; ++b)
+          for (int b=0; b<4; ++b)
           {
             if (!supporting_planes[i].test(b))
             {
@@ -105,7 +107,7 @@ intersection(const typename K::Tetrahedron_3& tet,
             current_sp.back().set(pid);
             if (current_sp.back().count()==3)
             {
-              for (int b=0; i<4; ++b)
+              for (int b=0; b<4; ++b)
                 if (!current_sp.back().test(b))
                 {
                   current.push_back(vertex(tet, b));
@@ -125,7 +127,7 @@ intersection(const typename K::Tetrahedron_3& tet,
             current_sp.back().set(pid);
             if (current_sp.back().count()==3)
             {
-              for (int b=0; i<4; ++b)
+              for (int b=0; b<4; ++b)
                 if (!current_sp.back().test(b))
                 {
                   current.push_back(vertex(tet, b));

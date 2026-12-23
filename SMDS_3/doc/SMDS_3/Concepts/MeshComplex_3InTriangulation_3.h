@@ -275,7 +275,7 @@ bool is_in_complex(Cell_handle c, int i);
 
 /// @}
 
-/// \name Queries on the identifier of the face complex including triangulation cells, facets and vertices.
+/// \name Queries on the Identifier of the Face Complex Including Triangulation Cells, Facets, and Vertices
 /// @{
 
 /*!
@@ -352,7 +352,7 @@ Facets_in_complex_iterator facets_in_complex_end();
 
 /*!
 Returns a `Facet_in_complex_iterator` to visit the facets
-of the triangulation which which belong to the approximation of surface patch of index `index`.
+of the triangulation which belong to the approximation of surface patch of index `index`.
 */
 Facets_in_complex_iterator facets_in_complex_begin(Surface_patch_index index);
 

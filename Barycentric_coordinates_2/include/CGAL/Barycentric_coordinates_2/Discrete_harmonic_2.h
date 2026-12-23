@@ -77,7 +77,7 @@ public:
     // \name Creation
 
     // Creates the class `Discrete_harmonic_2` that implements the behavior of discrete harmonic coordinates for any query point that does not belong to the polygon's boundary.
-    // The polygon is given by a range of vertices of the type `Traits::Point_2` stored in a container of the type <a href="https://en.cppreference.com/w/cpp/container/vector">`std::vector`</a>.
+    // The polygon is given by a range of vertices of the type `Traits::Point_2` stored in a container of the type <a href="https://en.cppreference.com/cpp/container/vector">`std::vector`</a>.
     Discrete_harmonic_2(const std::vector<typename Traits::Point_2> &vertices, const Traits &b_traits) :
         vertex(vertices),
         barycentric_traits(b_traits),
@@ -379,7 +379,7 @@ private:
         } else if(type_of_polygon() == WEAKLY_CONVEX) {
             output_stream << "This polygon is weakly convex. The correct computation is not expected!" << std::endl;
         } else if(type_of_polygon() == CONCAVE) {
-            output_stream << "This polygon polygon is not convex. The correct computation is not expected!" << std::endl;
+            output_stream << "This polygon is not convex. The correct computation is not expected!" << std::endl;
         }
 
         output_stream << std::endl << "TYPE OF COORDINATES: " << std::endl << std::endl;

@@ -179,7 +179,7 @@ struct Vector_plane_orientation_3_static_filter :
 }; // end struct template Vector_plane_orientation_3_static_filter
 
 // An exact line-plane intersection that returns always a point.
-// The line it (pq), and the plane is (abc).
+// The line is (pq), and the plane is (abc).
 //
 // Precondition: [pq] and [abc] are not coplanar.
 template <typename K>
@@ -199,7 +199,7 @@ lp_intersection(const typename K::Point_3& p, const typename K::Point_3& q,
 
   To_filtering to_filtering;
 
-  CGAL_BRANCH_PROFILER(std::string(" failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
+  CGAL_BRANCH_PROFILER(std::string("failures/calls to   : ") + std::string(CGAL_PRETTY_FUNCTION), tmp);
 
   { // First, one computes the intersection using a filtering kernel
     // (intervals as number type).
