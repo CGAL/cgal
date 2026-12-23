@@ -42,28 +42,20 @@
       new_div.style.cssText = "background-color: #ff9800; margin: 1ex auto 1ex 1em; padding: 1ex; border-radius: 1ex; display: inline-block;"
       let OK = top_elt.insertBefore(new_div, first_element);
     }
-    var buf = ['<select>'];
-    $.each(all_versions, function(id) {
-      var version = all_versions[id];
-      buf.push('<option value="' + version + '"');
-      if (version == current_version) {
-        buf.push(' selected="selected">' + version);
-      } else {
-        buf.push('>' + version);
-      }
-      buf.push('</option>');
+    var select = document.createElement('select');
+    var versions = all_versions.includes(current_version) ? all_versions
+                                                          : all_versions.concat(current_version);
+    versions.forEach(function(version) {
+      var selected = (version == current_version);
+      select.add(new Option(version, version, selected, selected));
     });
-    if ( !all_versions.includes(current_version)) {
-       buf.push('<option value="' + current_version + '"');
-       buf.push(' selected="selected">' + current_version);
-       buf.push('</option>');
-    }
-    buf.push('</select>');
-    return buf.join('');
+    select.addEventListener('change', on_switch);
+    return select;
   }
 
   function patch_url(url, new_version) {
-    if(url.includes("doc.cgal.org")||url.includes("cgal.geometryfactory.com")){
+    var host = window.location.hostname;
+    if(host === "doc.cgal.org" || host === "cgal.geometryfactory.com"){
       return url.replace(url_re, 'doc.cgal.org/' + new_version + '/');
     }
     else{
@@ -72,7 +64,9 @@
   }
 
   function on_switch() {
-    var selected = $(this).children('option:selected').attr('value');
+    // not `this.value`, so that the new URL does not depend on text from the DOM
+    var selected = all_versions[this.selectedIndex];
+    if (!selected) return; // version of the current page, not in all_versions
     var url = window.location.href,
         new_url = patch_url(url, selected);
     if (new_url != url) {
@@ -80,8 +74,8 @@
     }
   }
 
-  $(document).ready(function() {
-      var motherNode=$("#back-nav ul")[0];
+  function init() {
+      var motherNode=document.querySelector('#back-nav ul');
       var node = document.createElement("LI");
       var spanNode = document.createElement("SPAN");
       var titleNode =document.createTextNode("CGAL Version: ");
@@ -91,22 +85,30 @@
       node.appendChild(titleNode);
       node.appendChild(spanNode);
       motherNode.insertBefore(node, motherNode.firstChild);
-      $("#back-nav").css("padding-top", "0").css("padding-bottom", "0");
+      document.getElementById('back-nav').style.paddingTop = '0';
+      document.getElementById('back-nav').style.paddingBottom = '0';
       var match = url_re.exec(window.location.href);
       if (match) {
         var version = match[2];
         var select = build_select(version);
-        spanNode.innerHTML=select;
-        $('.version_menu select').bind('change', on_switch);
+        spanNode.replaceChildren(select);
       }
       else {
         match = url_local.exec(window.location.href);
         if (match) {
           var version = current_version_local;
           var select = build_select(version);
-          spanNode.innerHTML=select;
-          $('.version_menu select').bind('change', on_switch);
+          spanNode.replaceChildren(select);
         }
      }
-  });
+  }
+
+  // This script is loaded dynamically by hacks.js, possibly after DOMContentLoaded.
+  // It must not rely on any library: on doc.cgal.org, the pages of all versions
+  // of the documentation load the one of the latest release.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
