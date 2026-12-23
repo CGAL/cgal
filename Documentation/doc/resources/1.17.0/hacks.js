@@ -153,7 +153,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 (function(){
-    if(window.location.href.includes("doc.cgal.org")){
+    if(window.location.hostname === "doc.cgal.org"){
       var url='https://doc.cgal.org/latest/Manual/menu_version.js';
       var script = document.createElement("script"); // Make a script DOM node
       script.src = url; // Set its src to the provided URL

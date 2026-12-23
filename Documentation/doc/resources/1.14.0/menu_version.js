@@ -42,27 +42,20 @@
       new_div.style.cssText = "background-color: #ff9800; margin: 1ex auto 1ex 1em; padding: 1ex; border-radius: 1ex; display: inline-block;"
       let OK = top_elt.insertBefore(new_div, first_element);
     }
-    var buf = ['<select>'];
-    all_versions.forEach(function(version) {
-      buf.push('<option value="' + version + '"');
-      if (version == current_version) {
-        buf.push(' selected="selected">' + version);
-      } else {
-        buf.push('>' + version);
-      }
-      buf.push('</option>');
+    var select = document.createElement('select');
+    var versions = all_versions.includes(current_version) ? all_versions
+                                                          : all_versions.concat(current_version);
+    versions.forEach(function(version) {
+      var selected = (version == current_version);
+      select.add(new Option(version, version, selected, selected));
     });
-    if ( !all_versions.includes(current_version)) {
-       buf.push('<option value="' + current_version + '"');
-       buf.push(' selected="selected">' + current_version);
-       buf.push('</option>');
-    }
-    buf.push('</select>');
-    return buf.join('');
+    select.addEventListener('change', on_switch);
+    return select;
   }
 
   function patch_url(url, new_version) {
-    if(url.includes("doc.cgal.org")||url.includes("cgal.geometryfactory.com")){
+    var host = window.location.hostname;
+    if(host === "doc.cgal.org" || host === "cgal.geometryfactory.com"){
       return url.replace(url_re, 'doc.cgal.org/' + new_version + '/');
     }
     else{
@@ -71,7 +64,9 @@
   }
 
   function on_switch() {
-    var selected = this.value;
+    // not `this.value`, so that the new URL does not depend on text from the DOM
+    var selected = all_versions[this.selectedIndex];
+    if (!selected) return; // version of the current page, not in all_versions
     var url = window.location.href,
         new_url = patch_url(url, selected);
     if (new_url != url) {
@@ -96,16 +91,14 @@
       if (match) {
         var version = match[2];
         var select = build_select(version);
-        spanNode.innerHTML=select;
-        spanNode.querySelector('select').addEventListener('change', on_switch);
+        spanNode.replaceChildren(select);
       }
       else {
         match = url_local.exec(window.location.href);
         if (match) {
           var version = current_version_local;
           var select = build_select(version);
-          spanNode.innerHTML=select;
-          spanNode.querySelector('select').addEventListener('change', on_switch);
+          spanNode.replaceChildren(select);
         }
      }
   }
