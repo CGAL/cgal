@@ -508,13 +508,15 @@ bool does_satisfy_link_condition(const typename Triangulation::Edge& edge,
   return true;
 }
 
-// The cells of `star` keep a positive orientation once `v_moved` is at
+// The cells of `star` that are positively oriented
+// keep a positive orientation once `v_moved` is at
 // `new_pos`. Cells that also have `v_other` disappear with the collapse.
 template<typename C3t3, typename CellRange>
 bool collapse_keeps_orientations(const CellRange& star,
                                  const typename C3t3::Vertex_handle v_moved,
                                  const typename C3t3::Vertex_handle v_other,
-                                 const typename C3t3::Triangulation::Geom_traits::Point_3& new_pos)
+                                 const typename C3t3::Triangulation::Geom_traits::Point_3& new_pos,
+                                 const C3t3& c3t3)
 {
   typedef typename C3t3::Triangulation::Geom_traits::Point_3 Point;
 
@@ -527,6 +529,11 @@ bool collapse_keeps_orientations(const CellRange& star,
                                  point(ch->vertex(1)->point()),
                                  point(ch->vertex(2)->point()),
                                  point(ch->vertex(3)->point()) };
+
+    if(c3t3.triangulation().may_have_badly_oriented_cells() &&
+       CGAL::orientation(pts[0], pts[1], pts[2], pts[3]) != CGAL::POSITIVE)
+      continue; //in this case we don't care about orientation change, locally
+
     pts[ch->index(v_moved)] = new_pos;
     if (CGAL::orientation(pts[0], pts[1], pts[2], pts[3]) != CGAL::POSITIVE)
       return false;
@@ -1260,10 +1267,10 @@ typename C3t3::Vertex_handle collapse_edge(typename C3t3::Edge& edge,
   const auto orientations_ok = [&](const Collapse_type ct, const Point& pos)
   {
     if ((ct == TO_V1 || ct == TO_MIDPOINT)
-        && !collapse_keeps_orientations<C3t3>(star_of_v0(), v0, v1, point(pos)))
+        && !collapse_keeps_orientations(star_of_v0(), v0, v1, point(pos), c3t3))
       return false;
     if ((ct == TO_V0 || ct == TO_MIDPOINT)
-        && !collapse_keeps_orientations<C3t3>(star_of_v1(), v1, v0, point(pos)))
+        && !collapse_keeps_orientations(star_of_v1(), v1, v0, point(pos), c3t3))
       return false;
     return true;
   };
@@ -1411,15 +1418,20 @@ void collapse_short_edges(C3T3& c3t3,
   typedef typename C3T3::Triangulation       T3;
   typedef typename T3::Edge                  Edge;
   typedef typename T3::Vertex_handle         Vertex_handle;
+  typedef typename T3::Cell_handle           Cell_handle;
 
   typedef typename T3::Geom_traits::FT FT;
+  // Priority of a short edge = [is not incident to a negative cell, squared length]
+  // `false < true`, so the edges of negative cells are collapsed first,
+  // and then edges are collapsed from the shortest to the longest.
+  typedef std::pair<bool, FT> Edge_priority;
   // the element side is only ever searched, never walked in order, so it is
   // hashed : keeping it sorted meant comparing pairs of vertex handles
   // O(log n) times for every edge the last collapse touched. The priority
   // side keeps its order, which is what decides what runs next.
   typedef boost::bimap<
         boost::bimaps::unordered_set_of<Edge, Hash_edges<Edge>, Equal_edges<Edge> >,
-        boost::bimaps::multiset_of<FT, std::less<FT> > >  Boost_bimap;
+        boost::bimaps::multiset_of<Edge_priority> >  Boost_bimap;
   typedef typename Boost_bimap::value_type            short_edge;
 
   T3& tr = c3t3.triangulation();
@@ -1444,10 +1456,14 @@ void collapse_short_edges(C3T3& c3t3,
 
     const auto sqlen = is_too_short(e, boundary, sizing, c3t3, cell_selector);
     if(sqlen != std::nullopt)
-      short_edges.insert(short_edge(e, sqlen.value()));
+    {
+      Edge_priority priority{!is_incident_to_a_negative_cell(e, c3t3), sqlen.value()};
+      short_edges.insert(short_edge(e, priority));
+    }
   }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
+  const std::size_t nb_neg = debug::nb_negative_cells(tr);
   debug::dump_edges(short_edges, "short_edges.polylines.txt");
 
   std::ofstream short_success("short_collapse_success.polylines.txt");
@@ -1457,12 +1473,13 @@ void collapse_short_edges(C3T3& c3t3,
 
   while(!short_edges.empty())
   {
-    //the edge with shortest length
+    //the edge with highest priority :
+    // incident to a negative cell first, and then shortest length
     typename Boost_bimap::right_map::iterator eit = short_edges.right.begin();
     Edge e = eit->second;
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE_PROGRESS
-    FT sqlen = eit->first;
+    FT sqlen = eit->first.second;
     std::cout << "\rCollapse... (" << short_edges.left.size() << " short edges, ";
     std::cout << std::sqrt(sqlen) << ", ";
     std::cout << nb_collapses << " collapses)";
@@ -1498,7 +1515,38 @@ void collapse_short_edges(C3T3& c3t3,
           continue;
 
         const auto sqlen = is_too_short(eshort, boundary, sizing, c3t3, cell_selector);
-        update_bimap(eshort, short_edges, sqlen);
+        std::optional<Edge_priority> priority;
+        if(sqlen != std::nullopt)
+          priority = Edge_priority{!is_incident_to_a_negative_cell(eshort, c3t3), sqlen.value()};
+        update_bimap(eshort, short_edges, priority);
+      }
+
+      // the collapse may have removed negative cells, or changed their orientation.
+      // The edges of the 1-ring of vh are the other edges of the modified cells :
+      // update their priority if they are already queued (their length is unchanged)
+      if (tr.may_have_badly_oriented_cells())
+      {
+        std::vector<Cell_handle> vh_cells;
+        tr.finite_incident_cells(vh, std::back_inserter(vh_cells));
+
+        for (const Cell_handle c : vh_cells)
+        {
+          for (const Edge& opp_e : facet_edges(c, c->index(vh), tr))
+          {
+            const auto short_eit = short_edges.left.find(opp_e);
+            if (short_eit == short_edges.left.end())
+              continue;
+
+            // the edge is already known to be too short
+            const auto& [old_inc_to_negative, sqlen] = short_eit->second;
+            std::optional<Edge_priority> new_priority;
+            if(is_incident_to_a_negative_cell(opp_e, c3t3) != old_inc_to_negative)
+            {
+              new_priority = Edge_priority{!old_inc_to_negative, sqlen};
+              update_bimap(opp_e, short_edges, new_priority);
+            }
+          }
+        }
       }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
@@ -1513,7 +1561,9 @@ void collapse_short_edges(C3T3& c3t3,
 #endif
     }
   }//end loop on short_edges
+
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
+  CGAL_assertion(debug::nb_negative_cells(tr) <= nb_neg);
   short_success.close();
   short_fail.close();
 #endif
