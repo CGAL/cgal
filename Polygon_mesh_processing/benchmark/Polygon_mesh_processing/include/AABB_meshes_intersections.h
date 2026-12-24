@@ -113,9 +113,9 @@ void mixed_meshes_intersections(const TriangleMesh1 &tm1,
 #ifdef CGAL_LINKED_WITH_TBB
   if constexpr(Concurrency_tag::is_parallel)
   {
-    oneapi::tbb::parallel_for(
-      oneapi::tbb::blocked_range<size_t>(0, faces(tm1).size()),
-        [&](const oneapi::tbb::blocked_range<size_t>& r) {
+    tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, faces(tm1).size()),
+        [&](const tbb::blocked_range<size_t>& r) {
           for (size_t i = r.begin(); i < r.end(); ++i) {
             face_descriptor_1 fd = *(faces(tm1).begin() + i);
             put(bb1, fd, bbox(fd, vpm1, tm1));
@@ -123,9 +123,9 @@ void mixed_meshes_intersections(const TriangleMesh1 &tm1,
         }
     );
 
-    oneapi::tbb::parallel_for(
-      oneapi::tbb::blocked_range<size_t>(0, faces(tm2).size()),
-        [&](const oneapi::tbb::blocked_range<size_t>& r) {
+    tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, faces(tm2).size()),
+        [&](const tbb::blocked_range<size_t>& r) {
           for (size_t i = r.begin(); i < r.end(); ++i) {
             face_descriptor_2 fd = *(faces(tm2).begin() + i);
             put(bb2, fd, bbox(fd, vpm2, tm2));
@@ -154,7 +154,7 @@ void mixed_meshes_intersections(const TriangleMesh1 &tm1,
   if constexpr(Concurrency_tag::is_parallel)
   {
     CGAL_MUTEX m;
-    oneapi::tbb::task_group tg;
+    tbb::task_group tg;
     tg.run([&]{ tree1.template partial_build<Concurrency_tag>(cutoff); });
     tree2.template partial_build<Concurrency_tag>(cutoff);
     tg.wait();
@@ -162,9 +162,9 @@ void mixed_meshes_intersections(const TriangleMesh1 &tm1,
     tbb::concurrent_vector<std::pair<const Node_1*, const Node_2*>> inter;
     CGAL::internal::AABB_tree::experimental::Two_trees_intersecting_nodes_traits traversal_traits(tree1.traits(), tree2.traits(), std::back_inserter(inter));
     CGAL::internal::AABB_tree::experimental::two_trees_partial_traversal<Concurrency_tag>(tree1, tree2, cutoff, traversal_traits);
-    oneapi::tbb::parallel_for(
-      oneapi::tbb::blocked_range<size_t>(0, inter.size()),
-      [&](const oneapi::tbb::blocked_range<size_t>& r) {
+    tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, inter.size()),
+      [&](const tbb::blocked_range<size_t>& r) {
         for (size_t i = r.begin(); i != r.end(); ++i) {
           const auto [begin_1, end_1] = tree1.partial_node_to_primitives_iterator(*inter[i].first);
           const auto [begin_2, end_2] = tree2.partial_node_to_primitives_iterator(*inter[i].second);
@@ -514,7 +514,7 @@ void AABB_two_trees_meshes_intersections(const TriangleMesh1 &tm1,
 #ifdef CGAL_LINKED_WITH_TBB
   if constexpr(Concurrency_tag::is_parallel)
   {
-    oneapi::tbb::task_group tg;
+    tbb::task_group tg;
     tg.run([&]{ tree1.template custom_build<Concurrency_tag>(compute_bbox1, split_primitives1); });
     tree2.template custom_build<Concurrency_tag>(compute_bbox2, split_primitives2);
     tg.wait();
@@ -583,9 +583,9 @@ void AABB_self_intersections(const TriangleMesh &tm, OutputIterator out, const N
     CGAL_MUTEX mutex;
     tbb::concurrent_vector<std::pair<face_descriptor, face_descriptor>> inter;
     std::vector<face_descriptor> face_vec(faces(tm).begin(), faces(tm).end());
-    oneapi::tbb::parallel_for(
-      oneapi::tbb::blocked_range<std::size_t>(0, face_vec.size()),
-      [&](const oneapi::tbb::blocked_range<std::size_t>& r) {
+    tbb::parallel_for(
+      tbb::blocked_range<std::size_t>(0, face_vec.size()),
+      [&](const tbb::blocked_range<std::size_t>& r) {
         for (std::size_t i = r.begin(); i != r.end(); ++i) {
           face_descriptor f_1 = face_vec[i];
           std::vector<face_descriptor> inter;
@@ -684,9 +684,9 @@ void AABB_meshes_intersections(const TriangleMesh1 &tm1,
     CGAL_MUTEX mutex;
     tbb::concurrent_vector<std::pair<face_descriptor_1, face_descriptor_2>> inter;
     std::vector<face_descriptor_1> face_vec(faces(tm1).begin(), faces(tm1).end());
-    oneapi::tbb::parallel_for(
-      oneapi::tbb::blocked_range<size_t>(0, face_vec.size()),
-      [&](const oneapi::tbb::blocked_range<size_t>& r) {
+    tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, face_vec.size()),
+      [&](const tbb::blocked_range<size_t>& r) {
         for (size_t i = r.begin(); i != r.end(); ++i) {
           face_descriptor_1 f_1 = face_vec[i];
           std::vector<face_descriptor_2> inter;
