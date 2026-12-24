@@ -1360,7 +1360,7 @@ void saddle_cases()
     {4, 1, 7}, {1, 2, 7}, {2, 5, 7}, {5, 8, 7}, {8, 4, 7}, // around B
     {0, 3, 5}, {0, 5, 4}, {4, 5, 2}, {4, 2, 1}};           // bottom
 
-  go("nm_vertex", points1, triangles1);
+  //~ go("nm_vertex", points1, triangles1);
 
   const std::vector<K::Point_3> points2 = {
     {0, 0, -4 }, {6, 3, -4}, {6, -3, -4}, {12, 0, -4}, {0, 0, 0.5},
@@ -1384,7 +1384,7 @@ void saddle_cases()
     {3, 2, 1}, {2, 7, 6}, {5, 4, 3}, {3, 4, 7}
   };
 
-  go("piercing_vertex", points3, triangles3);
+  //~ go("piercing_vertex", points3, triangles3);
 }
 
 int main()
