@@ -883,13 +883,20 @@ _leftmost_intersection(Ccb_halfedge_circulator he_curr, bool on_boundary,
     // skip this edge, as there is no true overlap in the x-range. Otherwise, we
     // keep track of the fact that m_left_v is the left end-vertex of the
     // current halfedge.
-    if (he_curr->target() == m_left_v) {
-      left_equals_curr_endpoint = true;
-      if (he_curr->direction() == ARR_LEFT_TO_RIGHT) return;
-    }
-    else if (he_curr->source() == m_left_v) {
-      left_equals_curr_endpoint = true;
-      if (he_curr->direction() == ARR_RIGHT_TO_LEFT) return;
+    // If the left endpoint of the inserted curve lies on the left boundary and
+    // the left and right boundary sides are identified, the current halfedge
+    // may reach the same vertex from the other side of the identification
+    // curve. In this case the x-ranges may still overlap (e.g., when the two
+    // curves form a closed loop around a pole and also share their other
+    // endpoints), so the edge must not be skipped.
+    const bool target_is_left = (he_curr->target() == m_left_v);
+    if (target_is_left || (he_curr->source() == m_left_v)) {
+      const Arr_halfedge_direction towards_left_v =
+        target_is_left ? ARR_LEFT_TO_RIGHT : ARR_RIGHT_TO_LEFT;
+      if (he_curr->direction() != towards_left_v)
+        left_equals_curr_endpoint = true;
+      else if (m_geom_traits->parameter_space_in_x_2_object()(m_cv, ARR_MIN_END) != ARR_LEFT_BOUNDARY)
+        return;
     }
   }
 
