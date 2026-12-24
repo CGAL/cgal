@@ -111,17 +111,6 @@ namespace Polygon_mesh_processing {
 *                     in the priority order listed above.}
 *   \cgalParamNEnd
 *
-*   \cgalParamNBegin{face_patch_map}
-*     \cgalParamDescription{a property map with the patch id's associated to the faces of `faces`}
-*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%face_descriptor`
-*                    as key type and the desired property, model of `CopyConstructible` and `LessThanComparable`, as value type.}
-*     \cgalParamDefault{a default property map where each face is associated with the ID of
-*                       the connected component it belongs to. Connected components are
-*                       computed with respect to the constrained edges listed in the property map
-*                       `edge_is_constrained_map`.}
-*     \cgalParamExtra{The map is updated during the remeshing process while new faces are created.}
-*   \cgalParamNEnd
-*
 *   \cgalParamNBegin{mesh_edge_size}
 *     \cgalParamDescription{A scalar field (resp. a constant) providing a space-varying
 *          (resp. a uniform) upper bound for the lengths of curve edges.
