@@ -5,7 +5,9 @@
 #include <CGAL/boost/graph/convert_nef_polyhedron_to_polygon_mesh.h>
 #include <CGAL/Timer.h>
 
+#include <filesystem>
 #include <iostream>
+#include <string>
 
 typedef CGAL::Exact_predicates_exact_constructions_kernel K;
 typedef K::Point_3                                        Point;
@@ -15,8 +17,8 @@ typedef CGAL::Nef_polyhedron_3<K>                         Nef_polyhedron;
 
 int main(int argc, char* argv[])
 {
-  const std::string filenameP = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/knot.off");
-  const std::string filenameQ = (argc > 2) ? argv[2] : CGAL::data_file_path("meshes/knot2.off");
+  const std::filesystem::path filenameP = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/knot.off");
+  const std::filesystem::path filenameQ = (argc > 2) ? argv[2] : CGAL::data_file_path("meshes/knot2.off");
   const std::string filenameR = (argc > 3) ? argv[3] : "union.off";
 
   Mesh meshP, meshQ, result;
@@ -39,6 +41,6 @@ int main(int argc, char* argv[])
   else
     std::cerr << "result is not a 2-manifold." << std::endl;
 
-    return 0;
+  return 0;
 }
 
