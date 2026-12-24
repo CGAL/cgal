@@ -12,9 +12,7 @@
 #include <string>
 #include <sstream>
 
-#include <boost/iostreams/stream.hpp>
-#include <boost/iostreams/device/null.hpp>
-
+#include "IO/Null_output_stream.h"
 #include "IO/io_aux.h"
 
 #include <cstring> // for std::strcpy, and std::strcat
@@ -140,7 +138,7 @@ bool test_sdg(InputStream&, const SDG&, const char* ifname,
     site_list.push_back(s4);
   }
 
-  boost::iostreams::stream<boost::iostreams::null_sink> null_os{boost::iostreams::null_sink{}};
+  Null_output_stream null_os;
 
   Geom_traits gt;
 
