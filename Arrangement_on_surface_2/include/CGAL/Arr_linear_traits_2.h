@@ -1694,8 +1694,8 @@ public:
       else {
         if (t.x() < s.x()) std::swap(s, t);
         // The x-range of the curve intersected with the strip [xmin, xmax].
-        const double a = xcv.has_left() ? std::max(xmin, this->operator()(xcv.left(), 0)) : xmin;
-        const double b = xcv.has_right() ? std::min(xmax, this->operator()(xcv.right(), 0)) : xmax;
+        const double a = xcv.has_left() ? (std::max)(xmin, this->operator()(xcv.left(), 0)) : xmin;
+        const double b = xcv.has_right() ? (std::min)(xmax, this->operator()(xcv.right(), 0)) : xmax;
         if (a > b) return oi;
         const double dx = t.x() - s.x();
         const double dy = t.y() - s.y();
