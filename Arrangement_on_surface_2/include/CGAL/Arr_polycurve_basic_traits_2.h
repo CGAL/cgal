@@ -2995,8 +2995,8 @@ protected:
       if (! is_on_identification(cv) && is_on_identification(q)) {
         auto ps_x = subcurve_traits_2()->parameter_space_in_x_2_object();
         auto [imin, imax] = end_subcurve_indices(cv);
-        if (to_right) return (ps_x(cv[imin], ARR_MIN_END) == ARR_LEFT_BOUNDARY) ? imin : INVALID_INDEX;
-        return (ps_x(cv[imax], ARR_MAX_END) == ARR_RIGHT_BOUNDARY) ? imax : INVALID_INDEX;
+        if (to_right) return (ps_x(cv[imin], ARR_MIN_END) == ARR_LEFT_BOUNDARY) ? imin : std::size_t(INVALID_INDEX);
+        return (ps_x(cv[imax], ARR_MAX_END) == ARR_RIGHT_BOUNDARY) ? imax : std::size_t(INVALID_INDEX);
       }
     }
 

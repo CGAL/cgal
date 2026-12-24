@@ -324,8 +324,6 @@ public:
 
       auto ps_x =
         m_poly_traits.subcurve_traits_2()->parameter_space_in_x_2_object();
-      auto ps_y =
-        m_poly_traits.subcurve_traits_2()->parameter_space_in_y_2_object();
 
 #ifdef CGAL_ALWAYS_LEFT_TO_RIGHT
       typename Subcurve_traits_2::Construct_opposite_2 ctr_seg_opposite =
