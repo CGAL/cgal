@@ -325,7 +325,10 @@ int main() {
     return EXIT_FAILURE;
   }
   auto ctr_arc = geodesic_traits.construct_x_monotone_curve_2_object();
-  for (const auto& [name, points] : polylines) {
+  for (const auto& named_polyline : polylines) {
+    // Structured bindings cannot be captured by lambda expressions in C++17.
+    const std::string& name = named_polyline.first;
+    const std::vector<Point>& points = named_polyline.second;
     ok &= run("intersection of a " + name + " with the identification curve",
               [&]() { return test_intersection(points, true); });
     ok &= run("intersection of the identification curve with a " + name,
