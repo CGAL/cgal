@@ -31,8 +31,8 @@ using Kernel = CGAL::Exact_predicates_exact_constructions_kernel;
 using Geodesic_traits = CGAL::Arr_geodesic_arc_on_sphere_traits_2<Kernel>;
 using Polyline_traits = CGAL::Arr_polyline_traits_2<Geodesic_traits>;
 using Point = Geodesic_traits::Point_2;
-using Arc = Geodesic_traits::X_monotone_curve_2;
-using Polyline = Polyline_traits::X_monotone_curve_2;
+using Geodesic_arc = Geodesic_traits::X_monotone_curve_2;
+using Polyline_xcv = Polyline_traits::X_monotone_curve_2;
 using Geodesic_arrangement =
   CGAL::Arrangement_on_surface_2<Geodesic_traits, CGAL::Arr_spherical_topology_traits_2<Geodesic_traits>>;
 using Polyline_arrangement =
@@ -136,10 +136,10 @@ Point point_on_identification(const Geodesic_traits& traits, double z = 0.5) {
 }
 
 /* Construct the arcs through the given points, and the polyline of them. */
-std::pair<std::vector<Arc>, Polyline> arcs_and_polyline(const Polyline_traits& traits,
-                                                        const std::vector<Point>& points) {
+std::pair<std::vector<Geodesic_arc>, Polyline_xcv> arcs_and_polyline(const Polyline_traits& traits,
+                                                                     const std::vector<Point>& points) {
   auto ctr_arc = traits.subcurve_traits_2()->construct_x_monotone_curve_2_object();
-  std::vector<Arc> arcs;
+  std::vector<Geodesic_arc> arcs;
   for (std::size_t i = 0; i + 1 < points.size(); ++i) arcs.push_back(ctr_arc(points[i], points[i + 1]));
   return std::make_pair(arcs, traits.construct_x_monotone_curve_2_object()(arcs.begin(), arcs.end()));
 }
@@ -198,7 +198,7 @@ bool test_intersection(const std::vector<Point>& points, bool polyline_first) {
  * that reaches the identification curve. The results must equal the results
  * of the comparison with the arc that reaches the identification curve.
  */
-bool test_compare_y_at_x(const std::vector<Point>& points, const Arc& arc) {
+bool test_compare_y_at_x(const std::vector<Point>& points, const Geodesic_arc& arc) {
   Polyline_traits traits;
   const auto& geodesic_traits = *traits.subcurve_traits_2();
   auto polyline = arcs_and_polyline(traits, points).second;
@@ -216,7 +216,7 @@ bool test_compare_y_at_x(const std::vector<Point>& points, const Arc& arc) {
 }
 
 /* Check whether two x-monotone polylines have the same endpoints. */
-bool same_endpoints(const Polyline_traits& traits, const Polyline& xcv1, const Polyline& xcv2) {
+bool same_endpoints(const Polyline_traits& traits, const Polyline_xcv& xcv1, const Polyline_xcv& xcv2) {
   auto equal = traits.subcurve_traits_2()->equal_2_object();
   auto min_vertex = traits.construct_min_vertex_2_object();
   auto max_vertex = traits.construct_max_vertex_2_object();
@@ -224,7 +224,7 @@ bool same_endpoints(const Polyline_traits& traits, const Polyline& xcv1, const P
 }
 
 /* Check whether an x-monotone polyline and an arc have the same endpoints. */
-bool same_endpoints(const Polyline_traits& traits, const Polyline& xcv, const Arc& arc) {
+bool same_endpoints(const Polyline_traits& traits, const Polyline_xcv& xcv, const Geodesic_arc& arc) {
   const auto& geodesic_traits = *traits.subcurve_traits_2();
   auto equal = geodesic_traits.equal_2_object();
   return equal(traits.construct_min_vertex_2_object()(xcv), geodesic_traits.construct_min_vertex_2_object()(arc)) &&
@@ -234,8 +234,8 @@ bool same_endpoints(const Polyline_traits& traits, const Polyline& xcv, const Ar
 /* Split the identification curve at the given point on it, and obtain the two
  * arcs.
  */
-std::pair<Arc, Arc> split_identification_arc(const Geodesic_traits& traits, const Point& q) {
-  Arc arc1, arc2;
+std::pair<Geodesic_arc, Geodesic_arc> split_identification_arc(const Geodesic_traits& traits, const Point& q) {
+  Geodesic_arc arc1, arc2;
   traits.split_2_object()(CGAL::draw_aos::construct_identification_curve(traits), q, arc1, arc2);
   return std::make_pair(arc1, arc2);
 }
@@ -246,7 +246,7 @@ std::pair<Arc, Arc> split_identification_arc(const Geodesic_traits& traits, cons
 bool test_split(const Point& q) {
   Polyline_traits traits;
   auto [arc1, arc2] = split_identification_arc(*traits.subcurve_traits_2(), q);
-  Polyline xcv1, xcv2;
+  Polyline_xcv xcv1, xcv2;
   traits.split_2_object()(CGAL::draw_aos::construct_identification_curve(traits), q, xcv1, xcv2);
   return same_endpoints(traits, xcv1, arc1) && same_endpoints(traits, xcv2, arc2);
 }
@@ -280,18 +280,18 @@ bool test_do_intersect(const std::vector<Point>& points, bool reaches) {
 bool test_overlap(const Point& q, bool entire) {
   Polyline_traits traits;
   auto [arc1, arc2] = split_identification_arc(*traits.subcurve_traits_2(), q);
-  std::vector<Arc> arcs = {arc1, arc2};
+  std::vector<Geodesic_arc> arcs = {arc1, arc2};
   auto ctr_xcv = traits.construct_x_monotone_curve_2_object();
   auto split_polyline = ctr_xcv(arcs.begin(), arcs.end());
   auto other = entire ? CGAL::draw_aos::construct_identification_curve(traits) : ctr_xcv(arc1);
 
   using Intersection_point = std::pair<Point, Polyline_traits::Multiplicity>;
-  using Intersection_result = std::variant<Intersection_point, Polyline>;
+  using Intersection_result = std::variant<Intersection_point, Polyline_xcv>;
   for (bool split_first : {true, false}) {
     std::list<Intersection_result> results;
     if (split_first) traits.intersect_2_object()(split_polyline, other, std::back_inserter(results));
     else traits.intersect_2_object()(other, split_polyline, std::back_inserter(results));
-    const Polyline* overlap = (results.size() == 1) ? std::get_if<Polyline>(&results.front()) : nullptr;
+    const Polyline_xcv* overlap = (results.size() == 1) ? std::get_if<Polyline_xcv>(&results.front()) : nullptr;
     if ((overlap != nullptr) && same_endpoints(traits, *overlap, other)) continue;
     std::cerr << "The intersection is not the overlapping curve; " << results.size() << " results" << std::endl;
     return false;
