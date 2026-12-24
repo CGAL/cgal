@@ -25,6 +25,20 @@
 #include <cstdlib>
 #include <optional>
 
+constexpr bool uses_to_chars =
+#ifndef CGAL_DISABLE_TO_CHARS
+  true;
+#else
+  false;
+#endif
+
+constexpr bool uses_from_chars =
+#ifndef CGAL_DISABLE_FROM_CHARS
+  true;
+#else
+  false;
+#endif
+
 
 template <class NT>
 void test_io(const NT& x){
@@ -69,12 +83,8 @@ void test_io_optional(const NT& x){
 }
 
 int main() {
-    static_assert(CGAL::Output_rep<int>::is_specialized == false);
-#ifndef CGAL_DISABLE_FROM_CHARS
-    static_assert(CGAL::Input_rep<int>::is_specialized == true);
- #else
-    static_assert(CGAL::Input_rep<int>::is_specialized == false);
-#endif
+    static_assert(CGAL::Output_rep<int>::is_specialized == uses_to_chars);
+    static_assert(CGAL::Input_rep<int>::is_specialized == uses_from_chars);
     std::cout << "test_io: short "<< std::endl;
     test_io<short>(12);
     test_io<short>(0);

@@ -19,6 +19,13 @@ create_single_source_cgal_program("read_doubles.cpp")
 create_single_source_cgal_program("polygon_mesh_io_benchmark.cpp")
 create_single_source_cgal_program("points_io_benchmark.cpp")
 create_single_source_cgal_program("mesh_3_io_benchmark.cpp")
+create_single_source_cgal_program("write_numbers.cpp")
+create_single_source_cgal_program("polygon_soup_write_benchmark.cpp")
+
+# the same benchmark, without std::to_chars, for comparison
+add_executable(polygon_soup_write_benchmark_no_tochars polygon_soup_write_benchmark.cpp)
+target_compile_definitions(polygon_soup_write_benchmark_no_tochars PRIVATE CGAL_DISABLE_TO_CHARS=1)
+target_link_libraries(polygon_soup_write_benchmark_no_tochars PRIVATE CGAL::CGAL CGAL::Data)
 
 if(TARGET CGAL::FastFloat_support)
   message(STATUS "Found FastFloat")

@@ -88,3 +88,8 @@ add_executable(test_OFF_no_fromchars test_OFF.cpp)
 target_compile_definitions(test_OFF_no_fromchars PUBLIC CGAL_DISABLE_FROM_CHARS=1)
 target_link_libraries(test_OFF_no_fromchars PRIVATE CGAL::CGAL CGAL::Data)
 cgal_add_test(test_OFF_no_fromchars)
+
+add_executable(test_oformat_numbers_no_tochars test_oformat_numbers.cpp)
+target_compile_definitions(test_oformat_numbers_no_tochars PUBLIC CGAL_DISABLE_TO_CHARS=1)
+target_link_libraries(test_oformat_numbers_no_tochars PRIVATE CGAL::CGAL)
+cgal_add_test(test_oformat_numbers_no_tochars)
