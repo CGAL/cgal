@@ -59,8 +59,8 @@ template <class T>
 void check_integer()
 {
   using limits = std::numeric_limits<T>;
-  for(T t : {T(0), T(1), T(7), T(10), T(42), T(12345), limits::min(), limits::max(),
-             T(limits::max() / 3), T(limits::min() / 3)})
+  for(T t : {T(0), T(1), T(7), T(10), T(42), T(12345), (limits::min)(), (limits::max)(),
+             T((limits::max)() / 3), T((limits::min)() / 3)})
   {
     check_all_formats(t);
     if(limits::is_signed) {
@@ -81,7 +81,7 @@ void check_floating_point()
   for(T t : {T(0), T(1), T(1.5), T(0.1), T(1) / T(3), T(2) / T(3), T(100), T(123456), T(1234567),
              T(1e-4), T(1e-5), T(9.9999995e-5), T(0.5), T(2.5), T(0.125), T(999999.5),
              T(1e10), T(1e22), T(1e-30), T(3.14159265358979323846), T(6.02214076e23),
-             limits::min(), limits::max(), limits::denorm_min(), limits::epsilon(),
+             (limits::min)(), (limits::max)(), limits::denorm_min(), limits::epsilon(),
              limits::infinity(), limits::quiet_NaN()})
   {
     check_all_formats(t);
