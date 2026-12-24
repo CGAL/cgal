@@ -359,9 +359,7 @@ void test_compare()
 template <typename PolygonMesh1, typename PolygonMesh2, typename K>
 void test_equal()
 {
-  typedef typename boost::graph_traits<PolygonMesh1>::face_descriptor        face_descriptor1;
   typedef typename boost::graph_traits<PolygonMesh2>::vertex_descriptor      vertex_descriptor2;
-  typedef typename boost::graph_traits<PolygonMesh2>::face_descriptor        face_descriptor2;
   typedef typename K::Point_3 Point_3;
   namespace PMP = CGAL::Polygon_mesh_processing;
 
