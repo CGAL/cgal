@@ -262,6 +262,8 @@ namespace internal {
          , typename VertexIsConstrainedMap
          , typename FacePatchMap
          , typename FaceIndexMap
+         , typename EdgePolylineMap = Constant_property_map<
+             typename boost::graph_traits<PolygonMesh>::edge_descriptor, int>
   >
   class Incremental_remesher
   {
@@ -284,6 +286,7 @@ namespace internal {
                                , VertexIsConstrainedMap
                                , FacePatchMap
                                , FaceIndexMap
+                               , EdgePolylineMap
                                > Self;
 
   private:
@@ -310,7 +313,8 @@ namespace internal {
                        , VertexIsConstrainedMap vcmap
                        , FacePatchMap fpmap
                        , FaceIndexMap fimap
-                       , const bool build_tree = true)//built by the remesher
+                       , const bool build_tree = true//built by the remesher
+                       , EdgePolylineMap eplmap = EdgePolylineMap())
       : mesh_(pmesh)
       , vpmap_(vpmap)
       , gt_(gt)
@@ -325,6 +329,7 @@ namespace internal {
       , vcmap_(vcmap)
       , fimap_(fimap)
       , feature_edges_pmap_(ecmap, epmap)
+      , polyline_ids_map_(eplmap)
     {
       halfedge_status_pmap_ = get(CGAL::dynamic_halfedge_property_t<Halfedge_status>(),
                                   pmesh);
@@ -446,6 +451,8 @@ namespace internal {
         halfedge_descriptor hnew = CGAL::Euler::split_edge(he, mesh_);
         // propagate the constrained status
         put(ecmap_, edge(hnew, mesh_), get(ecmap_, edge(he, mesh_)));
+        // propagate the polyline id (diagonals added by split_face() are left untouched)
+        put(polyline_ids_map_, edge(hnew, mesh_), get(polyline_ids_map_, edge(he, mesh_)));
         CGAL_assertion(he == next(hnew, mesh_));
 #ifdef CGAL_PMP_REMESHING_VERBOSE
         ++nb_splits;
@@ -2118,6 +2125,7 @@ private:
     VertexIsConstrainedMap vcmap_;
     FaceIndexMap fimap_;
     CGAL::OR_property_map<EdgeIsConstrainedMap, EdgeIsProtectedMap> feature_edges_pmap_;
+    EdgePolylineMap polyline_ids_map_;
     CGAL_assertion_code(bool input_mesh_is_valid_;)
 
   };//end class Incremental_remesher
