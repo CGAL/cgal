@@ -142,7 +142,7 @@ construct_skeleton(const TriangleMesh& tmesh,
   CGAL_precondition(CGAL::is_closed(tmesh));
   CGAL_warning(CGAL::is_triangle_mesh(tmesh));
   CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || !PMP::does_self_intersect(tmesh, pmp_np));
-  CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || PMP::is_outward_oriented(tmesh, pmp_np));
+  CGAL_precondition(!CGAL::is_triangle_mesh(tmesh) || PMP::does_bound_a_volume(tmesh, pmp_np));
 
   const std::vector<FT> offset_times(input_offset_times.begin(), input_offset_times.end());
   CGAL_precondition(are_valid_times_and_weights(tmesh, offset_times, np));
