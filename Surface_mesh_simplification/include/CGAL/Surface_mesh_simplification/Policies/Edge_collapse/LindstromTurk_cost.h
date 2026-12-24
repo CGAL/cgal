@@ -15,7 +15,7 @@
 
 #include <CGAL/Surface_mesh_simplification/internal/Common.h>
 #include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/internal/Lindstrom_Turk_core.h>
-#include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/internal/LindstromTurk_params.h>
+#include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/LindstromTurk_params.h>
 
 namespace CGAL {
 namespace Surface_mesh_simplification {
@@ -25,7 +25,7 @@ class LindstromTurk_cost
 {
 public:
   typedef TM_                                                                 TM;
-  typedef internal::LindstromTurk_params                                      LindstromTurk_params;
+  typedef Surface_mesh_simplification::LindstromTurk_params                   LindstromTurk_params;
 
   LindstromTurk_cost(const LindstromTurk_params& LT_params = LindstromTurk_params())
     : m_LT_params(LT_params)

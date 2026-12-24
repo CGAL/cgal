@@ -61,5 +61,6 @@
 \cgalCRPSection{Classes}
 - `CGAL::Surface_mesh_simplification::Edge_profile<TriangleMesh, VertexPointMap, GeomTraits>`
 - `CGAL::Surface_mesh_simplification::Edge_collapse_visitor_base<TriangleMesh>`
+- `CGAL::Surface_mesh_simplification::LindstromTurk_params`
 
 */

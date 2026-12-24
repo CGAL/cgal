@@ -148,7 +148,11 @@ The next constraints, if needed, optimize the local changes in volume and bounda
 Lastly, if a constraint is still needed (because the ones previously computed were incompatible),
 a third (and last) constraint is added to favor equilateral triangles over elongated triangles.
 
-The cost is then a weighted sum of the shape, volume and boundary optimization terms, where the user specifies the unit <I>weighting unit factor</I> for each term.
+The cost is then a weighted sum of the volume, boundary, and shape optimization terms.
+The user can customize these weights using `Surface_mesh_simplification::LindstromTurk_params`,
+whose constructor takes `(volume_weight, boundary_weight, shape_weight)` and defaults to
+`(0.5, 0.5, 0)`. All three weights enter the collapse cost, while only `volume_weight`
+and `boundary_weight` affect the vertex placement when the edge profile includes boundary edges.
 
 The local changes are computed independently for each edge using only
 the triangles currently adjacent to it at the time when the edge
