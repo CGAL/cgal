@@ -1277,29 +1277,6 @@ public:
     CGAL_postcondition(edge_merge && edge_on_facet_1 && edge_on_facet_2);
   }
 
-  static FacetSPtr get_third_facet(const VertexSPtr& vertex,
-                                   const FacetSPtr& facet_1,
-                                   const FacetSPtr& facet_2)
-  {
-    CGAL_SS3_DEBUG_SPTR(vertex);
-    CGAL_SS3_DEBUG_SPTR(facet_1);
-    CGAL_SS3_DEBUG_SPTR(facet_2);
-    CGAL_precondition(facet_1 != facet_2);
-    CGAL_precondition(vertex->facets().size() == 3);
-
-    FacetSPtr third_facet;
-    for (const FacetWPtr& facet_wptr : vertex->facets()) {
-      FacetSPtr facet = facet_wptr.lock();
-      if (facet && facet != facet_1 && facet != facet_2) {
-        CGAL_assertion(!third_facet);
-        third_facet = facet;
-      }
-    }
-
-    CGAL_SS3_DEBUG_SPTR(third_facet);
-    return third_facet;
-  }
-
   static Abstract_event_sptr is_actual_vanish_event(const Vanish_event_sptr& event)
   {
     CGAL_SS3_CORE_TRACE_V(8, "########################################");
@@ -1804,8 +1781,8 @@ public:
       }
     }
 
-    const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    const FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    const FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
     const std::list<EdgeSPtr> common_edges = facet_1b->find_edges(facet_2b);
     const bool conv_split_event = !common_edges.empty();
 
@@ -1871,8 +1848,8 @@ public:
       }
     }
 
-    const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    const FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    const FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
     const std::list<EdgeSPtr> common_edges = facet_1b->find_edges(facet_2b);
     const bool conv_split_event = !common_edges.empty();
 
@@ -2042,8 +2019,8 @@ public:
     // see is_actual_generic_vertex_event()
     CGAL_assertion(!vertex_1->find_edge(vertex_2));
 
-    const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    const FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    const FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
     const std::list<EdgeSPtr> common_edges = facet_1b->find_edges(facet_2b);
     const bool conv_split_event = !common_edges.empty();
 
@@ -5566,8 +5543,8 @@ public:
     identify_incident_edges(vertex_2, facet_1, facet_2, edge_merge_2, edge_21, edge_22);
 
     // The third facet at each vertex
-    const FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    const FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    const FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    const FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
     // vertex_1 and vertex_2 share exactly two facets
     CGAL_assertion(facet_1b != facet_2b);
 
@@ -5695,8 +5672,8 @@ public:
         }
       }
     }
-    FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
 
 #ifndef CGAL_SS3_NO_SKELETON_DS
     NodeSPtr node = Node::create();
@@ -6299,8 +6276,8 @@ public:
         }
       }
     }
-    FacetSPtr facet_1b = get_third_facet(vertex_1, facet_1, facet_2);
-    FacetSPtr facet_2b = get_third_facet(vertex_2, facet_1, facet_2);
+    FacetSPtr facet_1b = vertex_1->get_third_facet(facet_1, facet_2);
+    FacetSPtr facet_2b = vertex_2->get_third_facet(facet_1, facet_2);
 
     EdgeSPtr edge_to_split = EdgeSPtr();
     std::list<EdgeSPtr> common_edges = facet_1b->find_edges(facet_2b);

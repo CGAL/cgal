@@ -452,6 +452,28 @@ public:
       return facet;
     }
 
+    // Returns the third facet of a vertex of degree 3, given the two others (shared or weak pointers)
+    template <typename FacetPtr>
+    FacetSPtr get_third_facet(const FacetPtr& facet_1,
+                              const FacetPtr& facet_2) const
+    {
+      CGAL_precondition(!STL_Extension::internal::same_object(facet_1, facet_2));
+      CGAL_precondition(facets_.size() == 3);
+
+      FacetSPtr third_facet;
+      for (const FacetWPtr& facet : facets_) {
+        if (!facet.expired() &&
+            !STL_Extension::internal::same_object(facet, facet_1) &&
+            !STL_Extension::internal::same_object(facet, facet_2)) {
+          CGAL_assertion(!third_facet);
+          third_facet = facet.lock();
+        }
+      }
+
+      CGAL_SS3_DEBUG_SPTR(third_facet);
+      return third_facet;
+    }
+
     bool has_incident_edge(const EdgeSPtr& edge) const
     {
       CGAL_SS3_DEBUG_SPTR(edge);
@@ -1014,24 +1036,14 @@ public:
 
     FacetSPtr get_facet_src() const
     {
-      FacetSPtr result = FacetSPtr();
-      if (vertex_src_->degree() == 3) {
-        if (FacetSPtr facet_l = get_facet_L()) {
-          result = facet_l->next(vertex_src_);
-        }
-      }
-      return result;
+      CGAL_precondition(vertex_src_->degree() == 3);
+      return vertex_src_->get_third_facet(facet_l_, facet_r_);
     }
 
     FacetSPtr get_facet_tgt() const
     {
-      FacetSPtr result = FacetSPtr();
-      if (vertex_tgt_->degree() == 3) {
-        if (FacetSPtr facet_r = get_facet_R()) {
-          result = facet_r->next(vertex_tgt_);
-        }
-      }
-      return result;
+      CGAL_precondition(vertex_tgt_->degree() == 3);
+      return vertex_tgt_->get_third_facet(facet_l_, facet_r_);
     }
 
     PolyhedronSPtr get_polyhedron() const
