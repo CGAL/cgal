@@ -98,8 +98,12 @@ std::vector<Segment_2> boundary_segments() {
 std::vector<Segment_2> grid_segments(std::size_t n, std::mt19937& gen) {
   std::uniform_int_distribution<int> d(-20, 20);
   std::vector<Segment_2> segs;
-  for (std::size_t i = 0; i < n; ++i)
-    segs.emplace_back(Point_2(FT(d(gen)) / 2, FT(d(gen)) / 2), Point_2(FT(d(gen)) / 2, FT(d(gen)) / 2));
+  while (segs.size() < n) {
+    Point_2 p(FT(d(gen)) / 2, FT(d(gen)) / 2);
+    Point_2 q(FT(d(gen)) / 2, FT(d(gen)) / 2);
+    // The surface sweep does not support degenerate segments.
+    if (p != q) segs.emplace_back(p, q);
+  }
   return segs;
 }
 
