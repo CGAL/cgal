@@ -1441,7 +1441,7 @@ public:
     const FT& a = facet->supporting_plane().a();
     const FT& b = facet->supporting_plane().b();
     const FT& c = facet->supporting_plane().c();
-    return (square(a) + square(b) + square(c) - 1) <= 1e-5; // @fixme hardcoded bound
+    return CGAL::abs(square(a) + square(b) + square(c) - 1) <= 1e-5; // @fixme hardcoded bound
   }
 
   template <typename Pl>
