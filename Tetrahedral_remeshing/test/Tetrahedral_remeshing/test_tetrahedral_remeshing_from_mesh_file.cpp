@@ -23,6 +23,7 @@ int main(int argc, char* argv[])
 {
   const char* filename = (argc > 1) ? argv[1] : "data/sphere.mesh";
   const double target_edge_length = (argc > 2) ? atof(argv[2]) : 0.1;
+  const int nb_iter = (argc > 3) ? atoi(argv[3]) : 3;
 
   Remeshing_triangulation tr;
 
@@ -31,19 +32,26 @@ int main(int argc, char* argv[])
     std::cout << "build triangulation ok" << std::endl;
   else
     return EXIT_FAILURE;
+  std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
 
   CGAL::Real_timer timer;
   timer.start();
 
-  CGAL::tetrahedral_isotropic_remeshing(tr, target_edge_length);
+  CGAL::tetrahedral_isotropic_remeshing(tr, target_edge_length,
+    CGAL::parameters::number_of_iterations(nb_iter));
 
   timer.stop();
-  std::cout << "Remeshing done in " << timer.time() << " seconds." << std::endl;
+  std::cout << "Remeshing of " << filename
+            << " (target = "<< target_edge_length << ","
+            << " nb iterations = " << nb_iter << ")"
+            << " took " << timer.time() << " seconds."
+            << std::endl;
+  std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
 
   // optional output, not written by the testsuite
-  if(argc > 3)
+  if(argc > 4)
   {
-    std::ofstream out(argv[3]);
+    std::ofstream out(argv[4]);
     CGAL::IO::write_MEDIT(out, tr);
   }
 
