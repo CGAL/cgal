@@ -13,7 +13,7 @@ int main()
 
 #else
 
-#include <CGAL/p2p2_types.h>
+#include <CGAL/p2t2_types.h>
 
 #include <iostream>
 #include <fstream>
