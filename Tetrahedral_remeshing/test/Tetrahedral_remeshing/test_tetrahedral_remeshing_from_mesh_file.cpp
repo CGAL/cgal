@@ -6,7 +6,6 @@
 
 #include <CGAL/Tetrahedral_remeshing/Remeshing_triangulation_3.h>
 #include <CGAL/tetrahedral_remeshing.h>
-#include <CGAL/Real_timer.h>
 
 #include <iostream>
 #include <fstream>
@@ -31,6 +30,8 @@ int main(int argc, char* argv[])
   std::ifstream in(filename);
   if (CGAL::SMDS_3::build_triangulation_from_file(in, tr))
     std::cout << "build triangulation ok" << std::endl;
+  else
+    return EXIT_FAILURE;
   std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
 
   CGAL::Real_timer timer;
@@ -47,13 +48,10 @@ int main(int argc, char* argv[])
             << std::endl;
   std::cout << "Nbv is " << tr.number_of_vertices() << std::endl;
 
-  timer.stop();
-  std::cout << "Remeshing done in " << timer.time() << " seconds." << std::endl;
-
   // optional output, not written by the testsuite
-  if(argc > 3)
+  if(argc > 4)
   {
-    std::ofstream out(argv[3]);
+    std::ofstream out(argv[4]);
     CGAL::IO::write_MEDIT(out, tr);
   }
 
