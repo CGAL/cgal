@@ -2871,14 +2871,44 @@ public:
       return;
     }
 
-    FacetSPtr facet_1_src = edge_1->get_facet_src();
-    FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
-
-    if (edge_1->get_facet_L() == edge_2->get_facet_L() ||
-        edge_1->get_facet_L() == edge_2->get_facet_R() ||
-        edge_1->get_facet_R() == edge_2->get_facet_L() ||
-        edge_1->get_facet_R() == edge_2->get_facet_R()) {
+    const FacetSPtr facet_1_l = edge_1->get_facet_L(), facet_1_r = edge_1->get_facet_R();
+    const FacetSPtr facet_2_l = edge_2->get_facet_L(), facet_2_r = edge_2->get_facet_R();
+    if (facet_1_l == facet_2_l ||
+        facet_1_l == facet_2_r ||
+        facet_1_r == facet_2_l ||
+        facet_1_r == facet_2_r) {
       // on same facet
+      return;
+    }
+
+    // vertex of edge_1 splits edge_2
+    const FacetSPtr facet_1_src = edge_1->get_facet_src(), facet_1_tgt = edge_1->get_facet_tgt();
+    if (!((facet_2_l == facet_1_src && facet_2_r != facet_1_tgt) ||
+          (facet_2_l == facet_1_tgt && facet_2_r != facet_1_src) ||
+          (facet_2_r == facet_1_src && facet_2_l != facet_1_tgt) ||
+          (facet_2_r == facet_1_tgt && facet_2_l != facet_1_src))) {
+      // no surface event
+      return;
+    }
+
+    const FacetSPtr facet_2_src = edge_2->get_facet_src(), facet_2_tgt = edge_2->get_facet_tgt();
+    if ((facet_1_l == facet_2_src && facet_1_r != facet_2_tgt) ||
+        (facet_1_l == facet_2_tgt && facet_1_r != facet_2_src) ||
+        (facet_1_r == facet_2_src && facet_1_l != facet_2_tgt) ||
+        (facet_1_r == facet_2_tgt && facet_1_l != facet_2_src)) {
+      // flip vertex event
+      return;
+    }
+
+    if ((facet_1_l == facet_2_src && facet_1_src == facet_2_l) ||
+        (facet_1_l == facet_2_tgt && facet_1_src == facet_2_r) ||
+        (facet_1_r == facet_2_src && facet_1_tgt == facet_2_l) ||
+        (facet_1_r == facet_2_tgt && facet_1_tgt == facet_2_r) ||
+        (facet_1_r == facet_2_src && facet_1_src == facet_2_r) ||
+        (facet_1_r == facet_2_tgt && facet_1_src == facet_2_l) ||
+        (facet_1_l == facet_2_src && facet_1_tgt == facet_2_r) ||
+        (facet_1_l == facet_2_tgt && facet_1_tgt == facet_2_l)) {
+      // vertex event
       return;
     }
 
@@ -2887,37 +2917,6 @@ public:
         edge_1->target()->point() == edge_2->source()->point() ||
         edge_1->target()->point() == edge_2->target()->point()) {
       // share a vertex
-      return;
-    }
-
-    // vertex of edge_1 splits edge_2
-    if (!((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() != facet_1_tgt) ||
-          (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() != facet_1_src) ||
-          (edge_2->get_facet_R() == facet_1_src && edge_2->get_facet_L() != facet_1_tgt) ||
-          (edge_2->get_facet_R() == facet_1_tgt && edge_2->get_facet_L() != facet_1_src))) {
-      // no surface event
-      return;
-    }
-
-    FacetSPtr facet_2_src = edge_2->get_facet_src();
-    FacetSPtr facet_2_tgt = edge_2->get_facet_tgt();
-    if ((edge_1->get_facet_L() == facet_2_src && edge_1->get_facet_R() != facet_2_tgt) ||
-        (edge_1->get_facet_L() == facet_2_tgt && edge_1->get_facet_R() != facet_2_src) ||
-        (edge_1->get_facet_R() == facet_2_src && edge_1->get_facet_L() != facet_2_tgt) ||
-        (edge_1->get_facet_R() == facet_2_tgt && edge_1->get_facet_L() != facet_2_src)) {
-      // flip vertex event
-      return;
-    }
-
-    if ((edge_1->get_facet_L() == facet_2_src && facet_1_src == edge_2->get_facet_L()) ||
-        (edge_1->get_facet_L() == facet_2_tgt && facet_1_src == edge_2->get_facet_R()) ||
-        (edge_1->get_facet_R() == facet_2_src && facet_1_tgt == edge_2->get_facet_L()) ||
-        (edge_1->get_facet_R() == facet_2_tgt && facet_1_tgt == edge_2->get_facet_R()) ||
-        (edge_1->get_facet_R() == facet_2_src && facet_1_src == edge_2->get_facet_R()) ||
-        (edge_1->get_facet_R() == facet_2_tgt && facet_1_src == edge_2->get_facet_L()) ||
-        (edge_1->get_facet_L() == facet_2_src && facet_1_tgt == edge_2->get_facet_R()) ||
-        (edge_1->get_facet_L() == facet_2_tgt && facet_1_tgt == edge_2->get_facet_L())) {
-      // vertex event
       return;
     }
 
@@ -3615,9 +3614,6 @@ public:
                                 const std::optional<FT>& time_future_bound,
                                 PQ& queue)
   {
-    CGAL::Real_timer timer;
-    timer.start();
-
     CGAL_SS3_DEBUG_SPTR(edge_1);
     CGAL_SS3_DEBUG_SPTR(edge_2);
 
@@ -3633,42 +3629,34 @@ public:
     }
 #endif
 
-    if (edge_1->get_facet_L() == edge_2->get_facet_L() ||
-        edge_1->get_facet_L() == edge_2->get_facet_R() ||
-        edge_1->get_facet_R() == edge_2->get_facet_L() ||
-        edge_1->get_facet_R() == edge_2->get_facet_R()) {
+    const FacetSPtr facet_1_l = edge_1->get_facet_L(), facet_1_r = edge_1->get_facet_R();
+    const FacetSPtr facet_2_l = edge_2->get_facet_L(), facet_2_r = edge_2->get_facet_R();
+    if (facet_1_l == facet_2_l ||
+        facet_1_l == facet_2_r ||
+        facet_1_r == facet_2_l ||
+        facet_1_r == facet_2_r) {
       // on same facet
       return;
     }
 
-    FacetSPtr facet_1_src = edge_1->get_facet_src();
-    FacetSPtr facet_1_tgt = edge_1->get_facet_tgt();
-    if (((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() == facet_1_tgt) ||
-         (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() == facet_1_src))) {
-        // polyhedron split event (with 'edge_1' vanishing)
-        return;
-    }
-    FacetSPtr facet_2_src = edge_2->get_facet_src();
-    FacetSPtr facet_2_tgt = edge_2->get_facet_tgt();
-    if (((edge_1->get_facet_L() == facet_2_src && edge_1->get_facet_R() == facet_2_tgt) ||
-         (edge_1->get_facet_L() == facet_2_tgt && edge_1->get_facet_R() == facet_2_src))) {
-      // polyhedron split event (with 'edge_2' vanishing)
+    const FacetSPtr facet_1_src = edge_1->get_facet_src(), facet_1_tgt = edge_1->get_facet_tgt();
+    if (facet_2_l == facet_1_src ||
+        facet_2_l == facet_1_tgt ||
+        facet_2_r == facet_1_src ||
+        facet_2_r == facet_1_tgt) {
+      // polyhedron split event (with 'edge_1' vanishing) or surface event
       return;
     }
-    if ((edge_2->get_facet_L() == facet_1_src && edge_2->get_facet_R() != facet_1_tgt) ||
-        (edge_2->get_facet_L() == facet_1_tgt && edge_2->get_facet_R() != facet_1_src) ||
-        (edge_2->get_facet_R() == facet_1_src && edge_2->get_facet_L() != facet_1_tgt) ||
-        (edge_2->get_facet_R() == facet_1_tgt && edge_2->get_facet_L() != facet_1_src)) {
-      // surface event
+
+    const FacetSPtr facet_2_src = edge_2->get_facet_src(), facet_2_tgt = edge_2->get_facet_tgt();
+    if (facet_1_l == facet_2_src ||
+        facet_1_l == facet_2_tgt ||
+        facet_1_r == facet_2_src ||
+        facet_1_r == facet_2_tgt) {
+      // polyhedron split event (with 'edge_2' vanishing) or surface event
       return;
     }
-    if ((edge_1->get_facet_L() == facet_2_src && edge_1->get_facet_R() != facet_2_tgt) ||
-        (edge_1->get_facet_L() == facet_2_tgt && edge_1->get_facet_R() != facet_2_src) ||
-        (edge_1->get_facet_R() == facet_2_src && edge_1->get_facet_L() != facet_2_tgt) ||
-        (edge_1->get_facet_R() == facet_2_tgt && edge_1->get_facet_L() != facet_2_src)) {
-      // surface event
-        return;
-    }
+
     if (edge_1->source()->point() == edge_2->source()->point() ||
         edge_1->source()->point() == edge_2->target()->point() ||
         edge_1->target()->point() == edge_2->source()->point() ||
