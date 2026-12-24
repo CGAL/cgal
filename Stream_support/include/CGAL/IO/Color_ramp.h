@@ -132,7 +132,9 @@ public :
   the interpolation function.*/
   Color interpolate(double v) const
   {
-    return Color(255*r(v), 255*g(v), 255*b(v));
+    return Color(static_cast<unsigned char>(255*r(v)),
+                 static_cast<unsigned char>(255*g(v)),
+                 static_cast<unsigned char>(255*b(v)));
   }
 
   /*!
