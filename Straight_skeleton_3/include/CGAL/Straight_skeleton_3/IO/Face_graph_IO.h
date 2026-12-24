@@ -485,7 +485,7 @@ public:
         if(v0->point() == v1->point())
         {
           CGAL_SS3_IO_TRACE_V(1, "Warning: degenerate edge at " << v0->point());
-          break;
+          continue;
         }
         else
         {
