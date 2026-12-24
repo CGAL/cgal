@@ -21,6 +21,7 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
+#include <CGAL/Polygon_mesh_processing/manifoldness.h>
 #include <CGAL/Polygon_mesh_processing/repair.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Generic_clip_output_builder.h>
@@ -59,18 +60,102 @@ namespace CGAL {
 namespace Polygon_mesh_processing {
 namespace internal {
 
+static constexpr unsigned int NOT_INIT = -1;
+
+template < typename GT,
+           typename Vb = Triangulation_vertex_base_2<GT> >
+struct Triangulation_vertex_base_with_id
+  : public Vb
+{
+  using Face_handle = typename Vb::Face_handle;
+  using Point = typename Vb::Point;
+
+  template < typename TDS2 >
+  struct Rebind_TDS {
+    typedef typename Vb::template Rebind_TDS<TDS2>::Other          Vb2;
+    typedef Triangulation_vertex_base_with_id<GT, Vb2>   Other;
+  };
+
+  Triangulation_vertex_base_with_id()
+    : Vb() {}
+
+  Triangulation_vertex_base_with_id(const Point & p)
+    : Vb(p) {}
+
+  Triangulation_vertex_base_with_id(const Point & p, Face_handle c)
+    : Vb(p, c) {}
+
+  Triangulation_vertex_base_with_id(Face_handle c)
+    : Vb(c) {}
+
+  unsigned int id = NOT_INIT;
+};
+
+template <class PolygonMesh, class VertexPointMap>
+typename boost::graph_traits<PolygonMesh>::halfedge_descriptor
+duplicate_edge(typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h, PolygonMesh& pm, VertexPointMap vpm)
+{
+  auto oh = opposite(h, pm);
+  auto tgt = target(h, pm);
+  auto src = target(oh, pm);
+
+  // look for the incoming border hedge
+  auto in_tgt = opposite(next(h,pm), pm);
+  while (!is_border(in_tgt, pm))
+    in_tgt=opposite(next(in_tgt,pm), pm);
+  auto out_tgt = next(in_tgt,pm);
+
+  auto in_src = opposite(next(oh,pm), pm);
+  while (!is_border(in_src, pm))
+    in_src=opposite(next(in_src,pm), pm);
+  auto out_src = next(in_src,pm);
+
+
+
+  // replace oh by nh in its triangle
+  auto nh = halfedge(add_edge(pm), pm);
+  auto onh = opposite(nh, pm);
+  auto prev_oh=prev(oh, pm);
+  set_next(prev_oh, nh, pm);
+  set_next(nh, next(oh,pm), pm);
+  set_face(nh, face(oh, pm), pm);
+  set_halfedge(face(nh, pm), nh, pm);
+
+  // handle the border now
+  set_next(in_tgt, oh, pm);
+  set_next(oh, out_src, pm);
+  set_face(oh, boost::graph_traits<PolygonMesh>::null_face(), pm);
+  set_next(in_src, onh, pm);
+  set_next(onh, out_tgt, pm);
+  set_face(onh, boost::graph_traits<PolygonMesh>::null_face(), pm);
+
+  // duplicate vertices of nh
+  auto new_tgt = add_vertex(pm), new_src = add_vertex(pm);
+  put(vpm, new_tgt, get(vpm, src)); // nh "is" oh
+  put(vpm, new_src, get(vpm, tgt)); // nh "is" oh
+  set_target(nh, new_tgt, pm);
+  set_target(onh, new_src, pm);
+  set_halfedge(new_tgt, nh, pm);
+  set_halfedge(new_src, onh, pm);
+  for (auto hot : halfedges_around_target(nh, pm))
+    set_target(hot, new_tgt, pm);
+  for (auto hot : halfedges_around_target(onh, pm))
+    set_target(hot, new_src, pm);
+  return nh;
+}
+
 #ifndef CGAL_PLANE_CLIP_DO_NOT_USE_TRIANGULATION
 template <class Traits,
           class TriangleMesh,
           class VertexPointMap,
           class Visitor>
-void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits::Vector_3 plane_normal, Visitor& visitor)
+bool close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits::Vector_3 plane_normal, Visitor& visitor)
 {
   using vertex_descriptor = typename boost::graph_traits<TriangleMesh>::vertex_descriptor;
   using halfedge_descriptor = typename boost::graph_traits<TriangleMesh>::halfedge_descriptor;
   using face_descriptor = typename boost::graph_traits<TriangleMesh>::face_descriptor;
   using P_traits = Projection_traits_3<Traits>;
-  using Vb = Triangulation_vertex_base_with_info_2<vertex_descriptor, P_traits>;
+  using Vb = Triangulation_vertex_base_with_id<P_traits>;
   using Fb = CGAL::Delaunay_mesh_face_base_2<P_traits>;
   using TDS = Triangulation_data_structure_2<Vb, Fb>;
   using Itag = No_constraint_intersection_tag;
@@ -78,12 +163,16 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
 
   P_traits p_traits(plane_normal);
 
-  std::vector<std::pair<typename Traits::Point_3, vertex_descriptor>> points;
+  std::vector<vertex_descriptor> vertices_of_interest;
   std::vector<std::pair<vertex_descriptor, vertex_descriptor>> csts;
 
   halfedge_descriptor href = boost::graph_traits<TriangleMesh>::null_halfedge ();
   bool first=true;
 
+  std::map<vertex_descriptor, std::vector<halfedge_descriptor> > v2h;
+
+  // we assume here that the input mesh is closed,
+  // and all border edges are expected to live in the plane.
   for (halfedge_descriptor h : halfedges(tm))
   {
     if (is_border(h, tm))
@@ -94,24 +183,126 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
         first=false;
       }
       vertex_descriptor src = source(h, tm), tgt = target(h, tm);
-      points.emplace_back(get(vpm, tgt), tgt);
+      v2h[tgt].push_back(h);
+      if (src==tgt) return false; // TODO: I don't see how this could happen
+      vertices_of_interest.push_back(tgt);
       csts.emplace_back(src, tgt);
     }
   }
 
-  if (points.empty()) return;
+  if (vertices_of_interest.empty()) return true;
+
+// special code to deal with non-manifold situation in the output
+//--------------------------------------------------------------------
+  std::vector<halfedge_descriptor> non_manifold_cones;
+  std::vector<vertex_descriptor> border_vertices;
+
+  for (auto& [v, hedges] : v2h)
+  {
+    if (hedges.size()!=1)
+    {
+      // we need to get rid of halfedges that are reacheable --> not true 3D umbrellas.
+      std::sort(hedges.begin(), hedges.end());
+
+      std::vector<halfedge_descriptor> tmp;
+      for (auto it=hedges.begin(); it!=hedges.end();++it)
+      {
+        bool skip=false;
+        for (auto h : halfedges_around_target(*it, tm))
+        {
+          if (h > *it && !std::binary_search(std::next(it), hedges.end(), h))
+          {
+            skip=true;
+            break;
+          }
+        }
+        if (!skip)
+          tmp.push_back(*it);
+      }
+
+      if (tmp.size()>1)
+        non_manifold_cones.insert(non_manifold_cones.end(), tmp.begin(), tmp.end());
+      else
+        border_vertices.push_back(v);
+    }
+    else
+      border_vertices.push_back(v);
+  }
+  if(!non_manifold_cones.empty())
+  {
+    internal::Vertex_collector<TriangleMesh> dmap;
+    for(halfedge_descriptor h : non_manifold_cones)
+      internal::make_umbrella_manifold(h, tm, dmap, parameters::vertex_point_map(vpm));
+    std::vector<std::vector<vertex_descriptor>> duplicated_vertices;
+    dmap.dump(std::back_inserter(duplicated_vertices));
+    for (const auto& verts : duplicated_vertices)
+      for (auto it = std::next(verts.begin()); it!=verts.end(); ++it)
+        border_vertices.push_back(*it);
+  }
+
+
+  // handle interior edges connecting two border vertices that might end up as a non-manifold edge in the output
+  std::sort(border_vertices.begin(), border_vertices.end());
+  std::vector<halfedge_descriptor> potential_nm_edges;
+  for (auto v : border_vertices)
+  {
+    for (auto h : halfedges_around_target(v, tm))
+    {
+      if (!is_border_edge(h, tm) && v < source(h, tm))
+      {
+        if (std::binary_search(border_vertices.begin(), border_vertices.end(), source(h, tm)))
+        {
+          potential_nm_edges.push_back(h);
+        }
+      }
+    }
+  }
+
+
+
+//--------------------------------------------------------------------
 
   CDT cdt(p_traits);
-  cdt.insert(points.begin(), points.end());
+  // fill the triangulation
+  std::vector< std::vector<vertex_descriptor> > id_to_vertices;
+  id_to_vertices.reserve(vertices_of_interest.size());
+  {
+  std::vector<std::size_t> indices(vertices_of_interest.size());
+  std::iota(indices.begin(), indices.end(), 0);
+  std::vector<typename Traits::Point_3> points;
+  points.reserve(vertices_of_interest.size());
+  for (auto v : vertices_of_interest)
+  {
+    points.push_back(get(vpm, v));
+  }
+  using Pmap = typename Pointer_property_map<typename CDT::Point>::type;
+  using Search_traits = Spatial_sort_traits_adapter_2<P_traits,Pmap>;
 
-  // TODO: in case of degenerate edges, we don't triangulate but it's kind of an issue on our side
-  if (cdt.number_of_vertices()!=points.size()) return;
+  spatial_sort(indices.begin(), indices.end(),
+               Search_traits(make_property_map(points),p_traits));
+
+  typename CDT::Vertex_handle v_hint;
+  typename CDT::Face_handle hint;
+  unsigned int c_vid=0;
+  for (std::size_t id : indices)
+  {
+    v_hint = cdt.insert(points[id], hint);
+    if (v_hint->id==NOT_INIT)
+    {
+      v_hint->id=c_vid;
+      c_vid++;
+      id_to_vertices.emplace_back();
+    }
+    id_to_vertices[v_hint->id].push_back(vertices_of_interest[id]);
+    hint=v_hint->face();
+  }
+  }
 
 
   typedef CGAL::dynamic_vertex_property_t<typename CDT::Vertex_handle> V_tag;
   typename boost::property_map<TriangleMesh, V_tag>::type v2v = get(V_tag(), tm);
   for (auto vh : cdt.finite_vertex_handles())
-    put(v2v, vh->info(), vh);
+    put(v2v, id_to_vertices[vh->id][0], vh);
 
   for (auto vv : csts)
     cdt.insert_constraint(get(v2v, vv.first), get(v2v, vv.second));
@@ -126,25 +317,36 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
   if (!edge_ref.first->is_in_domain()) edge_ref = cdt.mirror_edge(edge_ref);
   CGAL_assertion(edge_ref.first->is_in_domain());
 
-  bool flip_ori = ( edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() != source(href, tm) );
+  bool flip_ori = ( id_to_vertices[edge_ref.first->vertex( (edge_ref.second+1)%3 )->id][0] != source(href, tm) );
 
   CGAL_assertion(
     ( !flip_ori &&
-      edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() == source(href, tm) &&
-      edge_ref.first->vertex( (edge_ref.second+2)%3 )->info() == target(href, tm) )
+      id_to_vertices[edge_ref.first->vertex( (edge_ref.second+1)%3 )->id][0] == source(href, tm) &&
+      id_to_vertices[edge_ref.first->vertex( (edge_ref.second+2)%3 )->id][0] == target(href, tm) )
     ||
     ( flip_ori &&
-      edge_ref.first->vertex( (edge_ref.second+2)%3 )->info() == source(href, tm) &&
-      edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() == target(href, tm) )
+      id_to_vertices[edge_ref.first->vertex( (edge_ref.second+2)%3 )->id][0] == source(href, tm) &&
+      id_to_vertices[edge_ref.first->vertex( (edge_ref.second+1)%3 )->id][0] == target(href, tm) )
   );
+
+
+// TODO: We need to look in edges of CDT that are in the domain, those that are in potential_nm_edges. We will duplicate only those
+//
+  for (auto h : potential_nm_edges)
+  {
+    duplicate_edge(h, tm, vpm);
+  }
+  std::ofstream("/tmp/updated_in.off") << tm;
+
+
 
   for (auto fh : cdt.finite_face_handles())
   {
     if (!fh->is_in_domain()) continue;
 
-    std::array<vertex_descriptor,3> vrts = make_array(fh->vertex(0)->info(),
-                                                      fh->vertex(1)->info(),
-                                                      fh->vertex(2)->info());
+    std::array<vertex_descriptor,3> vrts = make_array( id_to_vertices[fh->vertex(0)->id][0],
+                                                       id_to_vertices[fh->vertex(1)->id][0],
+                                                       id_to_vertices[fh->vertex(2)->id][0]);
     if (flip_ori) std::swap(vrts[0], vrts[1]);
 
     CGAL_assertion(Euler::can_add_face(vrts, tm));
@@ -152,6 +354,8 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     face_descriptor f = Euler::add_face(vrts, tm);
     visitor.after_face_copy(boost::graph_traits<TriangleMesh>::null_face(), tm, f, tm);
   }
+
+  return true;
 }
 
 template <class Traits,
@@ -1120,14 +1324,16 @@ bool clip(PolygonMesh& pm,
 
   remove_connected_components(pm, ccs_to_remove, fcc);
 
+  bool all_good = true;
+
   if constexpr (traits_supports_cdt2)
   {
     if (clip_volume)
     {
       if (triangulate)
-        internal::close_and_triangulate<GT>(pm, vpm, construct_orthogonal_vector(plane), visitor);
+        all_good = internal::close_and_triangulate<GT>(pm, vpm, construct_orthogonal_vector(plane), visitor);
       else if (!internal::close<GT>(pm, vpm, plane.orthogonal_vector(), visitor))
-        internal::close_and_triangulate<GT>(pm, vpm, construct_orthogonal_vector(plane), visitor);
+        all_good = internal::close_and_triangulate<GT>(pm, vpm, construct_orthogonal_vector(plane), visitor);
     }
   }
   else
