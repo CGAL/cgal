@@ -1,6 +1,9 @@
 #include <CGAL/Linear_cell_complex_for_combinatorial_map.h>
 #include <CGAL/Linear_cell_complex/IO/VTK.h>
 #include <cassert>
+#include <cmath>
+#include <fstream>
+#include <string>
 #include <vector>
 #include <cstdlib>
 
@@ -158,6 +161,230 @@ bool test_different_scalars()
   return res;
 }
 
+bool write_vtk_text(const char* filename, const char* content)
+{
+  std::ofstream fo(filename);
+  if(!fo)
+  { return false; }
+  fo<<content;
+  return static_cast<bool>(fo);
+}
+
+bool test_unused_points_and_skipped_cells()
+{
+  // Unused points, skipped VTK_TRIANGLE cell, omitted numComp, and a trailing
+  // FIELD array whose name contains "POINT_DATA".
+  const char* mixed_vtk=
+    "# vtk DataFile Version 3.0\n"
+    "Unused points and skipped cells\n"
+    "ASCII\n"
+    "DATASET UNSTRUCTURED_GRID\n"
+    "POINTS 6 double\n"
+    "99 99 99\n"
+    "1 0 0\n"
+    "88 88 88\n"
+    "2 0 0\n"
+    "3 1 0\n"
+    "4 0 1\n"
+    "CELLS 2 9\n"
+    "3 1 4 3\n"
+    "4 1 3 4 5\n"
+    "CELL_TYPES 2\n"
+    "5\n"
+    "10\n"
+    "POINT_DATA 6\n"
+    "SCALARS temp double\n"
+    "LOOKUP_TABLE default\n"
+    "999 10 888 20 30 40\n"
+    "CELL_DATA 2\n"
+    "SCALARS id int\n"
+    "LOOKUP_TABLE default\n"
+    "101 303\n"
+    "FIELD FieldData 1\n"
+    "MY_POINT_DATA 1 1 float\n"
+    "0.5\n";
+
+  if(!write_vtk_text("unused_and_skipped.vtk", mixed_vtk))
+  { return false; }
+
+  LCC lcc;
+  std::vector<double> vvals;
+  std::vector<int> cvals;
+  if(!CGAL::IO::read_VTK("unused_and_skipped.vtk", lcc, &vvals, &cvals) ||
+     !lcc.is_valid() ||
+     lcc.number_of_vertex_attributes()!=4 ||
+     lcc.one_dart_per_cell<3>().size()!=1 ||
+     vvals!=std::vector<double>{10.0, 20.0, 30.0, 40.0} ||
+     cvals!=std::vector<int>{303})
+  {
+    std::cerr<<"[ERROR] LCC_vtk_io_test failed unused/skipped alignment"<<std::endl;
+    return false;
+  }
+
+  // Verify each vertex coordinate matches its scalar in vertex_attributes() order.
+  std::size_t idx=0;
+  for(auto itv=lcc.vertex_attributes().begin();
+      itv!=lcc.vertex_attributes().end(); ++itv, ++idx)
+  {
+    if(std::abs(vvals[idx]-itv->point().x()*10.0)>1e-9)
+    {
+      std::cerr<<"[ERROR] LCC_vtk_io_test vertex scalar order mismatch"<<std::endl;
+      return false;
+    }
+  }
+
+  // Round-trip through write_VTK / read_VTK.
+  LCC saved;
+  std::vector<double> saved_vvals;
+  std::vector<int> saved_cvals;
+  if(!CGAL::IO::write_VTK("unused_and_skipped_out.vtk", lcc, &vvals, &cvals) ||
+     !CGAL::IO::read_VTK("unused_and_skipped_out.vtk", saved, &saved_vvals, &saved_cvals) ||
+     saved_vvals!=vvals || saved_cvals!=cvals)
+  {
+    std::cerr<<"[ERROR] LCC_vtk_io_test failed round-trip after filtering"<<std::endl;
+    return false;
+  }
+
+  return true;
+}
+
+bool test_lcc_clear_and_reuse()
+{
+  const char* all_unused_vtk=
+    "# vtk DataFile Version 3.0\n"
+    "All unused\n"
+    "ASCII\n"
+    "DATASET UNSTRUCTURED_GRID\n"
+    "POINTS 4 double\n"
+    "0 0 0\n1 0 0\n0 1 0\n0 0 1\n"
+    "CELLS 0 0\n"
+    "CELL_TYPES 0\n"
+    "POINT_DATA 4\n"
+    "SCALARS temp double 1\n"
+    "LOOKUP_TABLE default\n"
+    "1 2 3 4\n"
+    "CELL_DATA 0\n"
+    "SCALARS id int 1\n"
+    "LOOKUP_TABLE default\n";
+
+  const char* tetra_vtk=
+    "# vtk DataFile Version 3.0\n"
+    "Single tetra\n"
+    "ASCII\n"
+    "DATASET UNSTRUCTURED_GRID\n"
+    "POINTS 4 double\n"
+    "1 0 0\n2 0 0\n3 1 0\n4 0 1\n"
+    "CELLS 1 5\n"
+    "4 0 1 2 3\n"
+    "CELL_TYPES 1\n"
+    "10\n"
+    "POINT_DATA 4\n"
+    "SCALARS temp double 1\n"
+    "LOOKUP_TABLE default\n"
+    "10 20 30 40\n"
+    "CELL_DATA 1\n"
+    "SCALARS id int 1\n"
+    "LOOKUP_TABLE default\n"
+    "42\n";
+
+  if(!write_vtk_text("all_unused.vtk", all_unused_vtk) ||
+     !write_vtk_text("reuse_tetra.vtk", tetra_vtk))
+  { return false; }
+
+  // Reuse an LCC that became empty via erasures (exercises LIFO free-list order)
+  // and then reuse a non-empty LCC without calling lcc.clear() manually.
+  LCC lcc;
+  std::vector<double> vvals;
+  std::vector<int> cvals;
+  if(!CGAL::IO::read_VTK("all_unused.vtk", lcc, &vvals, &cvals) ||
+     !lcc.is_empty() || !vvals.empty() || !cvals.empty())
+  {
+    std::cerr<<"[ERROR] LCC_vtk_io_test failed all_unused read"<<std::endl;
+    return false;
+  }
+
+  for(int pass=0; pass<2; ++pass)
+  {
+    if(!CGAL::IO::read_VTK("reuse_tetra.vtk", lcc, &vvals, &cvals) ||
+       !lcc.is_valid() ||
+       lcc.number_of_vertex_attributes()!=4 ||
+       lcc.one_dart_per_cell<3>().size()!=1 ||
+       vvals!=std::vector<double>{10.0, 20.0, 30.0, 40.0} ||
+       cvals!=std::vector<int>{42})
+    {
+      std::cerr<<"[ERROR] LCC_vtk_io_test failed reuse pass "<<pass<<std::endl;
+      return false;
+    }
+    std::size_t idx=0;
+    for(auto itv=lcc.vertex_attributes().begin();
+        itv!=lcc.vertex_attributes().end(); ++itv, ++idx)
+    {
+      if(std::abs(vvals[idx]-itv->point().x()*10.0)>1e-9)
+      {
+        std::cerr<<"[ERROR] LCC_vtk_io_test reuse vertex order mismatch on pass "
+                 <<pass<<std::endl;
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+bool test_invalid_scalar_sections()
+{
+  struct Case
+  {
+    const char* name;
+    const char* tail;
+    bool expect_empty_v;
+    bool expect_empty_c;
+  };
+  const Case cases[]={
+    {"bad_point_count.vtk",
+     "POINT_DATA 3\nSCALARS t double 1\nLOOKUP_TABLE default\n1 2 3\n",
+     true, true},
+    {"bad_point_trunc.vtk",
+     "POINT_DATA 4\nSCALARS t double 1\nLOOKUP_TABLE default\n1 2 3\n",
+     true, true},
+    {"bad_point_token.vtk",
+     "POINT_DATA 4\nSCALARS t double 1\nLOOKUP_TABLE default\n1 2 nope 4\n",
+     true, true},
+    {"bad_cell_count.vtk",
+     "CELL_DATA 2\nSCALARS id int 1\nLOOKUP_TABLE default\n1 2\n",
+     true, true},
+    {"bad_cell_trunc.vtk",
+     "CELL_DATA 1\nSCALARS id int 1\nLOOKUP_TABLE default\n",
+     true, true}
+  };
+
+  const std::string header=
+    "# vtk DataFile Version 3.0\nInvalid scalars\nASCII\n"
+    "DATASET UNSTRUCTURED_GRID\n"
+    "POINTS 4 double\n0 0 0\n1 0 0\n0 1 0\n0 0 1\n"
+    "CELLS 1 5\n4 0 1 2 3\n"
+    "CELL_TYPES 1\n10\n";
+
+  for(const auto& tc : cases)
+  {
+    const std::string content=header+tc.tail;
+    if(!write_vtk_text(tc.name, content.c_str()))
+    { return false; }
+
+    LCC lcc;
+    std::vector<double> vvals{1.0};
+    std::vector<int> cvals{1};
+    if(CGAL::IO::read_VTK(tc.name, lcc, &vvals, &cvals) ||
+       !lcc.is_valid() ||
+       (tc.expect_empty_v && !vvals.empty()) ||
+       (tc.expect_empty_c && !cvals.empty()))
+    {
+      std::cerr<<"[ERROR] LCC_vtk_io_test failed invalid case "<<tc.name<<std::endl;
+      return false;
+    }
+  }
+  return true;
+}
+
 int main()
 {
   bool res=true;
@@ -193,6 +420,15 @@ int main()
   }
 
   if(!test_different_scalars())
+  { res=false; }
+
+  if(!test_unused_points_and_skipped_cells())
+  { res=false; }
+
+  if(!test_lcc_clear_and_reuse())
+  { res=false; }
+
+  if(!test_invalid_scalar_sections())
   { res=false; }
 
   if(!res) { return EXIT_FAILURE; }
