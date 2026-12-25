@@ -16,6 +16,9 @@
 #define CGAL_GPS_ON_SURFACE_BASE_2_H
 
 #include <algorithm>
+#include <queue>
+#include <unordered_map>
+#include <vector>
 
 #include <CGAL/license/Boolean_set_operations_2.h>
 
@@ -886,6 +889,7 @@ protected:
     static const int ON_OUTER_CCB = 1;
     static const int NOT_VISITED = -1;
     static const int NEW_CCB_ASSIGNED = 2;
+    static const int IN_CYCLE = 3;
 
     // Consider the faces incident to a redundant edge and use a union-find
     // algorithm to group faces in set that will be merged by the removal
@@ -935,22 +939,22 @@ protected:
     // nothing needs to be done
     if (edges_to_remove.empty() ) return;
 
-    // Start tagging ccbs
-    // For all halfedge that is part of a face that will be subject to a merge
-    // due to the removal of redundant edges, we now flag whether the halfedge
-    // will be part of an outer ccb or an inner ccb in the final arrangement
-    // (i.e. the arrangement after the removal of redundant edges).
-    // We use the following invariant:
-    //  - a halfedge on an inner ccb will be on an inner ccb in the final argt
-    //  - the twin of a halfedge on an inner ccb will be on an outer ccb in the final argt
-    //  - there is only one outer ccb per bounded face
-    //  - the unbounded face has no ccb
+    // Tag each surviving halfedge cycle as ON_OUTER_CCB or ON_INNER_CCB via a
+    // shortest-path BFS in the face dual graph starting from the unbounded face.
+    // The first non-redundant cycle reaching a bounded face is its unique outer
+    // CCB; any remaining cycles on that face are inner CCBs (holes).
+    auto face_key = [&](Face_handle f) -> Face* {
+      return f->id_not_set() ? &(*f) : *(uf_faces.find(face_handles[f->id()]));
+    };
 
-    // first collect all non-redundant halfedges
-    std::vector<Halfedge_handle> halfedges_that_was_on_an_outer_ccb;
+    std::unordered_map<Face*, std::size_t> key_to_idx;
+    std::vector<std::vector<Halfedge_handle>> face_cycles;
+    auto get_idx = [&](Face* fk) -> std::size_t {
+      auto res = key_to_idx.emplace(fk, face_cycles.size());
+      if (res.second) face_cycles.emplace_back();
+      return res.first->second;
+    };
 
-    // bitset indicating if the outer_ccb of a face was already set
-    std::vector<bool> face_outer_ccb_set(face_handles.size(), false);
     for (auto itr = arr->halfedges_begin(); itr != arr->halfedges_end(); ++itr) {
       Halfedge_handle h = itr;
       if (is_redundant(h)) {
@@ -959,74 +963,40 @@ protected:
         h->set_flag(NEW_CCB_ASSIGNED);
         h->twin()->set_flag(NEW_CCB_ASSIGNED);
       }
-      else {
-        // tag halfedges of modified faces that are on an inner ccb
-        // or twin of a halfedge on an inner ccb.
-        if (h->flag() != NOT_VISITED) continue;
-        if(h->is_on_inner_ccb()) {
-          //visit inner ccb of h in the final arrangement
-          if (! h->face()->id_not_set())
-            set_flag_of_halfedges_of_final_argt(h,ON_INNER_CCB);
-          CGAL_assertion(h->twin()->is_on_outer_ccb());
-          if (h->twin()->flag() != NOT_VISITED || h->twin()->face()->id_not_set()) continue;
-          //visit outer ccb of h in the final arrangement
-          set_flag_of_halfedges_of_final_argt(h->twin(), ON_OUTER_CCB);
-          std::size_t master_id = (*uf_faces.find(face_handles[h->twin()->face()->id()]))->id();
-          face_outer_ccb_set[master_id] = true;
-        }
-        else {
-          if (! h->face()->id_not_set())
-            halfedges_that_was_on_an_outer_ccb.push_back(h);
-        }
+      else if (h->flag() == NOT_VISITED) {
+        set_flag_of_halfedges_of_final_argt(h, IN_CYCLE);
+        face_cycles[get_idx(face_key(h->face()))].push_back(h);
       }
     }
 
-    bool something_was_updated;
-    // iterative step to propagate changes layer by layer
-    do {
-      something_was_updated = false;
-      // update the bitset using the bit value of the master set
-      // and also set the bit of the unbounded cc to 1 (as it has no unbounded ccb)
-      for (auto it = uf_faces.begin(), it_end = uf_faces.end(); it != it_end; ++it) {
-        if (face_outer_ccb_set[(*it)->id()]) continue;
-        typename UF_faces::handle master = uf_faces.find(it);
-        //remove faces that are not the master of their set (but the unbounded face)
-        if ((*it)->is_unbounded())
-          face_outer_ccb_set[(*master)->id()] = true;
-        if (master != it)
-          face_outer_ccb_set[(*it)->id()] = face_outer_ccb_set[(*master)->id()];
-      }
+    const std::size_t ubf_idx = get_idx(face_key(arr->unbounded_faces_begin()));
+    std::vector<bool> visited(face_cycles.size(), false);
+    std::queue<std::size_t> bfs_queue;
+    visited[ubf_idx] = true;
+    bfs_queue.push(ubf_idx);
 
-      // update halfedge flag according to the flag of the twin halfedge
-      // or if the outer ccb of the cc was set
-      for (Halfedge_handle h : halfedges_that_was_on_an_outer_ccb) {
-        if (h->flag() != NOT_VISITED) continue;
-        std::size_t face_master_id = (*uf_faces.find(face_handles[h->face()->id()]))->id();
-        if (h->twin()->flag() == ON_INNER_CCB){
-          set_flag_of_halfedges_of_final_argt(h, ON_OUTER_CCB);
-          face_outer_ccb_set[face_master_id] = true;
-          something_was_updated = true;
-        }
-        else {
-          if (face_outer_ccb_set[face_master_id]) {
-            set_flag_of_halfedges_of_final_argt(h, ON_INNER_CCB);
-            something_was_updated = true;
+    while (! bfs_queue.empty()) {
+      const std::size_t f_idx = bfs_queue.front();
+      bfs_queue.pop();
+
+      for (Halfedge_handle c_rep : face_cycles[f_idx]) {
+        if (c_rep->flag() == IN_CYCLE)
+          set_flag_of_halfedges_of_final_argt(c_rep, ON_INNER_CCB);
+
+        Halfedge_handle curr = c_rep;
+        do {
+          Halfedge_handle twin = curr->twin();
+          const std::size_t nbr_idx = key_to_idx.at(face_key(twin->face()));
+          if (! visited[nbr_idx]) {
+            visited[nbr_idx] = true;
+            bfs_queue.push(nbr_idx);
+            set_flag_of_halfedges_of_final_argt(twin, ON_OUTER_CCB);
           }
-        }
+          curr = curr->next();
+          while (is_redundant(curr)) curr = curr->twin()->next();
+        } while (curr != c_rep);
       }
     }
-    while (something_was_updated);
-    // last loop, if some tags are not set it means that they are the only ccb
-    // of the face and that they have to be the outer ccb
-    for (Halfedge_handle h : halfedges_that_was_on_an_outer_ccb) {
-      if (h->flag() != NOT_VISITED) continue;
-      std::size_t face_master_id = (*uf_faces.find(face_handles[h->face()->id()]))->id();
-      set_flag_of_halfedges_of_final_argt(h, ON_OUTER_CCB);
-      face_outer_ccb_set[face_master_id] = true;
-    }
-    // at this position there might be some bits in face_outer_ccb_set not set
-    // but they are corresponding to the unbounded face
-    // End tagging ccbs
 
     // update the next/prev relationship around vertices kept incident
     // to at least one edge to remove. We link non redundant halfedges together.
