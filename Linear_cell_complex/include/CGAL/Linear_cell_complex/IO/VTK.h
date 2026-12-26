@@ -222,17 +222,29 @@ namespace internal
   /////////////////////////////////////////////////////////////////////////////
   // Read data, stored values as T.
   template<typename T>
-  bool read_data(std::istream& fi, std::string& line, std::vector<T>& data)
+  bool read_data(std::istream& fi, std::string& line, std::vector<T>& data,
+                 std::size_t expected_nb)
   {
-    std::string txt, data_type;
-    std::size_t nb;
+    std::string txt, kw, name, data_type;
+    std::size_t nb=0;
     std::istringstream inputline(line);
-    inputline>>txt>>nb;  // "CELL_DATA xxx"
-    fi>>txt>>txt; // "SCALARS cell_scalars "
-    fi>>data_type>>txt; // type for data
-    fi>>txt>>txt; // "LOOKUP_TABLE default"
-    if(!fi.good())
+    if(!(inputline>>txt>>nb) || nb!=expected_nb) // "POINT_DATA xxx" or "CELL_DATA xxx"
     { return false; }
+
+    if(!(fi>>kw>>name>>data_type) || kw!="SCALARS")
+    { return false; }
+
+    // Optional numComp before LOOKUP_TABLE
+    if(!(fi>>txt))
+    { return false; }
+    if(txt!="LOOKUP_TABLE")
+    {
+      if(txt!="1" || !(fi>>txt) || txt!="LOOKUP_TABLE")
+      { return false; }
+    }
+    if(!(fi>>txt)) // lookup table name (e.g. "default")
+    { return false; }
+
     data.clear();
     data.reserve(nb);
     for(std::size_t i=0; i<nb; ++i)
@@ -242,7 +254,9 @@ namespace internal
 
       std::stringstream ss{txt};
       T t;
-      ss>>t;
+      char extra;
+      if(!(ss>>t) || (ss>>extra))
+      { return false; }
 
       data.push_back(t);
     }
@@ -282,6 +296,12 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
 {
   static_assert(LCC::dimension==3 && LCC::ambient_dimension==3,
                 "read_VTK() only supports 3D Linear_cell_complexes (3,3)");
+
+  alcc.clear();
+  if(vertex_scalars!=nullptr)
+  { vertex_scalars->clear(); }
+  if(cell_scalars!=nullptr)
+  { cell_scalars->clear(); }
 
   using Point=typename LCC::Point;
   using FT=typename LCC::FT;
@@ -363,6 +383,7 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
   // Create cells based on types
   std::size_t cell_type;
   std::set<std::size_t> error_types;
+  std::vector<bool> cell_created(ncells, false);
   for(std::size_t i = 0; i<ncells; ++i)
   {
     if(!(is>>cell_type))
@@ -371,6 +392,7 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
       return false;
     }
     const auto& v=faces[i];
+    const auto darts_before=alcc.number_of_darts();
     switch(cell_type)
     {
     case VTK_TETRA:
@@ -407,7 +429,8 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
                                           v[10], v[11]); }
       break;
     case VTK_POLYHEDRON: // GENERIC CELL
-      make_generic_cell_with_builder(ib, v);
+      if(v.size()>1)
+      { make_generic_cell_with_builder(ib, v); }
       break;
     default:
       if(error_types.count(cell_type)==0)
@@ -416,43 +439,75 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
         error_types.insert(cell_type);
       }
     }
+    cell_created[i]=(alcc.number_of_darts()>darts_before);
   }
 
-  // Clean up unused vertex attributes
-  for(auto itv=alcc.vertex_attributes().begin();
-       itv!=alcc.vertex_attributes().end(); ++itv)
-  {
-    if(alcc.template dart_of_attribute<0>(itv)==alcc.null_descriptor)
-    { alcc.erase_vertex_attribute(itv); }
-  }
-
-  if(vertex_scalars!=nullptr)
-  { vertex_scalars->clear(); }
-  if(cell_scalars!=nullptr)
-  { cell_scalars->clear(); }
-
+  bool data_ok=true;
   while(std::getline(is, line))
   {
+    std::istringstream ls(line);
+    std::string keyword;
+    if(!(ls>>keyword))
+    { continue; }
+
     // Read POINT_DATA scalars if present
-    if(vertex_scalars!=nullptr && line.find("POINT_DATA")!=std::string::npos)
+    if(vertex_scalars!=nullptr && keyword=="POINT_DATA")
     {
-      if(!read_data(is, line, *vertex_scalars))
+      if(!read_data(is, line, *vertex_scalars, npoints))
       {
         std::cerr<<"[ERROR] read_VTK: error when reading POINT_DATA."
                  <<std::endl;
+        vertex_scalars->clear();
+        data_ok=false;
       }
     }
     // Read CELL_DATA scalars if present
-    else if(cell_scalars!=nullptr && line.find("CELL_DATA")!=std::string::npos)
+    else if(cell_scalars!=nullptr && keyword=="CELL_DATA")
     {
-      if(!read_data(is, line, *cell_scalars))
+      if(!read_data(is, line, *cell_scalars, ncells))
       {
         std::cerr<<"[ERROR] read_VTK: error when reading CELL_DATA."
-                  <<std::endl;
+                 <<std::endl;
+        cell_scalars->clear();
+        data_ok=false;
       }
     }
   }
-  return true;
+
+  // Erase unused vertices and compact POINT_DATA to match vertex_attributes() order.
+  const bool has_vertex_values=vertex_scalars!=nullptr && !vertex_scalars->empty();
+  std::size_t kept_points=0;
+  for(std::size_t i=0; i<npoints; ++i)
+  {
+    if(alcc.template dart_of_attribute<0>(points[i])==alcc.null_descriptor)
+    { alcc.erase_vertex_attribute(points[i]); }
+    else if(has_vertex_values)
+    {
+      if(kept_points!=i)
+      { (*vertex_scalars)[kept_points]=(*vertex_scalars)[i]; }
+      ++kept_points;
+    }
+  }
+  if(has_vertex_values)
+  { vertex_scalars->resize(kept_points); }
+
+  // Compact CELL_DATA to match the created 3-cells.
+  if(cell_scalars!=nullptr && !cell_scalars->empty())
+  {
+    std::size_t kept_cells=0;
+    for(std::size_t i=0; i<ncells; ++i)
+    {
+      if(cell_created[i])
+      {
+        if(kept_cells!=i)
+        { (*cell_scalars)[kept_cells]=(*cell_scalars)[i]; }
+        ++kept_cells;
+      }
+    }
+    cell_scalars->resize(kept_cells);
+  }
+
+  return data_ok;
 }
 /////////////////////////////////////////////////////////////////////////////
 template<class LCC>
