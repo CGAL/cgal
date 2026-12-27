@@ -218,6 +218,13 @@ public:
   * @param other the instance to be moved
   */
   Side_of_triangle_mesh(Side_of_triangle_mesh&& other)
+  : tm_ptr(nullptr)
+  , own_tree(false)
+#ifdef CGAL_HAS_THREADS
+  , atomic_tree_ptr(nullptr)
+#else
+  , tree_ptr(nullptr)
+#endif
   {
     *this = std::move(other);
   }
@@ -238,18 +245,37 @@ public:
   * @param other the instance to be moved
   * @return a reference to `this`
   */
-  Side_of_triangle_mesh& operator=(Side_of_triangle_mesh&& other)
+   Side_of_triangle_mesh& operator=(Side_of_triangle_mesh&& other)
   {
-    tm_ptr = std::move(other.tm_ptr);
+    if (this == &other)
+      return *this;
+
+    if (own_tree)
+    {
+#ifdef CGAL_HAS_THREADS
+      delete atomic_tree_ptr.load();
+#else
+      delete tree_ptr;
+#endif
+    }
+
+    ray_functor = std::move(other.ray_functor);
+    vector_functor = std::move(other.vector_functor);
+    tm_ptr = other.tm_ptr;
     opt_vpm = std::move(other.opt_vpm);
-    own_tree = std::move(other.own_tree);
-    box = std::move(other.box);
+    own_tree = other.own_tree;
+    box = other.box;
+
+#ifdef CGAL_HAS_THREADS
+    atomic_tree_ptr.store(other.atomic_tree_ptr.exchange(nullptr));
+#else
+    tree_ptr = other.tree_ptr;
+    other.tree_ptr = nullptr;
+#endif
+
     other.own_tree = false;
-    #ifdef CGAL_HAS_THREADS
-      atomic_tree_ptr = atomic_tree_ptr.load();
-    #else
-      tree_ptr = std::move(other.tree_ptr);
-    #endif
+    other.tm_ptr = nullptr;
+
     return *this;
   }
 
