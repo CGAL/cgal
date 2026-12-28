@@ -8,6 +8,7 @@ Release date: June 2027
 - Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
   a quality measure between -1 and 1.
+- Added an optional named parameters argument to the function CGAL::IO::write_VTK(), which supports stream_precision() to control the precision of the output stream.
 
 ### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
 - In the same way, a drawer can attach a value to each volume through the new members
