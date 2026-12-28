@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_POWER_TEST_2_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/determinant.h>
@@ -144,31 +145,10 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
           int cmpx;
           cmpx = ((px > qx) ? 1 : ((px < qx) ? -1 : 0));
           double eps;
-          double max1;
-          double max4 = CGAL::abs(dpy);
-          if( (max4 < CGAL::abs(dqy)) )
-            {
-              max4 = CGAL::abs(dqy);
-            }
-          max1 = max4;
-          double max2 = CGAL::abs(dpx);
-          if( (max2 < CGAL::abs(dqx)) )
-            {
-              max2 = CGAL::abs(dqx);
-            }
-          if( (max1 < max2) )
-            {
-              max1 = max2;
-            }
-          double max3 = CGAL::abs(pwt);
-          if( (max3 < CGAL::abs(qwt)) )
-            {
-              max3 = CGAL::abs(qwt);
-            }
-          if( (max3 < CGAL::abs(twt)) )
-            {
-              max3 = CGAL::abs(twt);
-            }
+          double max4 = max_double(CGAL::abs(dpy), CGAL::abs(dqy));
+          double max2 = max_double(CGAL::abs(dpx), CGAL::abs(dqx));
+          double max1 = max_double(max4, max2);
+          double max3 = max_double(CGAL::abs(pwt), CGAL::abs(qwt), CGAL::abs(twt));
           double lower_bound_1;
           double upper_bound_1;
           if( (cmpx != 0) )
@@ -176,19 +156,8 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
               Oriented_side int_tmp_result;
               double RT_tmp_result;
               RT_tmp_result = CGAL::determinant( dpx, dpz, dqx, dqz );
-              lower_bound_1 = max2;
-              upper_bound_1 = max2;
-              if( (max1 < lower_bound_1) )
-                {
-                  lower_bound_1 = max1;
-                }
-              else
-                {
-                  if( (max1 > upper_bound_1) )
-                    {
-                      upper_bound_1 = max1;
-                    }
-                }
+              lower_bound_1 = max2; // max2 <= max1
+              upper_bound_1 = max1;
               if( ((lower_bound_1 < 1.54785988882306922244e-98) || (max3 < 2.39587023542736329316e-196)) )
                 {
                   CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
@@ -201,7 +170,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
                       CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
                       return  Base::operator()(p,q,t);
                     }
-                  eps = (5.99997572250729588410e-15 * (max2 * (CGAL::max)( max3, (max1 * max1) )));
+                  eps = (5.99997572250729588410e-15 * (max2 * max_double( max3, max1 * max1 )));
                   if( (RT_tmp_result > eps) )
                     {
                       int_tmp_result = POSITIVE;
@@ -225,19 +194,8 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
           cmpy = ((py > qy) ? 1 : ((py < qy) ? -1 : 0));
           Oriented_side int_tmp_result_FFWKCAA;
           double RT_tmp_result_k60Ocge = CGAL::determinant( dpy, dpz, dqy, dqz );
-          lower_bound_1 = max4;
-          upper_bound_1 = max4;
-          if( (max1 < lower_bound_1) )
-            {
-              lower_bound_1 = max1;
-            }
-          else
-            {
-              if( (max1 > upper_bound_1) )
-                {
-                  upper_bound_1 = max1;
-                }
-            }
+          lower_bound_1 = max4; // max4 <= max1
+          upper_bound_1 = max1;
           if( ((lower_bound_1 < 1.54785988882306922244e-98) || (max3 < 2.39587023542736329316e-196)) )
             {
               CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
@@ -250,7 +208,7 @@ namespace CGAL { namespace internal { namespace Static_filters_predicates {
                   CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
                   return  Base::operator()(p,q,t);
                 }
-              eps = (5.99997572250729588410e-15 * (max4 * (CGAL::max)( max3, (max1 * max1) )));
+              eps = (5.99997572250729588410e-15 * (max4 * max_double( max3, max1 * max1 )));
               if( (RT_tmp_result_k60Ocge > eps) )
                 {
                   int_tmp_result_FFWKCAA = POSITIVE;

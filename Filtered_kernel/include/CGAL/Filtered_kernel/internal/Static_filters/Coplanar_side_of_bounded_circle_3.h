@@ -17,6 +17,7 @@
 #include <CGAL/Filtered_kernel.h>
 #include <CGAL/MP_Float.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 // #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h> // Only used to precompute constants
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
@@ -95,36 +96,11 @@ public:
                                    vx,vy,vz,v2);
 
     // Compute the semi-static bound.
-    double maxx = CGAL::abs(px);
-    double maxy = CGAL::abs(py);
-    double maxz = CGAL::abs(pz);
+    double maxx = max_double(CGAL::abs(px), CGAL::abs(qx), CGAL::abs(rx), CGAL::abs(tx));
+    double maxy = max_double(CGAL::abs(py), CGAL::abs(qy), CGAL::abs(ry), CGAL::abs(ty));
+    double maxz = max_double(CGAL::abs(pz), CGAL::abs(qz), CGAL::abs(rz), CGAL::abs(tz));
 
-    double aqx = CGAL::abs(qx);
-    double aqy = CGAL::abs(qy);
-    double aqz = CGAL::abs(qz);
-
-    double arx = CGAL::abs(rx);
-    double ary = CGAL::abs(ry);
-    double arz = CGAL::abs(rz);
-
-
-    double atx = CGAL::abs(tx);
-    double aty = CGAL::abs(ty);
-    double atz = CGAL::abs(tz);
-
-    if (maxx < aqx) maxx = aqx;
-    if (maxx < arx) maxx = arx;
-    if (maxx < atx) maxx = atx;
-
-    if (maxy < aqy) maxy = aqy;
-    if (maxy < ary) maxy = ary;
-    if (maxy < aty) maxy = aty;
-
-    if (maxz < aqz) maxz = aqz;
-    if (maxz < arz) maxz = arz;
-    if (maxz < atz) maxz = atz;
-
-    double d = (std::max)(maxx, (std::max)(maxy, maxz));
+    double d = max_double(maxx, maxy, maxz);
     double eps = 3.27418e-11 * d * d * d * d * d * d;
 
     if (det >  eps) return ON_BOUNDED_SIDE;

@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_HAS_ON_UNBOUNDED_SIDE_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
 #include <iostream>
@@ -84,7 +85,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -105,7 +106,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -115,9 +116,7 @@ public:
       if (scy < bymin)
       {
         double bymin_scy = bymin - scy;
-        if (max1 < bymin_scy) {
-          max1 = bymin_scy;
-        }
+        max1 = max_double(max1, bymin_scy);
 
         center_inside = false;
 
@@ -128,14 +127,12 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
       }
       else if (scy > bymax)
       {
         double scy_bymax = scy - bymax;
-        if (max1 < scy_bymax) {
-          max1 = scy_bymax;
-        }
+        max1 = max_double(max1, scy_bymax);
 
         center_inside = false;
 
@@ -146,7 +143,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
       }
 
       double_tmp_result = (distance - ssr);
@@ -158,9 +155,7 @@ public:
       if (scz < bzmin)
       {
         double bzmin_scz = bzmin - scz;
-        if (max1 < bzmin_scz) {
-          max1 = bzmin_scz;
-        }
+        max1 = max_double(max1, bzmin_scz);
 
         center_inside = false;
 
@@ -169,9 +164,7 @@ public:
       else if (scz > bzmax)
       {
         double scz_bzmax = scz - bzmax;
-        if (max1 < scz_bzmax) {
-          max1 = scz_bzmax;
-        }
+        max1 = max_double(max1, scz_bzmax);
 
         center_inside = false;
 
@@ -187,7 +180,7 @@ public:
         return Base::operator()(s, b);
       }
 
-      eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+      eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
       if (double_tmp_result > eps) {
         return true;

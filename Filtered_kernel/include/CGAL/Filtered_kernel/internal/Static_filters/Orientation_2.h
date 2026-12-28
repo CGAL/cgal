@@ -14,6 +14,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_ORIENTATION_2_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/determinant.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>

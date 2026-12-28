@@ -17,7 +17,10 @@
 #include <functional> // for std::less
 #include <algorithm>  // for std::min and max
 
-#if defined(_MSC_VER) && (defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2))
+// Compilers that do not reliably compile std::min and std::max to minsd and maxsd:
+// MSVC, and Clang with -frounding-math.
+#if (defined(_MSC_VER) && (defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2))) || \
+    (defined(__clang__) && defined(__SSE2__))
 #include <emmintrin.h>
 #define CGAL_USE_SSE2_MINMAX
 #endif
@@ -80,7 +83,11 @@ protected:
  Less c;
 };
 
-// Both return exactly std::max(a, b) / std::min(a, b), NaN behaviour included.
+namespace internal {
+
+// The versions with two arguments return exactly std::max(a, b) / std::min(a, b),
+// also if an argument is NaN. With more arguments, the result is unspecified
+// if one of them is NaN.
 inline double max_double(double a, double b)
 {
 #ifdef CGAL_USE_SSE2_MINMAX
@@ -129,23 +136,25 @@ inline double min_double(double a, double b, double c, double d, double e)
   return min_double(min_double(a, b, c, d), e);
 }
 
+} // namespace internal
+
 template <>
 struct Max<double> :public CGAL::cpp98::binary_function< double, double, double > {
  Max() {}
 
  double operator()( double x, double y) const
     {
-      return max_double(x,y);
+      return internal::max_double(x,y);
  }
 
   double operator()( double x, double y, double z) const
   {
-    return max_double(x,y,z);
+    return internal::max_double(x,y,z);
   }
 
   double operator()( double w,double x, double y, double z) const
   {
-    return max_double(w,x,y,z);
+    return internal::max_double(w,x,y,z);
   }
 };
 
@@ -155,17 +164,17 @@ struct Min<double> :public CGAL::cpp98::binary_function< double, double, double 
 
  double operator()( double x, double y) const
     {
-      return min_double(x,y);
+      return internal::min_double(x,y);
  }
 
   double operator()( double x, double y, double z) const
   {
-    return min_double(x,y,z);
+    return internal::min_double(x,y,z);
   }
 
   double operator()( double w,double x, double y, double z) const
   {
-    return min_double(w,x,y,z);
+    return internal::min_double(w,x,y,z);
   }
 };
 template< class T >

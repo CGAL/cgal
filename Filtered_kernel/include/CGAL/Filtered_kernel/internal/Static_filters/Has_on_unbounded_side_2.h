@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_HAS_ON_UNBOUNDED_SIDE_2_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
 #include <iostream>
@@ -84,7 +85,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -105,7 +106,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -115,9 +116,7 @@ public:
       if (cy < rymin)
       {
         double bymin_scy = rymin - cy;
-        if (max1 < bymin_scy) {
-          max1 = bymin_scy;
-        }
+        max1 = max_double(max1, bymin_scy);
 
         center_inside = false;
 
@@ -129,14 +128,12 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
       }
       else if (cy > rymax)
       {
         double scy_bymax = cy - rymax;
-        if (max1 < scy_bymax) {
-          max1 = scy_bymax;
-        }
+        max1 = max_double(max1, scy_bymax);
 
         center_inside = false;
 
@@ -148,7 +145,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
       }
 
       if (center_inside)

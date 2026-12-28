@@ -14,6 +14,8 @@
 #ifndef CGAL_INTERNAL_STATIC_FILTERS_COLLINEAR_2_H
 #define CGAL_INTERNAL_STATIC_FILTERS_COLLINEAR_2_H
 
+#include <CGAL/enum.h>
+
 namespace CGAL {
 
 namespace internal {
@@ -36,8 +38,6 @@ public:
   {
     return Orientation_2()(p,q,r) == COLLINEAR;
   }
-
-
 
 }; // end class Collinear_2
 

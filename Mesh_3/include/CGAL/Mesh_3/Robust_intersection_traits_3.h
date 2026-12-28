@@ -84,6 +84,8 @@ struct Vector_plane_orientation_3_static_filter :
     double ax, ay, az, bx, by, bz, cx, cy, cz;
 
     using CGAL::internal::fit_in_double;
+    using CGAL::internal::max_double;
+    using CGAL::internal::min_double;
 
     if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
         fit_in_double(get_approx(p).z(), pz) &&
