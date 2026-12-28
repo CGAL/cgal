@@ -371,6 +371,30 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
       return false;
     }
     const auto& v=faces[i];
+
+    // check the vertex indices; a polyhedron is given by its number of faces
+    // followed, for each face, by its number of vertices and its vertex indices
+    bool valid_cell=true;
+    if(cell_type==VTK_POLYHEDRON)
+    {
+      for(std::size_t j=1; valid_cell && j<v.size(); j+=v[j]+1)
+      {
+        valid_cell=(v[j]<v.size()-j);
+        for(std::size_t k=j+1; valid_cell && k<=j+v[j]; ++k)
+        { valid_cell=(v[k]<npoints); }
+      }
+    }
+    else
+    {
+      for(std::size_t id : v)
+      { if(id>=npoints) { valid_cell=false; } }
+    }
+    if(!valid_cell)
+    {
+      std::cerr<<"[ERROR] read_VTK: invalid vertex index in cell "<<i<<std::endl;
+      return false;
+    }
+
     switch(cell_type)
     {
     case VTK_TETRA:

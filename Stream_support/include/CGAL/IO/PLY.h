@@ -26,6 +26,7 @@
 #include <fstream>
 #include <iostream>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -74,6 +75,8 @@ bool read_PLY(std::istream& is,
   }
 
   comments = reader.comments();
+
+  const std::size_t first_new_polygon = polygons.size();
 
   for(std::size_t i=0; i<reader.number_of_elements(); ++i)
   {
@@ -220,6 +223,21 @@ bool read_PLY(std::istream& is,
       }
     }
   }
+
+  // the faces can come before the vertices, so the indices are checked once everything is read
+  for(auto pit=std::next(polygons.begin(), first_new_polygon); pit!=polygons.end(); ++pit)
+  {
+    for(const auto& id : *pit)
+    {
+      if(std::size_t(id) >= points.size())
+      {
+        if(verbose)
+          std::cerr << "Error: invalid vertex index in face" << std::endl;
+        return false;
+      }
+    }
+  }
+
   return !is.fail();
 }
 

@@ -331,7 +331,11 @@ public:
     std::vector<Vertex_index> vertices;
     vertices.reserve(indices.size());
     for(std::size_t i = 0; i < indices.size(); ++i)
+    {
+      if(std::size_t(indices[i]) >= m_map_v2v.size())
+        return;
       vertices.push_back(m_map_v2v[std::size_t(indices[i])]);
+    }
 
     fi = m_mesh.add_face(vertices);
     if(fi == m_mesh.null_face())
@@ -384,8 +388,11 @@ public:
     element.assign(v0, "vertex1");
     element.assign(v1, "vertex2");
 
+    if(std::size_t(v0) >= m_map_v2v.size() || std::size_t(v1) >= m_map_v2v.size())
+      return;
+
     Halfedge_index hi = m_mesh.halfedge(m_map_v2v[std::size_t(v0)],
-        m_map_v2v[std::size_t(v1)]);
+                                        m_map_v2v[std::size_t(v1)]);
     if(hi == m_mesh.null_halfedge())
       return;
 
@@ -416,6 +423,10 @@ public:
     IntType source, target;
     element.assign(source, "source");
     element.assign(target, "target");
+
+    if(std::size_t(source) >= m_map_v2v.size() || std::size_t(target) >= m_map_v2v.size())
+      return;
+
     hi = m_mesh.halfedge(m_map_v2v[std::size_t(source)], m_map_v2v[std::size_t(target)]);
   }
 };

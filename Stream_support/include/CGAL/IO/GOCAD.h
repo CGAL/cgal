@@ -27,6 +27,8 @@
 
 #include <boost/range/value_type.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <vector>
@@ -70,7 +72,8 @@ bool read_GOCAD(std::istream& is,
 
   bool vertices_read = false;
   std::size_t offset=0;
-  int l_offset=0;
+  std::int64_t l_offset=0;
+  std::size_t max_vid=0; // the largest index used by a triangle + 1
   int nb_gocad=0;
   int nb_end=0;
   bool end_read=true;
@@ -106,7 +109,7 @@ bool read_GOCAD(std::istream& is,
       if(!vertices_read)
       {
         vertices_read = true;
-        l_offset = -i;
+        l_offset = -std::int64_t(i);
       }
 
       internal::fill_point(x, y, z, 1., p);
@@ -122,11 +125,23 @@ bool read_GOCAD(std::istream& is,
         return false;
       }
 
+      // indices are relative to the first vertex of the current object
+      if(l_offset + i < 0 || l_offset + j < 0 || l_offset + k < 0)
+      {
+        if(verbose)
+          std::cerr << "error: invalid vertex index in triangle." << std::endl;
+        return false;
+      }
+
+      max_vid = (std::max)(max_vid, offset + std::size_t(l_offset + i));
+      max_vid = (std::max)(max_vid, offset + std::size_t(l_offset + j));
+      max_vid = (std::max)(max_vid, offset + std::size_t(l_offset + k));
+
       Poly new_face;
       ::CGAL::internal::resize(new_face, 3);
-      new_face[0] =  offset + (l_offset + i);
-      new_face[1] =  offset + (l_offset + j);
-      new_face[2] =  offset + (l_offset + k);
+      new_face[0] = offset + (l_offset + i);
+      new_face[1] = offset + (l_offset + j);
+      new_face[2] = offset + (l_offset + k);
       polygons.push_back(new_face);
     }
     else if (s=="END")
@@ -155,6 +170,13 @@ bool read_GOCAD(std::istream& is,
           break;
       }
     }
+  }
+
+  if(max_vid >= points.size())
+  {
+    if(verbose)
+      std::cerr << "error: invalid vertex index in triangle." << std::endl;
+    return false;
   }
 
   return nb_gocad!=0 && end_read && nb_gocad == nb_end && !is.bad();
