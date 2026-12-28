@@ -1711,7 +1711,7 @@ namespace CGAL {
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onmerge_functor<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>
@@ -1726,7 +1726,7 @@ namespace CGAL {
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onmerge_functor<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>

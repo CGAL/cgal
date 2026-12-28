@@ -716,7 +716,7 @@ void correct_invalid_attributes();
   template<int i>
   boost::function<void(typename Attribute_type< i >::type&,
                        typename Attribute_type< i >::type&)>&
-  onsplit_function();
+  onsplit_functor();
 
 /*!
   Return the current dynamic on-split function associated with i-attributes, when *this is const.
@@ -725,7 +725,7 @@ void correct_invalid_attributes();
   template<int i>
   const boost::function<void(typename Attribute_type< i >::type&,
                              typename Attribute_type< i >::type&)>&
-  onsplit_function() const;
+  onsplit_functor() const;
 
 /*!
   Return the current dynamic on-merge function associated with i-attributes.
@@ -735,7 +735,7 @@ void correct_invalid_attributes();
   template<int i>
   boost::function<void(typename Attribute_type< i >::type&,
                        typename Attribute_type< i >::type&)>&
-  onmerge_function();
+  onmerge_functor();
 
 /*!
   Return the current dynamic on-merge function associated with i-attributes, when *this is const.
@@ -744,7 +744,7 @@ void correct_invalid_attributes();
   template<int i>
   const boost::function<void(typename Attribute_type< i >::type&,
                              typename Attribute_type< i >::type&)>&
-  onmerge_function() const;
+  onmerge_functor() const;
 
 /// @}
 
