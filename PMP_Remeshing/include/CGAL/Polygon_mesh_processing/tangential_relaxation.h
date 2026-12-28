@@ -192,7 +192,10 @@ void tangential_relaxation(const VertexRange& vertices,
     {
       if (is_border(hd, tm)) continue;
 
-      Vector_3 n = get(face_normals, face(hd, tm));
+      // do not use face_normals
+      Vector_3 n = compute_face_normal(face(hd, tm), tm,
+                                       parameters::vertex_point_map(vpm).geom_traits(gt));
+
       if (n == CGAL::NULL_VECTOR) //for degenerate faces
         continue;
 
