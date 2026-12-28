@@ -277,9 +277,11 @@ class Polygon_mesh_slicer
           get(m_vpmap,target(ed, m_tmesh))
         );
         const auto inter = intersect_3(m_plane, s);
-        CGAL_assertion(inter != std::nullopt);
-        const Point_3* pt_ptr = std::get_if<Point_3>(&(*inter));
-        current_poly.push_back( *pt_ptr );
+        const Point_3* pt_ptr = inter ? std::get_if<Point_3>(&(*inter)) : nullptr;
+        if (pt_ptr != nullptr)
+          current_poly.push_back( *pt_ptr );
+        else
+          current_poly.push_back( s.source() );
       }
     }
 
