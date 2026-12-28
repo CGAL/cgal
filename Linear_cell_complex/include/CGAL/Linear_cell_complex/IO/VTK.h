@@ -57,12 +57,13 @@ namespace IO {
  * \tparam LCC must be a Linear_cell_complex_for_combinatorial_map<3,3>
  * \tparam VertexScalarType Type for vertex scalar data (default: float)
  * \tparam VolumeScalarType Type for volume scalar data (default: float)
- * \param alcc The Linear_cell_complex to populate (will be cleared first)
+ * \param alcc The Linear_cell_complex to populate (new elements are added to it;
+ *             call `alcc.clear()` beforehand to replace its contents)
  * \param filename Path to the VTK file
- * \param vertex_scalars Optional output vector to store per-vertex scalar values.
- *                      If provided, will be resized to match number of vertices.
- * \param volume_scalars Optional output vector to store per-volume scalar values.
- *                      If provided, will be resized to match number of volumes.
+ * \param vertex_scalars Optional output vector for the file's per-vertex scalars
+ *                      in `alcc.vertex_attributes()` order (cleared before reading).
+ * \param volume_scalars Optional output vector for the file's per-volume scalars
+ *                      in `alcc.one_dart_per_cell<3>()` order (cleared before reading).
  * \return `true` if loading was successful, `false` otherwise
  */
 template <typename LCC, typename VertexScalarType,
@@ -222,17 +223,30 @@ namespace internal
   /////////////////////////////////////////////////////////////////////////////
   // Read data, stored values as T.
   template<typename T>
-  bool read_data(std::istream& fi, std::string& line, std::vector<T>& data)
+  bool read_data(std::istream& fi, std::string& line, std::vector<T>& data,
+                 std::size_t expected_nb)
   {
-    std::string txt, data_type;
-    std::size_t nb;
+    std::string txt, kw, name, data_type;
+    std::size_t nb=0;
+    char extra;
     std::istringstream inputline(line);
-    inputline>>txt>>nb;  // "CELL_DATA xxx"
-    fi>>txt>>txt; // "SCALARS cell_scalars "
-    fi>>data_type>>txt; // type for data
-    fi>>txt>>txt; // "LOOKUP_TABLE default"
-    if(!fi.good())
+    if(!(inputline>>txt>>nb) || (inputline>>extra) || nb!=expected_nb) // "POINT_DATA xxx" or "CELL_DATA xxx"
     { return false; }
+
+    if(!(fi>>kw>>name>>data_type) || kw!="SCALARS")
+    { return false; }
+
+    // Optional numComp before LOOKUP_TABLE
+    if(!(fi>>txt))
+    { return false; }
+    if(txt!="LOOKUP_TABLE")
+    {
+      if(txt!="1" || !(fi>>txt) || txt!="LOOKUP_TABLE")
+      { return false; }
+    }
+    if(!(fi>>txt)) // lookup table name (e.g. "default")
+    { return false; }
+
     data.clear();
     data.reserve(nb);
     for(std::size_t i=0; i<nb; ++i)
@@ -242,7 +256,8 @@ namespace internal
 
       std::stringstream ss{txt};
       T t;
-      ss>>t;
+      if(!(ss>>t) || (ss>>extra))
+      { return false; }
 
       data.push_back(t);
     }
@@ -282,6 +297,11 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
 {
   static_assert(LCC::dimension==3 && LCC::ambient_dimension==3,
                 "read_VTK() only supports 3D Linear_cell_complexes (3,3)");
+
+  if(vertex_scalars!=nullptr)
+  { vertex_scalars->clear(); }
+  if(cell_scalars!=nullptr)
+  { cell_scalars->clear(); }
 
   using Point=typename LCC::Point;
   using FT=typename LCC::FT;
@@ -363,6 +383,9 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
   // Create cells based on types
   std::size_t cell_type;
   std::set<std::size_t> error_types;
+  std::vector<typename LCC::Dart_descriptor> cell_darts;
+  if(cell_scalars!=nullptr)
+  { cell_darts.assign(ncells, alcc.null_descriptor); }
   for(std::size_t i = 0; i<ncells; ++i)
   {
     if(!(is>>cell_type))
@@ -371,43 +394,46 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
       return false;
     }
     const auto& v=faces[i];
+    const auto darts_before=alcc.number_of_darts();
+    typename LCC::Dart_descriptor dh=alcc.null_descriptor;
     switch(cell_type)
     {
     case VTK_TETRA:
       if(v.size()==4)
-      { make_tetrahedron_with_builder(ib, v[0], v[1], v[2], v[3]); }
+      { dh=make_tetrahedron_with_builder(ib, v[0], v[1], v[2], v[3]); }
       break;
     case VTK_VOXEL:
       if(v.size()==8)
-      { make_hexahedron_with_builder(ib, v[0], v[1], v[3], v[2], v[4], v[5],
-                                     v[7], v[6]); }
+      { dh=make_hexahedron_with_builder(ib, v[0], v[1], v[3], v[2], v[4], v[5],
+                                        v[7], v[6]); }
       break;
     case VTK_HEXAHEDRON:
       if(v.size()==8)
-      { make_hexahedron_with_builder(ib, v[0], v[1], v[2], v[3], v[4], v[5],
-                                     v[6], v[7]); }
+      { dh=make_hexahedron_with_builder(ib, v[0], v[1], v[2], v[3], v[4], v[5],
+                                        v[6], v[7]); }
       break;
     case VTK_WEDGE: // PRISM
       if(v.size()==6)
-      { make_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4], v[5]); }
+      { dh=make_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4], v[5]); }
       break;
     case VTK_PYRAMID:
       if(v.size()==5)
-      { make_pyramid_with_builder(ib, v[0], v[1], v[2], v[3], v[4]); }
+      { dh=make_pyramid_with_builder(ib, v[0], v[1], v[2], v[3], v[4]); }
       break;
     case VTK_PENTAGONAL_PRISM:
       if(v.size()==10)
-      { make_pentagonal_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4],
-                                           v[5], v[6], v[7], v[8], v[9]); }
+      { dh=make_pentagonal_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4],
+                                              v[5], v[6], v[7], v[8], v[9]); }
       break;
     case VTK_HEXAGONAL_PRISM:
       if(v.size()==12)
-      { make_hexagonal_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4],
-                                          v[5], v[6], v[7], v[8], v[9],
-                                          v[10], v[11]); }
+      { dh=make_hexagonal_prism_with_builder(ib, v[0], v[1], v[2], v[3], v[4],
+                                             v[5], v[6], v[7], v[8], v[9],
+                                             v[10], v[11]); }
       break;
     case VTK_POLYHEDRON: // GENERIC CELL
-      make_generic_cell_with_builder(ib, v);
+      if(v.size()>1)
+      { dh=make_generic_cell_with_builder(ib, v); }
       break;
     default:
       if(error_types.count(cell_type)==0)
@@ -416,43 +442,105 @@ bool read_lcc_from_vtk_ascii(std::istream& is, LCC& alcc,
         error_types.insert(cell_type);
       }
     }
+    if(cell_scalars!=nullptr && alcc.number_of_darts()>darts_before)
+    { cell_darts[i]=dh; }
   }
 
-  // Clean up unused vertex attributes
-  for(auto itv=alcc.vertex_attributes().begin();
-       itv!=alcc.vertex_attributes().end(); ++itv)
-  {
-    if(alcc.template dart_of_attribute<0>(itv)==alcc.null_descriptor)
-    { alcc.erase_vertex_attribute(itv); }
-  }
-
-  if(vertex_scalars!=nullptr)
-  { vertex_scalars->clear(); }
-  if(cell_scalars!=nullptr)
-  { cell_scalars->clear(); }
-
+  bool data_ok=true;
   while(std::getline(is, line))
   {
+    std::istringstream ls(line);
+    std::string keyword;
+    if(!(ls>>keyword))
+    { continue; }
+
     // Read POINT_DATA scalars if present
-    if(vertex_scalars!=nullptr && line.find("POINT_DATA")!=std::string::npos)
+    if(vertex_scalars!=nullptr && keyword=="POINT_DATA")
     {
-      if(!read_data(is, line, *vertex_scalars))
+      if(!read_data(is, line, *vertex_scalars, npoints))
       {
         std::cerr<<"[ERROR] read_VTK: error when reading POINT_DATA."
                  <<std::endl;
+        vertex_scalars->clear();
+        data_ok=false;
       }
     }
     // Read CELL_DATA scalars if present
-    else if(cell_scalars!=nullptr && line.find("CELL_DATA")!=std::string::npos)
+    else if(cell_scalars!=nullptr && keyword=="CELL_DATA")
     {
-      if(!read_data(is, line, *cell_scalars))
+      if(!read_data(is, line, *cell_scalars, ncells))
       {
         std::cerr<<"[ERROR] read_VTK: error when reading CELL_DATA."
-                  <<std::endl;
+                 <<std::endl;
+        cell_scalars->clear();
+        data_ok=false;
       }
     }
   }
-  return true;
+
+  // Erase unused vertices and reorder POINT_DATA to match vertex_attributes().
+  const bool has_vertex_values=vertex_scalars!=nullptr && !vertex_scalars->empty();
+  std::unordered_map<typename LCC::Vertex_attribute_descriptor, std::size_t>
+      kept_point_indices;
+  if(has_vertex_values)
+  { kept_point_indices.reserve(npoints); }
+  for(std::size_t i=0; i<npoints; ++i)
+  {
+    if(alcc.template dart_of_attribute<0>(points[i])==alcc.null_descriptor)
+    { alcc.erase_vertex_attribute(points[i]); }
+    else if(has_vertex_values)
+    { kept_point_indices.emplace(points[i], i); }
+  }
+  if(has_vertex_values)
+  {
+    std::vector<VertexScalarType> ordered_vertex_scalars;
+    ordered_vertex_scalars.reserve(kept_point_indices.size());
+    if(!kept_point_indices.empty())
+    {
+      for(auto itv=alcc.vertex_attributes().begin(),
+           itvend=alcc.vertex_attributes().end(); itv!=itvend; ++itv)
+      {
+        auto it=kept_point_indices.find(itv);
+        if(it!=kept_point_indices.end())
+        { ordered_vertex_scalars.push_back((*vertex_scalars)[it->second]); }
+      }
+    }
+    *vertex_scalars=std::move(ordered_vertex_scalars);
+  }
+
+  // Reorder CELL_DATA to match one_dart_per_cell<3>().
+  if(cell_scalars!=nullptr && !cell_scalars->empty())
+  {
+    std::unordered_map<typename LCC::Dart_descriptor, std::size_t> dart_to_cell;
+    std::size_t created_cells=0;
+    for(std::size_t i=0; i<ncells; ++i)
+    {
+      if(cell_darts[i]!=alcc.null_descriptor)
+      {
+        ++created_cells;
+        for(auto itd=alcc.template darts_of_cell<3>(cell_darts[i]).begin(),
+             itdend=alcc.template darts_of_cell<3>(cell_darts[i]).end();
+            itd!=itdend; ++itd)
+        { dart_to_cell.emplace(itd, i); }
+      }
+    }
+    std::vector<CellScalarType> ordered_cell_scalars;
+    ordered_cell_scalars.reserve(created_cells);
+    if(!dart_to_cell.empty())
+    {
+      for(auto itvol=alcc.template one_dart_per_cell<3>().begin(),
+           itvolend=alcc.template one_dart_per_cell<3>().end();
+          itvol!=itvolend; ++itvol)
+      {
+        auto it=dart_to_cell.find(itvol);
+        if(it!=dart_to_cell.end())
+        { ordered_cell_scalars.push_back((*cell_scalars)[it->second]); }
+      }
+    }
+    *cell_scalars=std::move(ordered_cell_scalars);
+  }
+
+  return data_ok;
 }
 /////////////////////////////////////////////////////////////////////////////
 template<class LCC>

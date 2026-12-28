@@ -30,11 +30,12 @@ namespace IO {
  * \tparam VertexScalarType Type for vertex scalar data (default: float)
  * \tparam VolumeScalarType Type for volume scalar data (default: float)
  * \param filename Path to the VTK file
- * \param alcc The linear cell complex to populate (will be cleared first)
- * \param vertex_scalars Optional output vector to store per-vertex scalar values.
- *                      If provided, will be resized to match number of vertices.
- * \param volume_scalars Optional output vector to store per-volume scalar values.
- *                      If provided, will be resized to match number of volumes.
+ * \param alcc The linear cell complex to populate (new elements are added to it;
+ *             call `alcc.clear()` beforehand to replace its contents)
+ * \param vertex_scalars Optional output vector for the file's per-vertex scalars
+ *                      in `alcc.vertex_attributes()` order (cleared before reading).
+ * \param volume_scalars Optional output vector for the file's per-volume scalars
+ *                      in `alcc.one_dart_per_cell<3>()` order (cleared before reading).
  * \return `true` if loading was successful, `false` otherwise
  */
 template <typename LCC, typename VertexScalarType, typename VolumeScalarType>
