@@ -184,6 +184,10 @@ void tangential_relaxation(const VertexRange& vertices,
   auto check_normals = [&](vertex_descriptor v)
   {
     auto angle = gt.angle_3_object();
+    auto vector = gt.construct_vector_3_object();
+    auto cross_product = gt.construct_cross_product_vector_3_object();
+
+    const Point_3& p = get(vpm, v);
 
     bool first_run = true;
     Vector_3 prev = NULL_VECTOR, first = NULL_VECTOR;
@@ -192,9 +196,10 @@ void tangential_relaxation(const VertexRange& vertices,
     {
       if (is_border(hd, tm)) continue;
 
-      // do not use face_normals
-      Vector_3 n = compute_face_normal(face(hd, tm), tm,
-                                       parameters::vertex_point_map(vpm).geom_traits(gt));
+      // do not use face_normals, which are not updated when vertices are moved.
+      // Only the sign of the angle matters, so there is no need for unit normals.
+      const Vector_3 n = cross_product(vector(p, get(vpm, target(next(hd, tm), tm))),
+                                       vector(p, get(vpm, source(hd, tm))));
 
       if (n == CGAL::NULL_VECTOR) //for degenerate faces
         continue;
@@ -239,7 +244,7 @@ void tangential_relaxation(const VertexRange& vertices,
     std::cout << nb_iterations << ") ";
     std::cout.flush();
 #endif
-    compute_face_normals(tm, face_normals);
+    compute_face_normals(tm, face_normals, np);
 
     typedef std::tuple<vertex_descriptor, Vector_3, Point_3> VNP;
     std::vector< VNP > barycenters;
