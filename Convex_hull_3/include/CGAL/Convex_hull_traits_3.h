@@ -188,7 +188,7 @@ class Convex_hull_traits_3
   typedef typename R::Orientation_3              Orientation_3;
   typedef typename R::Collinear_3                Collinear_3;
   typedef typename R::Coplanar_3                 Coplanar_3;
-  typedef typename R::Less_distance_to_point_3   Less_distance_to_point_3;
+  typedef typename R::Less_xyz_3                 Less_xyz_3;
 
   typedef Point_triple_has_on_positive_side_3<R> Has_on_positive_side_3;
 
@@ -252,9 +252,9 @@ class Convex_hull_traits_3
   has_on_3_object() const
   { return Has_on_3(); }
 
-  Less_distance_to_point_3
-  less_distance_to_point_3_object() const
-  { return Less_distance_to_point_3(); }
+  Less_xyz_3
+  less_xyz_3_object() const
+  { return Less_xyz_3(); }
 
   Has_on_positive_side_3
   has_on_positive_side_3_object() const

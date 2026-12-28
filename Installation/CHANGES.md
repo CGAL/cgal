@@ -4,6 +4,17 @@
 
 Release date: June 2027
 
+### [3D Convex Hulls](https://doc.cgal.org/6.4/Manual/packages.html#PkgConvexHull3)
+
+- **Breaking change**: The concept [`ConvexHullTraits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classConvexHullTraits__3.html)
+  requires a new predicate `Less_xyz_3`, together with the member function `less_xyz_3_object()`.
+  All models provided by CGAL, as well as models of the concept [`Kernel`](https://doc.cgal.org/6.4/Kernel_23/classKernel.html),
+  provide it.
+- **Breaking change**: The predicate `Less_distance_to_point_3` has been removed from the concept
+  [`ConvexHullTraits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classConvexHullTraits__3.html), as well as from its models
+  [`CGAL::Convex_hull_traits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classCGAL_1_1Convex__hull__traits__3.html)
+  and [`CGAL::Extreme_points_traits_adapter_3`](https://doc.cgal.org/6.4/Convex_hull_3/classCGAL_1_1Extreme__points__traits__adapter__3.html).
+
 ### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
 - Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
