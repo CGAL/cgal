@@ -1911,9 +1911,10 @@ private:
 
     bool is_on_patch(const vertex_descriptor& v) const
     {
-      if(! has_border_){
-        return true;
-      }
+      // Without borders, each connected component is entirely selected or unselected.
+      if (!has_border_)
+        return is_on_patch(halfedge(v, mesh_));
+
       for(halfedge_descriptor h :
           halfedges_around_target(v, mesh_))
       {
