@@ -10,6 +10,7 @@
 // Also, test the construction of the identification curve, which the drawing
 // of arrangements on the sphere inserts, through such chains.
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -59,7 +60,7 @@ static_assert(CGAL::draw_aos::tmpl_args<Mixed_rotated_geodesic_traits>::atan_x =
 static_assert(CGAL::draw_aos::tmpl_args<Mixed_rotated_geodesic_traits>::atan_y == 7);
 
 /* Test that the conversion of a point on the sphere to the parameter space
- * with decorated traits is identical to the conversion with the plain traits.
+ * with decorated traits is the same as the conversion with the plain traits.
  */
 template <typename Decorated, typename Plain>
 bool test_coordinate_converter(const std::string& name) {
@@ -71,7 +72,11 @@ bool test_coordinate_converter(const std::string& name) {
   auto approx_p = plain.approximate_2_object()(p);
   auto decorated_uv = decorated_conv.to_uv(approx_p);
   auto plain_uv = plain_conv.to_uv(approx_p);
-  if (decorated_uv == plain_uv) return true;
+  // Compare with a tolerance, as the results may differ in the last bits due to
+  // excess precision (e.g., on 32-bit x86).
+  const double eps = 1e-10;
+  if ((std::abs(decorated_uv.x() - plain_uv.x()) < eps) &&
+      (std::abs(decorated_uv.y() - plain_uv.y()) < eps)) return true;
   std::cerr << "Error: " << name << ": to_uv() = " << decorated_uv << ", expected " << plain_uv << std::endl;
   return false;
 }
