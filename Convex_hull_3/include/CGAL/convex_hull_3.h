@@ -868,7 +868,6 @@ convex_hull_3(InputIterator first, InputIterator beyond,
   typedef typename Traits::Point_3                            Point_3;
   typedef std::list<Point_3>                              Point_3_list;
   typedef typename Point_3_list::iterator                 P3_iterator;
-  typedef std::pair<P3_iterator,P3_iterator>              P3_iterator_pair;
 
   if (first == beyond)    // No point
     return;
@@ -931,18 +930,19 @@ convex_hull_3(InputIterator first, InputIterator beyond,
      typedef typename Traits::Less_distance_to_point_3      Less_dist;
 
      Less_dist less_dist = traits.less_distance_to_point_3_object();
-     P3_iterator_pair endpoints =
-      min_max_element(points.begin(), points.end(),
-                      [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                      { return less_dist(*points.begin(), p1, p2); },
-                      [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                      { return less_dist(*points.begin(), p1, p2); });
+     // the point farthest from any point is one end, and the point farthest from it is the other end
+     P3_iterator it = std::max_element(points.begin(), points.end(),
+       [&](const Point_3& p, const Point_3& q)
+       { return less_dist(*points.begin(), p, q); });
+     P3_iterator it2 = std::max_element(points.begin(), points.end(),
+       [&](const Point_3& p, const Point_3& q)
+       { return less_dist(*it, p, q); });
 
      typename Traits::Construct_segment_3 construct_segment =
             traits.construct_segment_3_object();
      typedef typename Traits::Segment_3                 Segment_3;
 
-     Segment_3 seg = construct_segment(*endpoints.first, *endpoints.second);
+     Segment_3 seg = construct_segment(*it, *it2);
      ch_object = make_object(seg);
      return;
   }
@@ -1002,7 +1002,6 @@ void convex_hull_3(InputIterator first, InputIterator beyond,
   typedef typename Traits::Point_3                Point_3;
   typedef std::list<Point_3>                      Point_3_list;
   typedef typename Point_3_list::iterator         P3_iterator;
-  typedef std::pair<P3_iterator,P3_iterator>      P3_iterator_pair;
 
   if(first == beyond)
     return;
@@ -1037,14 +1036,15 @@ void convex_hull_3(InputIterator first, InputIterator beyond,
     // only 2 points or all points are collinear
     typedef typename Traits::Less_distance_to_point_3 Less_dist;
     Less_dist less_dist = traits.less_distance_to_point_3_object();
-    P3_iterator_pair endpoints =
-    min_max_element(points.begin(), points.end(),
-                    [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                    { return less_dist(*points.begin(), p1, p2); },
-                    [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                    { return less_dist(*points.begin(), p1, p2); });
-    Convex_hull_3::internal::add_isolated_points(*endpoints.first, polyhedron);
-    Convex_hull_3::internal::add_isolated_points(*endpoints.second, polyhedron);
+    // the point farthest from any point is one end, and the point farthest from it is the other end
+    P3_iterator it = std::max_element(points.begin(), points.end(),
+      [&](const Point_3& p, const Point_3& q)
+      { return less_dist(*points.begin(), p, q); });
+    P3_iterator it2 = std::max_element(points.begin(), points.end(),
+      [&](const Point_3& p, const Point_3& q)
+      { return less_dist(*it, p, q); });
+    Convex_hull_3::internal::add_isolated_points(*it, polyhedron);
+    Convex_hull_3::internal::add_isolated_points(*it2, polyhedron);
     return;
   }
 
