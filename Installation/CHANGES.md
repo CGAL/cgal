@@ -9,6 +9,12 @@ Release date: June 2027
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
   a quality measure between -1 and 1.
 
+### [Combinatorial Maps](https://doc.cgal.org/6.4/Manual/packages.html#PkgCombinatorialMaps) and [Generalized Maps](https://doc.cgal.org/6.4/Manual/packages.html#PkgGeneralizedMaps)
+
+- **Breaking change**: The member functions `onsplit_functor()` and `onmerge_functor()` of `CGAL::Combinatorial_map`
+  and `CGAL::Generalized_map` have been renamed to `onsplit_function()` and `onmerge_function()`, to match
+  the documented API of the concept [`GenericMap`](https://doc.cgal.org/6.4/Combinatorial_map/classGenericMap.html).
+
 ### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
 - In the same way, a drawer can attach a value to each volume through the new members
   `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept

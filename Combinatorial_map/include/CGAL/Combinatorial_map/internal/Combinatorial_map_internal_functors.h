@@ -29,10 +29,10 @@
  * internal::Swap_attributes_functor<CMap> to swap the i-attributes between
  *    two cmaps having same type
  *
- * internal::Call_split_functor<CMap,i> to call the OnSplit functors on two
+ * internal::Call_split_function<CMap,i> to call the OnSplit functors on two
  *    given i-attributes.
  *
- * internal::Call_merge_functor<CMap,i> to call the OnMerge functors on two
+ * internal::Call_merge_function<CMap,i> to call the OnMerge functors on two
  *    given i-attributes.
  *
  * internal::Test_is_valid_attribute_functor<CMap> to test if a given i-cell is
@@ -136,7 +136,7 @@ template<typename CMap, unsigned int i,
          template
        #endif
          Attribute_type<i>::type>
-struct Call_split_functor
+struct Call_split_function
 {
   typedef typename CMap::template Attribute_type<i>::type Attribute;
   typedef typename Attribute::On_split On_split;
@@ -151,15 +151,15 @@ struct Call_split_functor
           amap.template get_attribute<i>(a2));
     // Dynamic version
     if ( std::get<CMap::Helper::template Dimension_index<i>::value>
-         (amap.m_onsplit_functors) )
+         (amap.m_onsplit_functions) )
       std::get<CMap::Helper::template Dimension_index<i>::value>
-        (amap.m_onsplit_functors) (amap.template get_attribute<i>(a1),
-                                    amap.template get_attribute<i>(a2));
+        (amap.m_onsplit_functions) (amap.template get_attribute<i>(a1),
+                                     amap.template get_attribute<i>(a2));
   }
 };
 // Specialization for disabled attributes.
 template<typename CMap,unsigned int i>
-struct Call_split_functor<CMap, i, CGAL::Void>
+struct Call_split_function<CMap, i, CGAL::Void>
 {
   static void run(typename CMap::Dart_descriptor,
                   typename CMap::Dart_descriptor)
@@ -173,7 +173,7 @@ template<typename CMap,unsigned int i,
          template
        #endif
          Attribute_type<i>::type>
-struct Call_merge_functor
+struct Call_merge_function
 {
   typedef typename CMap::template Attribute_type<i>::type Attribute;
   typedef typename Attribute::On_merge On_merge;
@@ -188,15 +188,15 @@ struct Call_merge_functor
           amap.template get_attribute<i>(a2));
     // Dynamic version
     if ( std::get<CMap::Helper::template Dimension_index<i>::value>
-         (amap.m_onmerge_functors) )
+         (amap.m_onmerge_functions) )
       std::get<CMap::Helper::template Dimension_index<i>::value>
-        (amap.m_onmerge_functors) (amap.template get_attribute<i>(a1),
-                                   amap.template get_attribute<i>(a2));
+        (amap.m_onmerge_functions) (amap.template get_attribute<i>(a1),
+                                    amap.template get_attribute<i>(a2));
   }
 };
 // Specialization for disabled attributes.
 template<typename CMap,unsigned int i>
-struct Call_merge_functor<CMap, i, CGAL::Void>
+struct Call_merge_function<CMap, i, CGAL::Void>
 {
   static void run(CMap&, typename CMap::Dart_descriptor,
                   typename CMap::Dart_descriptor)

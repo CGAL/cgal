@@ -68,9 +68,9 @@ namespace CGAL {
   class Generalized_map_base: public Storage_
   {
     template<typename Gmap,unsigned int i,typename Enabled>
-    friend struct CGAL::internal::Call_merge_functor;
+    friend struct CGAL::internal::Call_merge_function;
     template<typename Gmap,unsigned int i,typename Enabled>
-    friend struct CGAL::internal::Call_split_functor;
+    friend struct CGAL::internal::Call_split_function;
     template<class Map, unsigned int i, unsigned int nmi>
     friend struct Remove_cell_functor;
     template<class Map, unsigned int i>
@@ -1500,15 +1500,15 @@ namespace CGAL {
     template<int i>
     boost::function<void(typename Attribute_type<i>::type&,
                          typename Attribute_type<i>::type&)>&
-    onsplit_functor()
+    onsplit_function()
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onsplit_function<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>
-        (m_onsplit_functors);
+        (m_onsplit_functions);
     }
 
     // Get the ith dynamic onsplit functor (by reference so that we can
@@ -1516,15 +1516,15 @@ namespace CGAL {
     template<int i>
     const boost::function<void(typename Attribute_type<i>::type&,
                                typename Attribute_type<i>::type&)>&
-    onsplit_functor() const
+    onsplit_function() const
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onsplit_function<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>
-        (m_onsplit_functors);
+        (m_onsplit_functions);
     }
 
     // Get the ith dynamic onmerge functor (by reference so that we can
@@ -1532,30 +1532,30 @@ namespace CGAL {
     template<int i>
     boost::function<void(typename Attribute_type<i>::type&,
                                typename Attribute_type<i>::type&)>&
-    onmerge_functor()
+    onmerge_function()
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onmerge_function<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>
-        (m_onmerge_functors);
+        (m_onmerge_functions);
     }
     // Get the ith dynamic onmerge functor (by reference so that we can
     // modify it directly).
     template<int i>
     const boost::function<void(typename Attribute_type<i>::type&,
                                typename Attribute_type<i>::type&)>&
-    onmerge_functor() const
+    onmerge_function() const
     {
       static_assert
           (Helper::template Dimension_index<i>::value>=0,
-           "onsplit_functor<i> but "
+           "onmerge_function<i> but "
            "i-attributes are disabled");
 
       return std::get<Helper::template Dimension_index<i>::value>
-        (m_onmerge_functors);
+        (m_onmerge_functions);
     }
 
     /** Double link a dart with alpha i to a second dart.
@@ -4025,8 +4025,8 @@ namespace CGAL {
     bool automatic_attributes_management;
 
     /// Tuple of unary and binary functors (for all non void attributes).
-    typename Helper::Split_functors m_onsplit_functors;
-    typename Helper::Merge_functors m_onmerge_functors;
+    typename Helper::Split_functions m_onsplit_functions;
+    typename Helper::Merge_functions m_onmerge_functions;
   };
 
   template<unsigned int d_, class Items_, class Alloc_,class Storage_>

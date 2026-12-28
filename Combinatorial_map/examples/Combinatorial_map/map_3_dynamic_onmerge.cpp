@@ -81,8 +81,8 @@ int main()
   { cm.set_attribute<2>(it, cm.create_attribute<2>(1)); }
 
   // 2) Set the onsplit and onmerge functors.
-  cm.onsplit_functor<2>()=Split_functor(cm);
-  cm.onmerge_functor<2>()=Merge_functor();
+  cm.onsplit_function<2>()=Split_functor(cm);
+  cm.onmerge_function<2>()=Merge_functor();
 
   // 3) 3-Sew the two hexahedra along one face. This calls 1 onmerge.
   cm.sew<3>(d1, d2);
@@ -98,8 +98,8 @@ int main()
   display_map_and_2attributes(cm);
 
   // 7) "Remove" the dynamic onmerge functor.
-  cm.onmerge_functor<2>()=boost::function<void(Face_attribute&,
-                                               Face_attribute&)>();
+  cm.onmerge_function<2>()=boost::function<void(Face_attribute&,
+                                                Face_attribute&)>();
 
   // 8) Remove one edge: this merges two faces, however no dynamic
   //    functor is called (because it was removed).
