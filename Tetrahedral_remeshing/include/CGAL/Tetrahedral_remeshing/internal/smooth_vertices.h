@@ -98,6 +98,14 @@ private:
     FT mass;
   };
 
+  // i0 and i1 are the ids of e.first->vertex(e.second) and e.first->vertex(e.third)
+  struct Edge_with_ids
+  {
+    Edge e;
+    std::size_t i0;
+    std::size_t i1;
+  };
+
 public:
   Tetrahedral_remeshing_smoother(const SizingFunction& sizing,
                                  const CellSelector& cell_selector,
@@ -235,9 +243,9 @@ private:
 
     // compute epsilon for AABB tree of facets
     const CGAL::Bbox_3& bb = m_triangles_aabb_tree.bbox();
-    m_aabb_epsilon = 1e-3 * (std::min)(bb.xmax() - bb.xmin(),
-                            (std::min)(bb.ymax() - bb.ymin(),
-                                       bb.zmax() - bb.zmin()));
+    m_aabb_epsilon = CGAL::square(1e-3 * (std::min)(bb.xmax() - bb.xmin(),
+                                         (std::min)(bb.ymax() - bb.ymin(),
+                                                    bb.zmax() - bb.zmin())));
   }
 
   template<typename IncCellsVector>
@@ -734,6 +742,7 @@ private:
 template<typename SurfaceIndices,
          typename IncidentCells, typename NormalsMap>
 std::size_t smooth_vertices_on_surfaces(C3t3& c3t3,
+                                        const std::vector<Edge_with_ids>& edges,
                                         const SurfaceIndices& vertices_surface_indices,
                                         const IncidentCells& inc_cells,
                                         const NormalsMap& vertices_normals,
@@ -751,20 +760,20 @@ std::size_t smooth_vertices_on_surfaces(C3t3& c3t3,
   const Move default_move{CGAL::NULL_VECTOR, 0 /*neighbors*/, 0. /*mass*/};
   std::vector<Move> moves(nbv, default_move);
 
-  for (const Edge& e : tr.finite_edges())
+  for (const auto& [e, i0, i1] : edges)
   {
-    if (!c3t3.is_in_complex(e) && is_boundary(c3t3, e, m_cell_selector))
+    if (!c3t3.is_in_complex(e))
     {
       const Vertex_handle vh0 = e.first->vertex(e.second);
       const Vertex_handle vh1 = e.first->vertex(e.third);
-
-      const std::size_t& i0 = vertex_id(vh0);
-      const std::size_t& i1 = vertex_id(vh1);
 
       const bool vh0_moving = !is_on_feature(vh0) && is_free(i0);
       const bool vh1_moving = !is_on_feature(vh1) && is_free(i1);
 
       if (!vh0_moving && !vh1_moving)
+        continue;
+
+      if (!is_boundary(c3t3, e, m_cell_selector))
         continue;
 
       const Point_3& p0 = point(vh0->point());
@@ -936,6 +945,7 @@ std::size_t smooth_vertices_on_surfaces(C3t3& c3t3,
 
 template<typename IncidentCells>
 std::size_t smooth_internal_vertices(C3t3& c3t3,
+                                     const std::vector<Edge_with_ids>& edges,
                                      const IncidentCells& inc_cells,
                                      FT& total_move
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
@@ -951,39 +961,35 @@ std::size_t smooth_internal_vertices(C3t3& c3t3,
   std::vector<Move> moves(nbv, default_move);
   /*for dim 3 vertices, start counting neighbors directly from 0*/
 
-  for (const Edge& e : tr.finite_edges())
+  for (const auto& [e, i0, i1] : edges)
   {
+    const Vertex_handle vh0 = e.first->vertex(e.second);
+    const Vertex_handle vh1 = e.first->vertex(e.third);
+
+    const bool vh0_moving = (c3t3.in_dimension(vh0) == 3 && is_free(i0));
+    const bool vh1_moving = (c3t3.in_dimension(vh1) == 3 && is_free(i1));
+
+    if (!vh0_moving && !vh1_moving)
+      continue;
+
     if (is_outside(e, c3t3, m_cell_selector))
       continue;
-    else
+
+    const Point_3& p0 = point(vh0->point());
+    const Point_3& p1 = point(vh1->point());
+    const FT density = density_along_segment(e, c3t3);
+
+    if (vh0_moving)
     {
-      const auto [vh0, vh1] =  make_vertex_pair(e);
-
-      const std::size_t& i0 = vertex_id(vh0);
-      const std::size_t& i1 = vertex_id(vh1);
-
-      const bool vh0_moving = (c3t3.in_dimension(vh0) == 3 && is_free(i0));
-      const bool vh1_moving = (c3t3.in_dimension(vh1) == 3 && is_free(i1));
-
-      if (!vh0_moving && !vh1_moving)
-        continue;
-
-      const Point_3& p0 = point(vh0->point());
-      const Point_3& p1 = point(vh1->point());
-      const FT density = density_along_segment(e, c3t3);
-
-      if (vh0_moving)
-      {
-        moves[i0].move += density * Vector_3(p0, p1);
-        moves[i0].mass += density;
-        ++moves[i0].neighbors;
-      }
-      if (vh1_moving)
-      {
-        moves[i1].move += density * Vector_3(p1, p0);
-        moves[i1].mass += density;
-        ++moves[i1].neighbors;
-      }
+      moves[i0].move += density * Vector_3(p0, p1);
+      moves[i0].mass += density;
+      ++moves[i0].neighbors;
+    }
+    if (vh1_moving)
+    {
+      moves[i1].move += density * Vector_3(p1, p0);
+      moves[i1].mass += density;
+      ++moves[i1].neighbors;
     }
   }
 
@@ -1062,6 +1068,18 @@ public:
     std::vector<Incident_cells_vector> inc_cells(nbv, Incident_cells_vector{});
     collect_incident_cells(tr, inc_cells);
 
+    // smoothing moves vertices but does not change connectivity,
+    // so edges are collected once for surface and internal smoothing.
+    // Edges with no free vertex are skipped by both steps.
+    std::vector<Edge_with_ids> edges;
+    for (const Edge& e : tr.finite_edges())
+    {
+      const std::size_t i0 = vertex_id(e.first->vertex(e.second));
+      const std::size_t i1 = vertex_id(e.first->vertex(e.third));
+      if (is_free(i0) || is_free(i1))
+        edges.push_back(Edge_with_ids{e, i0, i1});
+    }
+
     if (!m_protect_boundaries && m_smooth_constrained_edges)
     {
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
@@ -1081,7 +1099,7 @@ public:
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
       nb_done_2d =
 #endif
-       smooth_vertices_on_surfaces(c3t3,
+       smooth_vertices_on_surfaces(c3t3, edges,
                                   vertices_surface_indices, inc_cells, vertices_normals,
                                   total_move
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
@@ -1096,7 +1114,7 @@ public:
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
     nb_done_3d =
 #endif
-    smooth_internal_vertices(c3t3, inc_cells,
+    smooth_internal_vertices(c3t3, edges, inc_cells,
                              total_move
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
                            , os_vol
