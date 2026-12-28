@@ -286,8 +286,7 @@ Dihedral_angle_cosine cos_dihedral_angle(const typename Gt::Point_3& i,
                                          const typename Gt::Point_3& l,
                                          const Gt& gt)
 {
-  CGAL_expensive_assertion(CGAL::orientation(i, j, k, l) != CGAL::NEGATIVE);
-
+  //valid however orientation(i,j,k,l) is positive or negative
   typename Gt::Construct_cross_product_vector_3 cross_product =
     gt.construct_cross_product_vector_3_object();
   typename Gt::Compute_scalar_product_3 scalar_product =
@@ -364,7 +363,8 @@ Dihedral_angle_cosine max_cos_dihedral_angle(const Point& p,
   const Vector_3 ps = vector(p, s);
   const Vector_3 pr = vector(p, r);
 
-  //compute normals pointing outside tetrahedron
+  // compute normals pointing outside tetrahedron if orientation(p,q,r,s) is POSITIVE
+  // and inside tetrahedron otherwise
   const Vector_3 n_pqr = cross(qp, qr);
   if (CGAL::NULL_VECTOR == n_pqr)
     return Dihedral_angle_cosine(CGAL::POSITIVE, 1., 1.);
@@ -715,6 +715,30 @@ bool is_well_oriented(const Tr& tr, const typename Tr::Cell_handle ch)
                         ch->vertex(1),
                         ch->vertex(2),
                         ch->vertex(3));
+}
+
+// true if at least one finite cell incident to `e` is not positively oriented.
+// false when the triangulation is known not to have inverted cells
+template<typename C3T3>
+bool is_incident_to_a_negative_cell(const typename C3T3::Edge& e,
+                                    const C3T3& c3t3)
+{
+  using Cell_handle = typename C3T3::Cell_handle;
+  const auto& tr = c3t3.triangulation();
+  if (!tr.may_have_badly_oriented_cells())
+    return false;
+
+  auto circ = tr.incident_cells(e);
+  const auto done = circ;
+  do
+  {
+    const Cell_handle c = circ;
+    if (!is_well_oriented(tr, c))
+      return true;
+  }
+  while (++circ != done);
+
+  return false;
 }
 
 template<typename C3T3, typename CellSelector>
@@ -2026,21 +2050,25 @@ void remove_from_bimap(const typename EdgesBimap::left_map::key_type& e,
 }
 
 // if e is in 'edges'
-template<typename EdgesBimap, typename FT>
+// Priority describes how edges are sorted in the bimap
+// if (priority == nullopt), remove from bimap
+// else update value in bimap
+// Priority must be sortable with operator<
+template<typename EdgesBimap, typename Priority>
 void
 update_bimap(typename EdgesBimap::left_map::key_type& e, //Edge
              EdgesBimap& edges,
-             const std::optional<FT> sqlen)
+             const std::optional<Priority> priority)
 {
-  if(sqlen == std::nullopt)
+  if(priority == std::nullopt)
     remove_from_bimap(e, edges);
   else
   {
     typename EdgesBimap::left_map::iterator eit = edges.left.find(e);
     if(eit != edges.left.end())
-      edges.left.replace_data(eit, sqlen.value());
+      edges.left.replace_data(eit, priority.value());
     else
-      edges.left.insert(typename EdgesBimap::left_map::value_type(e, sqlen.value()));
+      edges.left.insert(typename EdgesBimap::left_map::value_type(e, priority.value()));
   }
 }
 
@@ -2234,8 +2262,27 @@ void count_far_points(const C3t3& c3t3)
 }
 
 template<typename Tr>
+std::size_t nb_negative_cells(const Tr& tr)
+{
+  return std::count_if(tr.finite_cells_begin(), tr.finite_cells_end(),
+    [](const auto& c)
+    {
+      return CGAL::POSITIVE !=
+           CGAL::orientation(point(c.vertex(0)->point()),
+                             point(c.vertex(1)->point()),
+                             point(c.vertex(2)->point()),
+                             point(c.vertex(3)->point()));
+    });
+}
+
+template<typename Tr>
 bool are_cell_orientations_valid(const Tr& tr)
 {
+  // skip the test if we know
+  // that the input triangulation already has inverted cells
+  if(tr.may_have_badly_oriented_cells())
+    return true;
+
   typedef typename Tr::Geom_traits::Point_3 Point_3;
   typedef typename Tr::Facet                Facet;
 
