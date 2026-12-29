@@ -36,6 +36,18 @@ Release date: June 2027
   `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
   `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
   `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
+
+### [3D Simplicial Mesh Data Structure](https://doc.cgal.org/6.4/Manual/packages.html#PkgSMDS3)
+
+- Added the member functions `number_of_cells_in_subdomain()` and `number_of_facets_in_patch()` to the class
+  [`CGAL::Mesh_complex_3_in_triangulation_3`](https://doc.cgal.org/6.4/SMDS_3/classCGAL_1_1Mesh__complex__3__in__triangulation__3.html).
+  In the concept [`MeshComplex_3InTriangulation_3`](https://doc.cgal.org/6.4/SMDS_3/classMeshComplex__3InTriangulation__3.html),
+  they replace the overloads of `number_of_cells()` and `number_of_facets()` taking an index,
+  which were documented but never implemented.
+- Added to the same class the overloads of `cells_in_complex_end()` and `vertices_in_complex_end()` taking an index,
+  which were documented in the concepts but not implemented.
+- Fixed `facets_in_complex_end()` and `edges_in_complex_end()` of the same class, which ignored the index passed:
+  decrementing the returned iterator could reach a facet or an edge with another index.
   
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 

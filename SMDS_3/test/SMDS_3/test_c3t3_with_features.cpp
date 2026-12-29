@@ -342,6 +342,16 @@ struct Tester
     assert ( c3t3.curve_index(*curve_eit) == curve_index );
     assert ( c3t3.curve_index(*curve_eit_bis) == curve_index_bis );
 
+    // decrementing the past-the-end iterator must respect the index
+    {
+      typename C3t3::Edges_in_complex_iterator it = c3t3.edges_in_complex_end(curve_index);
+      --it;
+      assert ( c3t3.curve_index(*it) == curve_index );
+      typename C3t3::Edges_in_complex_iterator it_bis = c3t3.edges_in_complex_end(curve_index_bis);
+      --it_bis;
+      assert ( c3t3.curve_index(*it_bis) == curve_index_bis );
+    }
+
     //-------------------------------------------------------
     // Test vertex iterators
     //-------------------------------------------------------
@@ -370,6 +380,11 @@ struct Tester
     assert ( std::distance(corner_vit_bis,vend) == 1 );
     assert ( c3t3.corner_index(corner_vit) == corner_index );
     assert ( c3t3.corner_index(corner_vit_bis) == corner_index_bis );
+
+    assert ( std::distance(c3t3.vertices_in_complex_begin(corner_index),
+                           c3t3.vertices_in_complex_end(corner_index)) == 1 );
+    assert ( std::distance(c3t3.vertices_in_complex_begin(corner_index_bis),
+                           c3t3.vertices_in_complex_end(corner_index_bis)) == 1 );
   }
 };
 
