@@ -17,12 +17,13 @@
 #include <CGAL/Time_stamper.h>
 #include <CGAL/Delaunay_triangulation_cell_base_3.h>
 #include <cstddef>
+#include <cstdint>
 
 namespace CGAL {
 namespace Alpha_wraps_3 {
 namespace internal {
 
-enum class Cell_label
+enum class Cell_label : std::uint8_t
 {
   // Cells that have been carved
   OUTSIDE = 0,
@@ -48,7 +49,7 @@ inline std::string label_string(const Cell_label& label) {
 
 inline std::ostream& operator <<(std::ostream& os, const Cell_label& label)
 {
-   os << static_cast<std::underlying_type<Cell_label>::type>(label);
+   os << static_cast<int>(label);
    return os;
 }
 
