@@ -112,7 +112,7 @@ concept ConvexHullTraits_2 {
 This ends the copied manual text.  Some comments are in order here.
 You might have expected `Less_xy_2` and `Left_turn_2` to be
 simply member functions of the traits class.
- Instead, they are functor types, and
+ Instead, they are \ref preliminaries_secfunctors "functor" types, and
 there are member functions generating instances of these types, <I>i.e.</I>,
 the actual functors. Reasons for this are the following.
 <UL>

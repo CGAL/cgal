@@ -439,7 +439,7 @@ the term predicate in a generalized sense. Not only components returning a
 Boolean value are called predicates but also components returning an
 enumeration type like a `Comparison_result` or an `Orientation`.
 We say components, because predicates are implemented both as functions and
-function objects (provided by a kernel class).
+\ref preliminaries_secfunctors "function objects" (provided by a kernel class).
 
 \cgal provides predicates for the orientation of point
 sets (`orientation()`, `left_turn()`, `right_turn()`, `collinear()`,
