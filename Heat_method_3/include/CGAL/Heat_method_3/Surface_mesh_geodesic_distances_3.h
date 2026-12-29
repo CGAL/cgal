@@ -730,10 +730,7 @@ class Surface_mesh_geodesic_distances_3
       typename Default::Get<Traits,
         typename Kernel_traits<
           typename boost::property_traits<
-            typename Default::Get<
-              VertexPointMap,
-              typename boost::property_map< TriangleMesh, vertex_point_t>::const_type
-            >::type
+            typename Default::Lazy_get<VertexPointMap, BGL::internal::Get_const_vertex_point_map<TriangleMesh> >::type
           >::value_type
         >::Kernel
       >::type,
@@ -746,10 +743,7 @@ class Surface_mesh_geodesic_distances_3
 #else
       LA,
 #endif
-      typename Default::Get<
-        VertexPointMap,
-        typename boost::property_map< TriangleMesh, vertex_point_t>::const_type
-      >::type
+      typename Default::Lazy_get<VertexPointMap, BGL::internal::Get_const_vertex_point_map<TriangleMesh> >::type
     >
 #endif
 {
@@ -769,9 +763,7 @@ class Surface_mesh_geodesic_distances_3
   static_assert(!std::is_same_v<LA_type, Default>,
                 "Error: You must either provide the template parameter 'LA' or link with the target CGAL::Eigen3_support");
 
-  typedef typename Default::Get<
-    VertexPointMap,
-    typename boost::property_map< TriangleMesh, vertex_point_t>::const_type>::type Vertex_point_map;
+  typedef typename Default::Lazy_get<VertexPointMap, BGL::internal::Get_const_vertex_point_map<TriangleMesh> >::type Vertex_point_map;
 
   typedef
     typename Default::Get<Traits,

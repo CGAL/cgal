@@ -38,49 +38,30 @@ struct Alpha_expansion_boost_adjacency_list_tag;
 //
 
 //helper classes
-template<typename PolygonMesh, typename PropertyTag>
+
+// If `PolygonMesh` has no internal property map for `PropertyTag`,
+// `boost::property_map<PolygonMesh, PropertyTag>` must not be instantiated.
+template<typename PolygonMesh, typename PropertyTag,
+         bool has_internal_pmap = graph_has_property<PolygonMesh, PropertyTag>::value>
 class property_map_selector
 {
 public:
-  typedef typename graph_has_property<PolygonMesh, PropertyTag>::type Has_internal_pmap;
-  typedef std::conditional_t<Has_internal_pmap::value,
-                             typename boost::property_map<PolygonMesh, PropertyTag>::type,
-                             typename boost::cgal_no_property::type> type;
-  typedef std::conditional_t<Has_internal_pmap::value,
-                             typename boost::property_map<PolygonMesh, PropertyTag>::const_type,
-                             typename boost::cgal_no_property::const_type
-                             > const_type;
+  typedef typename boost::cgal_no_property::type type;
+  typedef typename boost::cgal_no_property::const_type const_type;
 
-  type get_pmap(const PropertyTag& p, PolygonMesh& pmesh)
-  {
-    return get_impl(p, pmesh, Has_internal_pmap());
-  }
+  type get_pmap(const PropertyTag&, PolygonMesh&) { return type(); }
+  const_type get_const_pmap(const PropertyTag&, const PolygonMesh&) { return const_type(); }
+};
 
-  const_type get_const_pmap(const PropertyTag& p, const PolygonMesh& pmesh)
-  {
-    return get_const_pmap_impl(p, pmesh, Has_internal_pmap());
-  }
+template<typename PolygonMesh, typename PropertyTag>
+class property_map_selector<PolygonMesh, PropertyTag, true>
+{
+public:
+  typedef typename boost::property_map<PolygonMesh, PropertyTag>::type type;
+  typedef typename boost::property_map<PolygonMesh, PropertyTag>::const_type const_type;
 
-private:
-  type get_impl(const PropertyTag&, PolygonMesh&, CGAL::Tag_false)
-  {
-    return type(); //boost::cgal_no_property::type
-  }
-  type get_impl(const PropertyTag& p, PolygonMesh& pmesh, CGAL::Tag_true)
-  {
-    return get(p, pmesh);
-  }
-
-  const_type get_const_pmap_impl(const PropertyTag&
-                                 , const PolygonMesh&, CGAL::Tag_false)
-  {
-    return const_type(); //boost::cgal_no_property::type
-  }
-  const_type get_const_pmap_impl(const PropertyTag& p
-                                 , const PolygonMesh& pmesh, CGAL::Tag_true)
-  {
-    return get(p, pmesh);
-  }
+  type get_pmap(const PropertyTag& p, PolygonMesh& pmesh) { return get(p, pmesh); }
+  const_type get_const_pmap(const PropertyTag& p, const PolygonMesh& pmesh) { return get(p, pmesh); }
 };
 
 template<typename PolygonMesh, typename PropertyTag>
@@ -208,10 +189,13 @@ struct GetGeomTraits_impl<PolygonMesh, internal_np::Param_not_found, NamedParame
 
   struct Fake_GT {}; // to be used if there is no internal vertex_point_map in PolygonMesh
 
-  typedef std::conditional_t<Has_internal_pmap::value ||
-                             !std::is_same<internal_np::Param_not_found, NP_vpm>::value,
-                             typename GetK<PolygonMesh, NamedParametersVPM>::Kernel,
-                             Fake_GT> type;
+  struct Get_fake_GT { typedef Fake_GT Kernel; };
+
+  // `GetK` must only be instantiated if there is a vertex point map
+  typedef typename std::conditional_t<Has_internal_pmap::value ||
+                                      !std::is_same<internal_np::Param_not_found, NP_vpm>::value,
+                                      GetK<PolygonMesh, NamedParametersVPM>,
+                                      Get_fake_GT>::Kernel type;
 };
 
 template <typename PolygonMesh,

@@ -8,6 +8,7 @@ project(PMP_Boolean_operations_Tests)
 find_package(CGAL REQUIRED)
 
 create_single_source_cgal_program("autorefinement_sm.cpp")
+create_single_source_cgal_program("test_external_vertex_point_map.cpp")
 create_single_source_cgal_program("self_union.cpp")
 create_single_source_cgal_program("corefine_non_manifold.cpp" )
 create_single_source_cgal_program("polygon_mesh_slicer_test.cpp")

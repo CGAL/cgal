@@ -199,5 +199,20 @@ struct face_patch_id_t {
 
 } // namespace CGAL
 
+namespace CGAL {
+namespace BGL {
+namespace internal {
+
+// To be used with `Default::Lazy_get`, so that `boost::property_map<Graph, vertex_point_t>`
+// is only instantiated if no vertex point map type is provided
+template <typename Graph>
+struct Get_const_vertex_point_map
+{
+  typedef typename boost::property_map<Graph, boost::vertex_point_t>::const_type type;
+};
+
+} // namespace internal
+} // namespace BGL
+} // namespace CGAL
 
 #endif // CGAL_BOOST_GRAPH_BGL_PROPERTIES_H

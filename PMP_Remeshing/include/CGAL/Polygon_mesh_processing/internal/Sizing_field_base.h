@@ -37,8 +37,7 @@ namespace internal
 * \sa `Uniform_sizing_field`
 * \sa `Adaptive_sizing_field`
 *
-* @tparam PolygonMesh model of `MutableFaceGraph` that
-*         has an internal property map for `CGAL::vertex_point_t`.
+* @tparam PolygonMesh model of `MutableFaceGraph`
 * @tparam VPMap property map associating points to the vertices of `pmesh`,
 *         model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%vertex_descriptor`
 *         as key type and `%Point_3` as value type. Default is `boost::get(CGAL::vertex_point, pmesh)`.

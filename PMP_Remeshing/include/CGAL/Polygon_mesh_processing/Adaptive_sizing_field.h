@@ -46,8 +46,7 @@ namespace Polygon_mesh_processing
 * \sa `isotropic_remeshing()`
 * \sa `Uniform_sizing_field`
 *
-* @tparam PolygonMesh model of `MutableFaceGraph` that
-*         has an internal property map for `CGAL::vertex_point_t`.
+* @tparam PolygonMesh model of `MutableFaceGraph`
 */
 template <class PolygonMesh,
           class VPMap = typename boost::property_map<PolygonMesh, CGAL::vertex_point_t>::const_type>

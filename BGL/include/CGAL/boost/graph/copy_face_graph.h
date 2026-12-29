@@ -363,9 +363,9 @@ void copy_face_graph(const SourceMesh& sm, TargetMesh& tm,
                             choose_parameter(get_parameter(np1, internal_np::face_to_face_output_iterator),
                                              impl::make_functor(get_parameter(np1, internal_np::face_to_face_map))),
                             choose_parameter(get_parameter(np1, internal_np::vertex_point),
-                                             get(vertex_point, sm)),
+                                             get_const_property_map(vertex_point, sm)),
                             choose_parameter(get_parameter(np2, internal_np::vertex_point),
-                                             get(vertex_point, tm)));
+                                             get_property_map(vertex_point, tm)));
 }
 
 } // namespace CGAL

@@ -932,7 +932,6 @@ clip(TriangleMesh& tm,
   * See Subsection \ref coref_clip for more details.
   *
   * @tparam PolygonMesh a model of `MutableFaceGraph`, `HalfedgeListGraph` and `FaceListGraph`.
-  *                      An internal property map for `CGAL::vertex_point_t` must be available.
   *
   * @tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
   *
@@ -954,6 +953,8 @@ clip(TriangleMesh& tm,
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%vertex_descriptor`
   *                    as key type and `%Point_3` as value type}
   *     \cgalParamDefault{`boost::get(CGAL::vertex_point, pm)`}
+  *     \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+  *                     must be available in `PolygonMesh`.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{edge_is_constrained_map}
@@ -1182,13 +1183,11 @@ bool clip(PolygonMesh& pm,
   * If `tm` is closed, the clipped part can be kept closed by setting the named parameter `clip_volume` to `true`.
   * See Subsection \ref coref_clip for more details.
   *
-  * \note `Iso_cuboid_3` must be from the same kernel as the point of the internal vertex point map of `TriangleMesh`.
   * \note `Iso_cuboid_3` must be from the same kernel as the point of the vertex point map of `tm`.
   *
   * \pre \link CGAL::Polygon_mesh_processing::does_self_intersect() `!CGAL::Polygon_mesh_processing::does_self_intersect(tm)` \endlink
   *
   * @tparam TriangleMesh a model of `MutableFaceGraph`, `HalfedgeListGraph` and `FaceListGraph`.
-  *                      An internal property map for `CGAL::vertex_point_t` must be available.
   *
   * @tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
   *
@@ -1208,6 +1207,8 @@ bool clip(PolygonMesh& pm,
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%vertex_descriptor`
   *                    as key type and `%Point_3` as value type}
   *     \cgalParamDefault{`boost::get(CGAL::vertex_point, tm)`}
+  *     \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+  *                     must be available in `TriangleMesh`.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{edge_is_constrained_map}
@@ -1286,14 +1287,19 @@ bool clip(TriangleMesh& tm,
   using params::choose_parameter;
 
   if(std::begin(faces(tm))==std::end(faces(tm))) return true;
+  // use the same point type as the vertex point map of `tm`, and do not rely on an internal vertex point map
+  typedef typename GetVertexPointMap<TriangleMesh, NamedParameters>::type VPM;
+  typedef typename boost::property_traits<VPM>::value_type Point_3;
+
   TriangleMesh clipper;
+  auto clipper_vpm = get(dynamic_vertex_property_t<Point_3>(), clipper);
 
   make_hexahedron(iso_cuboid[0], iso_cuboid[1], iso_cuboid[2], iso_cuboid[3],
                   iso_cuboid[4], iso_cuboid[5], iso_cuboid[6], iso_cuboid[7],
-                  clipper, parameters::do_not_triangulate_faces(false));
+                  clipper, parameters::do_not_triangulate_faces(false).vertex_point_map(clipper_vpm));
 
   const bool do_not_modify = choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
-  return clip(tm, clipper, np, params::do_not_modify(do_not_modify));
+  return clip(tm, clipper, np, params::do_not_modify(do_not_modify).vertex_point_map(clipper_vpm));
 }
 
 /*!
@@ -1421,7 +1427,6 @@ void split(TriangleMesh& tm,
   * and thus separate connected components on either side of the plane.
   *
   * @tparam PolygonMesh a model of `MutableFaceGraph`, `HalfedgeListGraph`, and `FaceListGraph`.
-  *                      An internal property map for `CGAL::vertex_point_t` must be available.
   * @tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
   *
   * @param pm input surface mesh
@@ -1435,6 +1440,8 @@ void split(TriangleMesh& tm,
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
   *                    as key type and `%Point_3` as value type}
   *     \cgalParamDefault{`boost::get(CGAL::vertex_point, pm)`}
+  *     \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+  *                     must be available in `PolygonMesh`.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{visitor}
@@ -1552,13 +1559,11 @@ void split(PolygonMesh& pm,
   *
   * adds intersection edges of `iso_cuboid` and `tm` in `tm` and duplicates those edges.
   *
-  * \note `Iso_cuboid_3` must be from the same kernel as the point of the internal vertex point map of `TriangleMesh`.
   * \note `Iso_cuboid_3` must be from the same kernel as the point of the vertex point map of `tm`.
   *
   * \pre \link CGAL::Polygon_mesh_processing::does_self_intersect() `!CGAL::Polygon_mesh_processing::does_self_intersect(tm)` \endlink
   *
   * @tparam TriangleMesh a model of `MutableFaceGraph`, `HalfedgeListGraph`, and `FaceListGraph`.
-  *                      An internal property map for `CGAL::vertex_point_t` must be available.
   * @tparam NamedParameters a sequence of \ref bgl_namedparameters "Named Parameters"
   *
   * @param tm input triangulated surface mesh
@@ -1577,6 +1582,8 @@ void split(PolygonMesh& pm,
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
   *                    as key type and `%Point_3` as value type}
   *     \cgalParamDefault{`boost::get(CGAL::vertex_point, tm)`}
+  *     \cgalParamExtra{If this parameter is omitted, an internal property map for `CGAL::vertex_point_t`
+  *                     must be available in `TriangleMesh`.}
   *   \cgalParamNEnd
   *
   *   \cgalParamNBegin{visitor}
@@ -1644,13 +1651,18 @@ void split(TriangleMesh& tm,
   using params::get_parameter;
   using params::choose_parameter;
 
+  // use the same point type as the vertex point map of `tm`, and do not rely on an internal vertex point map
+  typedef typename GetVertexPointMap<TriangleMesh, NamedParameters>::type VPM;
+  typedef typename boost::property_traits<VPM>::value_type Point_3;
+
   TriangleMesh splitter;
+  auto splitter_vpm = get(dynamic_vertex_property_t<Point_3>(), splitter);
 
   make_hexahedron(iso_cuboid[0], iso_cuboid[1], iso_cuboid[2], iso_cuboid[3],
                   iso_cuboid[4], iso_cuboid[5], iso_cuboid[6], iso_cuboid[7],
-                  splitter, parameters::do_not_triangulate_faces(false));
+                  splitter, parameters::do_not_triangulate_faces(false).vertex_point_map(splitter_vpm));
   const bool do_not_modify = choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
-  return split(tm, splitter, np, params::do_not_modify(do_not_modify));
+  return split(tm, splitter, np, params::do_not_modify(do_not_modify).vertex_point_map(splitter_vpm));
 }
 
 } } //end of namespace CGAL::Polygon_mesh_processing
