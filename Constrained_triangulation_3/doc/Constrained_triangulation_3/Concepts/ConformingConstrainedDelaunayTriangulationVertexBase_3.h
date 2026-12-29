@@ -6,7 +6,7 @@ The concept `ConformingConstrainedDelaunayTriangulationVertexBase_3` refines the
 `TriangulationVertexBase_3` and describes the requirements for a base vertex class of
 the `CGAL::Conforming_constrained_Delaunay_triangulation_3` class.
 
-\cgalRefines{TriangulationVertexBase_3, BaseWithTimeStamp}
+\cgalRefines{TriangulationVertexBase_3, BaseWithTimestamp}
 
 \cgalHasModelsBegin
 \cgalHasModels{CGAL::Conforming_constrained_Delaunay_triangulation_vertex_base_3}

@@ -669,7 +669,7 @@ public:
   }
 
   // Maps the handles of the triangulation being replaced to a value.
-  // With time stamps, a vector indexed by time stamp ; without, a hash map.
+  // With timestamps, a vector indexed by timestamp ; without, a hash map.
   template<typename Handle, typename Value>
   class Old_handle_map
   {
@@ -690,7 +690,7 @@ public:
     Value& operator[](const Handle h)
     {
       if constexpr (has_ts)
-        return m_storage[h->time_stamp()];
+        return m_storage[h->timestamp()];
       else
         return m_storage[h];
     }
@@ -699,20 +699,20 @@ public:
     Storage m_storage;
   };
 
-  // In a freshly built triangulation, renumber the time stamps 0..n-1 in
+  // In a freshly built triangulation, renumber the timestamps 0..n-1 in
   // storage order, i.e. the order of creation.
   // The compact containers of the new TDS were cleared before any insertion,
   // so they already numbered the elements this way : this makes it explicit,
-  // and checks the containers agree (time stamp == index in the container).
+  // and checks the containers agree (timestamp == index in the container).
   template<typename Container>
-  static void reset_time_stamps(Container& container)
+  static void reset_timestamps(Container& container)
   {
     using Element = typename Container::value_type;
     if constexpr (CGAL::internal::Has_timestamp<Element>::value)
     {
       std::size_t ts = 0;
       for (auto it = container.begin(); it != container.end(); ++it)
-        it->set_time_stamp(ts++);
+        it->set_timestamp(ts++);
       // This assertion will fail because the internal data structure does
       // not "agree" with the reindexing. However, this is not a problem because
       // the TDS will no longer be modified and will be dropped after the copy.
@@ -722,7 +722,7 @@ public:
 
   // Rebuilds the triangulation so that its vertices are stored in Hilbert
   // order, and its cells sorted by their lowest ranked vertex.
-  // Time stamps (if present) of the new triangulation are 0..n-1, in storage order.
+  // Timestamps (if present) of the new triangulation are 0..n-1, in storage order.
   // Edges of the 1D complex, with their curve index.
   // `m_c3t3.edges_in_complex()` filters *all* the finite edges of the
   // triangulation. The endpoints of a complex edge lie on curves,
@@ -736,8 +736,8 @@ public:
     using Point_3 = typename Gt::Point_3;
 
     Tr& tr0 = tr();
-    reset_time_stamps(tr0.tds().vertices());
-    reset_time_stamps(tr0.tds().cells());
+    reset_timestamps(tr0.tds().vertices());
+    reset_timestamps(tr0.tds().cells());
 
     // 1. Hilbert order of the finite vertices
     std::vector<Vertex_handle> vertices;

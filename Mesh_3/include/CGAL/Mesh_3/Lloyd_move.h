@@ -25,7 +25,7 @@
 #include <CGAL/Mesh_3/Uniform_sizing_field.h>
 #include <CGAL/Mesh_3/Triangulation_helpers.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/convex_hull_2.h>
 #include <CGAL/ch_graham_andrew.h>
 

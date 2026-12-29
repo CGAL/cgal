@@ -31,7 +31,7 @@
 #include <CGAL/memory.h>
 #include <CGAL/iterator.h>
 #include <CGAL/CC_safe_handle.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Has_member.h>
 #include <CGAL/assertions.h>
 #include <CGAL/IO/io.h>
@@ -219,8 +219,8 @@ namespace internal {
     }
   };
 
-  template <typename T, typename Time_stamper>
-  struct Time_stamp_and_erase_counter_backup_and_restore_guard
+  template <typename T, typename Timestamper>
+  struct Timestamp_and_erase_counter_backup_and_restore_guard
   {
     T* const ptr;
     const unsigned int ec;
@@ -229,18 +229,18 @@ namespace internal {
     using EraseCounterStrategy =
         internal::Erase_counter_strategy<internal::has_increment_erase_counter<T>::value>;
 
-    Time_stamp_and_erase_counter_backup_and_restore_guard(T* ptr)
+    Timestamp_and_erase_counter_backup_and_restore_guard(T* ptr)
       : ptr(ptr), ec(EraseCounterStrategy::erase_counter(ptr))
     {
-      if constexpr (Time_stamper::has_timestamp) {
-        ts = Time_stamper::time_stamp(ptr);
+      if constexpr (Timestamper::has_timestamp) {
+        ts = Timestamper::timestamp(ptr);
       }
     }
 
-    ~Time_stamp_and_erase_counter_backup_and_restore_guard() {
+    ~Timestamp_and_erase_counter_backup_and_restore_guard() {
       EraseCounterStrategy::restore_erase_counter(ptr, ec);
-      if constexpr (Time_stamper::has_timestamp) {
-        Time_stamper::restore_timestamp(ptr, ts);
+      if constexpr (Timestamper::has_timestamp) {
+        Timestamper::restore_timestamp(ptr, ts);
       }
     }
   };
@@ -250,7 +250,7 @@ namespace internal {
 template < class T,
            class Allocator_ = Default,
            class Increment_policy_ = Default,
-           class TimeStamper_ = Default >
+           class Timestamper_ = Default >
 class Compact_container
 {
   typedef Allocator_                                Al;
@@ -260,7 +260,7 @@ class Compact_container
             Addition_size_policy<CGAL_INIT_COMPACT_CONTAINER_BLOCK_SIZE,
                              CGAL_INCREMENT_COMPACT_CONTAINER_BLOCK_SIZE>
           >::type                                   Increment_policy;
-  typedef TimeStamper_                              Ts;
+  typedef Timestamper_                              Ts;
 
   template <typename U> using EraseCounterStrategy =
       internal::Erase_counter_strategy<internal::has_increment_erase_counter<U>::value>;
@@ -268,10 +268,13 @@ class Compact_container
   typedef Compact_container <T, Al, Ip, Ts>         Self;
   typedef Compact_container_traits <T>              Traits;
 public:
-  typedef typename Default::Get< TimeStamper_,
-                                 CGAL::Time_stamper_impl<T> >::type
-                                                    Time_stamper;
-  typedef Time_stamper                              Time_stamper_impl; // backward-compatibility
+  typedef typename Default::Get< Timestamper_,
+                                 CGAL::Timestamper_impl<T> >::type
+                                                    Timestamper;
+#ifndef CGAL_NO_DEPRECATED_CODE
+  typedef Timestamper                               Time_stamper;      // backward-compatibility
+  typedef Timestamper                               Time_stamper_impl; // backward-compatibility
+#endif
 
   typedef T                                         value_type;
   typedef Allocator                                 allocator_type;
@@ -317,7 +320,7 @@ public:
   {
     init();
     block_size = c.block_size;
-    time_stamp = 0;
+    timestamp = 0;
     std::copy(c.begin(), c.end(), CGAL::inserter(*this));
   }
 
@@ -349,12 +352,12 @@ public:
   }
 
   bool check_timestamps_are_valid() const {
-    if constexpr (Time_stamper::has_timestamp) {
+    if constexpr (Timestamper::has_timestamp) {
       for(size_type i = 0, end = capacity(); i < end; ++i) {
         if(!is_used(i)) {
           continue;
         }
-        if(Time_stamper::time_stamp(&operator[](i)) != i) {
+        if(Timestamper::timestamp(&operator[](i)) != i) {
           return false;
         }
       }
@@ -444,13 +447,13 @@ public:
     free_list = clean_pointee(ret);
 
     {
-      internal::Time_stamp_and_erase_counter_backup_and_restore_guard<T, Time_stamper>
+      internal::Timestamp_and_erase_counter_backup_and_restore_guard<T, Timestamper>
           guard(ret);
 
       new (ret) value_type(std::forward<Args>(args)...);
     } // this scope is important: the destructor of the guard has to be called
-      // before the time_stamp is set, otherwise it will be set to the wrong value.
-    Time_stamper::set_time_stamp(ret, time_stamp);
+      // before the timestamp is set, otherwise it will be set to the wrong value.
+    Timestamper::set_timestamp(ret, timestamp);
     CGAL_assertion(type(ret) == USED);
     ++size_;
     return iterator(ret, 0);
@@ -483,7 +486,7 @@ public:
     EraseCounterStrategy<T>::increment_erase_counter(*x);
 
     {
-      internal::Time_stamp_and_erase_counter_backup_and_restore_guard<T, Time_stamper>
+      internal::Timestamp_and_erase_counter_backup_and_restore_guard<T, Timestamper>
           guard(ptr);
 
       std::allocator_traits<allocator_type>::destroy(alloc, ptr);
@@ -722,8 +725,8 @@ public:
     std::swap(free_list, c.free_list);
     all_items.swap(c.all_items);
 
-    // non-atomic swap of time_stamp:
-    c.time_stamp = time_stamp.exchange(c.time_stamp.load());
+    // non-atomic swap of timestamp:
+    c.timestamp = timestamp.exchange(c.timestamp.load());
   }
 private:
   // We store a vector of pointers to all allocated blocks and their sizes.
@@ -735,7 +738,7 @@ private:
   // function considerably when has_trivial_destructor<T>.
   using All_items = std::vector<std::pair<pointer, size_type> >;
 
-  using time_stamp_t = std::atomic<std::size_t>;
+  using timestamp_t = std::atomic<std::size_t>;
 
   void init()
   {
@@ -746,7 +749,7 @@ private:
     first_item = nullptr;
     last_item  = nullptr;
     all_items  = All_items();
-    time_stamp = 0;
+    timestamp = 0;
   }
 
   allocator_type   alloc;
@@ -757,11 +760,11 @@ private:
   pointer          first_item  = nullptr;
   pointer          last_item   = nullptr;
   All_items        all_items   = {};
-  time_stamp_t     time_stamp  = {};
+  timestamp_t      timestamp   = {};
 };
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
-void Compact_container<T, Allocator, Increment_policy, TimeStamper>::merge(Self &d)
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
+void Compact_container<T, Allocator, Increment_policy, Timestamper_>::merge(Self &d)
 {
   CGAL_precondition(&d != this);
 
@@ -797,8 +800,8 @@ void Compact_container<T, Allocator, Increment_policy, TimeStamper>::merge(Self 
   d.init();
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
-void Compact_container<T, Allocator, Increment_policy, TimeStamper>::clear()
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
+void Compact_container<T, Allocator, Increment_policy, Timestamper_>::clear()
 {
   for (typename All_items::iterator it = all_items.begin(), itend = all_items.end();
        it != itend; ++it) {
@@ -816,8 +819,8 @@ void Compact_container<T, Allocator, Increment_policy, TimeStamper>::clear()
   init();
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
-auto Compact_container<T, Allocator, Increment_policy, TimeStamper>::push_back_new_block()
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
+auto Compact_container<T, Allocator, Increment_policy, Timestamper_>::push_back_new_block()
     -> std::pair<pointer, size_type>
 {
   pointer new_block = alloc.allocate(block_size + 2);
@@ -843,8 +846,8 @@ auto Compact_container<T, Allocator, Increment_policy, TimeStamper>::push_back_n
   return result;
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
-void Compact_container<T, Allocator, Increment_policy, TimeStamper>::
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
+void Compact_container<T, Allocator, Increment_policy, Timestamper_>::
 put_block_on_free_list(pointer new_block, size_type block_size)
 {
   // The block actually has a size==block_size+2.
@@ -854,65 +857,65 @@ put_block_on_free_list(pointer new_block, size_type block_size)
   for (size_type i = block_size; i >= 1; --i)
   {
     EraseCounterStrategy<T>::set_erase_counter(*(new_block + i), 0);
-    Time_stamper::initialize_time_stamp(new_block + i);
+    Timestamper::initialize_timestamp(new_block + i);
     put_on_free_list(new_block + i);
   }
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
-void Compact_container<T, Allocator, Increment_policy, TimeStamper>::allocate_new_block()
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
+void Compact_container<T, Allocator, Increment_policy, Timestamper_>::allocate_new_block()
 {
   auto [new_block, block_size] = push_back_new_block();
   put_block_on_free_list(new_block, block_size);
 }
 
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator==(const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator==(const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return lhs.size() == rhs.size() &&
     std::equal(lhs.begin(), lhs.end(), rhs.begin());
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator!=(const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator!=(const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return ! (lhs == rhs);
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator< (const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator< (const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return std::lexicographical_compare(lhs.begin(), lhs.end(),
                                       rhs.begin(), rhs.end());
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator> (const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator> (const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return rhs < lhs;
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator<=(const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator<=(const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return ! (lhs > rhs);
 }
 
-template < class T, class Allocator, class Increment_policy, class TimeStamper >
+template < class T, class Allocator, class Increment_policy, class Timestamper_ >
 inline
-bool operator>=(const Compact_container<T, Allocator, Increment_policy, TimeStamper> &lhs,
-                const Compact_container<T, Allocator, Increment_policy, TimeStamper> &rhs)
+bool operator>=(const Compact_container<T, Allocator, Increment_policy, Timestamper_> &lhs,
+                const Compact_container<T, Allocator, Increment_policy, Timestamper_> &rhs)
 {
   return ! (lhs < rhs);
 }
@@ -940,7 +943,7 @@ namespace internal {
 
     // the initialization with nullptr is required by our Handle concept.
     CC_iterator()
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       : ts(0)
 #endif
     {
@@ -954,8 +957,8 @@ namespace internal {
     CC_iterator(const CC_iterator<
                 std::enable_if_t<(!OtherConst && Const), DSC>,
                 OtherConst> &const_it)
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-        : ts(Time_stamper::time_stamp(const_it.operator->()))
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+        : ts(Timestamper::timestamp(const_it.operator->()))
 #endif
     {
       m_ptr = const_it.operator->();
@@ -968,15 +971,15 @@ namespace internal {
                 OtherConst> &const_it)
     {
       m_ptr = const_it.operator->();
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-      ts = Time_stamper::time_stamp(const_it.operator->());
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+      ts = Timestamper::timestamp(const_it.operator->());
 #endif
       return *this;
     }
 
     // Construction from nullptr
     CC_iterator (std::nullptr_t /*CGAL_assertion_code(n)*/)
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       : ts(0)
 #endif
     {
@@ -986,8 +989,8 @@ namespace internal {
 
   private:
 
-    typedef typename DSC::Time_stamper           Time_stamper;
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+    typedef typename DSC::Timestamper            Timestamper;
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
     std::size_t ts;
 #endif
     pointer m_ptr;
@@ -1002,7 +1005,7 @@ namespace internal {
 
     // For begin()
     CC_iterator(pointer ptr, int, int)
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       : ts(0)
 #endif
     {
@@ -1013,24 +1016,24 @@ namespace internal {
       ++(m_ptr); // if not empty, p = start
       if (DSC::type(m_ptr) == DSC::FREE)
         increment();
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       else
-        ts = Time_stamper::time_stamp(m_ptr);
-#endif // CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+        ts = Timestamper::timestamp(m_ptr);
+#endif // CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
     }
 
     // Construction from raw pointer and for end().
     CC_iterator(pointer ptr, int)
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       : ts(0)
 #endif
     {
       m_ptr = ptr;
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
       if(ptr != nullptr){
-        ts = Time_stamper::time_stamp(m_ptr);
+        ts = Timestamper::timestamp(m_ptr);
       }
-#endif // end CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#endif // end CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
     }
 
     // NB : in case empty container, begin == end == nullptr.
@@ -1048,8 +1051,8 @@ namespace internal {
         if (DSC::type(m_ptr) == DSC::USED ||
             DSC::type(m_ptr) == DSC::START_END)
         {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-          ts = Time_stamper::time_stamp(m_ptr);
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+          ts = Timestamper::timestamp(m_ptr);
 #endif
           return;
         }
@@ -1072,8 +1075,8 @@ namespace internal {
         if (DSC::type(m_ptr) == DSC::USED ||
             DSC::type(m_ptr) == DSC::START_END)
         {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-          ts = Time_stamper::time_stamp(m_ptr);
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+          ts = Timestamper::timestamp(m_ptr);
 #endif
           return;
         }
@@ -1109,12 +1112,12 @@ namespace internal {
     Self operator++(int) { Self tmp(*this); ++(*this); return tmp; }
     Self operator--(int) { Self tmp(*this); --(*this); return tmp; }
 
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-    bool is_time_stamp_valid() const
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+    bool is_timestamp_valid() const
     {
-      return (ts == 0) || (ts == Time_stamper::time_stamp(m_ptr));
+      return (ts == 0) || (ts == Timestamper::timestamp(m_ptr));
     }
-#endif // CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
+#endif // CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
 
     reference operator*() const { return *(m_ptr); }
 
@@ -1123,35 +1126,35 @@ namespace internal {
     // For std::less...
     bool operator<(const CC_iterator& other) const
     {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-      CGAL_assertion( is_time_stamp_valid() );
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+      CGAL_assertion( is_timestamp_valid() );
 #endif
-      return Time_stamper::less(m_ptr, other.m_ptr);
+      return Timestamper::less(m_ptr, other.m_ptr);
     }
 
     bool operator>(const CC_iterator& other) const
     {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-      CGAL_assertion( is_time_stamp_valid() );
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+      CGAL_assertion( is_timestamp_valid() );
 #endif
-      return Time_stamper::less(other.m_ptr, m_ptr);
+      return Timestamper::less(other.m_ptr, m_ptr);
     }
 
     bool operator<=(const CC_iterator& other) const
     {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-      CGAL_assertion( is_time_stamp_valid() );
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+      CGAL_assertion( is_timestamp_valid() );
 #endif
-      return Time_stamper::less(m_ptr, other.m_ptr)
+      return Timestamper::less(m_ptr, other.m_ptr)
           || (*this == other);
     }
 
     bool operator>=(const CC_iterator& other) const
     {
-#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP
-      CGAL_assertion( is_time_stamp_valid() );
+#ifdef CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP
+      CGAL_assertion( is_timestamp_valid() );
 #endif
-      return Time_stamper::less(other.m_ptr, m_ptr)
+      return Timestamper::less(other.m_ptr, m_ptr)
           || (*this == other);
     }
 
@@ -1198,7 +1201,7 @@ namespace internal {
   template <class DSC, bool Const>
   std::size_t hash_value(const CC_iterator<DSC, Const>&  i)
   {
-    typedef Time_stamper_impl<typename DSC::value_type> Stamper;
+    typedef Timestamper_impl<typename DSC::value_type> Stamper;
     return Stamper::hash_value(i.operator->());
   }
 
@@ -1225,12 +1228,12 @@ class Output_rep<CGAL::internal::CC_iterator<DSC, Const> > {
 protected:
   using CC_iterator = CGAL::internal::CC_iterator<DSC, Const>;
   using Compact_container = typename CC_iterator::CC;
-  using Time_stamper = typename Compact_container::Time_stamper;
+  using Timestamper = typename Compact_container::Timestamper;
   CC_iterator it;
 public:
   Output_rep( const CC_iterator it) : it(it) {}
   std::ostream& operator()( std::ostream& out) const {
-    return (out << Time_stamper::display_id(it.operator->()));
+    return (out << Timestamper::display_id(it.operator->()));
   }
 };
 
@@ -1253,7 +1256,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_offset_tag>
 
   using CC_iterator = CGAL::internal::CC_iterator<DSC, Const>;
   using Compact_container = typename CC_iterator::CC;
-  using Time_stamper = typename Compact_container::Time_stamper;
+  using Timestamper = typename Compact_container::Timestamper;
   using Base = Output_rep<CC_iterator>;
   using Base::Base;
 
@@ -1261,7 +1264,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_offset_tag>
     : Base(it), offset(tag.offset) {}
 
   std::ostream& operator()(std::ostream& out) const {
-    out << Time_stamper::display_id(this->it.operator->(), offset);
+    out << Timestamper::display_id(this->it.operator->(), offset);
     return out;
   }
 };
@@ -1272,7 +1275,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_tag>
 {
   using CC_iterator = CGAL::internal::CC_iterator<DSC, Const>;
   using Base = Output_rep<CC_iterator, With_offset_tag>;
-  using Time_stamper = typename Base::Time_stamper;
+  using Timestamper = typename Base::Timestamper;
 
   using Base::Base;
 
@@ -1282,7 +1285,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_tag>
   std::ostream& operator()(std::ostream& out) const {
     this->Base::operator()(out);
     if(this->it.operator->() != nullptr) {
-      if(Time_stamper::time_stamp(this->it.operator->()) == 0)
+      if(Timestamper::timestamp(this->it.operator->()) == 0)
         return out << "= infinite_vertex()";
       return out << "= " << this->it->point();
     }

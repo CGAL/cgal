@@ -2,10 +2,10 @@ template <typename Vertex_handle>
 auto display_vert(Vertex_handle v) {
   std::stringstream os;
   os.precision(17);
-  if(v->time_stamp() == 0) {
+  if(v->timestamp() == 0) {
     os << "inf";
   } else {
-    os << '#' << v->time_stamp() << "=(" << v->point() << ")";
+    os << '#' << v->timestamp() << "=(" << v->point() << ")";
   }
   return os.str();
 };

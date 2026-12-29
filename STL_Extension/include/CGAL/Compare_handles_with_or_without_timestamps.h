@@ -39,7 +39,7 @@ struct Compare_handles_with_or_without_timestamps
   {
     if(h1 == Handle())      return (h2 != Handle());
     else if(h2 == Handle()) return false;
-    else                    return h1->time_stamp() < h2->time_stamp();
+    else                    return h1->timestamp() < h2->timestamp();
   }
 };
 

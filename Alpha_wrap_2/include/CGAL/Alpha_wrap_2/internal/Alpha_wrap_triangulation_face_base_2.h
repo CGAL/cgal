@@ -118,7 +118,7 @@ template <typename Fb>
 class Face_base_with_timestamp
   : public Fb
 {
-  std::size_t time_stamp_ = std::size_t(-2);
+  std::size_t timestamp_ = std::size_t(-2);
 
 public:
   using Has_timestamp = CGAL::Tag_true;
@@ -137,12 +137,12 @@ public:
   { }
 
   Face_base_with_timestamp(const Face_base_with_timestamp& other)
-    : Fb(other), time_stamp_(other.time_stamp_)
+    : Fb(other), timestamp_(other.timestamp_)
   { }
 
 public:
-  std::size_t time_stamp() const { return time_stamp_; }
-  void set_time_stamp(const std::size_t& ts) { time_stamp_ = ts; }
+  std::size_t timestamp() const { return timestamp_; }
+  void set_timestamp(const std::size_t& ts) { timestamp_ = ts; }
 };
 
 } // namespace internal

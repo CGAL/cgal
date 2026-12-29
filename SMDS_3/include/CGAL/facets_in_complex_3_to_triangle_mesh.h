@@ -22,7 +22,7 @@
 #include <CGAL/Kernel_traits.h>
 #include <CGAL/Polygon_mesh_processing/orient_polygon_soup.h>
 #include <CGAL/Polygon_mesh_processing/polygon_soup_to_polygon_mesh.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <boost/tuple/tuple.hpp>
 

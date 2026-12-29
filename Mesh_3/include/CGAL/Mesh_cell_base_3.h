@@ -25,7 +25,7 @@
 #include <CGAL/Mesh_3/Mesh_surface_cell_base_3.h>
 #include <CGAL/SMDS_3/io_signature.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <cstddef>
 #include <istream>
@@ -267,11 +267,11 @@ public:
 
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
 
   ///@}
@@ -286,7 +286,7 @@ private:
 #ifdef CGAL_INTRUSIVE_LIST
   Cell_handle next_intrusive_, previous_intrusive_;
 #endif
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
 };  // end class Mesh_cell_base_3
 

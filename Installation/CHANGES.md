@@ -16,6 +16,16 @@ Release date: June 2027
   [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
   The linear cell complex drawer supports both face and volume values.
 
+### [STL Extensions for CGAL](https://doc.cgal.org/6.4/Manual/packages.html#PkgSTLExtension)
+
+- **Breaking change**: The spelling `time_stamp` has been replaced by `timestamp` in the whole library.
+  In particular, the concept `BaseWithTimeStamp` has been renamed to
+  [`BaseWithTimestamp`](https://doc.cgal.org/6.4/STL_Extension/classBaseWithTimestamp.html),
+  and its member functions `time_stamp()` and `set_time_stamp()` have been renamed to `timestamp()` and
+  `set_timestamp()`. User-defined models of that concept must be updated.
+- The class `CGAL::Triangulation_simplex_base_with_time_stamp` and its header have been deprecated, and replaced by
+  [`CGAL::Triangulation_simplex_base_with_timestamp`](https://doc.cgal.org/6.4/STL_Extension/classCGAL_1_1Triangulation__simplex__base__with__timestamp.html).
+
 ### [Number Types](https://doc.cgal.org/6.4/Manual/packages.html#PkgNumberTypes)
 
 - **Breaking change**: The precisions of `CORE` (the default relative and absolute precisions of `CORE::Expr`, and the

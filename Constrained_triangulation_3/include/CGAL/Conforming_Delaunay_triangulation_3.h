@@ -358,7 +358,7 @@ protected:
       }
       for(auto [v1, v2]: edges_in_conflict) {
         if(self->use_finite_edges_map()) {
-          auto v1_index = v1->time_stamp();
+          auto v1_index = v1->timestamp();
           [[maybe_unused]] auto nb_erased = self->all_finite_edges[v1_index].erase(v2);
           if constexpr (cdt_3_can_use_cxx20_format()) if(self->debug().finite_edges_map() && nb_erased > 0) {
             std::cerr << cdt_3_format("erasing edge {} {}\n", self->display_vert((std::min)(v1, v2)),
@@ -465,7 +465,7 @@ protected:
     auto [v1, v2] = make_sorted_pair(tr().vertices(e));
     if(tr().is_infinite(v1) || tr().is_infinite(v2))
       return;
-    [[maybe_unused]] auto [_, inserted] = all_finite_edges[v1->time_stamp()].insert(v2);
+    [[maybe_unused]] auto [_, inserted] = all_finite_edges[v1->timestamp()].insert(v2);
     if constexpr (cdt_3_can_use_cxx20_format()) if (debug().finite_edges_map() && inserted) {
       if(v2 < v1) std::swap(v1, v2);
       std::cerr << cdt_3_format("new_edge({}, {})\n", display_vert(v1), display_vert(v2));
@@ -598,7 +598,7 @@ public:
         ((debug().finite_edges_map() && use_finite_edges_map()) || !use_finite_edges_map()) && tr().tds().is_edge(va, vb);
 
     if(use_finite_edges_map() && va > vb) std::swap(va, vb);
-    const auto va_index = va->time_stamp();
+    const auto va_index = va->timestamp();
     const bool is_edge_v2 =
         use_finite_edges_map() && all_finite_edges[va_index].find(vb) != all_finite_edges[va_index].end();
 
@@ -683,7 +683,7 @@ public:
     std::pair<Vertex_handle, Vertex_handle> result;
     CGAL_precondition(v->ccdt_3_data().is_Steiner_vertex_on_edge());
     CGAL_assertion(v->ccdt_3_data().number_of_incident_constraints() == 1);
-    const auto v_time_stamp = v->time_stamp();
+    const auto v_timestamp = v->timestamp();
     const auto constrained_polyline_id = v->ccdt_3_data().constrained_polyline_id(*this);
     const auto first = this->constraint_hierarchy.vertices_in_constraint_begin(constrained_polyline_id);
     const auto end =   this->constraint_hierarchy.  vertices_in_constraint_end(constrained_polyline_id);
@@ -694,16 +694,16 @@ public:
     CGAL_assertion(first != end);
     const auto last = std::prev(this->constraint_hierarchy.vertices_in_constraint_end(constrained_polyline_id));
     CGAL_assertion(first != last);
-    CGAL_assertion((*first)->time_stamp() < v_time_stamp);
-    CGAL_assertion((*last)->time_stamp() < v_time_stamp);
+    CGAL_assertion((*first)->timestamp() < v_timestamp);
+    CGAL_assertion((*last)->timestamp() < v_timestamp);
     for(auto it = first; (*it) != v; ++it) {
-      if((*it)->time_stamp() < v_time_stamp) {
+      if((*it)->timestamp() < v_timestamp) {
         result.first = *it;
       }
       CGAL_assertion(it != last);
     }
     for(auto it = last; (*it) != v; --it) {
-      if((*it)->time_stamp() < v_time_stamp) {
+      if((*it)->timestamp() < v_timestamp) {
         result.second = *it;
       }
       CGAL_assertion(it != first);
@@ -1313,9 +1313,9 @@ protected:
   }
 
   void new_vertex(Vertex_handle v) {
-    if(use_finite_edges_map() && v->time_stamp() >= all_finite_edges.size()) {
+    if(use_finite_edges_map() && v->timestamp() >= all_finite_edges.size()) {
       all_finite_edges.emplace_back();
-      CGAL_assertion(v->time_stamp() == all_finite_edges.size() - 1);
+      CGAL_assertion(v->timestamp() == all_finite_edges.size() - 1);
     }
   }
 

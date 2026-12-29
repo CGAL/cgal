@@ -409,12 +409,12 @@ void
 Polyhedral_mesh_domain_with_features_3<GT_,P_,TA_,Tag_,E_tag_>::
 initialize_ts(Polyhedron& p)
 {
-  typedef typename boost::property_map<Polyhedron,vertex_time_stamp_t>::type Vtmap;
-  typedef typename boost::property_map<Polyhedron,halfedge_time_stamp_t>::type Htmap;
-  typedef typename boost::property_map<Polyhedron,face_time_stamp_t>::type Ftmap;
-  Vtmap vtm = get(vertex_time_stamp,p);
-  Htmap htm = get(halfedge_time_stamp,p);
-  Ftmap ftm = get(face_time_stamp,p);
+  typedef typename boost::property_map<Polyhedron,vertex_timestamp_t>::type Vtmap;
+  typedef typename boost::property_map<Polyhedron,halfedge_timestamp_t>::type Htmap;
+  typedef typename boost::property_map<Polyhedron,face_timestamp_t>::type Ftmap;
+  Vtmap vtm = get(vertex_timestamp,p);
+  Htmap htm = get(halfedge_timestamp,p);
+  Ftmap ftm = get(face_timestamp,p);
 
   std::size_t ts = 0;
   for(typename boost::graph_traits<Polyhedron>::vertex_descriptor vd : vertices(p))

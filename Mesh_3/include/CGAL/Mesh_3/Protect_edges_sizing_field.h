@@ -47,7 +47,7 @@
 #include <CGAL/number_utils.h>
 #include <CGAL/STL_Extension/internal/mesh_option_classes.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/unordered_flat_map.h>
 #include <CGAL/unordered_flat_set.h>
 #include <CGAL/use.h>
@@ -1800,7 +1800,7 @@ refine_balls()
     if(forced_stop()) new_sizes.clear();
 
     // The std::map with Vertex_handle as the key is not robust, because
-    // the time stamp of vertices can change during the following loop. The
+    // the timestamp of vertices can change during the following loop. The
     // solution is to copy it in a vector.
     std::vector<std::pair<Vertex_handle, FT> >
       new_sizes_copy(new_sizes.begin(), new_sizes.end());

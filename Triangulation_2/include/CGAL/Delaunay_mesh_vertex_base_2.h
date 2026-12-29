@@ -17,7 +17,7 @@
 
 
 #include <CGAL/Triangulation_vertex_base_2.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 namespace CGAL {
 
@@ -64,11 +64,11 @@ public:
 #ifdef CGAL_MESH_2_DEBUG_REFINEMENT_POINTS
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const { return time_stamp_; }
+  std::size_t timestamp() const { return timestamp_; }
 
-  void set_time_stamp(const std::size_t& ts) { time_stamp_ = ts; }
+  void set_timestamp(const std::size_t& ts) { timestamp_ = ts; }
 
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 #endif // CGAL_MESH_2_DEBUG_REFINEMENT_POINTS
 };
 

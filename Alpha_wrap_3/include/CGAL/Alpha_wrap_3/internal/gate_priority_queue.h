@@ -113,10 +113,10 @@ struct Less_gate
     if(a.priority() == b.priority())
     {
       // arbitrary, the sole purpose is to make it a total order for determinism
-      if(a.facet().first->time_stamp() == b.facet().first->time_stamp())
+      if(a.facet().first->timestamp() == b.facet().first->timestamp())
         return a.facet().second < b.facet().second;
 
-      return a.facet().first->time_stamp() < b.facet().first->time_stamp();
+      return a.facet().first->timestamp() < b.facet().first->timestamp();
     }
 
     return a.priority() > b.priority();
@@ -177,7 +177,7 @@ struct Gate_ID_PM
     using Facet = typename Tr::Facet;
 
     const Facet& f = k.facet();
-    return (4 * f.first->time_stamp() + f.second);
+    return (4 * f.first->timestamp() + f.second);
   }
 };
 

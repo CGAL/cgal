@@ -15,7 +15,7 @@
 
 #include <CGAL/license/Mesh_3.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <vtkPoints.h>
 #include <vtkUnstructuredGrid.h>

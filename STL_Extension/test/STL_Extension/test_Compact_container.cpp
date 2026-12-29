@@ -12,7 +12,7 @@
 #include <CGAL/Default.h>
 #include <CGAL/Compact_container.h>
 #include <CGAL/Random.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <CGAL/tags.h>
 #include <CGAL/use.h>
@@ -46,15 +46,15 @@ struct Node_1
   ///@{
   typedef Has_timestamp_ Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
   ///@}
   int m_erase_counter;
-  std::size_t time_stamp_ = CGAL::Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = CGAL::Timestamper<void>::invalid_timestamp;
 };
 
 class Node_2
@@ -285,18 +285,18 @@ void test_index(const Cont &C)
 }
 
 template < class Cont >
-void test_time_stamps() {
+void test_timestamps() {
   Cont c1;
   for (std::size_t i = 0 ; i < 10 ; ++i)
     c1.emplace();
   typename Cont::iterator it = c1.begin();
   for (std::size_t i = 0 ; i < 10 ; ++i) {
-    assert(i == it++->time_stamp());
+    assert(i == it++->timestamp());
   }
   Cont c2(c1);
   it = c2.begin();
   for (std::size_t i = 0 ; i < 10 ; ++i) {
-    assert(i == it++->time_stamp());
+    assert(i == it++->timestamp());
   }
 }
 
@@ -359,7 +359,7 @@ int main()
   typedef CGAL::Compact_container<T1,
                                   CGAL::Default,
                                   CGAL::Default,
-                                  CGAL::Time_stamper<T1> > C4;
+                                  CGAL::Timestamper<T1> > C4;
                                           //    with timestamps
 
   typedef Node_2 T3;
@@ -370,26 +370,26 @@ int main()
   C3 c3;  test(c3);
   C4 c4;  test(c4);
 
-  test_time_stamps<C4>();
+  test_timestamps<C4>();
 
-  // Check the time stamper policies
-  if(! std::is_base_of<CGAL::Time_stamper<T1>,
-     C1::Time_stamper>::value)
+  // Check the timestamper policies
+  if(! std::is_base_of<CGAL::Timestamper<T1>,
+     C1::Timestamper>::value)
   {
     std::cerr << "Error timestamper of C1\n"; return 1;
   }
-  if(! std::is_base_of<CGAL::No_time_stamp<T2>,
-     C2::Time_stamper>::value)
+  if(! std::is_base_of<CGAL::No_timestamp<T2>,
+     C2::Timestamper>::value)
   {
     std::cerr << "Error timestamper of C2\n"; return 1;
   }
-  if(! std::is_base_of<CGAL::No_time_stamp<T3>,
-     C3::Time_stamper>::value)
+  if(! std::is_base_of<CGAL::No_timestamp<T3>,
+     C3::Timestamper>::value)
   {
     std::cerr << "Error timestamper of C3\n"; return 1;
   }
-  if(! std::is_base_of<CGAL::Time_stamper<T1>,
-     C4::Time_stamper>::value)
+  if(! std::is_base_of<CGAL::Timestamper<T1>,
+     C4::Timestamper>::value)
   {
     std::cerr << "Error timestamper of C4\n"; return 1;
   }

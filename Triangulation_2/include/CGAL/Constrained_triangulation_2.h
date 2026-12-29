@@ -951,15 +951,15 @@ find_intersected_faces(Vertex_handle vaa,
   {
     std::cerr <<CGAL::internal::cdt_2_indent_level
               << "> (#"
-              << edge_it->first->vertex(cw(edge_it->second))->time_stamp()
+              << edge_it->first->vertex(cw(edge_it->second))->timestamp()
               << ", #"
-              << edge_it->first->vertex(ccw(edge_it->second))->time_stamp()
+              << edge_it->first->vertex(ccw(edge_it->second))->timestamp()
               << ")\n";
   }
   std::cerr << CGAL::internal::cdt_2_indent_level
-            << "> current face is ( #" << current_face->vertex(0)->time_stamp()
-            << " #" << current_face->vertex(1)->time_stamp()
-            << " #" << current_face->vertex(2)->time_stamp() << " )\n";
+            << "> current face is ( #" << current_face->vertex(0)->timestamp()
+            << " #" << current_face->vertex(1)->timestamp()
+            << " #" << current_face->vertex(2)->timestamp() << " )\n";
 #endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
 
   if(current_face->is_constrained(ind)) {
@@ -1534,9 +1534,9 @@ remove_constrained_edge(Face_handle f, int i)
 #ifdef CGAL_CDT_2_DEBUG_INTERSECTIONS
   std::cerr << CGAL::internal::cdt_2_indent_level
             << "CT_2::remove_constrained_edge ( #"
-            << f->vertex(cw(i))->time_stamp()
+            << f->vertex(cw(i))->timestamp()
             << ", #"
-            << f->vertex(ccw(i))->time_stamp()
+            << f->vertex(ccw(i))->timestamp()
             << ")\n";
 #endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
   f->set_constraint(i, false);

@@ -51,7 +51,7 @@
 #include <CGAL/number_utils.h>
 #include <CGAL/Periodic_3_Delaunay_triangulation_traits_3.h>
 #include <CGAL/Periodic_3_Delaunay_triangulation_3.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Mesh_3/internal/Polyline.h>
 
 #include <CGAL/boost/iterator/transform_iterator.hpp>
@@ -2365,7 +2365,7 @@ refine_balls()
     }
 
     // The std::map with Vertex_handle as the key is not robust, because
-    // the time stamp of vertices can change during the following loop. The
+    // the timestamp of vertices can change during the following loop. The
     // solution is to copy it in a vector.
     std::vector<std::pair<Vertex_handle, FT> >
       new_sizes_copy(new_sizes.begin(), new_sizes.end());

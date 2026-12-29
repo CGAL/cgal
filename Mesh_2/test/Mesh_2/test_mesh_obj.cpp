@@ -17,7 +17,7 @@
 #include <CGAL/IO/OBJ.h>
 #include <CGAL/IO/write_VTU.h>
 #include <CGAL/Triangulation_conformer_2.h>
-#include <CGAL/Triangulation_simplex_base_with_time_stamp.h>
+#include <CGAL/Triangulation_simplex_base_with_timestamp.h>
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 
 #include <algorithm>
@@ -36,7 +36,7 @@ using FT = K::FT;
 using Point_2 = K::Point_2;
 using Vector_2 = K::Vector_2;
 
-using Vb = CGAL::Triangulation_simplex_base_with_time_stamp<
+using Vb = CGAL::Triangulation_simplex_base_with_timestamp<
     CGAL::Triangulation_vertex_base_with_info_2<std::size_t, K, CGAL::Triangulation_vertex_base_2<K>>>;
 using Fb = CGAL::Delaunay_mesh_face_base_2<K>;
 using Tds = CGAL::Triangulation_data_structure_2<Vb, Fb>;

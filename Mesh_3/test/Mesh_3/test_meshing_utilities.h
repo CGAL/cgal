@@ -46,19 +46,19 @@
 struct Bisection_tag {};
 struct Polyhedral_tag {};
 
-// Verify that the time stamps of vertices and cells are strictly
+// Verify that the timestamps of vertices and cells are strictly
 // increasing
 template <typename C3t3>
-void verify_time_stamps(const C3t3& c3t3, CGAL::Sequential_tag) {
+void verify_timestamps(const C3t3& c3t3, CGAL::Sequential_tag) {
   typedef typename C3t3::Triangulation::Triangulation_data_structure TDS;
   const TDS& tds = c3t3.triangulation().tds();
   {
     typename TDS::Vertex_iterator prev = tds.vertices_begin();
-    assert(0 == prev->time_stamp());
+    assert(0 == prev->timestamp());
     typename TDS::Vertex_iterator vit = prev;
     ++vit;
     for(; vit != tds.vertices_end(); ++vit, ++prev) {
-      assert(prev->time_stamp() < vit->time_stamp());
+      assert(prev->timestamp() < vit->timestamp());
     }
   }
   {
@@ -66,16 +66,16 @@ void verify_time_stamps(const C3t3& c3t3, CGAL::Sequential_tag) {
     typename TDS::Cell_iterator cit = prev;
     ++cit;
     for(; cit != tds.cells_end(); ++cit, ++prev) {
-      assert(prev->time_stamp() < cit->time_stamp());
+      assert(prev->timestamp() < cit->timestamp());
     }
   }
   assert(tds.vertices().check_timestamps_are_valid());
   assert(tds.cells().check_timestamps_are_valid());
 }
 
-// Do not verify time stamps in parallel mode
+// Do not verify timestamps in parallel mode
 template <typename C3t3>
-void verify_time_stamps(const C3t3&, CGAL::Parallel_tag) {}
+void verify_timestamps(const C3t3&, CGAL::Parallel_tag) {}
 
 template <typename K>
 struct Tester
@@ -200,7 +200,7 @@ struct Tester
                    const std::size_t min_cells_expected = 0,
                    const std::size_t max_cells_expected = STD_SIZE_T_MAX ) const
   {
-    verify_time_stamps(c3t3, typename C3t3::Concurrency_tag());
+    verify_timestamps(c3t3, typename C3t3::Concurrency_tag());
     //-------------------------------------------------------
     // Verifications
     //-------------------------------------------------------

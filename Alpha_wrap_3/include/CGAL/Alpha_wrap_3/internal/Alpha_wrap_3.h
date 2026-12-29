@@ -1389,7 +1389,7 @@ private:
         m_tr.incident_cells(vh, std::back_inserter(new_cells));
         for(const Cell_handle& new_ch : new_cells)
         {
-          // std::cout << "new cell has time stamp " << new_ch->time_stamp() << std::endl;
+          // std::cout << "new cell has timestamp " << new_ch->timestamp() << std::endl;
           new_ch->set_label(m_tr.is_infinite(new_ch) ? Cell_label::OUTSIDE : Cell_label::INSIDE);
         }
 

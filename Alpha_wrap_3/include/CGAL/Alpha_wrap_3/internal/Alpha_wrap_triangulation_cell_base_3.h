@@ -14,7 +14,7 @@
 
 #include <CGAL/license/Alpha_wrap_3.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Delaunay_triangulation_cell_base_with_circumcenter_3.h>
 #include <cstddef>
 
@@ -119,7 +119,7 @@ template <typename Cb>
 class Cell_base_with_timestamp
   : public Cb
 {
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
 public:
   using Has_timestamp = CGAL::Tag_true;
@@ -138,12 +138,12 @@ public:
   { }
 
   Cell_base_with_timestamp(const Cell_base_with_timestamp& other)
-    : Cb(other), time_stamp_(other.time_stamp_)
+    : Cb(other), timestamp_(other.timestamp_)
   { }
 
 public:
-  std::size_t time_stamp() const { return time_stamp_; }
-  void set_time_stamp(const std::size_t& ts) { time_stamp_ = ts; }
+  std::size_t timestamp() const { return timestamp_; }
+  void set_timestamp(const std::size_t& ts) { timestamp_ = ts; }
 };
 
 } // namespace internal

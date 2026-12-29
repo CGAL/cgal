@@ -916,7 +916,7 @@ insert_subconstraint(Vertex_handle vaa,
               << "CT_plus_2::insert_subconstraint, the segment ( " << display_vertex(vaa)
               << " , " << display_vertex(vbb)
               << " ) is an edge with #"
-              << vi->time_stamp() << "= " << vi->point()
+              << vi->timestamp() << "= " << vi->point()
               << '\n';
 #endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
       if constexpr (std::is_same_v<Intersection_tag, No_constraint_intersection_tag>) {
@@ -1120,9 +1120,9 @@ insert(const Point& a, Locate_type lt, Face_handle loc, int li)
 #ifdef CGAL_CDT_2_DEBUG_INTERSECTIONS
     std::cerr << CGAL::internal::cdt_2_indent_level
               << "  CT_plus_2::insert(" << a << ") = #"
-              << va->time_stamp()
-              << "   insert in constrained edge:  #" << v1->time_stamp() << "= " << v1->point()
-              << " , #" << v2->time_stamp() << "= " << v2->point()
+              << va->timestamp()
+              << "   insert in constrained edge:  #" << v1->timestamp() << "= " << v1->point()
+              << " , #" << v2->timestamp() << "= " << v2->point()
               << std::endl;
 #endif
     hierarchy().split_constraint(v1,v2,va);
@@ -1192,7 +1192,7 @@ intersect(Face_handle f, int i,
   std::cerr << CGAL::internal::cdt_2_indent_level
             << "CT_plus_2::intersect segment ( " << display_vertex(va)
             << " , " << display_vertex(vb)
-            << " ) with edge ( #"<< vc->time_stamp() << "= " << vc->point()
+            << " ) with edge ( #"<< vc->timestamp() << "= " << vc->point()
             << " , " << display_vertex(vd)
             << " , Exact_intersections_tag)\n";
 #endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
@@ -1232,7 +1232,7 @@ intersect(Face_handle f, int i,
   std::cerr << CGAL::internal::cdt_2_indent_level
             << "CT_plus_2::intersect segment ( " << display_vertex(vaa)
             << " , " << display_vertex(vbb)
-            << " ) with edge ( #"<< vcc->time_stamp() << "= " << vcc->point()
+            << " ) with edge ( #"<< vcc->timestamp() << "= " << vcc->point()
             << " , " << display_vertex(vdd)
             << " , Exact_predicates_tag)\n";
 #endif // CGAL_CDT_2_DEBUG_INTERSECTIONS

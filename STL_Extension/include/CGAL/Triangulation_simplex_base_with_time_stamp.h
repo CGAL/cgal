@@ -1,5 +1,7 @@
-// Copyright (c) 2023  GeometryFactory Sarl (France).
+// Copyright (c) 2023 GeometryFactory Sarl (France)
 // All rights reserved.
+//
+// This file is part of CGAL (www.cgal.org)
 //
 // $URL$
 // $Id$
@@ -7,51 +9,24 @@
 //
 // Author(s)     : Laurent Rineau
 
-#ifndef CGAL_SIMPLEX_BASE_WITH_TIME_STAMP_H
-#define CGAL_SIMPLEX_BASE_WITH_TIME_STAMP_H
+#ifndef CGAL_TRIANGULATION_SIMPLEX_BASE_WITH_TIME_STAMP_H
+#define CGAL_TRIANGULATION_SIMPLEX_BASE_WITH_TIME_STAMP_H
 
-#include <CGAL/tags.h> // for Tag_true
-#include <cstddef>     // for std::size_t
-#include <string>
+#define CGAL_DEPRECATED_HEADER "<CGAL/Triangulation_simplex_base_with_time_stamp.h>"
+#define CGAL_REPLACEMENT_HEADER "<CGAL/Triangulation_simplex_base_with_timestamp.h>"
+#include <CGAL/Installation/internal/deprecation_warning.h>
 
+#ifndef CGAL_NO_DEPRECATED_CODE
+
+#include <CGAL/Triangulation_simplex_base_with_timestamp.h>
 
 namespace CGAL {
 
-template <class T> struct Get_io_signature;
-
-/// @brief A base class with a time stamp.
-///
-/// This class is a base class that can be used to add a time stamp to any class.
-/// \cgalModels{BaseWithTimeStamp}
 template <typename BaseWithTSBase>
-class Triangulation_simplex_base_with_time_stamp
-  : public BaseWithTSBase
- {
-  std::size_t time_stamp_ = static_cast<std::size_t>(-2);
-
-public:
-  using BaseWithTSBase::BaseWithTSBase;
-
-  using Has_timestamp = CGAL::Tag_true;
-
-  std::size_t time_stamp() const {
-    return time_stamp_;
-  }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
-  }
-
-  template < class TDS >
-  struct Rebind_TDS {
-    typedef typename BaseWithTSBase::template Rebind_TDS<TDS>::Other Base2;
-    typedef Triangulation_simplex_base_with_time_stamp<Base2> Other;
-  };
-
-  static std::string io_signature() {
-    return Get_io_signature<BaseWithTSBase>()();
-  }
-};
+using Triangulation_simplex_base_with_time_stamp CGAL_DEPRECATED = Triangulation_simplex_base_with_timestamp<BaseWithTSBase>;
 
 } // namespace CGAL
 
-#endif // CGAL_SIMPLEX_BASE_WITH_TIME_STAMP_H
+#endif // CGAL_NO_DEPRECATED_CODE
+
+#endif // CGAL_TRIANGULATION_SIMPLEX_BASE_WITH_TIME_STAMP_H
