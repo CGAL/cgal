@@ -468,6 +468,17 @@ typedef unsigned long FPU_CW_t;
 #define CGAL_FE_UPWARD       (0x400000)
 #define CGAL_FE_DOWNWARD     (0x800000)
 
+#elif defined __wasm__
+// The rounding mode is always to nearest. Do not rely on <fenv.h>: with WASI
+// it only defines FE_TONEAREST.
+#define CGAL_IA_SETFPCW(CW) CGAL_USE(CW)
+#define CGAL_IA_GETFPCW(CW) CW = CGAL_FE_TONEAREST
+typedef int FPU_CW_t;
+#define CGAL_FE_TONEAREST    (0x0)
+#define CGAL_FE_TOWARDZERO   (0x1)
+#define CGAL_FE_UPWARD       (0x2)
+#define CGAL_FE_DOWNWARD     (0x3)
+
 #else
 // This is a version following the ISO C99 standard, which aims at portability.
 // The drawbacks are speed on one hand, and also, on x86, it doesn't fix the
