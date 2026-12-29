@@ -62,7 +62,7 @@ typedef Traits_2::Polygon_with_holes_2             Polygon_with_holes_2;
  * is displayed if the validation result doesn't equal is_valid.
  */
 
-bool test(const std::string& filename, std::ofstream& outfile)
+bool test(const std::string& filename)
 {
   std::ifstream input_file(filename.c_str());
 
@@ -84,16 +84,8 @@ bool test(const std::string& filename, std::ofstream& outfile)
   Polygon_with_holes_2 P(outer_pgn, holes.begin(), holes.end());
   Traits_2 tr;
   bool test_valid = CGAL::is_valid_polygon_with_holes(P, tr);
-  bool res = true;
-  if (test_valid != is_valid) {
-    res = false;
-    outfile << "Error validating " << filename <<std::endl;
-    //outfile << "P = " ;
-    //print_polygon_with_holes (P);
-    outfile << std::endl;
-  }
   input_file.close();
-  return res;
+  return test_valid == is_valid;
 }
 
 void special_warnings(const char*, const char* expr, const char* file, int line,
@@ -115,12 +107,6 @@ int main()
   CGAL::set_warning_handler(special_warnings);
   std::string testfile_prefix("data/validation/test");
   std::string testfile_suffix(".dat");
-  const char* output_filename("data/validation/validation_test_output.txt");
-  std::ofstream output_file (output_filename);
-  if (! output_file.is_open()) {
-    std::cerr << "Failed to open the " << output_filename <<std::endl;
-    return (1);
-  }
 
   int result = 0;
   for (size_t i = 1; i < 19; ++i) {
@@ -129,7 +115,7 @@ int main()
     strs << i;
     strs >> si;
     std::string filename = testfile_prefix + si + testfile_suffix;
-    bool res =  test(filename, output_file);
+    bool res =  test(filename);
     if (!res) {
       std::cout << "test " << i << " failed" << std::endl;
       result = 1;
