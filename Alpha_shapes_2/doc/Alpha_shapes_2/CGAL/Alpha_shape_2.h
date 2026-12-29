@@ -199,6 +199,16 @@ FT alpha = 0,
 Mode m = GENERAL);
 
 /*!
+Builds an alpha shape of mode `m` from the triangulation `dt`, which is moved from,
+for a positive \f$ \alpha\f$-value `alpha`.
+\pre `alpha` \f$ \geq~0\f$.
+*/
+Alpha_shape_2(
+Dt&& dt,
+FT alpha = 0,
+Mode m = GENERAL);
+
+/*!
 Initializes the family of alpha-shapes with the points in the range
 `[first,last)` and
 introduces an \f$ \alpha\f$-shape for a positive \f$ \alpha\f$-value

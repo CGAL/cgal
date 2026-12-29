@@ -82,6 +82,12 @@ and sets the alpha value to `alpha`.
 Fixed_alpha_shape_3(Dt& dt,FT alpha = 0);
 
 /*!
+builds a fixed alpha shape from the triangulation `dt`, which is moved from,
+and sets the alpha value to `alpha`.
+*/
+Fixed_alpha_shape_3(Dt&& dt, FT alpha = 0);
+
+/*!
 builds a fixed alpha shape for the points in the range
 `[first,last)` and sets the alpha value to `alpha`.
 \tparam InputIterator must be an input iterator with value type `Point` (the type point of the underlying triangulation.)

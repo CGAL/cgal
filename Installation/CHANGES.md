@@ -4,6 +4,17 @@
 
 Release date: June 2027
 
+### [2D Alpha Shapes](https://doc.cgal.org/6.4/Manual/packages.html#PkgAlphaShapes2)
+
+- Added a constructor of `CGAL::Alpha_shape_2` that takes the triangulation by rvalue reference,
+  so that a temporary or a triangulation passed with `std::move()` can be used directly.
+
+### [3D Alpha Shapes](https://doc.cgal.org/6.4/Manual/packages.html#PkgAlphaShapes3)
+
+- Added constructors of `CGAL::Alpha_shape_3` and `CGAL::Fixed_alpha_shape_3` that take the
+  triangulation by rvalue reference, so that a temporary or a triangulation passed with `std::move()`
+  can be used directly.
+
 ### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
 - Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
