@@ -12,6 +12,10 @@ int main()
 
 #include <CGAL/cpp_float.h>
 
+#include <cassert>
+#include <cmath>
+#include <limits>
+
 template<class NT>
 void test1(){
   NT z;
@@ -36,9 +40,46 @@ void test1(){
   assert(e-e==0);
 }
 
+// Checks the construction from `d`, without relying only on `to_double()`
+void test_double(double d)
+{
+  const CGAL::cpp_float f(d);
+  assert(f.to_double() == d);
+  assert(-f == CGAL::cpp_float(-d));
+  assert(f + f == CGAL::cpp_float(2 * d));
+  assert(CGAL::compare(CGAL::cpp_float(2 * d), f) == CGAL::sign(d));
+}
+
+void test_construction_from_double()
+{
+  typedef std::numeric_limits<double> Limits;
+
+  // the lowest bit set is at each possible position in the mantissa
+  for(int i = 0; i <= 52; ++i) {
+    const double low = std::ldexp(1., -i);
+    test_double(low);
+    test_double(1. + low);
+    test_double(-1. - low);
+    test_double(2. - low);
+    assert(CGAL::cpp_float(low) * CGAL::cpp_float(std::ldexp(1., i)) == CGAL::cpp_float(1));
+  }
+
+  // smallest normal numbers, and denormal numbers
+  test_double((Limits::min)());
+  test_double(std::nextafter((Limits::min)(), 1.));
+  test_double(std::nextafter((Limits::min)(), 0.));
+  for(int i = 0; i < 52; ++i) {
+    const double d = std::ldexp(Limits::denorm_min(), i);
+    test_double(d);
+    test_double(-d);
+    test_double(d + Limits::denorm_min());
+  }
+}
+
 int main()
 {
   test1<CGAL::cpp_float>();
+  test_construction_from_double();
 
   double d = -0;
   CGAL::cpp_float zero(d);
