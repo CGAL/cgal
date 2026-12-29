@@ -181,13 +181,12 @@ public :
   bool insert(const Key& k, const Data& d)
     {
 #ifdef CGAL_USE_BOOST_BIMAP
-      direct_iterator hint = boost_bimap.left.lower_bound(k);
-
-      if(hint != boost_bimap.left.end() && hint->first == k)
-        return false;
-
-      boost_bimap.left.insert(hint, Direct_entry(k, d));
-      return true;
+      // Do not use an insertion with a hint here: Boost.MultiIndex forwards the
+      // hint to the index sorted by `Data`, and the order of entries with
+      // equivalent data would then depend on the order of the keys, that is
+      // on memory addresses if `Key` is a handle without time stamp.
+      // Without hint, those entries are sorted by order of insertion.
+      return boost_bimap.left.insert(Direct_entry(k, d)).second;
 #else
       direct_iterator direct_hint = direct_func().lower_bound(k);
 
