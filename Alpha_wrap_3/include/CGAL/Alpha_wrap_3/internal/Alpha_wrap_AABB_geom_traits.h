@@ -186,7 +186,6 @@ public:
     bool operator()(const Ball_3& ball,
                     const CGAL::Bbox_3& bb) const
     {
-      typename GT::Construct_bbox_3 bbox = m_base_traits.construct_bbox_3_object();
       typename GT::Construct_point_3 point = m_base_traits.construct_point_3_object();
       typename GT::Has_on_bounded_side_3 has_on_bounded_side = m_base_traits.has_on_bounded_side_3_object();
 
