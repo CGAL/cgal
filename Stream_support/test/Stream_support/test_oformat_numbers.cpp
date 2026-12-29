@@ -74,16 +74,31 @@ void check_integer()
 #endif
 }
 
+// Numbers that are exactly halfway between two outputs are rounded to even by `std::to_chars()`,
+// but `operator<<` rounds them away from zero with some versions of the Windows runtime.
+bool operator_rounds_ties_to_even()
+{
+  std::ostringstream os;
+  os.precision(1);
+  os << 2.5;
+  return os.str() == "2";
+}
+
 template <class T>
 void check_floating_point()
 {
   using limits = std::numeric_limits<T>;
+  const bool skip_ties = !operator_rounds_ties_to_even();
   for(T t : {T(0), T(1), T(1.5), T(0.1), T(1) / T(3), T(2) / T(3), T(100), T(123456), T(1234567),
              T(1e-4), T(1e-5), T(9.9999995e-5), T(0.5), T(2.5), T(0.125), T(999999.5),
              T(1e10), T(1e22), T(1e-30), T(3.14159265358979323846), T(6.02214076e23),
              (limits::min)(), (limits::max)(), limits::denorm_min(), limits::epsilon(),
              limits::infinity(), limits::quiet_NaN()})
   {
+    // the only values above for which the rounding of ties changes the compared output
+    if(skip_ties && (t == T(2.5) || t == T(0.125) || t == limits::epsilon()))
+      continue;
+
     check_all_formats(t);
     check_all_formats(T(-t));
   }
