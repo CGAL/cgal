@@ -21,14 +21,18 @@
 #include <CGAL/Boolean_set_operations_2/Gps_default_dcel.h>
 #include <CGAL/Boolean_set_operations_2/Gps_on_surface_base_2.h>
 #include <CGAL/Arrangement_2/Arr_default_planar_topology.h>
+#include <CGAL/Arrangement_2/Arr_traits_adaptor_2.h>
 #include <CGAL/Surface_sweep_2.h>
 #include <CGAL/Surface_sweep_2/Default_visitor.h>
 #include <CGAL/Arr_default_overlay_traits.h>
-#include <CGAL/Arr_naive_point_location.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <iostream>
-#include <list>
 #include <iterator>
+#include <list>
+#include <utility>
+#include <vector>
 
 namespace CGAL {
 
@@ -325,154 +329,91 @@ is_closed_polygon_with_holes(const typename Traits_2::Polygon_with_holes_2& pgn,
   return true;
 }
 
-// templated point location version
-template <typename Traits_2, typename PointLocation>
-bool
-is_crossover_outer_boundary(const typename Traits_2::Polygon_with_holes_2& pgn,
-                            const Traits_2& traits, PointLocation& pl)
+/*! determines whether the closed boundary given by a sequence of curves crosses
+ * itself at a vertex. At every point that the boundary visits more than once,
+ * the incident curves are sorted around the point. The boundary crosses itself
+ * iff the pairs of curves of two such visits interleave.
+ * \pre the boundary is closed, and the curves are pairwise disjoint in their
+ *      interiors.
+ */
+template <typename Traits_2>
+bool is_boundary_crossing_itself
+(const std::vector<typename Traits_2::X_monotone_curve_2>& curves,
+ const Traits_2& traits)
 {
-  typedef typename Traits_2::Curve_const_iterator    Curve_const_iterator;
-  typedef std::pair<Curve_const_iterator,Curve_const_iterator>    Cci_pair;
+  using Point_2 = typename Traits_2::Point_2;
+  using Curve_visit = std::pair<std::size_t, std::size_t>; // (curve, visit)
 
-  typedef typename Traits_2::Point_2                 Point_2;
-  typedef typename Traits_2::Compare_endpoints_xy_2  Compare_endpoints_xy_2;
-  typedef typename Traits_2::Construct_min_vertex_2  Construct_min_vertex_2;
-  typedef typename Traits_2::Construct_max_vertex_2  Construct_max_vertex_2;
-  typedef CGAL::Gps_default_dcel<Traits_2>           Dcel;
+  const std::size_t n = curves.size();
+  Gps_traits_adaptor<Traits_2> gps_adaptor(traits);
+  auto ctr_vertex = gps_adaptor.construct_vertex_2_object();
+  auto cmp_xy = traits.compare_xy_2_object();
 
-  // IMPORTATNT! TODO!
-  // Currently the topology traits is the bounded planar traits. This
-  // should be replaced with a templated topology traits!
-  typedef typename Default_planar_topology<Traits_2, Dcel>::Traits
-                                                     Topology_traits;
-  typedef CGAL::Gps_on_surface_base_2<Traits_2, Topology_traits>
-    Polygon_set_2;
-
-  typedef typename Polygon_set_2::Arrangement_on_surface_2 Arrangement_2;
-  typedef typename Arrangement_2::Halfedge_handle          Halfedge_handle;
-  typedef typename Arrangement_2::Vertex_handle            Vertex_handle;
-  typedef typename Arrangement_2::Vertex_const_handle      Vertex_const_handle;
-  typedef typename Traits_2::Curve_const_iterator          Curve_const_iterator;
-
-  typename std::list<Halfedge_handle>           he_path;
-  typename std::list<Halfedge_handle>::iterator he_itr;
-  //functors used throughout the function
-  Construct_min_vertex_2 min_functor = traits.construct_min_vertex_2_object();
-  Construct_max_vertex_2 max_functor = traits.construct_max_vertex_2_object();
-  Compare_endpoints_xy_2 cmp_endpoints =  traits.compare_endpoints_xy_2_object();
-
-  Cci_pair itr_pair = traits.construct_curves_2_object()(pgn.outer_boundary());
-  Curve_const_iterator  begin = itr_pair.first;
-  Curve_const_iterator  end = itr_pair.second;
-  if (begin == end) return true;  // An empty polygon is valid.
-  // handles to consecutive curves
-  Curve_const_iterator curr, next;
-  curr = next = begin;
-  // handles to vertices for insert. one maintains the current curve (already
-  // inserted) and next curve's joint vertex.
-  // the other maintains the next curve's second vertex if it already exists in
-  // the arrangement.
-  Vertex_handle joint_ver, second_ver;
-  // closed check guarantees polygon has more than 1 curve
-  ++next;
-  // halfedge handle whose target is always the joint vertex between next and
-  // curr.
-  Halfedge_handle last_he;
-
-  Polygon_set_2 gps(traits);
-  Arrangement_2& arr = gps.arrangement();
-  pl.attach(arr);
-
-  // insert first edge lexicographically to arrangement
-  // compute the joint vertex and insert to the path list a halfedge whose
-  // target is the joint vertex
-  last_he = CGAL::insert_non_intersecting_curve(arr, *curr);
-  if  (cmp_endpoints(*curr) == SMALLER) {
-    // polygon's boundary first curve is in lexicographic direction
-    joint_ver = last_he->target();
-    he_path.push_back(last_he);
+  // The i-th visit enters a vertex along curve i and leaves it along the next.
+  std::vector<Point_2> points;
+  std::vector<std::size_t> visits;
+  points.reserve(n);
+  visits.reserve(n);
+  for (std::size_t i = 0; i < n; ++i) {
+    points.push_back(ctr_vertex(curves[i], 1));
+    visits.push_back(i);
   }
-  else { // polygon's boundary first curve not lexicographic
-    joint_ver = last_he->source();
-    he_path.push_back(last_he->twin());
-  }
+  std::sort(visits.begin(), visits.end(),
+            [&](std::size_t i, std::size_t j)
+            { return cmp_xy(points[i], points[j]) == SMALLER; });
 
-  /* insert the rest of the curves to the arrangement efficiently the previous
-   * closed polygon check guarantees equal_func
-   * (construct_vertex_func (*curr, 1), construct_vertex_func (*next, 0)))
-   */
-  while (next != end) {
-    CGAL::Object obj;
-    Vertex_const_handle cver;
-    Point_2 second_point;
-    if (cmp_endpoints(*next) == SMALLER) {
-      // next curve's minimum is the joint vertex. Look if its max exists in
-      // the arrangement and insert lexicographically
-      second_point = max_functor(*next);
-      obj = pl.locate(second_point);
-      if (CGAL::assign (cver, obj)) {
-        // insert where both vertices exist
-        second_ver = arr.non_const_handle(cver);
-        last_he = arr.insert_at_vertices( *next, joint_ver, second_ver);
+  Arr_traits_basic_adaptor_2<Traits_2> arr_adaptor(traits);
+  auto cmp_endpoints = traits.compare_endpoints_xy_2_object();
+  auto cmp_left = arr_adaptor.compare_y_at_x_left_2_object();
+  auto cmp_right = arr_adaptor.compare_y_at_x_right_2_object();
+
+  auto first = visits.begin();
+  while (first != visits.end()) {
+    const Point_2& p = points[*first];
+    auto last = std::find_if(std::next(first), visits.end(),
+                             [&](std::size_t i)
+                             { return cmp_xy(p, points[i]) != EQUAL; });
+    if (std::distance(first, last) > 1) {
+      // Sort the curves clockwise around p, starting from the bottom.
+      std::vector<Curve_visit> left, right;
+      for (auto it = first; it != last; ++it) {
+        const std::size_t in = *it;
+        const std::size_t out = (in + 1) % n;
+        if (cmp_endpoints(curves[in]) == SMALLER) left.emplace_back(in, in);
+        else right.emplace_back(in, in);
+        if (cmp_endpoints(curves[out]) == SMALLER) right.emplace_back(out, in);
+        else left.emplace_back(out, in);
       }
-      else // insert from left vertex
-        last_he = arr.insert_from_left_vertex ( *next,joint_ver) ;
-    } else {
-      // next curve's maximum vertex is the joint vertex. try to locate the
-      // min vertex, and insert from right or from both vertices
-      second_point = min_functor(*next);
-      obj = pl.locate(second_point);
-      if (CGAL::assign (cver, obj))  {
-        // insert where both vertices exist
-        second_ver = arr.non_const_handle(cver);
-        last_he = arr.insert_at_vertices( *next, joint_ver, second_ver);
+      std::sort(left.begin(), left.end(),
+                [&](const Curve_visit& a, const Curve_visit& b) {
+                  return cmp_left(curves[a.first], curves[b.first], p) ==
+                    SMALLER;
+                });
+      std::sort(right.begin(), right.end(),
+                [&](const Curve_visit& a, const Curve_visit& b) {
+                  return cmp_right(curves[a.first], curves[b.first], p) ==
+                    LARGER;
+                });
+      left.insert(left.end(), right.begin(), right.end());
+
+      // The visits do not interleave iff they are properly nested.
+      std::vector<std::size_t> open;
+      for (const Curve_visit& cv : left) {
+        if (! open.empty() && (open.back() == cv.second)) open.pop_back();
+        else open.push_back(cv.second);
       }
-      else  // insert from right vertex
-        last_he = arr.insert_from_right_vertex ( *next,joint_ver) ;
+      if (! open.empty()) return true;
     }
-    // Move to the next pair of edges.
-    he_path.push_back(last_he);
-    joint_ver=last_he->target();
-    curr = next;
-    ++next;
-  } //end of while
-
-  /* We created a path of halfedges that circulates the polygon
-   * counterclockwise. The polygon should lay on the left of each of these
-   * half edges. If the boundary is invalid, the unbounded face should be
-   * on the left of one of more than one of the halfedges.
-   * The unbounded face is always to the right of the halfedges. We check if
-   * all faces that lay on the right of the halfedges are equal (to the
-   *"unbounded" face).
-   */
-  typename Arrangement_2::Face_handle fh = (*he_path.begin())->twin()->face();
-  for (he_itr = he_path.begin(); he_itr != he_path.end(); he_itr++) {
-    if ((*he_itr)->twin()->face() != fh) return false;
+    first = last;
   }
-  return true;
+  return false;
 }
 
-template<typename Traits_2>
-bool
-is_crossover_outer_boundary(const typename Traits_2::Polygon_with_holes_2& pgn,
-                            const Traits_2& traits)
-{
-  typedef CGAL::Gps_default_dcel<Traits_2>                      Dcel;
-  // IMPORTATNT! TODO!
-  // Currently the topology traits is the bounded planar traits. This
-  // should be replaced with a templated topology traits!
-  typedef typename Default_planar_topology<Traits_2, Dcel>::Traits
-                                                                Topology_traits;
-
-  typedef CGAL::Gps_on_surface_base_2<Traits_2, Topology_traits>
-                                                                Polygon_set_2;
-  typedef typename Polygon_set_2::Arrangement_on_surface_2      Arrangement_2;
-  typedef CGAL::Arr_naive_point_location<Arrangement_2>         Naive_pl;
-
-  Naive_pl pl;
-  return is_crossover_outer_boundary(pgn, traits, pl);
-}
-
+/* A relatively simple polygon allows vertices of degree greater than two, but
+ * any two of its edges may intersect only at common endpoints, and its boundary
+ * must not cross itself.
+ * The polygon must be closed.
+ */
 template <typename Traits_2>
 bool is_relatively_simple_polygon
 (const typename Traits_2::Polygon_2& pgn, const Traits_2& traits)
@@ -487,14 +428,13 @@ bool is_relatively_simple_polygon
   typedef Ss2::Surface_sweep_2<Visitor>                 Surface_sweep;
 
   Construct_curves_2 construct_curves_func = traits.construct_curves_2_object();
-  // Construct a container of all outer boundary curves.
+  // Construct a container of all boundary curves.
   Cci_pair itr_pair = construct_curves_func (pgn);
-  std::list<X_monotone_curve_2>  outer_curves;
-  std::copy(itr_pair.first, itr_pair.second, std::back_inserter(outer_curves));
-  // Create visitor and sweep to verify outer boundary is relatively simple
+  std::vector<X_monotone_curve_2> curves(itr_pair.first, itr_pair.second);
+  // Create visitor and sweep to verify that the edges do not intersect
   Visitor relative_visitor(false);
   Surface_sweep surface_sweep(&traits, &relative_visitor);
-  relative_visitor.sweep(outer_curves.begin(), outer_curves.end());
+  relative_visitor.sweep(curves.begin(), curves.end());
   if (!relative_visitor.is_valid()) {
     switch (relative_visitor.error_code()) {
      case Visitor::ERROR_NONE: break;
@@ -517,6 +457,11 @@ bool is_relatively_simple_polygon
     return false;
   }
 
+  if (is_boundary_crossing_itself(curves, traits)) {
+    CGAL_warning_msg(false, "The polygon boundary crosses itself at a vertex.");
+    return false;
+  }
+
   return true;
 }
 
@@ -532,7 +477,7 @@ bool is_relatively_simple_polygon_with_holes
     return false;
   }
 
-  // Verify every hole is simple
+  // Verify every hole is relatively simple
   typedef typename Traits_2::X_monotone_curve_2         X_monotone_curve_2;
   typedef typename Traits_2::Polygon_with_holes_2       Polygon_with_holes_2;
   typename Polygon_with_holes_2::Hole_const_iterator  hoit;
@@ -686,7 +631,9 @@ bool are_holes_and_boundary_pairwise_disjoint
     /* gps.join() and gps.insert()requires that the polyon insrted is valid,
      * and therefore the hole orientation must be reversed
      */
-    bool intersect = gps.do_intersect(hole);
+    // The hole may be relatively simple; thus, it must be passed as a pwh.
+    Polygon_with_holes_2 empty_pwh = construct_pwh_functor(hole);
+    bool intersect = gps.do_intersect(empty_pwh);
     if (intersect) return false;
     else {
       /* to use gps.insert(hole) it is required that the set components and the
@@ -695,9 +642,6 @@ bool are_holes_and_boundary_pairwise_disjoint
        * detects 2D intersections we can safely use the insert(pwh) function
        * whose performance is better than the join(pgn)
        */
-      Polygon_with_holes_2 empty_pwh = construct_pwh_functor(hole);
-      // traits.Construct_polygon_with_holes_2 (hole);
-      // Polygon_with_holes_2 empty_pwh(hole);
       gps.insert(empty_pwh);
     //  num_of_holes++;
     }
@@ -755,7 +699,7 @@ bool are_holes_and_boundary_pairwise_disjoint
 
 /* A valid polygon with holes is :
  * 1 - Has empty or closed boundary and all the holes are closed
- * 2 - The PWH is relatively simple polygon (holes are simple...)
+ * 2 - The outer boundary and the holes are relatively simple polygons
  * 3 - Has its boundary oriented counterclockwise and the holes oriented
  *     clockwise
  * 4 - All the segments (boundary and holes) do not cross or intersect in their
@@ -776,10 +720,6 @@ is_valid_polygon_with_holes(const typename Traits_2::Polygon_with_holes_2& pgn,
   bool relatively_simple = is_relatively_simple_polygon_with_holes(pgn, traits);
   CGAL_warning_msg (relatively_simple, "The polygon is not relatively simple.");
   if (! relatively_simple) return false;
-
-  bool no_cross = is_crossover_outer_boundary(pgn, traits);
-  CGAL_warning_msg (no_cross, "The polygon has a crossover.");
-  if (!no_cross) return false;
 
   bool valid_orientation = has_valid_orientation_polygon_with_holes(pgn, traits);
   CGAL_warning_msg (valid_orientation, "The polygon has a wrong orientation.");

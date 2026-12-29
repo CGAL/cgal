@@ -3,7 +3,7 @@
 \ingroup PkgBooleanSetOperations2Concepts
 \cgalConcept
 
-A model of this concept represents a simple general polygon.
+A model of this concept represents a general polygon.
 
 \cgalRefines{CopyConstructible,Assignable,DefaultConstructible}
 

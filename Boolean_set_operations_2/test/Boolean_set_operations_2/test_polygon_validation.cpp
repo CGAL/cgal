@@ -42,6 +42,21 @@ typedef Traits_2::Polygon_with_holes_2             Polygon_with_holes_2;
  *                  pairwise disjoint except on vertices
  * 10. test10.dat---valid polygon with holes. Outer boundary is relatively
  *                  simple, case 2.
+ * 11. test11.dat---valid polygon with holes. Outer boundary is relatively
+ *                  simple, case 3.
+ * 12. test12.dat---valid polygon with holes. The outer boundary touches itself
+ *                  and thereby encloses an empty region.
+ * 13. test13.dat---valid polygon with holes. Same as 12, with a filled region
+ *                  inside the empty region.
+ * 14. test14.dat---valid polygon with holes. A hole touches itself at its
+ *                  leftmost vertex.
+ * 15. test15.dat---valid polygon with holes. A hole touches itself twice at its
+ *                  leftmost vertex.
+ * 16. test16.dat---valid polygon with holes. The outer boundary visits a vertex
+ *                  three times.
+ * 17. test17.dat---invalid polygon with holes. The outer boundary crosses
+ *                  itself; the inner part has the wrong orientation.
+ * 18. test18.dat---invalid polygon with holes. A hole crosses itself.
  *
  * test an input file. is_valid indicates the input polygon is valid. ErrorMsg
  * is displayed if the validation result doesn't equal is_valid.
@@ -108,7 +123,7 @@ int main()
   }
 
   int result = 0;
-  for (size_t i = 1; i < 11; ++i) {
+  for (size_t i = 1; i < 19; ++i) {
     std::stringstream strs;
     std::string si;
     strs << i;

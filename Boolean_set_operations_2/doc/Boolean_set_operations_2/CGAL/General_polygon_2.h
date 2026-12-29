@@ -5,7 +5,7 @@ namespace CGAL {
 \ingroup PkgBooleanSetOperations2Ref
 
 The class `General_polygon_2` models the concept `GeneralPolygon_2`.
-It represents a simple general-polygon. It is parameterized with the type
+It represents a general polygon. It is parameterized with the type
 `ArrTraits` that models the concept
 `AosDirectionalXMonotoneTraits_2`. The latter is a refinement
 of the concept `AosXMonotoneTraits_2`. In addition to the
@@ -72,7 +72,6 @@ void clear();
 
 /*!
 reverses the orientation of the polygon.
-\pre `is_simple()`.
 */
 void reverse_orientation();
 
@@ -88,7 +87,7 @@ bool is_empty();
 
 /*!
 returns the orientation of the polygon.
-\pre `is_simple()`.
+\pre The polygon is simple or relatively simple.
 */
 Orientation orientation();
 

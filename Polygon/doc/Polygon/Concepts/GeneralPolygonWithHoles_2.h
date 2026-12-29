@@ -40,8 +40,8 @@ typedef unspecified_type Holes_container;
  * `outer` as the outer boundary and a given range of holes. If `outer` is an
  * empty general polygon, then an unbounded polygon with holes will be
  * created. The holes must be contained inside the outer boundary, and the
- * polygons representing the holes must be simple and pairwise disjoint, except
- * perhaps at the vertices.
+ * polygons representing the holes must be relatively simple and pairwise
+ * disjoint, except perhaps at the vertices.
  */
 template <typename InputIterator>
 GeneralPolygonWithHoles_2(Polygon_2 & outer,
@@ -75,7 +75,8 @@ Size number_of_holes();
  */
 const Polygon_2& outer_boundary() const;
 
-/*! returns the begin iterator of the holes.
+/*! returns the begin iterator of the holes. See `holes()` for the properties of
+ * the polygons that represent the holes.
  */
 Hole_const_iterator holes_begin() const;
 
@@ -83,7 +84,9 @@ Hole_const_iterator holes_begin() const;
  */
 Hole_const_iterator holes_end() const;
 
-/*! returns the range of holes.
+/*! returns the range of holes. Note that a polygon that represents a hole is not
+ * necessarily a valid (simple) general polygon because it may be relatively
+ * simple. In addition, it is clockwise oriented.
  */
 const Holes_container& holes() const;
 

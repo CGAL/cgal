@@ -157,11 +157,7 @@ public:
         Comparison_result res_from_leftmost_into =
           cmp_y_at_x_right(*from_leftmost, *into, v_leftmost);
 
-        CGAL_assertion_code
-          (Comparison_result res_into_leftmost_from =
-           cmp_y_at_x_right(*into_leftmost, *from, v_leftmost));
-        CGAL_assertion((res_from_leftmost_into != EQUAL) &&
-                       (res_from_leftmost_into != res_into_leftmost_from));
+        CGAL_assertion(res_from_leftmost_into != EQUAL);
         Comparison_result res_into_from =
           cmp_y_at_x_right(*into_leftmost, *from_leftmost, v_leftmost);
         CGAL_assertion(res_into_from != EQUAL);

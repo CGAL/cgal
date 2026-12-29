@@ -30,6 +30,13 @@ Release date: June 2027
 - Speed up the polyline and polycurve traits (`Arr_polyline_traits_2`, `Arr_polycurve_traits_2`) and the surface sweep on long polylines, reducing construction time by up to 38%.
 - Fixed the surface sweep, which could produce invalid arrangements or crash on overlapping polylines, and the landmarks point location, which could fail to terminate on curves that cross the walk segment more than once or on antennas.
 
+### [2D Regularized Boolean Set-Operations](https://doc.cgal.org/6.4/Manual/packages.html#PkgBooleanSetOperations2)
+
+- Fixed the validation of polygons with holes. An outer boundary that touches itself at a vertex and thereby
+  encloses an empty region is now accepted, and a hole that crosses itself at a vertex is now rejected.
+- Clarified in the manual that the holes of a polygon with holes, like its outer boundary, may be relatively simple;
+  that is, they may touch themselves at vertices, but not cross themselves.
+
 ### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
 
 - Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query

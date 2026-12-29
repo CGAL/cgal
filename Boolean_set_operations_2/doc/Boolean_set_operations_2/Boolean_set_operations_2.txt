@@ -37,7 +37,7 @@ sets \f$ P\f$ and \f$ Q\f$ that each is the union of one or more general polygon
 <DT><B>Join</B><DD> computes the union \f$ R = P \cup Q\f$.
 <DT><B>Difference</B><DD> computes the difference \f$ R = P \setminus Q\f$.
 <DT><B>Symmetric Difference</B><DD> computes the symmetric
-difference \f$ P = P \oplus Q = (P \setminus Q) \cup (Q \setminus P)\f$.
+difference \f$ R = P \oplus Q = (P \setminus Q) \cup (Q \setminus P)\f$.
 <DT><B>Complement</B><DD> computes the complement \f$R = \overline{P}\f$.
 <DT><B>Intersection predicate</B><DD> tests whether the two sets \f$ P\f$ and \f$ Q\f$
 overlap, distinguishing three possible scenarios: (i) the two sets
@@ -45,7 +45,7 @@ intersect on their interior (that is, their regularized intersection
 is not empty \f$ P \cap Q \neq \emptyset\f$); (ii) the boundaries of two
 sets intersect but their interiors are disjoint; namely they have a
 finite number of common points or even share a boundary curve (still
-in this case \f$ P \cap Q = \emptyset\f$; and (iii) the two sets are
+in this case \f$ P \cap Q = \emptyset\f$); and (iii) the two sets are
 disjoint.
 </DL>
 In general, the set \f$ R\f$, resulting from a regularized Boolean
@@ -72,12 +72,12 @@ Examples of polygons. (a) A simple polygon. (b) A relatively simple polygon (c) 
 <LI>The counterclockwise cyclic sequence of alternating polygon edges and
 polygon vertices is referred to as the polygon <B>(outer) boundary</B>.
 
-<LI>A polygon whose curves are pairwise disjoint in their interior, and whose vertices' degree equals two is defined as a <B>Simple polygon</B>. Such a polygon has a well-defined interior and exterior and is topologically equivalent to a disk. Note that while traversing the edges of the relatively simple polygon illustrated above (B), no curve is crossed over.
+<LI>The edges of a <B>simple polygon</B> intersect only at common endpoints, and the degree of every vertex is two. Such a polygon has a well-defined interior and exterior and is topologically equivalent to a disk.
 
-<LI>A <B>Relatively simple</B> polygon allows vertices with a degree\f$> 2\f$, but all of its edges are disjoint in their interior. Furthermore, it must be an orientable polygon. Namely when it is inserted into an arrangement and its outer boundary is traversed, the same face is adjacent to all of the halfedges (no crossing over any curve during the traversal).
-Note that while polygon C has the same curves as polygon B, traversal of the curves leads to crossing over a previously traversed curve, and is therefore neither simple nor relatively simple.
+<LI>A <B>relatively simple polygon</B> allows vertices of degree greater than two, but any two of its edges may intersect only at common endpoints. Furthermore, traversing its boundary must not cross any previously traversed curve. Thus, its interior is well defined: when the boundary is traversed counterclockwise, as in \cgalFigureRef{simpleDefsExamples} (b), the interior is always to the left and the exterior to the right.
+Note that while polygon (c) has the same curves as polygon (b), traversal of the curves leads to crossing over a previously traversed curve, and is therefore neither simple nor relatively simple.
 
-<LI>A polygon in our context must be relatively simple and its outer boundary vertices must be ordered in a counterclockwise direction around the interior of the polygon.
+<LI>A polygon in our context must be simple and its outer boundary vertices must be ordered in a counterclockwise direction around the interior of the polygon.
 We extend the notion of a polygon to a <B>point set</B> in \f$ \mathbb{R}^2\f$
 that has a topology of a polygon and its boundary edges must map to
 \f$ x\f$-monotone curves, and refer to it as a <B>general polygon</B>. We
@@ -88,7 +88,7 @@ simplicity hereafter.
 be bounded or unbounded. In case of a bounded set, its <I>outer
 boundary</I> is represented as a <I>relatively simple </I> (but not necessarily simple) polygon, whose vertices are oriented in a <I>counterclockwise </I>
 order around the interior of the set. In addition, the set may contain
-<I>holes</I>, where each hole is represented as a <I>simple</I>
+<I>holes</I>, where each hole is also represented as a <I>relatively simple</I>
 polygon, whose vertices are oriented in a <I>clockwise</I> order around the
 interior of the hole. Note that an unbounded polygon without holes
 spans the entire plane. Vertices of holes may coincide with vertices
@@ -125,15 +125,21 @@ In our context, a polygon with holes must uphold the following conditions:
 
 <OL>
 <LI><I>Closed Boundary</I> - both the outer boundary and the holes must be closed polygons as defined above.
-<LI><I>Simplicity</I> - the outer boundary must be a <I></I><B><I>relatively</I></B><I> simple</I> polygon (as defined above). Every hole must be a <I>simple</I> polygon.
-<LI><I>Orientation</I> - The polygon with holes must have an outer boundary with <I>counter clockwise orientation</I>. Every hole's outer boundary should have <I>clockwise orientation</I>.
-<LI><I>The holes and the outer boundary must be pairwise disjoint,except maybe on vertices</I>.
+<LI><I>Simplicity</I> - the outer boundary must be a <I></I><B><I>relatively</I></B><I> simple</I> polygon (as defined above). Every hole must also be a <B><I>relatively</I></B><I> simple</I> polygon.
+<LI><I>Orientation</I> - the outer boundary must be <I>counterclockwise oriented</I>. Every hole must be <I>clockwise oriented</I>.
+<LI><I>The outer boundary and the holes must be pairwise disjoint, except perhaps at common vertices</I>. That is, two of them may touch only at a point that is a vertex of both. In particular, a vertex of one must not lie in the interior of an edge of the other.
 <UL>
-<LI><I>All holes are contained in the outer boundary</I> - holes must be contained inside the outer boundary and must be disjoint from it (except on vertices).
-<LI><I>Pairwise disjoint holes (on interior)</I> - the polygon's holes must be <I>pairwise disjoint</I>, except for intersection on a joint vertex/vertices.
+<LI><I>All holes are contained in the outer boundary</I> - every hole must lie inside the outer boundary.
+<LI><I>Pairwise disjoint holes</I> - the interiors of the holes must be pairwise disjoint; thus, a hole must not contain another hole.
 
 </UL>
 </OL>
+
+The operations verify that their input polygons and polygons with holes
+uphold these conditions only as a precondition. Thus, the conditions are not
+verified when `CGAL_NDEBUG` is defined, which is also the case when `NDEBUG`
+is defined, e.g., in release mode. Applying an operation to invalid input in
+this case may yield an incorrect result.
 
 \section bso_secbso_lin Boolean Set-Operations on Linear Polygons
 
@@ -211,7 +217,7 @@ A <I>polygon with holes</I> represents a point set that may
 be bounded or unbounded. In case of a bounded set, its <I>outer
 boundary</I> is represented as a relatively simple (but not necessarily simple) polygon, whose vertices are oriented in a counterclockwise
 order around the interior of the set. In addition, the set may contain
-<I>holes</I>, where each hole is represented as a simple
+<I>holes</I>, where each hole is also represented as a relatively simple
 polygon, whose vertices are oriented in a clockwise order around the
 interior of the hole. Note that an unbounded polygon without holes
 spans the entire plane. Vertices of holes may coincide with vertices
@@ -242,6 +248,14 @@ hole in its interior - and not as three triangles that have no holes
 at all. As a general rule, if two point sets are connected, then they
 belong to the same polygon with holes.
 
+The input, on the other hand, may have several valid representations. For
+example, the set depicted on the right can also be represented as a polygon
+with holes that has no holes at all, and has a relatively simple outer
+boundary that touches itself at vertices. If you insert this polygon with
+holes into a polygon set, and then extract the polygons with holes from the
+set, you obtain the unique representation described above, namely, a
+triangular outer boundary with a single triangular hole.
+
 The class template `Polygon_with_holes_2<Kernel,Container>`
 represents polygons with holes as described above, where the outer
 boundary and the hole boundaries are realized as
@@ -259,7 +273,7 @@ iterator is `Polygon_2`.
 
 The following function demonstrates how to traverse a polygon with holes.
 It accepts a `Polygon_with_holes_2` object and uses the auxiliary
-function `print_polygon()` to prints all its components in a readable
+function `print_polygon()` to print all its components in a readable
 format:
 \code{.cpp}
 template<class Kernel, class Container>
@@ -294,10 +308,10 @@ returns a polygon-with-holes object that represents the complement of \f$ P\f$.
 set, unless of course the two input polygons are completely disjoint. In
 the latter case \f$ P \cup Q\f$ trivially consists of the two input polygons.
 The free function `join(P, Q, R)` therefore returns a Boolean value
-indicating whether \f$ P \cap Q \neq \emptyset\f$. If the two polygons are not
-disjoint, it assigns the polygon with holes object \f$ R\f$ (which it
-accepts by reference) with the union of the regularized union operation
-\f$ P \cup Q\f$.
+indicating whether the union is connected, which is also the case when the two
+polygons only touch each other, along an edge or at a vertex. If it is
+connected, the function assigns the union to the polygon with holes object
+\f$ R\f$, which it accepts by reference.
 <LI>The other three functions, namely `intersection(P, Q, oi)`,
 `difference(P, Q, oi)` and `symmetric_difference(P, Q, oi)`, all
 have a similar interface. As the result of these operation may consist
@@ -305,6 +319,20 @@ of several disconnected components, they all accept an output iterator
 `oi`, whose value type is `Polygon_with_holes_2`, and adds the
 output polygons to its associated container.
 </UL>
+
+\subsection bso_ssecrelatively_simple Polygons with Relatively Simple Boundaries
+
+The following example demonstrates that the input and the output may
+represent the same point set differently. It constructs a polygon with
+holes that consists of nested triangles, which are alternately filled and
+empty. The polygon has no holes; all the triangles are traversed by a
+single outer boundary, which is relatively simple. The example inserts the
+polygon into a polygon set (see Section \ref bso_ssecmain_component), and
+extracts the polygons with holes from the set. The result is a single
+polygon with holes, the outer boundary of which is the outermost triangle.
+Observe that a hole of the result may also be only relatively simple.
+
+\cgalExample{Boolean_set_operations_2/relatively_simple.cpp}
 
 \subsection bso_sssecex_simple_bops Joining and Intersecting Simple Polygons
 
@@ -322,10 +350,10 @@ the header file `print_utils.h` under the examples folder.
 We have demonstrated that free functions that perform Boolean set
 operations on simple polygons may output polygons with holes. In
 addition to these functions, the Boolean set-operations package
-provides the following overridden free functions that accept
+provides the following overloaded free functions that accept
 `General_polygon_with_holes_2` objects as their input: `complement()`,
 `intersection()`, `join()`, `difference()`, `symmetric_difference()`,
-and `do_intersect()` The prototypes of most functions are the same as
+and `do_intersect()`. The prototypes of most functions are the same as
 of their simpler counterparts that operate on simple polygons. The
 only exception is `complement(P, oi)`, which outputs a range of
 polygons with holes that represents the complement of the polygon with
@@ -338,7 +366,7 @@ The following example demonstrates how to compute the symmetric
 difference between two sets that contain holes. Each set is a
 rectangle that contains a rectangular hole in its interior, such that
 the symmetric difference between the two sets is a single polygon that
-contains of five holes:
+contains five holes:
 
 \cgalExample{Boolean_set_operations_2/symmetric_difference.cpp}
 
@@ -386,7 +414,7 @@ the set using the `insert()` method, as long as the inserted polygons
 and the existing polygons in the set are disjoint.  The
 `Polygon_set_2` class also provides access functions for obtaining the
 polygons with holes it contains, and a few queries. An important query
-is `S.oriented_side(q)`, which determined whether the query point \f$
+is `S.oriented_side(q)`, which determines whether the query point \f$
 q\f$ is contained in the interior of the set \f$ S\f$, lies on the
 boundary of the set, or neither.
 
@@ -399,17 +427,17 @@ methods `complement()`, `intersection()`, `join()`, `difference()` and
 functions may be simple polygons (`Polygon_2` or `General_polygon_2`
 objects), polygons with holes (`Polygon_with_holes_2` or
 `General_polygon_with_holes_2` objects), or polygon sets
-(`cpolygon_set_2` or `General_polygon_set_2` objects). Each of the
-aforementioned free functions is actually realized by a set overriding
-member function.
+(`Polygon_set_2` or `General_polygon_set_2` objects). Each of the
+aforementioned free functions is actually realized by a set of
+overloaded member functions.
 
-member functions of the `Polygon_set_2`
+The member functions of the `Polygon_set_2`
 (respectively `General_polygon_set_2`) that perform Boolean set-operations
 come in two flavors: for example, `S.join(P, Q)` computes the union of
-\f$ P\f$ and \f$ Q\f$ and assigned the result to \f$ S\f$, while
+\f$ P\f$ and \f$ Q\f$ and assigns the result to \f$ S\f$, while
 `S.join(P)` performs the operation \f$ S \longleftarrow S \cup P\f$.
-Similarly, `S.complement(P)` sets \f$ S\f$ to be the complement of \f$
-P\f$, while `S.complement()` assigns \f$ S\f$ with its complement.
+Similarly, `S.complement(R)` sets \f$ S\f$ to be the complement of the
+polygon set \f$ R\f$, while `S.complement()` assigns \f$ S\f$ with its complement.
 
 \subsection bso_sssecsequence A Sequence of Set Operations
 
@@ -447,7 +475,7 @@ polygon or a polygon-with-holes object) with a general-polygon set
 \f$ R\f$, and store the result in \f$ R\f$, you can construct a polygon set
 \f$ S(P)\f$, and apply the <I>union</I> operation as follows:
 \code{.cpp}
-General_polygon_2 S (P);
+General_polygon_set_2 S (P);
 R.join (S);
 \endcode
 
@@ -456,14 +484,19 @@ As a matter of fact, you can apply the union operation directly:
 R.join (P);
 \endcode
 
-However, if you know that the polygon does not intersect any one of the
+However, if you know that the polygon is disjoint from all the
 polygons represented by \f$ R\f$, you can use the more efficient method
 `insert()`:
 \code{.cpp}
 R.insert (P);
 \endcode
 
-As `insert()` assumes that \f$ P \cap R = \emptyset\f$, it does not try to
+The function `insert()` assumes that \f$ P\f$ and \f$ R\f$ are disjoint,
+including their boundaries. If \f$ P\f$ is a polygon with holes, \f$ P\f$ and
+\f$ R\f$ may also touch each other, but only at common vertices. Thus, if
+\f$ P\f$ is a simple polygon that may share vertices with \f$ R\f$, convert it
+to a polygon with holes first. If these conditions cannot be guaranteed, use
+`join()` instead. As `insert()` relies on them, it does not try to
 compute intersections between the boundaries of \f$ P\f$ and of \f$ R\f$. This
 fact significantly speeds up the insertion process in comparison with the
 insertion of a non-disjoint polygon that intersects \f$ R\f$.
@@ -471,7 +504,7 @@ insertion of a non-disjoint polygon that intersects \f$ R\f$.
 The `insert()` function is also overloaded, so it can also accept a
 range of polygons. When a range of polygons are inserted into a
 polygon set \f$ S\f$, all the polygons in the range and the polygons represented
-by \f$ S\f$ must be pairwise disjoint in their interiors.
+by \f$ S\f$ must be pairwise disjoint under the same conditions.
 
 \subsection bso_ssecagg_ops Performing Aggregated Operations
 
@@ -479,16 +512,12 @@ There are a few options to compute the union of a set of polygons
 \f$ P_1, \ldots P_m\f$. You can do it incrementally as follows. At each step
 compute the union of \f$ S_{k-1} = \bigcup_{i=1}^{k-1}{P_i}\f$
 with \f$ P_{k}\f$ and obtain \f$ S_k\f$. Namely, if the polygon set is given
-as a pair of iterator `[begin, end)`, the following loop computes
+as a pair of iterators `[begin, end)`, the following loop computes
 their union in \f$ S\f$.
 \code{.cpp}
 InputIterator iter = begin;
 Polygon_set_2 S (*iter);
-
-while (++iter != end) {
-  S.join (*iter);
-  ++iter;
-}
+while (++iter != end) S.join(*iter);
 \endcode
 A second option is to use a divide-and-conquer approach. You bisect
 the set of polygons into two sets. Compute the union of each set
@@ -533,11 +562,11 @@ using a template parameter as described below.
 The set of free function-templates that handle (linear) polygons
 include overloaded versions that are parameterized by the template
 parameter `UsePolylines`. For each such function template the
-`UsePolylines` template parameter determmines whether to treat the
+`UsePolylines` template parameter determines whether to treat the
 boundary of each input (linear) polygon as a cyclic sequence of single
 (\f$x\f$-monotone) segments or as a cyclic sequence of
 (\f$x\f$-monotone) polylines. By default, `UsePolylines` is set to
-`CGAL::Tag_true`, which implies that the boundary of the each input
+`CGAL::Tag_true`, which implies that the boundary of each input
 (linear) polygon is treated as a cyclic sequence of (\f$x\f$-monotone)
 polylines. In most cases this behavior is superior (that is, less
 time-consuming) because the number of events handled as part of the
@@ -551,22 +580,24 @@ segments).
 
 \cgalAdvancedBegin
 
-A Boolean set operation can be apppplied on general polygons (or
+A Boolean set operation can be applied on general polygons (or
 general polygons with holes) directly using an instance of the class
 template `General_polygon_set_2` or by using a free function, which
 internally uses an instance of the class template
 `General_polygon_set_2`. Similarly, a Boolean set operation can be
-apppplied on linear polygons (or linear polygons with holes) directly
+applied on linear polygons (or linear polygons with holes) directly
 using an instance of the class template `Polygon_set_2` or by using a
-free function, which internally uses an instance of the class template
-`Polygon_set_2` by default. An instance of the `Polygon_set_2` class
-template treats every edge of the polygon as a single
-(\f$x\f$-monotone) segment, as it utilizes, in turn, the
+free function. By default, the free function treats the boundaries of
+linear polygons as polylines, as described below. If the `UsePolylines`
+template parameter is substituted with `CGAL::Tag_false`, it internally
+uses an instance of the class template `Polygon_set_2`. An instance of
+the `Polygon_set_2` class template treats every edge of the polygon as
+a single (\f$x\f$-monotone) segment, as it utilizes, in turn, the
 `Arr_segment_traits_2` class template; see Section \ref
 arr_ssectr_segs in the 2D Arrangements package.
 
-If the `UsePolylines` template parameter is substitited with
-`CGAL::Tag_true` the following occurs:
+If the `UsePolylines` template parameter is substituted with
+`CGAL::Tag_true`, which is the default, the following occurs:
 
 <ol>
 
@@ -603,7 +634,7 @@ correspond to the lower half and the upper half of a circle,
 respectively.
 
 Using the topological terminology, a general polygon can represent any
-simply-connected point set whose boundary is a strictly simple curve.
+simply-connected point set whose boundary is a simple curve.
 Such a polygon is a model of the `GeneralPolygon_2` concept. A model
 of this concept must fulfill the following requirements:
 <UL>
@@ -673,7 +704,7 @@ concept `AosXMonotoneTraits_2` (see
 Section \ref arr_sssecinsert_x_mon in the 2D Arrangements package).
 Thus, a model of this concept must define the type `X_monotone_curve_2`,
 which represents an \f$ x\f$-monotone curve, and the type `Point_2`,
-with represents a planar point. Such a point may be an endpoint of an
+which represents a planar point. Such a point may be an endpoint of an
 \f$ x\f$-monotone curve or an intersection point between two curves.
 It must also provide various geometric predicates and operations
 on these types listed by the base concept, such as determining whether
@@ -696,16 +727,10 @@ swap its source and target points).
 
 The traits classes `Arr_segment_traits_2`,
 `Arr_non_caching_segment_traits_2`, `Arr_circle_segment_traits_2`,
-`Arr_conic_traits_2` and `Arr_rational_function_traits_2`, which are
+`Arr_conic_traits_2`, `Arr_rational_function_traits_2`,
+`Arr_Bezier_curve_traits_2`, and `Arr_polyline_traits_2`, which are
 bundled in the `Arrangement_2` package and distributed with \cgal, are
-all models of the refined concept
-`AosDirectionalXMonotoneTraits_2`.\cgalFootnote{The
-\cgalFootnoteCode{Arr_polyline_traits_2} class is <I>not</I> a model
-of the, \cgalFootnoteCode{AosDirectionalXMonotoneTraits_2} concept, as
-the \f$ x\f$-monotone curve it defines is always directed from left to
-right. Thus, an opposite curve cannot be constructed. However, it is
-not very useful to construct a polygon whose edges are polylines, as
-an ordinary polygon with linear edges can represent the same entity.}
+all models of the refined concept `AosDirectionalXMonotoneTraits_2`.
 
 Operations on polygons (or general polygons) are guaranteed to be
 robust only if the operations of the geometry traits used to carry out
@@ -758,7 +783,7 @@ operator.
 \subsection bso_ssecgeneral_polygon_concept General Polygon Set Traits Adapter
 
 The concept `GeneralPolygon_2` and its generic model
-`General_polygon_2<ArrDirectionalXMonotoneTraits>` facilitate the
+`General_polygon_2<ArrTraits>` facilitate the
 production of general-polygon set traits classes. A model of the concept
 `GeneralPolygon_2` represents a simple point-set in the plane bounded
 by \f$ x\f$-monotone curves. As opposed to the plain `Traits::Polygon_2` type
@@ -769,7 +794,7 @@ curves, and a pair of methods, namely `curves_begin()` and
 `curves_end()`, that can be used to iterate over the point-set boundary
 curves.
 
-The class-template `General_polygon_2<ArrDirectionalXMonotoneTraits>`
+The class-template `General_polygon_2<ArrTraits>`
 models the concept `GeneralPolygon_2`. Its sole template parameter
 must be instantiated with a model of the concept
 `AosDirectionalXMonotoneTraits_2` from which it obtains the
@@ -779,14 +804,14 @@ directed curves of type `X_monotone_curve_2`, which represents a
 boundary of the general polygon.
 
 The class-template
-`Gps_traits_2<ArrDirectionalXMonotoneTraits,GeneralPolygon>`
+`Gps_traits_2<ArrTraits,GeneralPolygon>`
 models the concept `GeneralPolygonSetTraits_2`, and can be used to
 instantiate the class template `General_polygon_set_2`.
 It serves as an adapter for a geometric traits class, which models the
 concept `AosDirectionalXMonotoneTraits_2`.
 It can be used for performing set-operations on general polygons.
 The implementation of the adapter is rather simple, as it is derived
-from the instantiated template-parameter `ArrXMonotoneTraits_2`
+from the instantiated template-parameter `ArrTraits`
 inheriting its necessary types and methods. It further exploits
 the methods provided by the instantiated parameter
 `GeneralPolygon`, which is a model of the concept
@@ -827,12 +852,12 @@ respectively. Their intersection comprises nine simple polygons, as
 depicted to the right.
 
 Recall that every B&eacute;zier curve is defined by a sequence of control
-points that form chains (see Section \ref arr_sssectr_bez. The last
+points that form chains (see Section \ref arr_sssectr_bez). The last
 control point of every curve must be identical to the first control
 point of its successor. The function `read_Bezier_polygon()`
 included in the example reads the curves from an input file until they
 form a closed chain, which is assumed to be the outer boundary of the
-polygon. If more curves are available, its starts constructing
+polygon. If more curves are available, it starts constructing
 polygons that correspond to holes in the area bounded by the outer
 boundary. Note that this function is also responsible for subdividing
 the input B&eacute;zier curves into \f$ x\f$-monotone subcurves, as required by

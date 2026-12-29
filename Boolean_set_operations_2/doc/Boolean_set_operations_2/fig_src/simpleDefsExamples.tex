@@ -1,0 +1,45 @@
+\documentclass[tikz]{standalone}
+\usetikzlibrary{arrows.meta}
+
+\begin{document}
+\begin{tikzpicture}[
+  polygon/.style={draw,thick,fill=black!80},
+  first/.style={draw,thick,-{Stealth}},
+  second/.style={first,densely dashed}]
+
+  % The two triangles that polygons (b) and (c) share.
+  \newcommand{\triangles}{%
+    \path[polygon] (-1,-1) -- (0,0) -- (-1,1) -- cycle;
+    \path[polygon] (1,-1) -- (1,1) -- (0,0) -- cycle;}
+
+  % (a) A simple polygon
+  \begin{scope}
+    \path[polygon] (0,-1) -- (1,0) -- (0,1) -- (-1,0) -- cycle;
+    \node at (0,-1.7) {(a)};
+  \end{scope}
+
+  % (b) A relatively simple polygon, traversed counterclockwise
+  \begin{scope}[xshift=3.6cm]
+    \triangles
+    \path[first] (-1.12,0.95) -- (-1.12,-0.95);
+    \path[first] (-0.87,-1.03) -- (-0.08,-0.24);
+    \path[first] (0.08,-0.24) -- (0.87,-1.03);
+    \path[first] (1.12,-0.95) -- (1.12,0.95);
+    \path[second] (0.87,1.03) -- (0.08,0.24);
+    \path[second] (-0.08,0.24) -- (-0.87,1.03);
+    \node at (0,-1.7) {(b)};
+  \end{scope}
+
+  % (c) The second visit to the middle vertex crosses the first one
+  \begin{scope}[xshift=7.2cm]
+    \triangles
+    \path[first] (-1.12,-0.95) -- (-1.12,0.95);
+    \path[first] (-0.87,1.03) -- (-0.08,0.24);
+    \path[first] (0.08,-0.24) -- (0.87,-1.03);
+    \path[first] (1.12,-0.95) -- (1.12,0.95);
+    \path[second] (0.87,1.03) -- (0.08,0.24);
+    \path[second] (-0.08,-0.24) -- (-0.87,-1.03);
+    \node at (0,-1.7) {(c)};
+  \end{scope}
+\end{tikzpicture}
+\end{document}
