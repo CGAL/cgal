@@ -456,7 +456,9 @@ void test_removal_flags()
   c.copy_element(c, 0, 3);
   assert(c.is_removed(3) && v[3] == 0);
   c.collect_garbage();
-  assert(c.num_indices() == 2 && removed.num_indices() == 2 && !removed[0] && !removed[1]);
+  assert(c.num_indices() == 2 && !removed[0] && !removed[1]);
+  // the array of the flags has an entry per index of the capacity
+  assert(removed.num_indices() == c.capacity());
 
   // copy and move keep the name; a moved-from container gets new flags
   Container copy(c);
@@ -563,8 +565,105 @@ void test_move_elements_with_flags()
   assert(f.num_indices() == 2 && w[1] == 3 && !f.is_removed(1) && f.is_valid());
 }
 
+// The removal flags have `capacity()` entries, the ones from `num_indices()` on
+// false, so that appending needs no work on them. `is_valid()` checks it.
+void test_flags_past_the_end()
+{
+  Container c("v:removed");
+  auto v = c.add_property<int>("v", 0).value();
+  auto removed = c.get_property<bool>("v:removed").value();
+  auto check = [&]() {
+    assert(c.is_valid());
+    assert(removed.num_indices() == c.capacity());
+    for(std::size_t i = c.num_indices(); i < c.capacity(); ++i)
+      assert(!removed[i]);
+  };
+  check();
+  for(int k = 0; k < 40; ++k) {
+    v[c.emplace_back()] = k;
+    check();
+  }
+  // shrinking resize drops removed elements and clears their flags
+  c.erase(35);
+  c.erase(38);
+  c.resize(36);
+  check();
+  assert(c.number_of_removed_elements() == 1 && c.is_removed(35));
+  c.resize(39); // the new elements are not removed
+  check();
+  assert(!c.is_removed(36) && !c.is_removed(38));
+
+  // groups
+  c.erase_group(c.emplace_group_back(5), 5);
+  check();
+  c.emplace_group(5);
+  check();
+
+  // garbage collection, both ways
+  c.erase(0);
+  c.erase(20);
+  c.collect_garbage();
+  check();
+  c.erase(3);
+  c.erase(10);
+  c.collect_garbage(CGAL::Garbage_collection::FILL_FROM_END);
+  check();
+
+  // move_elements
+  c.move_elements({ { c.num_indices() - 1, 0, 1 } }, c.num_indices() - 1);
+  check();
+
+  // append and assign_elements, with removed elements
+  Container d("v:removed");
+  for(int k = 0; k < 7; ++k)
+    d.emplace();
+  d.erase(2);
+  d.erase(6);
+  const std::size_t offset = c.append(d);
+  check();
+  assert(c.is_removed(offset + 2) && c.is_removed(offset + 6) && !c.is_removed(offset + 5));
+  c.append(c);
+  check();
+  c.assign_elements(d);
+  check();
+  assert(c.num_indices() == 7 && c.is_removed(2) && c.is_removed(6) && c.number_of_removed_elements() == 2);
+  d.assign_elements(c);
+  assert(d.is_valid());
+
+  // copy, shrink_to_fit, clear, reserve
+  Container copy(c);
+  assert(copy.is_valid() && copy.capacity() == copy.num_indices() && copy.is_removed(6));
+  c.shrink_to_fit();
+  check();
+  c.emplace_back();
+  check();
+  c.clear();
+  check();
+  assert(c.number_of_removed_elements() == 0);
+  c.reserve(1000);
+  check();
+  for(int k = 0; k < 3; ++k)
+    c.emplace();
+  assert(!c.is_removed(0) && !c.is_removed(2));
+  check();
+
+  // swap and move
+  Container e("v:removed");
+  e.emplace();
+  e.erase(0);
+  c.swap(e);
+  removed = c.get_property<bool>("v:removed").value(); // the handle followed its array into e
+  check();
+  assert(c.num_indices() == 1 && c.is_removed(0) && e.is_valid());
+  Container moved(std::move(c));
+  assert(moved.is_valid() && c.is_valid() && c.capacity() == 0);
+  c.emplace();
+  assert(c.is_valid() && !c.is_removed(0));
+}
+
 int main()
 {
+  test_flags_past_the_end();
   test_removal_flags();
   test_no_removal_tracking();
   test_move_elements_with_flags();

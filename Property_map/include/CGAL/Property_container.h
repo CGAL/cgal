@@ -455,6 +455,8 @@ same size.
 - <b>The removal flags are a property</b> of type `bool`, whose name is chosen
   at construction, so that they can be read like any other property. A container
   whose elements are never removed can do without them, see `Removal_tracking`.
+  Their array always has `capacity()` entries, those from `num_indices()` on
+  being `false`, so that adding an element does not touch them.
 - <b>Groups.</b> \link emplace_group() `emplace_group(n)`\endlink returns `n` contiguous indices, for example
   the children of a node in an orthtree. A group removed with `erase_group()`
   is reused as a whole.
@@ -565,8 +567,10 @@ public:
     m_arrays.reserve(other.m_arrays.size());
     for(const Base_ptr& a : other.m_arrays)
       m_arrays.push_back(a->clone());
-    if(other.m_flags != nullptr)
+    if(other.m_flags != nullptr) {
       m_flags = static_cast<Array<bool>*>(m_arrays.front().get());
+      flags().resize(m_capacity);
+    }
   }
 
   /// assignment operator. Afterwards `*this` has exactly the properties of `other`,
@@ -671,6 +675,8 @@ public:
   /// Removed elements are kept, see `collect_garbage()`.
   void shrink_to_fit()
   {
+    if(m_flags != nullptr)
+      flags().resize(num_indices());
     for(Base_ptr& a : m_arrays)
       a->shrink_to_fit();
     m_free.shrink_to_fit();
@@ -681,8 +687,8 @@ public:
   /// removes all elements. Keeps the properties and the capacity.
   void clear()
   {
-    for(Base_ptr& a : m_arrays)
-      a->resize(0);
+    resize_values(0);
+    clear_flags(0, num_indices());
     m_num_indices = 0;
     m_free.clear();
     m_free_groups.clear();
@@ -699,8 +705,7 @@ public:
     const size_type old = num_indices();
     if(n >= old) {
       grow(n - old);
-      for(Base_ptr& a : m_arrays)
-        a->resize(n);
+      resize_values(n);
       m_num_indices = n;
       return;
     }
@@ -723,8 +728,8 @@ public:
       for(size_type i = n; i < old; ++i)
         if(flags()[i])
           --m_num_removed;
-    for(Base_ptr& a : m_arrays)
-      a->resize(n);
+    clear_flags(n, old);
+    resize_values(n);
     m_num_indices = n;
   }
 
@@ -757,8 +762,9 @@ public:
   {
     const size_type i = num_indices();
     grow(1);
-    for(Base_ptr& a : m_arrays)
-      a->push_back();
+    // the removal flags already have an entry for `i`, which is false
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->push_back();
     ++m_num_indices;
     return Index(i);
   }
@@ -795,8 +801,7 @@ public:
     CGAL_precondition(n > 0);
     const size_type first = num_indices();
     grow(n);
-    for(Base_ptr& a : m_arrays)
-      a->resize(first + n);
+    resize_values(first + n);
     m_num_indices = first + n;
     m_has_groups = true;
     return Index(first);
@@ -915,12 +920,8 @@ public:
       else
         a->resize(offset + n);
     }
-    if(m_flags != nullptr) {
-      if(other.m_flags != nullptr)
-        flags().insert(flags().end(), other.flags().begin(), other.flags().end());
-      else
-        flags().resize(offset + n, false);
-    }
+    if(m_flags != nullptr && other.m_flags != nullptr)
+      std::copy(other.flags().begin(), other.flags().begin() + n, flags().begin() + offset);
     m_num_indices = offset + n;
     for(size_type i : other.m_free)
       m_free.push_back(i + offset);
@@ -944,13 +945,12 @@ public:
       return;
     CGAL_precondition(tracks_removal() || !other.has_garbage());
     const size_type n = other.num_indices();
-    for(Base_ptr& a : m_arrays)
-      a->resize(0);
+    resize_values(0);
+    clear_flags(0, num_indices());
     reserve(n);
-    for(Base_ptr& a : m_arrays)
-      a->resize(n);
+    resize_values(n);
     if(m_flags != nullptr && other.m_flags != nullptr)
-      flags() = other.flags();
+      std::copy(other.flags().begin(), other.flags().begin() + n, flags().begin());
     m_num_indices = n;
     m_free = other.m_free;
     m_free_groups = other.m_free_groups;
@@ -1020,8 +1020,7 @@ public:
     CGAL_precondition(!has_garbage() && new_num_indices <= num_indices());
     for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
       m_arrays[k]->apply_moves(moves, new_num_indices);
-    if(m_flags != nullptr)
-      flags().resize(new_num_indices); // all false, as there is no garbage
+    // the removal flags are all false, as there is no garbage
     m_num_indices = new_num_indices;
   }
 
@@ -1346,13 +1345,14 @@ public:
     const size_type n = num_indices();
     if(m_capacity < n)
       return false;
-    for(const Base_ptr& a : m_arrays)
-      if(a->num_indices() != n)
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      if(m_arrays[k]->num_indices() != n)
         return false;
     if(m_flags == nullptr)
       return m_num_removed == 0 && m_free.empty() && m_free_groups.empty();
-    if(m_flags != m_arrays.front().get())
+    if(m_flags != m_arrays.front().get() || flags().size() != m_capacity)
       return false;
+    // with the stacks checked below, this also checks that the flags from n on are false
     if(size_type(std::count(flags().begin(), flags().end(), true)) != m_num_removed)
       return false;
 
@@ -1386,6 +1386,7 @@ private:
   {
     CGAL_precondition(!name.empty() && m_arrays.empty());
     auto a = std::make_unique<Array<bool>>(name, false);
+    a->resize(m_capacity);
     m_flags = a.get();
     m_arrays.push_back(std::move(a));
   }
@@ -1395,6 +1396,21 @@ private:
 
   // the first array that holds values of the elements, after the removal flags
   size_type first_value_array() const { return m_flags != nullptr ? 1 : 0; }
+
+  // resizes the arrays of values, not the removal flags, which always have `m_capacity` entries
+  void resize_values(size_type n)
+  {
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->resize(n);
+  }
+
+  // sets the removal flags of `[first, last)` to false, restoring the invariant
+  // that the flags from `num_indices()` on are false
+  void clear_flags(size_type first, size_type last)
+  {
+    if(m_flags != nullptr && first < last)
+      std::fill(flags().begin() + first, flags().begin() + last, false);
+  }
 
   static bool is_generated_name(const std::string& name)
   {
@@ -1444,8 +1460,10 @@ private:
 
   void set_capacity(size_type c)
   {
-    for(Base_ptr& a : m_arrays)
-      a->reserve(c);
+    for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
+      m_arrays[k]->reserve(c);
+    if(m_flags != nullptr)
+      flags().resize(c, false);
     m_capacity = c;
     update_bindings();
   }
@@ -1487,7 +1505,7 @@ private:
     CGAL_assertion(next == n - m_num_removed);
     for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
       m_arrays[k]->apply_moves(moves, next);
-    flags().assign(next, false);
+    clear_flags(0, n);
     m_num_indices = next;
   }
 
@@ -1523,7 +1541,7 @@ private:
     }
     for(size_type k = first_value_array(); k < m_arrays.size(); ++k)
       m_arrays[k]->apply_moves(moves, new_size);
-    flags().assign(new_size, false);
+    clear_flags(0, n);
     m_num_indices = new_size;
   }
 
