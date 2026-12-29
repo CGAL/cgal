@@ -128,7 +128,7 @@ class Alpha_wrapper_3
   using Default_Cb = Alpha_wrap_triangulation_cell_base_3<Default_Gt>;
   using Default_Cbt = Cell_base_with_timestamp<Default_Cb>; // for determinism
   using Default_Tds = CGAL::Triangulation_data_structure_3<Default_Vb, Default_Cbt>;
-  using Default_Triangulation = CGAL::Delaunay_triangulation_3<Default_Gt, Default_Tds, Fast_location>;
+  using Default_Triangulation = CGAL::Delaunay_triangulation_3<Default_Gt, Default_Tds, Compact_location>;
 
 public:
   using Triangulation = typename Default::Get<Triangulation_, Default_Triangulation>::type;
