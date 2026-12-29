@@ -131,7 +131,7 @@ rectangular_3_center_2_type1(
   P_below_right pt_b_r =
     t.construct_point_2_below_right_implicit_point_2_object();
 
-  // initialize best radius so far
+  // initialize best side length (2 * radius) so far
   rad = sdist(v(r, 2), v(r, 0));
   // init to prevent default constructor requirement
   Point bestpoint = *f;
@@ -863,7 +863,7 @@ rectangular_3_center_2_type2(
   // the range [s, e) defines the point set P
   RandomAccessIterator s = f;
   RandomAccessIterator e = l;
-  // a flag to indicate whether we need to search the radius
+  // a flag to indicate whether we need to search the side length
   // in the final brute-force step or not
   bool radius_is_known = false;
 
@@ -871,7 +871,7 @@ rectangular_3_center_2_type2(
   Rectangle Q_t, Q_r;
   bool Q_t_empty = true, Q_r_empty = true;
 
-  // lower bound for the diameter (2 * radius)
+  // lower bound for the side length (2 * radius)
   // also store the corresponding positions of q_t and q_r
   FT rho_max = 0, rho_min = -1, q_t_q_r_cover_at_rho_min = 0;
   Point q_t_at_rho_max(CGAL::ORIGIN), q_r_at_rho_max(CGAL::ORIGIN),
@@ -880,7 +880,7 @@ rectangular_3_center_2_type2(
 
 #ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
   {
-    // First try whether the best radius so far can be reached at all
+    // First try whether the best side length so far can be reached at all
     RandomAccessIterator m =
       partition(f, l, [&rad, &op](const Point& p){ return rad > op.delta()(p); });
     IP pos = min_max_element(m, l, op.compare_x(), op.compare_y());
@@ -1140,7 +1140,7 @@ CGAL_3CENTER_REPEAT_CHECK:
       // no covering
       if (b1 - s < cutoff) {
         // in degenerate situations it can happen that the number of
-        // points in R is too small => decrease radius and check again
+        // points in R is too small => decrease side length and check again
         --s_b;
         CGAL_assertion(!loopcheck);
         CGAL_assertion(s != s_b);
@@ -1212,7 +1212,7 @@ CGAL_3CENTER_REPEAT_CHECK:
       continue;
     }
 
-    // we have to take the next smaller radius
+    // we have to take the next smaller side length
     RandomAccessIterator next =
       max_element_if(s, s_b,
                      [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); },
@@ -1361,7 +1361,7 @@ CGAL_3CENTER_REPEAT_CHECK:
   // rho_min corresponds to a non-covering with
   //   - q_t_at_rho_min is the corr. position of q_t,
   //   - q_r_at_rho_min is the corr. position of q_r and
-  //   - q_t_q_r_cover_at_rho_min is the radius needed to
+  //   - q_t_q_r_cover_at_rho_min is the side length needed to
   //     cover Q_t and Q_r
   //   - the range [s_at_rho_min, e_at_rho_min) contains the points
   //     still to be covered

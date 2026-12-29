@@ -28,11 +28,11 @@ int main()
   std::cout << "Generated Point Set:\n";
   std::copy(points.begin(), points.end(), cout_ip);
 
-  FT p_radius;
+  FT side; // side length of the covering squares
   std::cout << "\n\n" << p << "-centers:\n";
   CGAL::rectangular_p_center_2(
-    points.begin(), points.end(), cout_ip, p_radius, p);
-  std::cout << "\n\n" << p << "-radius = " << p_radius << std::endl;
+    points.begin(), points.end(), cout_ip, side, p);
+  std::cout << "\n\n" << p << "-radius = " << side / 2 << std::endl;
 
   return 0;
 }
