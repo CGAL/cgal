@@ -14,7 +14,7 @@
 #include <CGAL/license/Surface_mesh_simplification.h>
 
 #include <CGAL/Surface_mesh_simplification/internal/Common.h>
-#include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/internal/LindstromTurk_params.h>
+#include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/LindstromTurk_parameters.h>
 #include <CGAL/Surface_mesh_simplification/Policies/Edge_collapse/Edge_profile.h>
 
 #include <CGAL/Cartesian/MatrixC33.h>
@@ -45,7 +45,7 @@ public:
   typedef typename GraphTraits::vertex_descriptor                        vertex_descriptor;
   typedef typename GraphTraits::halfedge_descriptor                      halfedge_descriptor;
 
-  typedef internal::LindstromTurk_params                                 LT_params;
+  typedef LindstromTurk_parameters                                       LT_params;
 
   typedef typename Profile::VertexPointMap                               Vertex_point_pmap;
   typedef typename Profile::VertexPointMap                               Vertex_point_map;
@@ -384,16 +384,16 @@ compute_cost(const Optional_point& aP)
     FT lVolumeCost = compute_volume_cost(lV, mTriangle_data);
     FT lShapeCost  = compute_shape_cost(*aP, mProfile.link());
 
-    FT lTotalCost = FT(mParams.m_volume_weight) * lVolumeCost
-                    + FT(mParams.m_boundary_weight) * lBdryCost * lSquaredLength
-                    + FT(mParams.m_shape_weight) * lShapeCost  * lSquaredLength * lSquaredLength;
+    FT lTotalCost = FT(mParams.volume_weight()) * lVolumeCost
+                    + FT(mParams.boundary_weight()) * lBdryCost * lSquaredLength
+                    + FT(mParams.shape_weight()) * lShapeCost  * lSquaredLength * lSquaredLength;
 
     rCost = filter_infinity(lTotalCost);
 
     CGAL_SMS_LT_TRACE(0, "    Squared edge length: " << n_to_string(lSquaredLength)
-                           << "\n    Boundary cost: " << n_to_string(lBdryCost) << " weight: " << mParams.m_boundary_weight
-                           << "\n    Volume cost: " << n_to_string(lVolumeCost) << " weight: " << mParams.m_volume_weight
-                           << "\n    Shape cost: " << n_to_string(lShapeCost)   << " weight: " << mParams.m_shape_weight
+                           << "\n    Boundary cost: " << n_to_string(lBdryCost) << " weight: " << mParams.boundary_weight()
+                           << "\n    Volume cost: " << n_to_string(lVolumeCost) << " weight: " << mParams.volume_weight()
+                           << "\n    Shape cost: " << n_to_string(lShapeCost)   << " weight: " << mParams.shape_weight()
                            << "\n  TOTAL COST: " << n_to_string(lTotalCost));
 
   }
@@ -504,16 +504,16 @@ add_boundary_and_volume_optimization_constraints(const Boundary_data_vector& aBd
     CGAL_SMS_LT_TRACE(2,"      Hb:" << matrix_to_string(Hb) << "\n      cb:" << xyz_to_string(cb));
 
     // Weighted average
-    FT scaled_boundary_weight = FT(9) * FT(mParams.m_boundary_weight) * squared_distance(mProfile.p0(),mProfile.p1()) ;
+    FT scaled_boundary_weight = FT(9) * FT(mParams.boundary_weight()) * squared_distance(mProfile.p0(),mProfile.p1()) ;
 
-    H *= mParams.m_volume_weight;
-    c = c * mParams.m_volume_weight;
+    H *= mParams.volume_weight();
+    c = c * mParams.volume_weight();
 
     H += scaled_boundary_weight * Hb;
     c = c + (scaled_boundary_weight * cb);
 
     CGAL_SMS_LT_TRACE(2, "      H:" << matrix_to_string(H) << "\n      c:" << xyz_to_string(c));
-    CGAL_SMS_LT_TRACE(2, "      VolW:" << mParams.m_volume_weight << " BdryW:" << mParams.m_boundary_weight << " ScaledBdryW:" << scaled_boundary_weight);
+    CGAL_SMS_LT_TRACE(2, "      VolW:" << mParams.volume_weight() << " BdryW:" << mParams.boundary_weight() << " ScaledBdryW:" << scaled_boundary_weight);
   }
 
   add_constraint_from_gradient(H,c);
