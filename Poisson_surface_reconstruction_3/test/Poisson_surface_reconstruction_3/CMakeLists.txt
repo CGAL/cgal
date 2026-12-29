@@ -33,6 +33,9 @@ if(TARGET CGAL::Eigen3_support)
 
     create_single_source_cgal_program("compare_mesh_3_vs_Poisson_implicit_surface_3.cpp")
     target_link_libraries(compare_mesh_3_vs_Poisson_implicit_surface_3  PRIVATE CGAL::Eigen3_support CGAL::TBB_support)
+
+    create_single_source_cgal_program("poisson_reconstruction_delaunay_test.cpp")
+    target_link_libraries(poisson_reconstruction_delaunay_test PRIVATE CGAL::Eigen3_support CGAL::TBB_support)
   else()
     create_single_source_cgal_program("poisson_reconstruction_test_surface_mesher.cpp")
     target_link_libraries(poisson_reconstruction_test_surface_mesher PRIVATE CGAL::Eigen3_support)
@@ -43,6 +46,9 @@ if(TARGET CGAL::Eigen3_support)
 
     create_single_source_cgal_program("compare_mesh_3_vs_Poisson_implicit_surface_3.cpp")
     target_link_libraries(compare_mesh_3_vs_Poisson_implicit_surface_3  PRIVATE CGAL::Eigen3_support)
+
+    create_single_source_cgal_program("poisson_reconstruction_delaunay_test.cpp")
+    target_link_libraries(poisson_reconstruction_delaunay_test PRIVATE CGAL::Eigen3_support)
   endif()
 else()
   message("NOTICE: Tests in this directory require Eigen 3.1 (or greater), and will not be compiled.")

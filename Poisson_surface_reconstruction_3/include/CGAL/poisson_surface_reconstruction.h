@@ -20,6 +20,7 @@
 #include <CGAL/Poisson_mesh_domain_3.h>
 #include <CGAL/make_mesh_3.h>
 #include <CGAL/facets_in_complex_3_to_triangle_mesh.h>
+#include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Poisson_reconstruction_function.h>
 #include <CGAL/property_map.h>
 
@@ -108,14 +109,13 @@ namespace CGAL {
     if ( ! function.compute_implicit_function() )
       return false;
 
-    Point inner_point = function.get_inner_point();
     Sphere bsphere = function.bounding_sphere();
     FT radius = CGAL::approximate_sqrt(bsphere.squared_radius());
 
     FT sm_sphere_radius = 5.0 * radius;
     FT sm_dichotomy_error = sm_distance * spacing / 1000.0;
 
-    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, Sphere(inner_point, sm_sphere_radius),
+    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, bsphere,
       CGAL::parameters::relative_error_bound(sm_dichotomy_error / sm_sphere_radius));
 
     Mesh_criteria criteria(CGAL::parameters::facet_angle = sm_angle,
@@ -143,6 +143,10 @@ namespace CGAL {
       return false;
 
     CGAL::facets_in_complex_3_to_triangle_mesh(c3t3, output_mesh);
+
+    // Only surface facets are meshed, so the facets have no inside/outside information
+    if(CGAL::is_closed(output_mesh))
+      Polygon_mesh_processing::orient_to_bound_a_volume(output_mesh);
 
     return true;
   }
