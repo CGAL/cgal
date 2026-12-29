@@ -154,7 +154,7 @@ inline double IA_opacify(double x)
   // etc.
   // This seems to produce code that is ok (not optimal but better than
   // volatile). In case of trouble, use volatile instead.
-# ifdef CGAL_HAS_SSE2
+# if defined CGAL_HAS_SSE2 && !defined __wasm__
   asm volatile ("" : "+x"(x) );
 # elif (defined __VFP_FP__ && !defined __SOFTFP__) || defined __aarch64__
   // ARM
