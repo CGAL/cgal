@@ -82,10 +82,15 @@ class Ball_3
   using Sphere_3 = typename K::Sphere_3;
 
 public:
-  explicit Ball_3(const Sphere_3& s) : Sphere_3(s) { }
+  explicit Ball_3(const Sphere_3& s) : Sphere_3(s), m_bbox(s.bbox()) { }
 
 public:
   const Sphere_3& boundary() const { return static_cast<const Sphere_3&>(*this); }
+
+  const CGAL::Bbox_3& bbox() const { return m_bbox; }
+
+private:
+  CGAL::Bbox_3 m_bbox;
 };
 
 template <typename GT>
@@ -153,7 +158,7 @@ public:
       typename GT::Construct_vertex_3 vertex = m_base_traits.construct_vertex_3_object();
       typename GT::Has_on_bounded_side_3 has_on_bounded_side = m_base_traits.has_on_bounded_side_3_object();
 
-      if(!do_overlap(bbox(ball.boundary()), bbox(s)))
+      if(!do_overlap(ball.bbox(), bbox(s)))
          return false;
 
       if(Base::operator()(ball.boundary(), s))
@@ -169,7 +174,7 @@ public:
       typename GT::Construct_vertex_3 vertex = m_base_traits.construct_vertex_3_object();
       typename GT::Has_on_bounded_side_3 has_on_bounded_side = m_base_traits.has_on_bounded_side_3_object();
 
-      if(!do_overlap(bbox(ball.boundary()), bbox(tr)))
+      if(!do_overlap(ball.bbox(), bbox(tr)))
          return false;
 
       if(Base::operator()(ball.boundary(), tr))
@@ -185,7 +190,7 @@ public:
       typename GT::Construct_point_3 point = m_base_traits.construct_point_3_object();
       typename GT::Has_on_bounded_side_3 has_on_bounded_side = m_base_traits.has_on_bounded_side_3_object();
 
-      if(!do_overlap(bbox(ball.boundary()), bb))
+      if(!do_overlap(ball.bbox(), bb))
          return false;
 
       if(Base::operator()(ball.boundary(), bb))
