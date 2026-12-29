@@ -15,7 +15,7 @@
 #include <CGAL/license/Alpha_wrap_3.h>
 
 #include <CGAL/Time_stamper.h>
-#include <CGAL/Delaunay_triangulation_cell_base_with_circumcenter_3.h>
+#include <CGAL/Delaunay_triangulation_cell_base_3.h>
 #include <cstddef>
 
 namespace CGAL {
@@ -53,7 +53,7 @@ inline std::ostream& operator <<(std::ostream& os, const Cell_label& label)
 }
 
 template < typename GT,
-           typename Cb = CGAL::Delaunay_triangulation_cell_base_with_circumcenter_3<GT> >
+           typename Cb = CGAL::Delaunay_triangulation_cell_base_3<GT> >
 class Alpha_wrap_triangulation_cell_base_3
   : public Cb
 {

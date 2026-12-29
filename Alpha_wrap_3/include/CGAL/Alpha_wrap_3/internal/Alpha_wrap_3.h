@@ -240,16 +240,14 @@ public:
   }
 
 private:
-  const Point_3& circumcenter(const Cell_handle c) const
+  decltype(auto) circumcenter(const Cell_handle c) const
   {
-    // We only cross an infinite facet once, so this isn't going to be recomputed many times
     if(m_tr.is_infinite(c))
     {
       const int inf_index = c->index(m_tr.infinite_vertex());
-      c->set_circumcenter(
-            geom_traits().construct_circumcenter_3_object()(m_tr.point(c, (inf_index+1)&3),
-                                                            m_tr.point(c, (inf_index+2)&3),
-                                                            m_tr.point(c, (inf_index+3)&3)));
+      return geom_traits().construct_circumcenter_3_object()(m_tr.point(c, (inf_index+1)&3),
+                                                             m_tr.point(c, (inf_index+2)&3),
+                                                             m_tr.point(c, (inf_index+3)&3));
     }
 
     return c->circumcenter(geom_traits());
