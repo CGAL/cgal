@@ -24,6 +24,9 @@ Release date: June 2027
   precisions. Previously they were shared by all threads, so concurrent computations with algebraic numbers (e.g.,
   arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
   other, which could produce wrong results or failed assertions.
+- The macro `CGAL_ALWAYS_ROUND_TO_NEAREST` is now defined automatically when compiling to WebAssembly, which does not
+  support directed rounding modes. Previously, interval arithmetic and filtered predicates could silently return wrong
+  results on that platform if the macro was not defined by the user.
 
 ### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
 

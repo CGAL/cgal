@@ -53,6 +53,12 @@ extern "C" {
 #  include <fenv.h>
 #endif
 
+// WebAssembly has no directed rounding modes. With Emscripten, fesetround()
+// reports success but has no effect.
+#if defined __wasm__ && !defined CGAL_ALWAYS_ROUND_TO_NEAREST
+#  define CGAL_ALWAYS_ROUND_TO_NEAREST
+#endif
+
 
 // Some useful constants
 
