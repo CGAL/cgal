@@ -399,12 +399,11 @@ import_from_plane_graph(LCC& alcc, const char* filename)
         do
         {
           writer.write_facet_vertex_index(index[alcc.vertex_attribute(cur)]); // TODO for index
-          alcc.mark(cur, m);
-          alcc.mark(alcc.other_orientation(cur), m); // for GMap only, for CMap
-          CGAL_assertion(alcc.is_next_exist(cur));           // marks the same dart twice
+          CGAL_assertion(alcc.is_next_exist(cur));
           cur=alcc.next(cur);
         }
         while(cur!=itall);
+        alcc.template mark_cell<2>(itall, m);
 
         writer.write_facet_end();
       }

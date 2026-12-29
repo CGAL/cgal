@@ -1017,6 +1017,41 @@ bool test_LCC_3()
     trace_test_end();
   }
 
+  // A face shared by two volumes is to be written once
+  {
+    trace_test_begin();
+    lcc.clear();
+
+    Dart_descriptor dh16 = lcc.make_tetrahedron(Point(-1, 0, 0),Point(0, 2, 0),
+                                          Point(1, 0, 0),Point(1, 1, 2));
+    Dart_descriptor dh17 = lcc.make_tetrahedron(Point(0, 2, -1),Point(-1, 0, -1),
+                                          Point(1, 0, -1),Point(1, 1, -3));
+
+    lcc.template sew<3>(dh16,dh17);
+
+    if ( !check_number_of_cells_3(lcc, 5, 9, 7, 2, 1) )
+      return false;
+
+    std::stringstream tempStream;
+    CGAL::write_off(lcc, tempStream);
+
+    unsigned int writtenFaces = 0;
+    std::string line;
+    while(std::getline(tempStream, line)){
+      if(line[0]=='3')
+        ++writtenFaces;
+    }
+    if(writtenFaces!=7){
+      std::cout<<"ERROR: the number of faces written is not correct. "
+               <<"We must have 7 and we have: "<<writtenFaces
+               <<std::endl;
+      assert(false);
+      return false;
+    }
+    lcc.clear();
+    trace_test_end();
+  }
+
   // Construction from Triangulation_3
   {
     trace_test_begin();
