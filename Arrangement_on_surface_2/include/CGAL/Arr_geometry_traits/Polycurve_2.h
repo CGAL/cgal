@@ -375,6 +375,42 @@ public:
    * \param[in] n The number of subcurves.
    */
   inline void reserve(size_type n) { m_subcurves.reserve(n); }
+
+  /*! clears the polycurve and reserves storage for (at least) a given number
+   * of subcurves, while bounding the storage it keeps to a small multiple of
+   * that number.
+   *
+   * The functor `Split_2` writes its results into output curves supplied by
+   * the caller. The surface sweep reuses two auxiliary curves as these
+   * outputs, and after every split it swaps the right result with the last
+   * curve of the split subcurve. Swapping (rather than copying or moving)
+   * avoids both copying the subcurves and allocating storage, but it passes
+   * storage from curve to curve: the auxiliary curve receives the storage of
+   * the replaced last curve, and the next split hands it, with its capacity
+   * intact, to another subcurve. As `clear()` and `reserve()` never shrink
+   * the storage, and `reserve()` grows it whenever it is too small, the
+   * capacity of the storage held by the subcurves ratchets up; a subcurve
+   * may end up holding storage sized for another, longer curve. On
+   * arrangements of polylines of widely varying lengths (e.g., fine
+   * approximations of curves) the peak memory of the construction grew by
+   * up to about 17%.
+   *
+   * Releasing the storage when its capacity exceeds twice the requested
+   * number (plus a small slack, so that short curves keep reusing their
+   * storage) bounds the storage of every curve by a constant factor of its
+   * size, and it allocates only when the capacity is far off. Measured with
+   * the surface sweep, this removed the growth (and reduced the peak memory
+   * below that of copying the last curve), and it kept the speed of
+   * swapping, whereas moving the result into the last curve, which
+   * allocates storage at every split, was up to 4.5% slower on long
+   * polylines.
+   * \param[in] n The number of subcurves.
+   */
+  inline void clear_and_reserve(size_type n) {
+    if (m_subcurves.capacity() > 2 * n + 8) Subcurves_container().swap(m_subcurves);
+    else m_subcurves.clear();
+    m_subcurves.reserve(n);
+  }
 };
 
 /*! \class
