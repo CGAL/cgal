@@ -1,8 +1,10 @@
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 
 project(Weights_Tests)
 
 find_package(CGAL REQUIRED)
+
+include_directories(BEFORE "include")
 
 create_single_source_cgal_program("test_uniform_weights.cpp")
 create_single_source_cgal_program("test_shepard_weights.cpp")

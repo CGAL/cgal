@@ -89,7 +89,7 @@ struct Three_point_cut_plane_traits
   Construct_direction_3 construct_direction_3_object(){ return Kernel().construct_direction_3_object(); }
   Compare_projection_along_direction_3 compare_projection_along_direction_3_object(){ return Kernel().compare_projection_along_direction_3_object(); }
 
-#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_BOX_INTERSECTION_D
+#ifndef CGAL_PLANE_CLIP_DO_NOT_USE_AABB_TREE
 // for does self-intersect
   using Segment_3 = typename Kernel::Segment_3;
   using Triangle_3 = typename Kernel::Triangle_3;

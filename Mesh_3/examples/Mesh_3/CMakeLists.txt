@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Mesh_3_Examples)
 
 add_compile_definitions(CGAL_MESH_3_NO_DEPRECATED_SURFACE_INDEX
@@ -45,6 +45,9 @@ target_link_libraries(mesh_implicit_sphere PRIVATE CGAL::Eigen3_support)
 
 create_single_source_cgal_program("mesh_implicit_ellipsoid.cpp")
 target_link_libraries(mesh_implicit_ellipsoid PRIVATE CGAL::Eigen3_support)
+
+create_single_source_cgal_program("mesh_implicit_ellipsoid_with_normal_angle.cpp")
+target_link_libraries(mesh_implicit_ellipsoid_with_normal_angle PRIVATE CGAL::Eigen3_support)
 
 create_single_source_cgal_program("mesh_implicit_sphere_variable_size.cpp")
 target_link_libraries(mesh_implicit_sphere_variable_size PRIVATE CGAL::Eigen3_support)

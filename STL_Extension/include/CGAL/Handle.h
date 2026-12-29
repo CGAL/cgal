@@ -51,7 +51,7 @@ class Handle
     {
       CGAL_precondition( x.PTR != static_cast<Rep*>(0) );
       PTR = x.PTR;
-      //CGAL_assume (PTR->count > 0);
+      CGAL_assume (PTR != static_cast<Rep*>(0));
       incref();
     }
 
@@ -81,6 +81,7 @@ class Handle
   private:
     void incref() const noexcept
     {
+      CGAL_assume(PTR != nullptr);
       if (is_currently_single_threaded()) {
         PTR->count.store(PTR->count.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
       } else {

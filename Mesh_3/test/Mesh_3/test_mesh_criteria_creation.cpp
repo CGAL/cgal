@@ -137,6 +137,11 @@ int main()
   Mc fc15(facet_topology = CGAL::FACET_VERTICES_ON_SAME_SURFACE_PATCH);
   assert( fc15.facet_criteria_object()(c3t3, f) );
 
+  // Test normal angle criterion creation
+  // f has no neighbor facet in the complex
+  Mc fc16(facet_normal_angle = 10.);
+  assert( ! fc16.facet_criteria_object()(c3t3, f) );
+
   // -----------------------------------
   // Test cell criteria
   // -----------------------------------

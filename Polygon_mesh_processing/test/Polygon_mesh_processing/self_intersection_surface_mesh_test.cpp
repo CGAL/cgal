@@ -108,9 +108,9 @@ int test_limited_self_intersections(const std::filesystem::path& filename)
           m, std::back_inserter(intersected_tris), CGAL::parameters::maximum_number(40));
     std::cout << "self_intersections test for 40 SI took " << timer.time() << " sec." << std::endl;
     std::cout << "Found " << intersected_tris.size() << " SIs." << std::endl;
-    if(intersected_tris.size() < 40)
+    if(intersected_tris.size() != 40)
     {
-      std::cerr<<"Not enough intersections found in parallel."<<std::endl;
+      std::cerr<<"Wrong number of intersections found in parallel."<<std::endl;
       return 1;
     }
     intersected_tris.clear();

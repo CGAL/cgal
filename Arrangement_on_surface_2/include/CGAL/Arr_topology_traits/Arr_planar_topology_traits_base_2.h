@@ -40,14 +40,14 @@ namespace CGAL {
 template <typename GeomTraits_, typename Dcel_ = Arr_default_dcel<GeomTraits_>>
 class Arr_planar_topology_traits_base_2 {
 public:
-  ///! \name The geometry-traits types.
+  /// \name The Geometry-Traits Types
   //@{
   using Geometry_traits_2 = GeomTraits_;
   using Point_2 = typename Geometry_traits_2::Point_2;
   using X_monotone_curve_2 = typename Geometry_traits_2::X_monotone_curve_2;
   //@}
 
-  ///! \name The DCEL types.
+  /// \name The DCEL Types
   //@{
   using Dcel = Dcel_;
   using Size = typename Dcel::Size;
@@ -76,7 +76,7 @@ protected:
   Self& operator=(const Self&);
 
 public:
-  ///! \name Construction methods.
+  /// \name Construction Methods
   //@{
 
   /*! constructs defaults. */
@@ -105,7 +105,7 @@ public:
 
   //@}
 
-  ///! \name Common topology-traits methods.
+  /// \name Common Topology-Traits Methods
   //@{
 
   /*! obtains the DCEL (const version). */
@@ -193,14 +193,14 @@ public:
 
   //@}
 
-  /// \name Additional accessors, specialized for this topology-traits class.
+  /// \name Additional Accessors, Specialized for This Topology-Traits Class
   //@{
 
   /*! This function is used by the "walk" point-location strategy. */
   virtual const Face* initial_face () const = 0;
   //@}
 
-  /// \name Additional predicates, specialized for this topology-traits class.
+  /// \name Additional Predicates, Specialized for This Topology-Traits Class
   //@{
 
   /*! compares the given vertex (which may lie at infinity) and the given point.

@@ -30,6 +30,7 @@
 
 #ifndef CGAL_HOLE_FILLING_DO_NOT_USE_CDT2
 #include <CGAL/centroid.h>
+#include <CGAL/bounding_box.h>
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 #include <CGAL/Triangulation_face_base_with_info_2.h>
 #include <CGAL/Constrained_Delaunay_triangulation_2.h>
@@ -1286,14 +1287,9 @@ bool is_planar_2(
 
   typedef typename Traits::FT FT;
   typedef typename Traits::Point_3 Point_3;
-  typedef typename Traits::Plane_3 Plane_3;
-  typedef typename Traits::Construct_projected_point_3 Projection_3;
-  typedef typename Traits::Compute_squared_distance_3 Squared_distance_3;
-
-  const Projection_3 projection_3 =
-    traits.construct_projected_point_3_object();
-  const Squared_distance_3 squared_distance_3 =
-    traits.compute_squared_distance_3_object();
+  typedef typename Traits::Vector_3 Vector_3;
+  typedef typename Traits::Iso_cuboid_3 Iso_cuboid_3;
+  CGAL_USE(traits);
 
   const double n = static_cast<double>(points.size() - 1); // the first equals to the last
   if (n < 3) {
@@ -1329,18 +1325,34 @@ bool is_planar_2(
   }
 
   // Here, avg_squared_distance is a little bit more tolerant than avg_distance^2.
-  const Plane_3 plane = Plane_3(centroid, avg_normal);
+  // The distances are computed with vectors relative to the first point, so that
+  // the round-off depends on the size of the hole, not on its position.
+  const Point_3& o = points.front();
+  Vector_3 m = NULL_VECTOR; // centroid, relative to `o`
+  for (std::size_t i = 0; i < points.size() - 1; ++i)
+    m = m + (points[i] - o);
+  m = m / FT(n);
+
+  const FT sq_norm = avg_normal * avg_normal;
+  CGAL_assertion(sq_norm > FT(0));
   FT avg_squared_distance = FT(0);
   for (const Point_3& p : points)
   {
-    const Point_3  q = projection_3(plane, p);
-    avg_squared_distance += CGAL::abs(squared_distance_3(p, q));
+    const FT d = ((p - o) - m) * avg_normal;
+    avg_squared_distance += (d * d) / sq_norm;
   }
   avg_squared_distance /= FT(n);
   // std::cout << "avg squared distance: " << avg_squared_distance << std::endl;
 
+  // The default `max_squared_distance` is 0 for a horizontal hole, so a planar hole
+  // could be rejected because of round-off. We thus never use a threshold smaller
+  // than a tolerance that is relative to the diagonal of the bounding box of the hole.
+  const Iso_cuboid_3 bbox = CGAL::bounding_box(points.begin(), points.end() - 1);
+  const FT sq_diagonal = CGAL::squared_distance((bbox.min)(), (bbox.max)());
+  const FT sq_tolerance = sq_diagonal * FT(1e-20); // (1e-10 * diagonal)^2
+
   CGAL_assertion(max_squared_distance >= FT(0));
-  if (avg_squared_distance > max_squared_distance) {
+  if (avg_squared_distance > (CGAL::max)(max_squared_distance, sq_tolerance)) {
     return false; // the user distance criteria are not satisfied!
   }
 

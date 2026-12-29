@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <vector>
 
 typedef CGAL::Simple_cartesian<double>                Kernel;
@@ -59,8 +60,38 @@ void test_types()
   read<Point_type_3, Polygon_type_3>("data/2016206_MHT_surface.ts", 12491, 24191);
 }
 
+void test_out_of_range_indices()
+{
+  const std::string vertices = "GOCAD TSurf 1\nTFACE\nVRTX 1 0 0 0\nVRTX 2 1 0 0\nVRTX 3 0 1 0\n";
+
+  std::vector<Point> points;
+  std::vector<Face> polygons;
+
+  // valid: the last vertex is referenced
+  std::istringstream valid(vertices + "TRGL 1 2 3\nEND\n");
+  bool ok = CGAL::IO::read_GOCAD(valid, points, polygons);
+  assert(ok);
+  assert(points.size() == 3 && polygons.size() == 1);
+
+  // one past the last vertex
+  points.clear();
+  polygons.clear();
+  std::istringstream past_end(vertices + "TRGL 1 2 4\nEND\n");
+  ok = CGAL::IO::read_GOCAD(past_end, points, polygons);
+  assert(!ok);
+
+  // one before the first vertex
+  points.clear();
+  polygons.clear();
+  std::istringstream before_begin(vertices + "TRGL 0 1 2\nEND\n");
+  ok = CGAL::IO::read_GOCAD(before_begin, points, polygons);
+  assert(!ok);
+}
+
 int main(int argc, char** argv)
 {
+  test_out_of_range_indices();
+
   const char* gocad_file = (argc > 1) ? argv[1] : "data/2016206_MHT_surface.ts";
 
   std::vector<Point> points;

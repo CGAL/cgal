@@ -155,7 +155,7 @@ import_from_plane_graph(LCC& alcc,
    */
   template< class LCC >
   typename LCC::Dart_descriptor read_plane_graph_in_lcc(LCC& alcc,
-                                                    std::istream& ais)
+                                                        std::istream& ais)
   {
     using FT = typename LCC::FT;
     using Point = typename LCC::Point;
@@ -191,11 +191,13 @@ import_from_plane_graph(LCC& alcc,
 
       // We read an edge (given by the number of its two vertices).
       unsigned int v1, v2;
-      ais >> v1 >> v2;
+      if (!(ais >> v1 >> v2) || v1 >= vertices.size() || v2 >= vertices.size())
+      {
+        std::cout << "Problem: file contains an invalid edge."
+                  << std::endl;
+        return alcc.null_descriptor;
+      }
       --numEdges;
-
-      CGAL_assertion(v1 < vertices.size());
-      CGAL_assertion(v2 < vertices.size());
 
       edge_indices.push_back(v1);
       edge_indices.push_back(v2);

@@ -96,6 +96,7 @@ struct Pair_mapper
   {
     typename Map::const_iterator it = map.find(vp.first);
     CGAL_assertion(it != map.end());
+    CGAL_assume(it != map.end());
 
     return std::make_pair(it->second, vp.second);
   }

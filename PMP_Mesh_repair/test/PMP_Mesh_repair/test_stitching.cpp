@@ -235,7 +235,7 @@ int main()
   std::cout << "--- Test EPICK Polyhedron" << std::endl;
   test<CGAL::Polyhedron_3<EPICK> >();
 
-  // Disabled because it takes too long for some test plateforms
+  // Disabled because it takes too long for some test platforms
 //  typedef CGAL::Exact_predicates_exact_constructions_kernel       EPECK;
 
 //  std::cout << "--- Test EPECK SM" << std::endl;

@@ -120,7 +120,7 @@ private:
   friend class Arr_accessor<Self>;
 
 public:
-  /// \name Constructors.
+  /// \name Constructors
   //@{
 
   /*! constructs default. */
@@ -136,7 +136,7 @@ public:
   Arrangement_with_history_2(const Traits_2* tr) : Base(tr) {}
   //@}
 
-  /// \name Assignment functions.
+  /// \name Assignment Functions
   //@{
 
   /*! assigns (from a base arrangement). */
@@ -149,7 +149,7 @@ public:
   void assign(const Base& base) { Base::assign(base); }
   //@}
 
-  /// \name Specialized access methods.
+  /// \name Specialized Access Methods
   //@{
 
   /*! obtains the geometry-traits class (for backward compatibility). */

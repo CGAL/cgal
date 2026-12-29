@@ -93,6 +93,8 @@ public:
 
     // No intersection
     check_do_not_intersect(Sph(p(0,0,0), 3), Tet(p(6,3,8), p(7,2,8), p(1,9,7), p(2,3,4)));
+    // the tetrahedron lies in the open ball, and contains the center of the sphere
+    check_do_not_intersect(Sph(p(-1,0,-1), 10), Tet(p(-1,1,1), p(-1,2,-2), p(-2,0,-1), p(1,-2,-2)));
     check_do_not_intersect(Sph(p(0,0,0), 10000), Tet(p(6,3,8), p(7,2,8), p(1,9,7), p(2,3,4)));
 
     // Point

@@ -52,7 +52,7 @@ private:
   using Base = Arr_polycurve_traits_2<Segment_traits_2>;
 
 public:
-  /// \name Types inherited from the polycurve traits class.
+  /// \name Types Inherited from the Polycurve Traits Class
   //@{
 
   // Tag definitions:
@@ -115,7 +115,7 @@ public:
    */
   Arr_polyline_traits_2(const Segment_traits_2* geom_traits) : Base(geom_traits) {}
 
-  /// \name Types and functors defined here.
+  /// \name Types and Functors Defined Here
 
   /* Functor to augment a polyline by either adding a vertex or a segment
    * at the back.
