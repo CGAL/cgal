@@ -16,12 +16,11 @@
 #include <CGAL/Random.h>
 #include <CGAL/Timer.h>
 #include <CGAL/algorithm.h>
-#ifdef CGAL_USE_LEDA
-#include <CGAL/leda_real.h>
-#endif // CGAL_USE_LEDA
+#include <CGAL/Exact_rational.h>
 #include <vector>
 #include <functional>
 #include <algorithm>
+#include <cassert>
 #include <cstdlib>
 #ifndef CGAL_PCENTER_NO_OUTPUT
 #include <iostream>
@@ -47,11 +46,7 @@ using std::copy;
 using std::ostream_iterator;
 #endif // CGAL_PCENTER_NO_OUTPUT
 
-#ifdef CGAL_USE_LEDA
-typedef leda_real                          FT;
-#else
-typedef double                             FT;
-#endif // CGAL_USE_LEDA
+typedef CGAL::Exact_rational               FT;
 
 typedef Cartesian< FT >                    K;
 typedef K::Point_2                         Point;
@@ -190,7 +185,6 @@ main(int argc, char* argv[])
     cerr << "[time: " << t.time() << " sec]" << endl;
 #endif // CGAL_PCENTER_NO_OUTPUT
 
-#ifdef CGAL_USE_LEDA
     // check that all points are covered
     CGAL::I_Infinity_distance_2< K > dist;
     #ifdef _MSC_VER
@@ -244,7 +238,6 @@ main(int argc, char* argv[])
     if (!boundary)
       cerr << "Error: No square has two points on boundary." << endl;
     assert(boundary);
-#endif // CGAL_USE_LEDA
 
   } // for (int p(2); p < 5; ++p)
 
