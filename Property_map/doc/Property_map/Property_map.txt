@@ -255,6 +255,34 @@ used to update the vertex indices stored by the faces:
 
 \snippet Property_map/property_container_index_types.cpp Garbage_collection
 
+\subsection Property_mapContainerPointers Bound Pointers for Inner Loops
+
+A `Property_array_handle` reaches the values of its property through the
+property array, which keeps them in a `std::vector`: an access loads the
+address of the values from the array, then the value. In the inner loops of a
+data structure, such as the walks and flips of a triangulation, this extra load
+on every access to the connectivity can cost several percent, depending on
+whether the compiler keeps the address in a register.
+
+\link Property_container::bind() `bind(h, p)`\endlink binds a
+`Property_array_pointer` `p` to the property of the handle `h`: `p[i]` reads
+the values directly, and the container writes their new address into `p`
+whenever they move, when it grows, in `reserve()`, `shrink_to_fit()`, `swap()`
+and in its copy and move assignments. The pointer belongs to the owner of the
+container, typically a data structure that keeps it next to the container: it
+is not copied with the container, and after a swap it points to the property of
+the same name in its own container. It becomes null when its property is
+removed.
+
+\code{.cpp}
+struct Mesh {
+  CGAL::Property_container<Vertex_index> vertices;
+  CGAL::Property_array_pointer<Vertex_index, Point> points;   // must not move while bound
+  Mesh() { vertices.bind(vertices.add_property<Point>("v:point").value(), points); }
+  // a copy or a move of a Mesh binds the pointer of the new Mesh again
+};
+\endcode
+
 \subsection Property_mapContainerExamples Examples
 
 The first example stores a closed polygon in a property container: each

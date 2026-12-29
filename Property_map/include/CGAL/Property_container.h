@@ -394,6 +394,53 @@ private:
 /*!
 \ingroup PkgPropertyMapContainerRef
 
+A pointer to the values of a property, which its container keeps up to date:
+see \link Property_container::bind() `Property_container::bind()`\endlink.
+
+It gives the fastest access to a property, for the inner loops of a data
+structure: `p[i]` reads `data()[i]`, one load from the object that holds `p`
+and one for the value, where a `Property_array_handle` goes through its array.
+The container writes the new address into `p` whenever the values move: when
+it grows, in `reserve()`, `shrink_to_fit()` and `swap()`, and in its copy and
+move assignments. `p` becomes null when its property is removed.
+
+\note The container keeps the address of `p`: `p` must not be moved, nor
+destroyed before the container, while it is bound. A copy of the container is
+not bound to `p`.
+
+\tparam Index the index type of the container
+\tparam T the value type, not `bool`
+*/
+template <typename Index, typename T>
+class Property_array_pointer
+{
+public:
+  static_assert(!std::is_same_v<T, bool>, "the values of a bool property are not contiguous");
+
+  /// a null pointer
+  Property_array_pointer() = default;
+  Property_array_pointer(const Property_array_pointer&) = delete;
+  Property_array_pointer& operator=(const Property_array_pointer&) = delete;
+
+  /// returns the value of element `i`.
+  T& operator[](Index i) const { return m_data[static_cast<std::size_t>(i)]; }
+
+  /// returns the address of the values, or null.
+  T* data() const { return m_data; }
+
+  /// returns `true` if the pointer is not null.
+  explicit operator bool() const { return m_data != nullptr; }
+
+private:
+#ifndef DOXYGEN_RUNNING
+  friend class Property_container<Index>;
+  T* m_data = nullptr;
+#endif
+};
+
+/*!
+\ingroup PkgPropertyMapContainerRef
+
 A container of named properties of elements that share one index space.
 
 Each property is a `Property_array` that stores its values in a `std::vector`,
@@ -416,6 +463,9 @@ same size.
   By default it keeps the order of the elements.
 - <b>Growth.</b> The container decides the capacity and reserves it in every
   array, so all arrays always have the same capacity.
+- <b>Bound pointers.</b> For the inner loops of a data structure, `bind()`
+  gives a `Property_array_pointer` to the values of a property, which the
+  container updates whenever they move: one indirection less than a handle.
 - <b>Names are unique.</b> A name maps to one property, whatever its type.
   Adding a property with an empty name generates a unique name, which starts
   with the reserved prefix `"cgal:"`.
@@ -565,6 +615,11 @@ public:
     swap(m_next_generated, other.m_next_generated);
     swap(m_has_groups, other.m_has_groups);
     swap(m_recycle, other.m_recycle);
+    // The bound pointers belong to the owners of the containers, which stay:
+    // each binding moves to the property of the same name and type in its
+    // container, if there is one.
+    retarget_bindings();
+    other.retarget_bindings();
   }
 
   /// swaps `a` and `b`.
@@ -620,6 +675,7 @@ public:
       a->shrink_to_fit();
     m_free.shrink_to_fit();
     m_capacity = num_indices();
+    update_bindings();
   }
 
   /// removes all elements. Keeps the properties and the capacity.
@@ -1182,6 +1238,7 @@ public:
       return false;
     m_arrays.erase(it);
     h.m_array = nullptr;
+    drop_bindings_of_removed_arrays();
     return true;
   }
 
@@ -1194,11 +1251,16 @@ public:
     if(it == m_arrays.end())
       return false;
     m_arrays.erase(it);
+    drop_bindings_of_removed_arrays();
     return true;
   }
 
   /// removes all properties, except the removal flags.
-  void remove_all_properties() { m_arrays.resize(first_value_array()); }
+  void remove_all_properties()
+  {
+    m_arrays.resize(first_value_array());
+    drop_bindings_of_removed_arrays();
+  }
 
   /// removes all properties whose name is not in `kept`, for example to keep
   /// only the built-in properties of a data structure. The removal flags are kept.
@@ -1209,6 +1271,7 @@ public:
                                     return std::find(kept.begin(), kept.end(), a->name()) == kept.end();
                                   }),
                    m_arrays.end());
+    drop_bindings_of_removed_arrays();
   }
 
   /// returns the number of properties, the removal flags included.
@@ -1238,6 +1301,36 @@ public:
       a->resize(num_indices());
       m_arrays.push_back(std::move(a));
     }
+  }
+
+  /// @}
+
+  /// \name Bound Pointers
+  /// @{
+
+  /// binds `p` to the property of `h`: `p.data()` is the address of its values,
+  /// and the container updates it whenever they move. `p` is unbound from any
+  /// other property first.
+  /// \pre `h` refers to a property of `*this`
+  template <typename T>
+  void bind(const Handle<T>& h, Property_array_pointer<Index, T>& p)
+  {
+    CGAL_precondition(h && std::any_of(m_arrays.begin(), m_arrays.end(),
+                                       [&](const Base_ptr& a) { return a.get() == h.m_array; }));
+    unbind(p);
+    m_bindings.push_back({ h.m_array, &p.m_data,
+                           [](Base* a, void* location) {
+                             *static_cast<T**>(location) = static_cast<Array<T>*>(a)->data();
+                           } });
+    m_bindings.back().update();
+  }
+
+  /// unbinds `p`, which becomes null. Does nothing if `p` is not bound to `*this`.
+  template <typename T>
+  void unbind(Property_array_pointer<Index, T>& p)
+  {
+    unbind_location(&p.m_data);
+    p.m_data = nullptr;
   }
 
   /// @}
@@ -1354,6 +1447,7 @@ private:
     for(Base_ptr& a : m_arrays)
       a->reserve(c);
     m_capacity = c;
+    update_bindings();
   }
 
   // smallest removed index, found from the stacks in O(K)
@@ -1449,7 +1543,64 @@ private:
     return m_free_groups.back().second;
   }
 
+  // A bound pointer: its location in the client, and how to write the address
+  // of the values of its array there.
+  struct Binding
+  {
+    Base* array;
+    void* location;
+    void (*write)(Base*, void*);
+    void update() const { write(array, location); }
+  };
+
+  void update_bindings() const
+  {
+    for(const Binding& b : m_bindings)
+      b.update();
+  }
+
+  void unbind_location(void* location)
+  {
+    m_bindings.erase(std::remove_if(m_bindings.begin(), m_bindings.end(),
+                                    [&](const Binding& b) { return b.location == location; }),
+                     m_bindings.end());
+  }
+
+  // makes null and unbinds the pointers bound to the arrays that are not in
+  // the container anymore
+  void drop_bindings_of_removed_arrays()
+  {
+    m_bindings.erase(std::remove_if(m_bindings.begin(), m_bindings.end(),
+                                    [&](const Binding& b) {
+                                      const bool gone = std::none_of(m_arrays.begin(), m_arrays.end(),
+                                                                     [&](const Base_ptr& a) { return a.get() == b.array; });
+                                      if(gone) *static_cast<void**>(b.location) = nullptr;
+                                      return gone;
+                                    }),
+                     m_bindings.end());
+  }
+
+  // after a swap of the arrays: binds each pointer to the array of the same
+  // name and type, or makes it null; `b.array` is still alive (in the other
+  // container) when this is called
+  void retarget_bindings()
+  {
+    m_bindings.erase(std::remove_if(m_bindings.begin(), m_bindings.end(),
+                                    [&](Binding& b) {
+                                      Base* a = find(b.array->name());
+                                      if(a == nullptr || a->type() != b.array->type()) {
+                                        *static_cast<void**>(b.location) = nullptr;
+                                        return true;
+                                      }
+                                      b.array = a;
+                                      b.update();
+                                      return false;
+                                    }),
+                     m_bindings.end());
+  }
+
   std::vector<Base_ptr> m_arrays;           // the removal flags first, if any
+  std::vector<Binding> m_bindings;          // not copied, not swapped: they belong to the owner
   Array<bool>* m_flags = nullptr;           // the removal flags, or null without tracking
   std::vector<size_type> m_free;            // stack of removed single elements
   std::vector<Group_stack> m_free_groups;   // per group size, stack of first indices
