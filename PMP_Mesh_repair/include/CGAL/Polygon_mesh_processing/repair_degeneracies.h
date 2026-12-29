@@ -1944,7 +1944,7 @@ bool remove_degenerate_edges(const EdgeRange& edge_range,
             local_edge_range.insert(inc_e);
           }
 
-          if(face(hd, tmesh) != GT::null_face() && is_degenerate_triangle_face(face(hd, tmesh), tmesh))
+          if(face(hd, tmesh) != GT::null_face() && is_degenerate_triangle_face(face(hd, tmesh), tmesh, np))
             face_set.insert(face(hd, tmesh));
         }
 
@@ -2078,7 +2078,7 @@ bool remove_degenerate_faces(const FaceRange& face_range,
           if(adj_fd == GT::null_face() || adj_fd == fd)
             continue;
 
-          if(is_degenerate_triangle_face(adj_fd, tmesh))
+          if(is_degenerate_triangle_face(adj_fd, tmesh, np))
           {
             if(degenerate_face_set.insert(adj_fd).second)
             {
@@ -2103,7 +2103,7 @@ bool remove_degenerate_faces(const FaceRange& face_range,
   bool all_removed = remove_degenerate_edges(edge_range, tmesh, degenerate_face_set, np);
 
   CGAL_assertion_code(for(face_descriptor fd : degenerate_face_set) {)
-  CGAL_assertion(is_degenerate_triangle_face(fd, tmesh));
+  CGAL_assertion(is_degenerate_triangle_face(fd, tmesh, np));
   CGAL_assertion_code(})
 
 #ifdef CGAL_PMP_REMOVE_DEGENERATE_FACES_DEBUG

@@ -1126,7 +1126,8 @@ bool clip(PolygonMesh& pm,
   if (clip_volume && !is_closed(pm)) clip_volume=false;
   if (clip_volume && use_compact_clipper) use_compact_clipper=false;
 
-  CGAL_precondition(!clip_volume || !triangulate || does_bound_a_volume(pm));
+  CGAL_precondition(!clip_volume || !triangulate ||
+                    does_bound_a_volume(pm, parameters::vertex_point_map(vpm).geom_traits(traits)));
 
   auto fcc = get(dynamic_face_property_t<std::size_t>(), pm);
 

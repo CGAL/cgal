@@ -236,7 +236,7 @@ void tangential_relaxation(const VertexRange& vertices,
     std::cout << nb_iterations << ") ";
     std::cout.flush();
 #endif
-    compute_face_normals(tm, face_normals);
+    compute_face_normals(tm, face_normals, parameters::vertex_point_map(vpm).geom_traits(gt));
 
     typedef std::tuple<vertex_descriptor, Vector_3, Point_3> VNP;
     std::vector< VNP > barycenters;

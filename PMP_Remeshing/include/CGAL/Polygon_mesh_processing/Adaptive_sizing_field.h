@@ -167,6 +167,7 @@ private:
     Vertex_curvature_map vertex_curvature_map = get(Vertex_curvature_tag(), face_graph);
     interpolated_corrected_curvatures(face_graph,
                                       parameters::vertex_principal_curvatures_and_directions_map(vertex_curvature_map)
+                                                 .vertex_point_map(m_vpmap)
                                                  .ball_radius(radius));
     // calculate vertex sizing field L(x_i) from the curvature field
     for(vertex_descriptor v : vertices(face_graph))
