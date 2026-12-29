@@ -18,6 +18,7 @@
 #define CGAL_LINE_2_H
 
 #include <CGAL/assertions.h>
+#include <CGAL/kernel_assertions.h>
 #include <CGAL/Kernel/Return_base_tag.h>
 #include <CGAL/Dimension.h>
 #include <CGAL/IO/io.h>
@@ -166,18 +167,21 @@ public:
   typename R::Boolean
   has_on_boundary(const Point_2 &p) const
   {
+    CGAL_kernel_precondition(! is_degenerate());
     return oriented_side(p) == ON_ORIENTED_BOUNDARY;
   }
 
   typename R::Boolean
   has_on_positive_side(const Point_2 &p) const
   {
+    CGAL_kernel_precondition(! is_degenerate());
     return oriented_side(p) == ON_POSITIVE_SIDE;
   }
 
   typename R::Boolean
   has_on_negative_side(const Point_2 &p) const
   {
+    CGAL_kernel_precondition(! is_degenerate());
     return oriented_side(p) == ON_NEGATIVE_SIDE;
   }
 

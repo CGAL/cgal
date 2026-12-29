@@ -3602,7 +3602,10 @@ namespace CommonKernelFunctors {
 
     Boolean
     operator()( const Tetrahedron_3& t, const Point_3& p) const
-    { return t.rep().has_on_boundary(p); }
+    {
+      CGAL_kernel_precondition(! t.is_degenerate());
+      return t.rep().has_on_boundary(p);
+    }
 
     Boolean
     operator()( const Iso_cuboid_3& c, const Point_3& p) const
@@ -3651,7 +3654,10 @@ namespace CommonKernelFunctors {
 
     Boolean
     operator()( const Tetrahedron_3& t, const Point_3& p) const
-    { return t.rep().has_on_bounded_side(p); }
+    {
+      CGAL_kernel_precondition(! t.is_degenerate());
+      return t.rep().has_on_bounded_side(p);
+    }
 
     Boolean
     operator()( const Iso_cuboid_3& c, const Point_3& p) const
@@ -3742,11 +3748,17 @@ namespace CommonKernelFunctors {
 
     Boolean
     operator()( const Tetrahedron_3& t, const Point_3& p) const
-    { return t.rep().has_on_negative_side(p); }
+    {
+      CGAL_kernel_precondition(! t.is_degenerate());
+      return t.rep().has_on_negative_side(p);
+    }
 
     Boolean
     operator()( const Plane_3& pl, const Point_3& p) const
-    { return pl.rep().has_on_negative_side(p); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on_negative_side(p);
+    }
   };
 
   template <typename K>
@@ -3788,11 +3800,17 @@ namespace CommonKernelFunctors {
 
     Boolean
     operator()( const Tetrahedron_3& t, const Point_3& p) const
-    { return t.rep().has_on_positive_side(p); }
+    {
+      CGAL_kernel_precondition(! t.is_degenerate());
+      return t.rep().has_on_positive_side(p);
+    }
 
     Boolean
     operator()( const Plane_3& pl, const Point_3& p) const
-    { return pl.rep().has_on_positive_side(p); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on_positive_side(p);
+    }
   };
 
   template <typename K>
@@ -3921,7 +3939,10 @@ namespace CommonKernelFunctors {
 
     Boolean
     operator()( const Tetrahedron_3& t, const Point_3& p) const
-    { return t.rep().has_on_unbounded_side(p); }
+    {
+      CGAL_kernel_precondition(! t.is_degenerate());
+      return t.rep().has_on_unbounded_side(p);
+    }
 
     Boolean
     operator()( const Iso_cuboid_3& c, const Point_3& p) const

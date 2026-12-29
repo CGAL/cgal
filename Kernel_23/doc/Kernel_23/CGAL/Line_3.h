@@ -87,6 +87,7 @@ bool is_degenerate() const;
 
 /*!
 returns `true` iff `p` lies on `l`.
+\pre `l` is not degenerate.
 */
 bool has_on(const Point_3<Kernel> &p) const;
 
