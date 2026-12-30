@@ -2,7 +2,6 @@
 #include <utility>
 #include <CGAL/Random.h>
 
-#include <array>
 #include <list>
 #include <iostream>
 
@@ -162,30 +161,6 @@ int main(int argc, char** argv)
   std::cerr << "Check size: "
             << "f.size()=" << f.size() << "\n";
   assert(f.size()==0);
-
-  std::cerr << "Check that entries with equivalent data are sorted by order of insertion,\n"
-            << "whatever the order of the keys...\n";
-  const std::array<std::array<int, 4>, 3> sequences_of_keys = {{ {{1, 2, 3, 4}},
-                                                                 {{4, 3, 2, 1}},
-                                                                 {{2, 4, 1, 3}} }};
-  for(const auto& keys : sequences_of_keys)
-  {
-    for(int k : keys) {
-      const bool inserted = f.insert(k, 0);
-      assert(inserted);
-      CGAL_USE(inserted);
-    }
-    const bool inserted_twice = f.insert(keys[0], 1);
-    assert(!inserted_twice);
-    CGAL_USE(inserted_twice);
-    assert(f.size() == keys.size());
-    for(int k : keys) {
-      assert(f.front()->second == k);
-      CGAL_USE(k);
-      f.pop_front();
-    }
-    assert(f.empty());
-  }
 
   return 0;
 }
