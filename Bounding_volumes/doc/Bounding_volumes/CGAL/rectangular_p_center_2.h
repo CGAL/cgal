@@ -145,13 +145,14 @@ typedef unspecified_type Construct_point_2_above_left_implicit_point_2;
 /*!
 
 */
-Inf_distance_2 inf_distance_2_object() const;
+Less_x_2
+less_x_2_object() const;
 
 /*!
 
 */
-Signed_inf_distance_2
-signed_inf_distance_2_object() const;
+Less_y_2
+less_y_2_object() const;
 
 /*!
 
@@ -168,26 +169,50 @@ construct_iso_rectangle_2_object() const;
 /*!
 
 */
-Construct_iso_rectangle_2_below_left_point_2
-construct_iso_rectangle_2_below_left_point_2_object() const;
+Signed_x_distance_2
+signed_x_distance_2_object() const;
 
 /*!
 
 */
-Construct_iso_rectangle_2_above_left_point_2
-construct_iso_rectangle_2_above_left_point_2_object() const;
+Signed_y_distance_2
+signed_y_distance_2_object() const;
 
 /*!
 
 */
-Construct_iso_rectangle_2_below_right_point_2
-construct_iso_rectangle_2_below_right_point_2_object() const;
+Infinity_distance_2
+infinity_distance_2_object() const;
 
 /*!
 
 */
-Construct_iso_rectangle_2_above_right_point_2
-construct_iso_rectangle_2_above_right_point_2_object() const;
+Signed_infinity_distance_2
+signed_infinity_distance_2_object() const;
+
+/*!
+
+*/
+Construct_point_2_below_left_implicit_point_2
+construct_point_2_below_left_implicit_point_2_object() const;
+
+/*!
+
+*/
+Construct_point_2_below_right_implicit_point_2
+construct_point_2_below_right_implicit_point_2_object() const;
+
+/*!
+
+*/
+Construct_point_2_above_right_implicit_point_2
+construct_point_2_above_right_implicit_point_2_object() const;
+
+/*!
+
+*/
+Construct_point_2_above_left_implicit_point_2
+construct_point_2_above_left_implicit_point_2_object() const;
 
 /// @}
 
