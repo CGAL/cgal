@@ -25,6 +25,7 @@
 #include <CGAL/Kd_tree_rectangle.h>
 #include <CGAL/Spatial_searching/internal/Get_dimension_tag.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -97,7 +98,7 @@ namespace CGAL {
                                  const SearchTraits& traits_=SearchTraits())
       : traits(traits_),power(to_double(pow))
     {
-      CGAL_assertion(is_positive(power));
+      CGAL_assertion(power >= 0);
       Weight_vector_traits::resize(the_weights, dim);
       for (int i = 0; i < dim; ++i){
         the_weights[i] = *begin;
@@ -306,18 +307,8 @@ namespace CGAL {
       if (is_zero(power))
         {
           for (unsigned int i = 0; qit != qe; ++qit, ++i) {
-            if ((*qit) >= (r.min_coord(i) +
-                         r.max_coord(i))/FT(2.0)) {
-              if (the_weights[i] * ((*qit) -
-                                    r.min_coord(i)) > distance)
-                distance = the_weights[i] *
-                  ((*qit)-r.min_coord(i));
-              else
-                if (the_weights[i] *
-                    (r.max_coord(i) - (*qit)) > distance)
-                  distance = the_weights[i] *
-                    ( r.max_coord(i)-(*qit));
-            }
+            const FT offset = (std::max<FT>)(*qit - r.min_coord(i), r.max_coord(i) - *qit);
+            distance = (std::max<FT>)(distance, the_weights[i] * offset);
           }
         }
       else
@@ -343,22 +334,8 @@ namespace CGAL {
       if (is_zero(power))
         {
           for (unsigned int i = 0; qit != qe; ++qit, ++i) {
-            if ((*qit) >= (r.min_coord(i) +
-                         r.max_coord(i))/FT(2.0)) {
-              if (the_weights[i] * ((*qit) -
-                                    r.min_coord(i)) > distance){
-                dists[i] = (*qit)-r.min_coord(i);
-                distance = the_weights[i] *
-                  (dists[i]);
-              }
-              else
-                if (the_weights[i] *
-                    (r.max_coord(i) - (*qit)) > distance){
-                      dists[i] =  r.max_coord(i)-(*qit);
-                  distance = the_weights[i] *
-                    (dists[i]);
-                }
-            }
+            dists[i] = (std::max<FT>)(*qit - r.min_coord(i), r.max_coord(i) - *qit);
+            distance = (std::max<FT>)(distance, the_weights[i] * dists[i]);
           }
         }
       else
