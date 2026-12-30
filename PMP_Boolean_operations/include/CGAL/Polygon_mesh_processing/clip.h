@@ -1126,8 +1126,10 @@ bool clip(PolygonMesh& pm,
   if (clip_volume && !is_closed(pm)) clip_volume=false;
   if (clip_volume && use_compact_clipper) use_compact_clipper=false;
 
+  // we have to lie for the geom_traits parameter because does_bound_a_volume requires too much thing that Orthogonal_cut_plane_traits don't provide
   CGAL_precondition(!clip_volume || !triangulate ||
-                    does_bound_a_volume(pm, parameters::vertex_point_map(vpm).geom_traits(traits)));
+                    does_bound_a_volume(pm, parameters::vertex_point_map(vpm)
+                                                       .geom_traits(typename Kernel_traits<typename boost::property_traits<decltype(vpm)>::value_type>::Kernel())));
 
   auto fcc = get(dynamic_face_property_t<std::size_t>(), pm);
 
