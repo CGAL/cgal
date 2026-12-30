@@ -1160,7 +1160,12 @@ CGAL_3CENTER_REPEAT_CHECK:
 
     // we still have a covering
 
-    if (s_b == s) {
+    // the points in [s_u, s_b] are at the same distance from the corner
+    RandomAccessIterator s_u =
+      partition(s, s_b,
+                [&op, s_b](const Point& p){ return op.delta()(p) < op.delta()(*s_b); });
+
+    if (s_u == s) {
       CGAL_expensive_assertion_code(
         std::vector< Point > tmppts(f, l);
         RandomAccessIterator ii =
@@ -1209,22 +1214,24 @@ CGAL_3CENTER_REPEAT_CHECK:
 
     // we have to take the next smaller side length
     RandomAccessIterator next =
-      max_element_if(s, s_b,
-                     [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); },
-                     [&op, s_b](const Point& p){ return op.delta()(*s_b) != op.delta()(p); });
+      max_element(s, s_u,
+                  [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); });
     rho_max = op.delta()(*s_b);
     q_t_at_rho_max = q_t, q_r_at_rho_max = q_r;
     CGAL_assertion(op.delta()(*next) < op.delta()(*s_b));
-    q_t_afap = op.update_x_square(q_t_afap, *s_b);
-    q_r_afap = op.update_y_square(q_r_afap, *s_b);
+    // these get uncovered now
+    for (RandomAccessIterator it = s_u; it != s_b + 1; ++it) {
+      q_t_afap = op.update_x_square(q_t_afap, *it);
+      q_r_afap = op.update_y_square(q_r_afap, *it);
+    }
     q_t = op.place_x_square(q_t_afap, r, op.delta()(*next));
     q_r = op.place_y_square(q_r_afap, r, op.delta()(*next));
 
     // again check for covering
     auto le_delta_next = [&op, next](const FT& v){ return op.delta()(*next) >= v; };
-    b2 = partition(s_b, e,
+    b2 = partition(s_u, e,
                    [&op, &le_delta_next, &q_t](const Point& p){ return le_delta_next( op.distance()(q_t,p) ); });
-    b1 = partition(s_b, b2,
+    b1 = partition(s_u, b2,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
     b3 = partition(b2, e,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
