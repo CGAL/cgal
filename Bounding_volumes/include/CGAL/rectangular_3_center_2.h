@@ -1293,9 +1293,9 @@ CGAL_3CENTER_REPEAT_CHECK:
         (!Q_r_empty && op.compute_y_distance(q_r, Q_r) > rho_max)) {
       rho_max = max BOOST_PREVENT_MACRO_SUBSTITUTION (op.compute_x_distance(q_t, Q_t),
                                op.compute_y_distance(q_r, Q_r));
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-      CGAL_assertion(rho_max <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+      // keep the best covering so far if this one is not better
+      if (rho_max >= rad)
+        return o;
       rad = rho_max;
       *o++ = op.construct_corner_square(r, rad / FT(2));
       *o++ = op.construct_x_square(q_t, rad / FT(2));
@@ -1390,9 +1390,10 @@ CGAL_3CENTER_REPEAT_CHECK:
   } else
     q_t = q_t_at_rho_min, q_r = q_r_at_rho_min;
 
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-  CGAL_assertion(rad_2 <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+  // keep the best covering so far if this one is not better, e.g.,
+  // if two squares are already sufficient to achieve it
+  if (rad_2 >= rad)
+    return o;
   rad = rad_2;
   *o++ = op.construct_corner_square(r, rad / FT(2));
   *o++ = op.construct_x_square(q_t, rad / FT(2));
