@@ -863,6 +863,8 @@ private:
     Vector_2    dir = f_construct_vector (cp.front(), cp.back());
     Vector_2    v;
 
+    if (dir == NULL_VECTOR)
+      return false;
     v_min = v_max = dir;
 
     // Go over the control points and examine the vectors defined by pairs
@@ -876,14 +878,17 @@ private:
     {
       v = f_construct_vector (*pt_curr, *pt_next);
 
+      const Orientation side = f_orientation(f_construct_point(ORIGIN, v),
+                                             ORIGIN, f_construct_point(ORIGIN, dir));
+      // Opposite directions cannot both lie in an open semicircle.
+      if (side == COLLINEAR && v * dir < 0)
+        return false;
+
       // If the current vector forms a right-turn with dir, it is a candidate
       // for the minimal vector, otherwise it is a candidate for the maximal
       // vector in the span.
-      bool                                   updated_span = false;
-
-      if (f_orientation (f_construct_point (ORIGIN, v),
-                         ORIGIN,
-                         f_construct_point (ORIGIN, dir)) == RIGHT_TURN)
+      bool updated_span = false;
+      if (side == RIGHT_TURN)
       {
         // Check if we need to update the minimal vector in the span.
         if (f_orientation (f_construct_point (ORIGIN, v),
