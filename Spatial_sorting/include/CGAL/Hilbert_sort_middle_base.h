@@ -13,7 +13,7 @@
 #define CGAL_HILBERT_SORT_MIDDLE_BASE_H
 
 #include <CGAL/config.h>
-#include <algorithm>
+#include <CGAL/Spatial_sorting/internal/block_partition.h>
 
 namespace CGAL {
 
@@ -27,7 +27,7 @@ fixed_hilbert_split (RandomAccessIterator begin, RandomAccessIterator end,
   if (begin >= end)
     return begin;
 
-  return std::partition (begin, end, cmp);
+  return block_partition (begin, end, cmp);
 }
 
 } // namespace internal
