@@ -9,7 +9,7 @@ find_package(CGAL REQUIRED)
 
 create_single_source_cgal_program("extrude_test.cpp")
 create_single_source_cgal_program("remeshing_test.cpp")
-create_single_source_cgal_program("test_vertex_point_map_forwarding.cpp")
+create_single_source_cgal_program("test_pmp_remeshing_vertex_point_map_forwarding.cpp")
 create_single_source_cgal_program("remeshing_test_epeck.cpp")
 create_single_source_cgal_program("remeshing_with_isolated_constraints_test.cpp" )
 create_single_source_cgal_program("test_mesh_smoothing.cpp")
