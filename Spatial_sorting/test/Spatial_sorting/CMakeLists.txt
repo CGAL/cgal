@@ -12,6 +12,7 @@ create_single_source_cgal_program("test_hilbert_empty_ranges.cpp")
 create_single_source_cgal_program("test_hilbert_sphere_boundaries.cpp")
 create_single_source_cgal_program("test_hilbert_middle_traits.cpp")
 create_single_source_cgal_program("test_block_partition.cpp")
+create_single_source_cgal_program("test_hilbert_guarded_middle.cpp")
 
 find_package(TBB QUIET)
 include(CGAL_TBB_support)

@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <utility>
 #include <CGAL/Hilbert_sort_middle_base.h>
+#include <CGAL/Hilbert_sort_median_2.h>
 #include <CGAL/FPU.h>
 #include <CGAL/number_utils.h>
 
@@ -95,7 +96,11 @@ struct Approximate_point_bbox_traits_2
 
 } // namespace internal
 
-template <class K>
+// With `Guarded`, the sort has a budget of levels, as in introsort: a cell that is
+// reached when the budget is spent is sorted with the median policy, so that inputs
+// that make the splits at the middle very unbalanced cannot make the sort deep and slow.
+// Without `Guarded`, the budget is ignored.
+template <class K, bool Guarded = false>
 class Hilbert_sort_middle_2
 {
 public:
@@ -116,17 +121,17 @@ private:
   template <class RandomAccessIterator>
   void dispatch_sort (int x, bool upx, bool upy,
                       RandomAccessIterator begin, RandomAccessIterator end,
-                      double xmin, double ymin, double xmax, double ymax) const
+                      double xmin, double ymin, double xmax, double ymax, int budget) const
   {
     switch ((x << 2) | (int(upx) << 1) | int(upy)) {
-      case 0:  sort<0, false, false>(begin, end, xmin, ymin, xmax, ymax); break;
-      case 1:  sort<0, false, true >(begin, end, xmin, ymin, xmax, ymax); break;
-      case 2:  sort<0, true,  false>(begin, end, xmin, ymin, xmax, ymax); break;
-      case 3:  sort<0, true,  true >(begin, end, xmin, ymin, xmax, ymax); break;
-      case 4:  sort<1, false, false>(begin, end, xmin, ymin, xmax, ymax); break;
-      case 5:  sort<1, false, true >(begin, end, xmin, ymin, xmax, ymax); break;
-      case 6:  sort<1, true,  false>(begin, end, xmin, ymin, xmax, ymax); break;
-      default: sort<1, true,  true >(begin, end, xmin, ymin, xmax, ymax); break;
+      case 0:  sort<0, false, false>(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 1:  sort<0, false, true >(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 2:  sort<0, true,  false>(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 3:  sort<0, true,  true >(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 4:  sort<1, false, false>(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 5:  sort<1, false, true >(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      case 6:  sort<1, true,  false>(begin, end, xmin, ymin, xmax, ymax, budget); break;
+      default: sort<1, true,  true >(begin, end, xmin, ymin, xmax, ymax, budget); break;
     }
   }
 
@@ -135,7 +140,8 @@ private:
   template <class RandomAccessIterator>
   void skip_empty_cells (int x, bool upx, bool upy,
                          RandomAccessIterator begin, RandomAccessIterator end,
-                         double xmin, double ymin, double xmax, double ymax, const Bbox_2& bb) const
+                         double xmin, double ymin, double xmax, double ymax, const Bbox_2& bb,
+                         int budget) const
   {
     const double lo[2] = { bb.xmin(), bb.ymin() };
     const double hi[2] = { bb.xmax(), bb.ymax() };
@@ -151,7 +157,7 @@ private:
 
       if( (!x_lower && !x_upper) || (!y_lower && !y_upper) ){
         // Not contained in one quarter
-        dispatch_sort(x, upx, upy, begin, end, xmin, ymin, xmax, ymax);
+        dispatch_sort(x, upx, upy, begin, end, xmin, ymin, xmax, ymax, budget);
         return;
       }
 
@@ -195,12 +201,22 @@ public:
     : _k(k), _limit (limit)
   {}
 
+  // `budget` is the number of levels left, see `Guarded`
   template <int x, bool upx, bool upy, class RandomAccessIterator>
   void sort (RandomAccessIterator begin, RandomAccessIterator end,
-             double xmin, double ymin, double xmax, double ymax) const
+             double xmin, double ymin, double xmax, double ymax, int budget = 0) const
   {
     const int y = (x + 1) % 2;
     if (end - begin <= _limit) return;
+
+    if constexpr (Guarded) {
+      if (budget <= 0) {
+        // same curve orientation, so that the order stays a Hilbert order
+        Hilbert_sort_median_2<Kernel, Sequential_tag> (_k, _limit).template recursive_sort<x, upx, upy> (begin, end);
+        return;
+      }
+      --budget; // this level partitions the cell
+    }
 
     double xmed= CGAL_IA_FORCE_TO_DOUBLE((xmin+xmax)/2);
     double ymed= CGAL_IA_FORCE_TO_DOUBLE((ymin+ymax)/2);
@@ -220,14 +236,14 @@ public:
       Bbox_2 bb=bbox_2(begin, end, internal::Approximate_point_bbox_traits_2(_k));
       if(bb.xmin() == bb.xmax() && bb.ymin() == bb.ymax())
         return;
-      skip_empty_cells (x, upx, upy, begin, end, xmin, ymin, xmax, ymax, bb);
+      skip_empty_cells (x, upx, upy, begin, end, xmin, ymin, xmax, ymax, bb, budget);
     }
     else
     {
-      sort<y, upy, upx> (m0, m1, ymin, xmin, ymed, xmed);
-      sort<x, upx, upy> (m1, m2, xmin, ymed, xmed, ymax);
-      sort<x, upx, upy> (m2, m3, xmed, ymed, xmax, ymax);
-      sort<y,!upy,!upx> (m3, m4, ymed, xmax, ymin, xmed);
+      sort<y, upy, upx> (m0, m1, ymin, xmin, ymed, xmed, budget);
+      sort<x, upx, upy> (m1, m2, xmin, ymed, xmed, ymax, budget);
+      sort<x, upx, upy> (m2, m3, xmed, ymed, xmax, ymax, budget);
+      sort<y,!upy,!upx> (m3, m4, ymed, xmax, ymin, xmed, budget);
     }
   }
 
@@ -236,7 +252,8 @@ public:
   {
     if (begin == end) return;
     Bbox_2 box=bbox_2(begin, end, internal::Approximate_point_bbox_traits_2(_k));
-    sort <0, false, false> (begin, end, box.xmin(), box.ymin(), box.xmax(), box.ymax());
+    sort <0, false, false> (begin, end, box.xmin(), box.ymin(), box.xmax(), box.ymax(),
+                            internal::hilbert_sort_level_budget (end - begin));
   }
 };
 

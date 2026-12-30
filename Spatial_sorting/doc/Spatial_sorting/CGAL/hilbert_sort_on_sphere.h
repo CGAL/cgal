@@ -18,7 +18,8 @@ The default traits class `Default_traits` is the kernel in which the type
 
 \tparam PolicyTag is used to specify the strategy policy.
 Possible values are \link CGAL::Hilbert_sort_median_policy `Hilbert_sort_median_policy` \endlink
-(the default policy) or \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink.
+(the default policy), \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink,
+or \link CGAL::Hilbert_sort_guarded_middle_policy `Hilbert_sort_guarded_middle_policy` \endlink.
 
 The input sphere is given by a squared radius and a center, parameter `sqr_radius` and parameter `center` respectively.
 The default squared radius of the sphere is 1.0.

@@ -41,6 +41,16 @@ public:
   {}
 };
 
+template <class K, class ConcurrencyTag>
+class Hilbert_sort_3<K, Hilbert_sort_guarded_middle_policy, ConcurrencyTag >
+  : public Hilbert_sort_middle_3<K, true>
+{
+public:
+  Hilbert_sort_3 (const K &k=K(), std::ptrdiff_t limit=1 )
+    : Hilbert_sort_middle_3<K, true> (k,limit)
+  {}
+};
+
 } // namespace CGAL
 
 #endif//CGAL_HILBERT_SORT_3_H

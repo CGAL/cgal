@@ -27,7 +27,8 @@ The default traits class `Default_traits` is the kernel in which the type
 
 \tparam PolicyTag is used to specify the strategy policy.
 Possible values are \link CGAL::Hilbert_sort_median_policy `Hilbert_sort_median_policy` \endlink
-(the default policy) or \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink.
+(the default policy), \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink,
+or, for 2D and 3D points, \link CGAL::Hilbert_sort_guarded_middle_policy `Hilbert_sort_guarded_middle_policy` \endlink.
 
 The default values for the thresholds and the ratio depend on the dimension.
 
