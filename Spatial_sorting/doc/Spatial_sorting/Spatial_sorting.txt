@@ -238,7 +238,8 @@ Olivier Devillers improved its design, and implemented its multidimensional vers
 
 Pedro Machado Manhaes de Castro and Olivier Devillers added Hilbert sorting on the sphere.
 
-Andreas Fabri added a parallel version of Hilbert and spatial sorting.
+Andreas Fabri added a parallel version of Hilbert and spatial sorting, and made the algorithm faster
+by incorporating ideas from \cgalCite{ew-babmq-16}.
 
 */
 } /* namespace CGAL */
