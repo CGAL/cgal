@@ -8,9 +8,9 @@
 #include <CGAL/IO/read_points.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 
+#include <filesystem>
 #include <iostream>
 #include <iterator>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -24,7 +24,7 @@ typedef CGAL::Surface_mesh<Point> Mesh;
 
 namespace PMP = CGAL::Polygon_mesh_processing;
 
-bool test(const std::string& filename)
+bool test(const std::filesystem::path& filename)
 {
   std::cout << "Testing " << filename << std::endl;
 
