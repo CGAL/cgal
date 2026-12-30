@@ -1064,14 +1064,9 @@ rectangular_3_center_2_type2(
     std::nth_element(m + 1, m + 1 + cutoff, b1, op.greater_y_2_object());
     Point y_max_cutoff = *(m + 1 + cutoff);
 
-    Point Pmin = v(rect(x_min_cutoff, y_min_cutoff),
-                   less_x_2(x_min_cutoff, y_min_cutoff) ?
-                   less_y_2(x_min_cutoff, y_min_cutoff) ? 3 : 0
-                   : less_y_2(x_min_cutoff, y_min_cutoff) ? 2 : 1);
-    Point Pmax = v(rect(x_max_cutoff, y_max_cutoff),
-                   less_x_2(x_max_cutoff, y_max_cutoff) ?
-                   less_y_2(x_max_cutoff, y_max_cutoff) ? 1 : 2
-                   : less_y_2(x_max_cutoff, y_max_cutoff) ? 0 : 3);
+    // x of the first point, y of the second point
+    Point Pmin = op.pt_a_r()(x_min_cutoff, y_min_cutoff, FT(0)); // abusing pt_at_r with 0 because there is no cp
+    Point Pmax = op.pt_a_r()(x_max_cutoff, y_max_cutoff, FT(0));
 
     Rectangle B = rect(Pmin, Pmax);
 
