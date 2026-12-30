@@ -1017,7 +1017,8 @@ bool test_LCC_3()
     trace_test_end();
   }
 
-  // A face shared by two volumes is to be written once
+  // A face shared by two volumes is to be written twice,
+  // and the header is to count both copies
   {
     trace_test_begin();
     lcc.clear();
@@ -1034,6 +1035,10 @@ bool test_LCC_3()
 
     std::stringstream tempStream;
     CGAL::write_off(lcc, tempStream);
+    std::string wordOFF;
+    unsigned int numOfVertex;
+    unsigned int numOfFaces;
+    tempStream>>wordOFF>>numOfVertex>>numOfFaces;
 
     unsigned int writtenFaces = 0;
     std::string line;
@@ -1041,9 +1046,16 @@ bool test_LCC_3()
       if(line[0]=='3')
         ++writtenFaces;
     }
-    if(writtenFaces!=7){
+    if(writtenFaces!=8){
       std::cout<<"ERROR: the number of faces written is not correct. "
-               <<"We must have 7 and we have: "<<writtenFaces
+               <<"We must have 8 and we have: "<<writtenFaces
+               <<std::endl;
+      assert(false);
+      return false;
+    }
+    if(numOfFaces!=8){
+      std::cout<<"ERROR: the number of faces in the header is not correct. "
+               <<"We must have 8 and we have: "<<numOfFaces
                <<std::endl;
       assert(false);
       return false;
