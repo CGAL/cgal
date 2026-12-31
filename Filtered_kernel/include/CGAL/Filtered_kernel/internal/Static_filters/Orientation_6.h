@@ -215,7 +215,7 @@ public:
     am = CGAL::abs(m15);
     if( (max4 < am) ) { max4 = am; }
     am = CGAL::abs(m25);
-    if( (max4 < am) ) { max3 = am; }
+    if( (max4 < am) ) { max4 = am; }
     am = CGAL::abs(m35);
     if( (max4 < am) ) { max4= am; }
     am = CGAL::abs(m45);
