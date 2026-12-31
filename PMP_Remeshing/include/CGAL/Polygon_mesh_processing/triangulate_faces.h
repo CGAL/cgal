@@ -270,10 +270,12 @@ public:
         return true;
       }
 
-      Point_ref p0 = get(vpm, target(hverts[0], pmesh));
-      Point_ref p1 = get(vpm, target(hverts[1], pmesh));
-      Point_ref p2 = get(vpm, target(hverts[2], pmesh));
-      Point_ref p3 = get(vpm, target(hverts[3], pmesh));
+      auto v0=target(hverts[0], pmesh), v1=target(hverts[1], pmesh),
+           v2=target(hverts[2], pmesh), v3=target(hverts[3], pmesh);
+      Point_ref p0 = get(vpm, v0);
+      Point_ref p1 = get(vpm, v1);
+      Point_ref p2 = get(vpm, v2);
+      Point_ref p3 = get(vpm, v3);
 
       /* Chooses the diagonal that will split the quad in two triangles that maximize
        * the scalar product of the un-normalized normals of the two triangles.

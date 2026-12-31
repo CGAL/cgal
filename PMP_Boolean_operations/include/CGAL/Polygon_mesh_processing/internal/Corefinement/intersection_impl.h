@@ -898,10 +898,11 @@ class Intersection_of_triangle_meshes
         halfedge_descriptor h2 = halfedge(f2,tm2);
         if (const_mesh_ptr == &tm1)
         {
+          auto va=source(h2, tm2), vb=target(h2, tm2), vc=target(next(h2, tm2), tm2);
           const typename boost::property_traits<VPM2>::reference
-            a = get(vpm2, source(h2, tm2)),
-            b = get(vpm2, target(h2, tm2)),
-            c = get(vpm2, target(next(h2, tm2), tm2));
+            a = get(vpm2, va),
+            b = get(vpm2, vb),
+            c = get(vpm2, vc);
 
           if (collinear(a, b, c))
           {

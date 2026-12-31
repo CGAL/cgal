@@ -71,9 +71,10 @@ public:
     if(is_border(eh,tm_edges)) eh = opposite(eh, tm_edges);
 
     //check if the segment intersects the plane of the facet or if it is included in the plane
-    Point a = get(vpmap_tmf, source(fh, tm_faces));
-    Point b = get(vpmap_tmf, target(fh, tm_faces));
-    Point c = get(vpmap_tmf, target(next(fh, tm_faces), tm_faces));
+    auto va=source(fh, tm_faces), vb=target(fh, tm_faces), vc=target(next(fh, tm_faces), tm_faces);
+    Point a = get(vpmap_tmf, va);
+    Point b = get(vpmap_tmf, vb);
+    Point c = get(vpmap_tmf, vc);
 
     /// SHOULD_USE_TRAITS_TAG
     using K = typename Kernel_traits<std::remove_reference_t<Point>>::Kernel;
@@ -112,28 +113,32 @@ public:
 
   bool is_face_degenerated(halfedge_descriptor fh) const
   {
-    Point a = get(vpmap_tmf, source(fh, tm_faces));
-    Point b = get(vpmap_tmf, target(fh, tm_faces));
-    Point c = get(vpmap_tmf, target(next(fh, tm_faces), tm_faces));
+    auto va=source(fh, tm_faces), vb=target(fh, tm_faces), vc=target(next(fh, tm_faces), tm_faces);
+    Point a = get(vpmap_tmf, va);
+    Point b = get(vpmap_tmf, vb);
+    Point c = get(vpmap_tmf, vc);
 
     return collinear(a, b, c);
   }
 
   bool are_edge_faces_degenerated(halfedge_descriptor eh) const
   {
-    Point a = get(vpmap_tme, source(eh, tm_edges));
-    Point b = get(vpmap_tme, target(eh, tm_edges));
+    auto va=source(eh, tm_edges), vb=target(eh, tm_edges);
+    Point a = get(vpmap_tme, va);
+    Point b = get(vpmap_tme, vb);
 
     if(!is_border(eh,tm_edges))
     {
-      Point c = get(vpmap_tme, target(next(eh, tm_edges), tm_edges));
+      auto vc=target(next(eh, tm_edges), tm_edges);
+      Point c = get(vpmap_tme, vc);
       if (collinear(a, b, c)) return true;
     }
 
     eh = opposite(eh, tm_edges);
     if(!is_border(eh,tm_edges))
     {
-      Point c = get(vpmap_tme, target(next(eh, tm_edges), tm_edges));
+      auto vc = target(next(eh, tm_edges), tm_edges);
+      Point c = get(vpmap_tme, vc);
       if (collinear(a, b, c)) return true;
     }
 
