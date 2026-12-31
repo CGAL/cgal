@@ -91,9 +91,10 @@ struct Triangulation_vertex_base_with_id
   unsigned int id = NOT_INIT;
 };
 
-template <class PolygonMesh, class VertexPointMap>
+template <class PolygonMesh, class VertexPointMap, class Visitor>
 typename boost::graph_traits<PolygonMesh>::halfedge_descriptor
-duplicate_border_attached_edge(typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h, PolygonMesh& pm, VertexPointMap vpm)
+duplicate_border_attached_edge(typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h, PolygonMesh& pm, VertexPointMap vpm,
+                               Visitor& visitor)
 {
   auto oh = opposite(h, pm);
   auto tgt = target(h, pm);
@@ -131,9 +132,14 @@ duplicate_border_attached_edge(typename boost::graph_traits<PolygonMesh>::halfed
   set_face(onh, boost::graph_traits<PolygonMesh>::null_face(), pm);
 
   // duplicate vertices of nh
-  auto new_tgt = add_vertex(pm), new_src = add_vertex(pm);
+  visitor.before_vertex_copy(src, pm, pm);
+  auto new_tgt = add_vertex(pm);
   put(vpm, new_tgt, get(vpm, src)); // nh "is" oh
+  visitor.after_vertex_copy(src, pm, new_tgt, pm);
+  visitor.before_vertex_copy(tgt, pm, pm);
+  auto new_src = add_vertex(pm);
   put(vpm, new_src, get(vpm, tgt)); // nh "is" oh
+  visitor.after_vertex_copy(tgt, pm, new_src, pm);
   set_target(nh, new_tgt, pm);
   set_target(onh, new_src, pm);
   set_halfedge(new_tgt, nh, pm);
@@ -429,7 +435,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       // first no need to duplicate if outside of the domain (the edge is not constrained,
       // so both its incident faces have the same status)
       if (!edge_ref.first->is_in_domain()) continue;
-      auto nh=duplicate_border_attached_edge(h, tm, vpm);
+      auto nh=duplicate_border_attached_edge(h, tm, vpm, visitor);
       // nh is the equivalent to opposite(h)
       std::size_t id_src = get(v2vid, target(h, tm));
       std::size_t id_tgt = get(v2vid, source(h, tm));
@@ -455,6 +461,9 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       {
         put(v2vid, *it, vid);
         id_to_vertices[vid].push_back(*it);
+        // *it is a copy of verts.front(), created by make_umbrella_manifold()
+        visitor.before_vertex_copy(verts.front(), tm, tm);
+        visitor.after_vertex_copy(verts.front(), tm, *it, tm);
       }
     }
   }
