@@ -277,7 +277,8 @@ public:
       if(angle == FT(0))
       {
         // no degenerate faces is a precondition, angle can be 0 but it should be a numerical error
-        CGAL_warning(!is_degenerate_triangle_face(face(main_he, mesh_), mesh_));
+        CGAL_warning(!is_degenerate_triangle_face(face(main_he, mesh_), mesh_,
+                                                  parameters::vertex_point_map(vpmap_).geom_traits(traits_)));
 
         return ps_psi; // since a small angle gives more weight, a null angle give priority (?)
       }

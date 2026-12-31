@@ -135,11 +135,14 @@ private:
     return m_cotan_matrix;
   }
 
+public:
   const VertexPointMap&
   vertex_point_map() const
   {
     return vpm;
   }
+
+private:
 
   const Vertex_id_map&
   get_vertex_id_map() const
@@ -627,7 +630,7 @@ struct Base_helper
   {
     CGAL_assertion(
       !CGAL::Heat_method_3::internal::has_degenerate_faces(
-        base().triangle_mesh(), Traits()));
+        base().triangle_mesh(), base().vertex_point_map(), Traits()));
     base().estimate_geodesic_distances(vdm);
   }
 };

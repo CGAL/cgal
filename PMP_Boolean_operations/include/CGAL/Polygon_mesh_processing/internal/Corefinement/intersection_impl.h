@@ -390,14 +390,16 @@ class Intersection_of_triangle_meshes
                                          ? stm_edge_to_ltm_faces
                                          : ltm_edge_to_stm_faces;
     // Select the desire callbacks
-    using Callback = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
-                      TriangleMesh, VPM1, VPM2, Edge_to_faces, Coplanar_face_set, Node_visitor>;
-    Callback callback12(tm1, tm2, vpm1, vpm2, tm2_edge_to_tm1_faces, coplanar_faces, visitor);
-    Callback callback21(tm2, tm1, vpm2, vpm1, tm1_edge_to_tm2_faces, coplanar_faces, visitor);
+    using Callback12 = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
+                         TriangleMesh, VPM1, VPM2, Edge_to_faces, Coplanar_face_set, Node_visitor>;
+    using Callback21 = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
+                         TriangleMesh, VPM2, VPM1, Edge_to_faces, Coplanar_face_set, Node_visitor>;
+    Callback12 callback12(tm1, tm2, vpm1, vpm2, tm2_edge_to_tm1_faces, coplanar_faces, visitor);
+    Callback21 callback21(tm2, tm1, vpm2, vpm1, tm1_edge_to_tm2_faces, coplanar_faces, visitor);
 
     if (throw_on_self_intersection){
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_12(callback12, tm1_faces, tm2_faces);
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_21(callback21, tm2_faces, tm1_faces);
+      Callback_with_self_intersection_report<TriangleMesh, Callback12> callback_si_12(callback12, tm1_faces, tm2_faces);
+      Callback_with_self_intersection_report<TriangleMesh, Callback21> callback_si_21(callback21, tm2_faces, tm1_faces);
       AABB_call(callback_si_12, callback_si_21);
       if (throw_on_self_intersection && (callback_si_21.self_intersections_found() || callback_si_12.self_intersections_found()))
             throw Self_intersection_exception();

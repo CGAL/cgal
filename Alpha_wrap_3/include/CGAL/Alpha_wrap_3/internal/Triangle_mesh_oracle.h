@@ -127,7 +127,7 @@ public:
 
     using face_descriptor = typename boost::graph_traits<TriangleMesh>::face_descriptor;
 
-    using VPM = typename GetVertexPointMap<TriangleMesh>::const_type;
+    using VPM = typename GetVertexPointMap<TriangleMesh, CGAL_NP_CLASS>::const_type;
     using Point_ref = typename boost::property_traits<VPM>::reference;
 
 #ifdef CGAL_AW3_DEBUG
