@@ -13,6 +13,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
 #include <CGAL/boost/graph/border.h>
+#include <CGAL/boost/graph/generators.h>
 #include <CGAL/Timer.h>
 
 #include <fstream>
@@ -319,6 +320,19 @@ int main(int argc, const char* argv[])
                                "data-remeshing/cheese_transformed-facets-2.off",
                                param[2], param[3], param[4], param[5] };
   Main<Epic> sharp2(6, param_bis);
+
+  // Projecting one closed component must leave the other component untouched.
+  using Point = Epic::Point_3;
+  using Mesh = CGAL::Surface_mesh<Point>;
+  Mesh mesh;
+  CGAL::make_tetrahedron(Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), Point(0, 0, 1), mesh);
+  std::vector<Mesh::Face_index> patch(mesh.faces().begin(), mesh.faces().end());
+  CGAL::make_tetrahedron(Point(10, 0, 0), Point(11, 0, 0), Point(10, 1, 0), Point(10, 0, 1), mesh);
+  const Mesh original = mesh;
+  PMP::isotropic_remeshing(patch, 1., mesh, CGAL::parameters::do_split(false).do_collapse(false)
+                                                            .do_flip(false).number_of_relaxation_steps(0));
+  for (auto v : original.vertices())
+    assert(mesh.point(v) == original.point(v));
 
   return 0;
 }
