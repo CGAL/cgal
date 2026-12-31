@@ -42,6 +42,7 @@
 #include <CGAL/boost/iterator/transform_iterator.hpp>
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/type_traits/is_iterator.h>
+#include <CGAL/utils_classes.h>
 
 #include <boost/mpl/has_xxx.hpp>
 #include <boost/graph/graph_traits.hpp>
@@ -263,32 +264,26 @@ class Is_on_positive_side_of_plane_3<Convex_hull_traits_3<Kernel, P, Tag_true>, 
   //this function is a made from the statically filtered version of Orientation_3
   int static_filtered(double psx,double psy, double psz) const{
 
-    // Then semi-static filter.
-    double apsx = CGAL::abs(psx);
-    double apsy = CGAL::abs(psy);
-    double apsz = CGAL::abs(psz);
+    using CGAL::internal::max_double;
+    using CGAL::internal::min_double;
 
-    double maxx = (Maxx < apsx)? apsx : Maxx;
-    double maxy = (Maxy < apsy)? apsy : Maxy;
-    double maxz = (Maxz < apsz)? apsz : Maxz;
+    // Then semi-static filter.
+    double maxx = max_double(Maxx, CGAL::abs(psx));
+    double maxy = max_double(Maxy, CGAL::abs(psy));
+    double maxz = max_double(Maxz, CGAL::abs(psz));
 
     double det =  psx*m10 - m20*psy + m21*psz;
 
-    // Sort maxx < maxy < maxz.
-    if (maxx > maxz)
-        std::swap(maxx, maxz);
-    if (maxy > maxz)
-        std::swap(maxy, maxz);
-    else if (maxy < maxx)
-        std::swap(maxx, maxy);
+    double lo = min_double(maxx, maxy, maxz);
+    double hi = max_double(maxx, maxy, maxz);
 
     // Protect against underflow in the computation of eps.
-    if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-      if (maxx == 0)
+    if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
+      if (lo == 0)
         return 0;
     }
     // Protect against overflow in the computation of det.
-    else if (maxz < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+    else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
       double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
       if (det > eps)  return 1;
       if (det < -eps) return -1;
@@ -332,7 +327,7 @@ public:
   }
 
   ~Is_on_positive_side_of_plane_3(){
-    if (ek_plane_ptr!=nullptr) delete ek_plane_ptr;
+    delete ek_plane_ptr;
   }
 
   bool operator() (const Point_3& s) const
@@ -376,8 +371,8 @@ public:
 
 
 BOOST_MPL_HAS_XXX_TRAIT_NAMED_DEF(Traits_has_typedef_Traits_xy_3,Traits_xy_3,false)
-BOOST_MPL_HAS_XXX_TRAIT_NAMED_DEF(Traits_has_typedef_Traits_yz_3,Traits_xy_3,false)
-BOOST_MPL_HAS_XXX_TRAIT_NAMED_DEF(Traits_has_typedef_Traits_xz_3,Traits_xy_3,false)
+BOOST_MPL_HAS_XXX_TRAIT_NAMED_DEF(Traits_has_typedef_Traits_yz_3,Traits_yz_3,false)
+BOOST_MPL_HAS_XXX_TRAIT_NAMED_DEF(Traits_has_typedef_Traits_xz_3,Traits_xz_3,false)
 
 template <class T,bool has_projection_traits=
   Traits_has_typedef_Traits_xy_3<T>::value &&
@@ -868,7 +863,6 @@ convex_hull_3(InputIterator first, InputIterator beyond,
   typedef typename Traits::Point_3                            Point_3;
   typedef std::list<Point_3>                              Point_3_list;
   typedef typename Point_3_list::iterator                 P3_iterator;
-  typedef std::pair<P3_iterator,P3_iterator>              P3_iterator_pair;
 
   if (first == beyond)    // No point
     return;
@@ -931,18 +925,19 @@ convex_hull_3(InputIterator first, InputIterator beyond,
      typedef typename Traits::Less_distance_to_point_3      Less_dist;
 
      Less_dist less_dist = traits.less_distance_to_point_3_object();
-     P3_iterator_pair endpoints =
-      min_max_element(points.begin(), points.end(),
-                      [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                      { return less_dist(*points.begin(), p1, p2); },
-                      [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                      { return less_dist(*points.begin(), p1, p2); });
+     // the point farthest from any point is one end, and the point farthest from it is the other end
+     P3_iterator it = std::max_element(points.begin(), points.end(),
+       [&](const Point_3& p, const Point_3& q)
+       { return less_dist(*points.begin(), p, q); });
+     P3_iterator it2 = std::max_element(points.begin(), points.end(),
+       [&](const Point_3& p, const Point_3& q)
+       { return less_dist(*it, p, q); });
 
      typename Traits::Construct_segment_3 construct_segment =
             traits.construct_segment_3_object();
      typedef typename Traits::Segment_3                 Segment_3;
 
-     Segment_3 seg = construct_segment(*endpoints.first, *endpoints.second);
+     Segment_3 seg = construct_segment(*it, *it2);
      ch_object = make_object(seg);
      return;
   }
@@ -1002,7 +997,6 @@ void convex_hull_3(InputIterator first, InputIterator beyond,
   typedef typename Traits::Point_3                Point_3;
   typedef std::list<Point_3>                      Point_3_list;
   typedef typename Point_3_list::iterator         P3_iterator;
-  typedef std::pair<P3_iterator,P3_iterator>      P3_iterator_pair;
 
   if(first == beyond)
     return;
@@ -1037,14 +1031,15 @@ void convex_hull_3(InputIterator first, InputIterator beyond,
     // only 2 points or all points are collinear
     typedef typename Traits::Less_distance_to_point_3 Less_dist;
     Less_dist less_dist = traits.less_distance_to_point_3_object();
-    P3_iterator_pair endpoints =
-    min_max_element(points.begin(), points.end(),
-                    [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                    { return less_dist(*points.begin(), p1, p2); },
-                    [&points, &less_dist](const Point_3& p1, const Point_3& p2)
-                    { return less_dist(*points.begin(), p1, p2); });
-    Convex_hull_3::internal::add_isolated_points(*endpoints.first, polyhedron);
-    Convex_hull_3::internal::add_isolated_points(*endpoints.second, polyhedron);
+    // the point farthest from any point is one end, and the point farthest from it is the other end
+    P3_iterator it = std::max_element(points.begin(), points.end(),
+      [&](const Point_3& p, const Point_3& q)
+      { return less_dist(*points.begin(), p, q); });
+    P3_iterator it2 = std::max_element(points.begin(), points.end(),
+      [&](const Point_3& p, const Point_3& q)
+      { return less_dist(*it, p, q); });
+    Convex_hull_3::internal::add_isolated_points(*it, polyhedron);
+    Convex_hull_3::internal::add_isolated_points(*it2, polyhedron);
     return;
   }
 

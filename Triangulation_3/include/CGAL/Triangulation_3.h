@@ -51,7 +51,7 @@
 #include <boost/random/variate_generator.hpp>
 #include <boost/property_map/function_property_map.hpp>
 #include <boost/unordered_map.hpp>
-#include <boost/utility/result_of.hpp>
+#include <type_traits>
 #include <boost/container/small_vector.hpp>
 
 #ifndef CGAL_TRIANGULATION_3_DONT_INSERT_RANGE_OF_POINTS_WITH_INFO
@@ -584,7 +584,7 @@ public:
 
 public:
   template<typename P> // Point or Point_3
-  typename boost::result_of<const Construct_point_3(const P&)>::type
+  std::invoke_result_t<const Construct_point_3&, const P&>
   construct_point(const P& p) const
   {
     return geom_traits().construct_point_3_object()(p);
@@ -1946,6 +1946,12 @@ public:
   static std::array<Vertex_handle, 4> vertices(const Cell_handle c)
   {
     return Tds::vertices(c);
+  }
+
+  /// Edges around a facet
+  static std::array<Edge, 3> edges(const Facet& f)
+  {
+    return Tds::edges(f);
   }
 
   // cells around an edge
@@ -5551,6 +5557,21 @@ move_if_no_collision(Vertex_handle v, const Point& p,
   if((lt == OUTSIDE_AFFINE_HULL) && (dim == 2) && (n_vertices == 4))
   {
     v->set_point(p);
+    // The orientation given by coplanar_orientation(p,q,r) is only coherent
+    // within a given plane: moving v changes the supporting plane of the
+    // triangulation, so the orientation of its faces might have to be flipped.
+    for(All_cells_iterator afi = tds().raw_cells_begin();
+                           afi != tds().raw_cells_end(); ++afi)
+    {
+      if(!afi->has_vertex(infinite_vertex()))
+      {
+        if(coplanar_orientation(afi->vertex(0)->point(),
+                                afi->vertex(1)->point(),
+                                afi->vertex(2)->point()) == NEGATIVE)
+          tds().reorient();
+        break;
+      }
+    }
     return v;
   }
 
@@ -5829,6 +5850,21 @@ move_if_no_collision_and_give_new_cells(Vertex_handle v, const Point& p,
   if((lt == OUTSIDE_AFFINE_HULL) && (dim == 2) && (n_vertices == 4))
   {
     v->set_point(p);
+    // The orientation given by coplanar_orientation(p,q,r) is only coherent
+    // within a given plane: moving v changes the supporting plane of the
+    // triangulation, so the orientation of its faces might have to be flipped.
+    for(All_cells_iterator afi = tds().raw_cells_begin();
+                           afi != tds().raw_cells_end(); ++afi)
+    {
+      if(!afi->has_vertex(infinite_vertex()))
+      {
+        if(coplanar_orientation(afi->vertex(0)->point(),
+                                afi->vertex(1)->point(),
+                                afi->vertex(2)->point()) == NEGATIVE)
+          tds().reorient();
+        break;
+      }
+    }
     for(All_cells_iterator afi = tds().raw_cells_begin();
                            afi != tds().raw_cells_end(); afi++)
     {
@@ -6245,7 +6281,7 @@ _remove_cluster_3D(InputIterator first, InputIterator beyond, VertexRemover& rem
 
       // Spatial sorting can only be applied to bare points, so we need an adaptor
       typedef typename Geom_traits::Construct_point_3 Construct_point_3;
-      typedef typename boost::result_of<const Construct_point_3(const Point&)>::type Ret;
+      typedef std::invoke_result_t<const Construct_point_3&, const Point&> Ret;
       typedef boost::function_property_map<Construct_point_3, Point, Ret> fpmap;
       typedef CGAL::Spatial_sort_traits_adapter_3<Geom_traits, fpmap> Search_traits_3;
 

@@ -16,28 +16,21 @@
 
 #include <boost/property_map/property_map.hpp>
 #include <type_traits>
+#include <utility>
 
 namespace CGAL {
 
 namespace internal {
 
-template<class T>
-class Has_member_is_in_domain
-{
-private:
-  template<class U, U>
-  class check {};
+// Checks that `f.is_in_domain()` is valid, for an lvalue `f`, and convertible
+// to `bool`, including when `is_in_domain()` is inherited from a base class.
+template <class T, class = void>
+struct Has_member_is_in_domain : std::false_type {};
 
-  template<class C>
-  static char f(check<bool(C::*)(void) const, &C::is_in_domain>*);
-  template<class C>
-  static char f(check<bool(C::*)(void), &C::is_in_domain>*);
-
-  template<class C>
-  static int f(...);
-public:
-  static const bool value = (sizeof(f<T>(nullptr)) == sizeof(char));
-};
+template <class T>
+struct Has_member_is_in_domain<
+  T, std::void_t<decltype(static_cast<bool>(std::declval<T&>().is_in_domain()))>>
+  : std::true_type {};
 
 template <typename F, typename FH>
 inline

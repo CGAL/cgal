@@ -136,6 +136,7 @@ void test_collinear()
   std::copy_n(g, 100, std::back_inserter(point_2_list));
 
   std::list<Point_2>::iterator point_it = point_2_list.begin();
+  point_3_list.push_back(Point_3(0.5,0,0));
   point_3_list.push_back(Point_3(0,0,0));
   point_3_list.push_back(Point_3(1,0,0));
 

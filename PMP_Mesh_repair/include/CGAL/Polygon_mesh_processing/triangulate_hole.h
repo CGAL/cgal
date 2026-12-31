@@ -189,11 +189,12 @@ namespace Polygon_mesh_processing {
 #endif
 
     CGAL_precondition(face(border_halfedge, pmesh) == boost::graph_traits<PolygonMesh>::null_face());
+
     bool use_cdt =
 #ifdef CGAL_HOLE_FILLING_DO_NOT_USE_CDT2
         false;
 #else
-        choose_parameter(get_parameter(np, internal_np::use_2d_constrained_delaunay_triangulation), false);
+        choose_parameter(get_parameter(np, internal_np::use_2d_constrained_delaunay_triangulation), true);
 #endif
 
     typename GeomTraits::FT max_squared_distance = typename GeomTraits::FT(-1);
@@ -634,9 +635,9 @@ namespace Polygon_mesh_processing {
     using parameters::get_parameter_reference;
 
 #ifndef CGAL_HOLE_FILLING_DO_NOT_USE_CDT2
-    bool use_cdt = choose_parameter(get_parameter(np, internal_np::use_2d_constrained_delaunay_triangulation), false);
+    bool use_cdt = choose_parameter(get_parameter(np, internal_np::use_2d_constrained_delaunay_triangulation), true);
 #endif
-bool use_dt3 =
+    bool use_dt3 =
 #ifdef CGAL_HOLE_FILLING_DO_NOT_USE_DT3
       false;
 #else

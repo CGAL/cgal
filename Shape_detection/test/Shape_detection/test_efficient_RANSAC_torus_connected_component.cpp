@@ -1,4 +1,4 @@
-#include "include/test_efficient_RANSAC_generators.h"
+#include <CGAL/test_efficient_RANSAC_generators.h>
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Simple_cartesian.h>
@@ -86,7 +86,7 @@ bool test_torus_connected_component() {
     success++;
   }
 
-  if (success >= NB_ROUNDS * 0.8) {
+  if (10 * success >= 8 * std::size_t(NB_ROUNDS)) {
     std::cout << " succeeded" << std::endl;
     return true;
   }

@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <fstream>
+#include <sstream>
 #include <vector>
 
 typedef CGAL::Simple_cartesian<double>                Kernel;
@@ -53,8 +54,48 @@ void test_types()
   read<Point_type_2, Polygon_type_3>("data/simple_ascii.ply", 3, 0);
 }
 
+void test_out_of_range_indices()
+{
+  const std::string vertex_header = "element vertex 3\nproperty double x\nproperty double y\nproperty double z\n";
+  const std::string face_header = "element face 1\nproperty list uchar int vertex_indices\n";
+  const std::string vertices = "0 0 0\n1 0 0\n0 1 0\n";
+
+  std::vector<Point> points;
+  std::vector<Face> polygons;
+
+  // valid: the last vertex is referenced
+  std::istringstream valid("ply\nformat ascii 1.0\n" + vertex_header + face_header + "end_header\n" + vertices + "3 0 1 2\n");
+  bool ok = CGAL::IO::read_PLY(valid, points, polygons);
+  assert(ok);
+  assert(points.size() == 3 && polygons.size() == 1);
+
+  // valid: the faces come before the vertices
+  points.clear();
+  polygons.clear();
+  std::istringstream faces_first("ply\nformat ascii 1.0\n" + face_header + vertex_header + "end_header\n3 0 1 2\n" + vertices);
+  ok = CGAL::IO::read_PLY(faces_first, points, polygons);
+  assert(ok);
+  assert(points.size() == 3 && polygons.size() == 1);
+
+  // one past the last vertex
+  points.clear();
+  polygons.clear();
+  std::istringstream past_end("ply\nformat ascii 1.0\n" + vertex_header + face_header + "end_header\n" + vertices + "3 0 1 3\n");
+  ok = CGAL::IO::read_PLY(past_end, points, polygons);
+  assert(!ok);
+
+  // negative index
+  points.clear();
+  polygons.clear();
+  std::istringstream negative("ply\nformat ascii 1.0\n" + vertex_header + face_header + "end_header\n" + vertices + "3 0 1 -1\n");
+  ok = CGAL::IO::read_PLY(negative, points, polygons);
+  assert(!ok);
+}
+
 int main(int argc, char** argv)
 {
+  test_out_of_range_indices();
+
   const std::filesystem::path ply_file = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/colored_tetra.ply");
 
   std::vector<Point> points;

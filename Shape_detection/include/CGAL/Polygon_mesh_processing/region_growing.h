@@ -100,7 +100,7 @@ struct Region_and_Sorting_helper<GeomTraits, PolygonMesh, VertexToPointMap, ECM,
 {
   using Neighbor_query = One_ring_neighbor_query_with_constraints<PolygonMesh, ECM>;
   using Plane_Region_type = CGAL::Shape_detection::Polygon_mesh::Least_squares_plane_fit_region<GeomTraits, PolygonMesh, VertexToPointMap>;
-  using Plane_Sorting_type = CGAL::Shape_detection::Polygon_mesh::Least_squares_plane_fit_sorting<GeomTraits, PolygonMesh, Neighbor_query>;
+  using Plane_Sorting_type = CGAL::Shape_detection::Polygon_mesh::Least_squares_plane_fit_sorting<GeomTraits, PolygonMesh, Neighbor_query, VertexToPointMap>;
 
   using Polyline_graph = CGAL::Shape_detection::Polygon_mesh::Polyline_graph<PolygonMesh, VertexToPointMap>;
   using Segment_map = typename Polyline_graph::Segment_map;
@@ -115,7 +115,7 @@ struct Region_and_Sorting_helper<GeomTraits, PolygonMesh, VertexToPointMap, ECM,
 {
   using Neighbor_query = One_ring_neighbor_query_with_constraints<PolygonMesh, ECM>;
   using Plane_Region_type = CGAL::Shape_detection::Polygon_mesh::Plane_face_region<GeomTraits, PolygonMesh, VertexToPointMap>;
-  using Plane_Sorting_type = CGAL::Shape_detection::Polygon_mesh::Face_area_sorting<GeomTraits, PolygonMesh>;
+  using Plane_Sorting_type = CGAL::Shape_detection::Polygon_mesh::Face_area_sorting<GeomTraits, PolygonMesh, VertexToPointMap>;
 
   using Polyline_graph = CGAL::Shape_detection::Polygon_mesh::Polyline_graph<PolygonMesh, VertexToPointMap>;
   using Segment_map = typename Polyline_graph::Segment_map;

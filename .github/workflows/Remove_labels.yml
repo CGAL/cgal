@@ -3,6 +3,8 @@ on:
   pull_request_target:
     types: [synchronize]
   workflow_dispatch:
+permissions:
+  pull-requests: write # to remove the label and comment on the pull request
 jobs:
   remove_label:
     runs-on: ubuntu-latest

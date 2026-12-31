@@ -127,9 +127,11 @@ The example below shows insertion of random points in a hyperbolic Delaunay tria
 The same set of points is inserted twice. The first time points are inserted one by one,
 which causes Euclidean faces to be filtered at each insertion. The second time, all points
 are inserted and the filtering is done once at the end.
+
 \cgalExample{Hyperbolic_triangulation_2/ht2_example.cpp}
 
 The example below shows how user-defined info can be added to the hyperbolic faces.
+
 \cgalExample{Hyperbolic_triangulation_2/ht2_example_color.cpp}
 
 

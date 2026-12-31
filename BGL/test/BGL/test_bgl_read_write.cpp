@@ -891,6 +891,8 @@ void test_bgl_VTP(const std::filesystem::path& filename,
   assert(!ok);
   ok = CGAL::IO::read_VTP("data/wrong_nb_points.vtp", fg); // wrong number of points
   assert(!ok);
+  ok = CGAL::IO::read_VTP("data/invalid_index.vtp", fg); // vertex index out of range
+  assert(!ok);
   ok = CGAL::IO::read_VTP("data/sphere.obj", fg);
   assert(!ok);
   ok = CGAL::IO::read_VTP("data/full.off", fg);

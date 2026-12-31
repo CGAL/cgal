@@ -26,6 +26,7 @@
 #include <fstream>
 #include <iostream>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -74,6 +75,8 @@ bool read_PLY(std::istream& is,
   }
 
   comments = reader.comments();
+
+  const std::size_t first_new_polygon = polygons.size();
 
   for(std::size_t i=0; i<reader.number_of_elements(); ++i)
   {
@@ -220,6 +223,21 @@ bool read_PLY(std::istream& is,
       }
     }
   }
+
+  // the faces can come before the vertices, so the indices are checked once everything is read
+  for(auto pit=std::next(polygons.begin(), first_new_polygon); pit!=polygons.end(); ++pit)
+  {
+    for(const auto& id : *pit)
+    {
+      if(std::size_t(id) >= points.size())
+      {
+        if(verbose)
+          std::cerr << "Error: invalid vertex index in face" << std::endl;
+        return false;
+      }
+    }
+  }
+
   return !is.fail();
 }
 
@@ -274,9 +292,9 @@ bool read_PLY(std::istream& is,
  *
  * \brief reads the content of `is` into `points` and `polygons`, using the \ref IOStreamPLY.
  *
- * \attention The polygon soup is not cleared, and the data from the stream are appended.
+ * \note The polygon soup is not cleared, and the data from the stream are appended.
  *
- * \attention To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
+ * \note To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
  *
  * \tparam PointRange a model of the concept `BackInsertionSequence` whose value type is the point type
  * \tparam PolygonRange a model of the concept `BackInsertionSequence` whose `value_type` is
@@ -328,7 +346,7 @@ bool read_PLY(std::istream& is,
                             choose_parameter<CGAL::Emptyset_iterator>(get_parameter(np, internal_np::face_color_output_iterator)),
                             choose_parameter<CGAL::Emptyset_iterator>(get_parameter(np, internal_np::vertex_color_output_iterator)),
                             std::back_inserter(dummy_pf),
-                            choose_parameter(get_parameter(np, internal_np::verbose), true));
+                            choose_parameter(get_parameter(np, internal_np::verbose), false));
 }
 
 template <class PointRange, class PolygonRange, typename CGAL_NP_TEMPLATE_PARAMETERS>
@@ -350,7 +368,7 @@ bool read_PLY(std::istream& is,
  *
  * \brief reads the content of `fname` into `points` and `polygons`, using the \ref IOStreamPLY.
  *
- * \attention The polygon soup is not cleared, and the data from the file are appended.
+ * \note The polygon soup is not cleared, and the data from the file are appended.
  *
  * \tparam PointRange a model of the concept `BackInsertionSequence` whose value type is the point type.
  * \tparam PolygonRange a model of the concept `BackInsertionSequence` whose `value_type` is
@@ -432,7 +450,7 @@ bool read_PLY(const std::filesystem::path& fname,
  *
  * \brief writes the content of `points` and `polygons` in `out`, using the \ref IOStreamPLY.
  *
- * \attention To write to a binary file, the flag `std::ios::binary` must be set during the creation
+ * \note To write to a binary file, the flag `std::ios::binary` must be set during the creation
  *            of the `ofstream`, and the \link PkgStreamSupportEnumRef `IO::Mode` \endlink
  *            of the stream must be set to `BINARY`.
  *
@@ -645,7 +663,7 @@ make_ply_normal_reader(VectorMap normal_map);
   second element of the tuple should be a functor that constructs
   the value type of `PropertyMap` from N objects of types `T`.
 
-  \attention To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
+  \note To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
 
   \tparam OutputIteratorValueType type of objects that can be put in `PointOutputIterator`.
   It must be a model of `DefaultConstructible` and defaults to `value_type_traits<PointOutputIterator>::%type`.
@@ -676,7 +694,7 @@ bool read_PLY_with_properties(std::istream& is,
 
    Potential additional point properties and faces are ignored.
 
-  \attention To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
+  \note To read a binary file, the flag `std::ios::binary` must be set during the creation of the `ifstream`.
 
    \tparam OutputIteratorValueType type of objects that can be put in `PointOutputIterator`.
    It must be a model of `DefaultConstructible` and defaults to `value_type_traits<PointOutputIterator>::%type`.
@@ -840,7 +858,7 @@ bool read_PLY(const std::filesystem::path& fname,
    be provided for `PropertyMap::value_type` that handles both ASCII
    and binary output (see `CGAL::IO::get_mode()`).
 
-   \attention To write to a binary file, the flag `std::ios::binary` must be set during the creation
+   \note To write to a binary file, the flag `std::ios::binary` must be set during the creation
               of the `ofstream`, and the \link PkgStreamSupportEnumRef `IO::Mode` \endlink
               of the stream must be set to `BINARY`.
 
@@ -868,7 +886,7 @@ template <typename PointRange,
 
    \brief writes the range of `points` (positions + normals, if available) using \ref IOStreamPLY.
 
-   \attention To write to a binary file, the flag `std::ios::binary` must be set during the creation
+   \note To write to a binary file, the flag `std::ios::binary` must be set during the creation
               of the `ofstream`, and the \link PkgStreamSupportEnumRef `IO::Mode` \endlink
               of the stream must be set to `BINARY`.
 

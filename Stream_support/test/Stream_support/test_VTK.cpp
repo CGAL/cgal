@@ -3,6 +3,7 @@
 #include <CGAL/Exact_rational.h>
 #include <CGAL/IO/VTK.h>
 
+#include <fstream>
 #include <vector>
 
 
@@ -35,8 +36,43 @@ void test_VTK()
 
 }
 
+void test_out_of_range_indices()
+{
+  typedef CGAL::Simple_cartesian<double>::Point_3      Point;
+  typedef std::vector<std::size_t>                      Face;
+
+  // a triangle that uses the vertex 3, while there are only 3 vertices
+  {
+    std::ofstream os("invalid_index.vtp");
+    os << "<?xml version=\"1.0\"?>\n"
+          "<VTKFile type=\"PolyData\" version=\"0.1\" byte_order=\"LittleEndian\">\n"
+          "<PolyData><Piece NumberOfPoints=\"3\" NumberOfPolys=\"1\">\n"
+          "<Points><DataArray type=\"Float64\" NumberOfComponents=\"3\" format=\"ascii\">0 0 0 1 0 0 0 1 0</DataArray></Points>\n"
+          "<Polys><DataArray type=\"Int64\" Name=\"connectivity\" format=\"ascii\">0 1 3</DataArray>\n"
+          "<DataArray type=\"Int64\" Name=\"offsets\" format=\"ascii\">3</DataArray></Polys>\n"
+          "</Piece></PolyData></VTKFile>\n";
+  }
+  {
+    std::ofstream os("invalid_index.vtk");
+    os << "# vtk DataFile Version 3.0\ninvalid index\nASCII\nDATASET POLYDATA\n"
+          "POINTS 3 double\n0 0 0 1 0 0 0 1 0\nPOLYGONS 1 4\n3 0 1 3\n";
+  }
+
+  std::vector<Point> points;
+  std::vector<Face> polygons;
+  bool ok = CGAL::IO::read_VTP("invalid_index.vtp", points, polygons);
+  assert(!ok);
+
+  points.clear();
+  polygons.clear();
+  ok = CGAL::IO::read_VTK("invalid_index.vtk", points, polygons);
+  assert(!ok);
+}
+
 int main()
 {
+  test_out_of_range_indices();
+
   test_VTK<CGAL::Simple_cartesian<double>>();
   test_VTK<CGAL::Simple_cartesian<CGAL::Exact_rational>>();
   test_VTK<CGAL::Exact_predicates_exact_constructions_kernel>();

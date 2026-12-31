@@ -31,7 +31,7 @@ class PQQ_stencil_3 {
 
 public:
   typedef PolygonMesh                                               Mesh;
-  typedef typename boost::property_map<Mesh, vertex_point_t>::type  Vertex_pmap;
+  typedef VertexPointMap                                            Vertex_pmap;
 
   typedef typename boost::graph_traits<Mesh>::vertex_descriptor     vertex_descriptor;
   typedef typename boost::graph_traits<Mesh>::halfedge_descriptor   halfedge_descriptor;
@@ -383,7 +383,7 @@ class DQQ_stencil_3 {
 public:
   typedef PolygonMesh                                              Mesh;
 
-  typedef typename boost::property_map<Mesh, vertex_point_t>::type Vertex_pmap;
+  typedef VertexPointMap                                           Vertex_pmap;
 
   typedef typename boost::graph_traits<Mesh>::vertex_descriptor    vertex_descriptor;
   typedef typename boost::graph_traits<Mesh>::halfedge_descriptor  halfedge_descriptor;

@@ -26,21 +26,37 @@
 #include <CGAL/Mesh_3/config.h>
 #include <CGAL/Mesh_edge_criteria_3.h>
 #include <CGAL/Mesh_facet_criteria_3.h>
+#include <CGAL/Mesh_facet_topology.h>
 #include <CGAL/Mesh_cell_criteria_3.h>
+#include <CGAL/SMDS_3/Mesh_complex_3_in_triangulation_3_fwd.h>
+
 #include <cfloat> // for the macro DBL_MAX
+#include <type_traits> // for std::void_t and std::is_base_of
 
 namespace CGAL {
-
-
 namespace internal {
 
+template <typename Tr, typename Enable = void>
+struct Get_c3t3 {
+  using type = CGAL::Mesh_complex_3_in_triangulation_3<Tr>;
+};
+
+template <typename C3t3>
+struct Get_c3t3<C3t3, std::void_t<decltype(std::declval<C3t3>().number_of_cells_in_complex())>> {
+  using type = C3t3;
+};
+
+template <typename C3T3_or_T>
+using get_c3t3_t = typename Get_c3t3<C3T3_or_T>::type;
+
 // Class Mesh_criteria_3_impl
-template < typename Tr,
+template < typename C3T3,
            typename EdgeCriteria,
            typename FacetCriteria,
            typename CellCriteria >
 class Mesh_criteria_3_impl
 {
+  typedef typename C3T3::Triangulation Tr;
   typedef typename Tr::Geom_traits::FT FT;
 
 public:
@@ -77,7 +93,8 @@ public:
                     parameters::choose_parameter(parameters::get_parameter_reference(np, internal_np::facet_size_param), FT(0)),
                     parameters::choose_parameter(parameters::get_parameter_reference(np, internal_np::facet_distance_param), FT(0)),
                     parameters::choose_parameter(parameters::get_parameter(np, internal_np::facet_topology_param), CGAL::FACET_VERTICES_ON_SURFACE),
-                    parameters::choose_parameter(parameters::get_parameter(np, internal_np::facet_min_size_param), FT(0))),
+                    parameters::choose_parameter(parameters::get_parameter(np, internal_np::facet_min_size_param), FT(0)),
+                    parameters::choose_parameter(parameters::get_parameter(np, internal_np::facet_normal_angle_param), FT(0))),
     cell_criteria_(parameters::choose_parameter(parameters::get_parameter(np, internal_np::cell_radius_edge_ratio_param), FT(0)),
                    parameters::choose_parameter(parameters::get_parameter_reference(np, internal_np::cell_size_param), FT(0)),
                    parameters::choose_parameter(parameters::get_parameter(np, internal_np::cell_min_size_param), FT(0)))
@@ -134,11 +151,8 @@ the class `Mesh_criteria_3`
 handles the definition of a sizing field to guide the discretization of
 1-dimensional features.
 
-\tparam Tr has to be instantiated with the type used for
-`C3T3::Triangulation`,
-where `C3T3` is the model of `MeshComplex_3InTriangulation_3`
-used in the mesh generation process,
-and `C3T3::Triangulation` its nested triangulation type.
+\tparam C3T3 is the model of `MeshComplex_3InTriangulation_3` used in the
+mesh generation process.
 
 \cgalModels{MeshCriteria_3,MeshCriteriaWithFeatures_3}
 
@@ -146,17 +160,17 @@ and `C3T3::Triangulation` its nested triangulation type.
 
 \code{.cpp}
 
-// Create a Mesh_criteria_3<Tr> object with all cell and facet parameters set
-Mesh_criteria_3<Tr> criteria (parameters::facet_angle(30).
-                              parameters::facet_size(1).
-                              parameters::facet_distance(0.1).
-                              parameters::cell_radius_edge_ratio(2).
-                              parameters::cell_size(1.5));
+// Create a Mesh_criteria_3 object with all cell and facet parameters set
+Mesh_criteria_3<C3t3> criteria (parameters::facet_angle(30).
+                                parameters::facet_size(1).
+                                parameters::facet_distance(0.1).
+                                parameters::cell_radius_edge_ratio(2).
+                                parameters::cell_size(1.5));
 
-// Create a Mesh_criteria_3<Tr> object with size ignored (note that the order changed)
-Mesh_criteria_3<Tr> criteria (parameters::cell_radius_edge_ratio(2).
-                              parameters::facet_angle(30).
-                              parameters::facet_distance(0.1));
+// Create a Mesh_criteria_3<C3t3> object with size ignored (note that the order changed)
+Mesh_criteria_3<C3t3> criteria (parameters::cell_radius_edge_ratio(2).
+                                parameters::facet_angle(30).
+                                parameters::facet_distance(0.1));
 
 \endcode
 
@@ -166,25 +180,26 @@ Mesh_criteria_3<Tr> criteria (parameters::cell_radius_edge_ratio(2).
 \sa `MeshEdgeCriteria_3`
 \sa `MeshFacetCriteria_3`
 \sa `MeshDomainField_3`
-\sa `CGAL::Mesh_cell_criteria_3<Tr>`
-\sa `CGAL::Mesh_edge_criteria_3<Tr>`
-\sa `CGAL::Mesh_facet_criteria_3<Tr>`
+\sa `CGAL::Mesh_cell_criteria_3<C3T3>`
+\sa `CGAL::Mesh_edge_criteria_3<C3T3>`
+\sa `CGAL::Mesh_facet_criteria_3<C3T3>`
 \sa `CGAL::Mesh_facet_topology`
 
 */
-template <typename Tr,
-          typename EdgeCriteria = Mesh_edge_criteria_3<Tr>,
-          typename FacetCriteria = Mesh_facet_criteria_3<Tr>,
-          typename CellCriteria = Mesh_cell_criteria_3<Tr> >
+template <typename C3T3,
+          typename EdgeCriteria = Mesh_edge_criteria_3<internal::get_c3t3_t<C3T3>>,
+          typename FacetCriteria = Mesh_facet_criteria_3<internal::get_c3t3_t<C3T3>>,
+          typename CellCriteria = Mesh_cell_criteria_3<internal::get_c3t3_t<C3T3>> >
 class Mesh_criteria_3
 #ifndef DOXYGEN_RUNNING
-  : public internal::Mesh_criteria_3_impl< Tr,
+  : public internal::Mesh_criteria_3_impl< internal::get_c3t3_t<C3T3>,
                                            EdgeCriteria,
                                            FacetCriteria,
                                            CellCriteria >
 #endif
 {
-  typedef internal::Mesh_criteria_3_impl< Tr,
+  typedef internal::get_c3t3_t<C3T3> C3t3;
+  typedef internal::Mesh_criteria_3_impl< C3t3,
                                           EdgeCriteria,
                                           FacetCriteria,
                                           CellCriteria>   Base;
@@ -197,18 +212,18 @@ public:
 /*!
 The criteria for edges.
 */
-typedef Mesh_edge_criteria_3<Tr> Edge_criteria;
+typedef Mesh_edge_criteria_3<C3t3> Edge_criteria;
 
 /*!
 The criteria for facets.
 */
-typedef Mesh_facet_criteria_3<Tr> Facet_criteria;
+typedef Mesh_facet_criteria_3<C3t3> Facet_criteria;
 
 /*!
 The
 criteria for cells.
 */
-typedef Mesh_cell_criteria_3<Tr> Cell_criteria;
+typedef Mesh_cell_criteria_3<C3t3> Cell_criteria;
 
 /// @}
 #else
@@ -291,6 +306,13 @@ typedef Mesh_cell_criteria_3<Tr> Cell_criteria;
  *                           which have to be verified by each surface facet. See `CGAL::Mesh_facet_topology` manual page to
  *                           get all possible values.}
  *     \cgalParamDefault{CGAL::FACET_VERTICES_ON_SURFACE}
+ *   \cgalParamNEnd
+ *   \cgalParamNBegin{facet_normal_angle}
+ *     \cgalParamDescription{an upper bound (in degrees) for the angle between the
+ *                           normals of two neighbor facets of
+ *                           the complex, separated by an edge that is not in the 1D complex.
+ *                           If the angle is larger than this bound, the facet will be
+ *                           refined.}
  *   \cgalParamNEnd
  *   \cgalParamNBegin{cell_radius_edge_ratio}
  *     \cgalParamDescription{ an upper bound for the radius-edge ratio of the mesh tetrahedra.}

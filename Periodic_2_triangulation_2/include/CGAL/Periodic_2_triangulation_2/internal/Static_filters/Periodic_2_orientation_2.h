@@ -15,6 +15,7 @@
 #include <CGAL/license/Periodic_2_triangulation_2.h>
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 
@@ -112,9 +113,10 @@ public:
 
     double px, py, qx, qy, rx, ry;
     init_double(px, py, qx, qy, rx, ry, (FT*)(0));
-    if (fit_in_double(p.x(), px) && fit_in_double(p.y(), py) &&
-        fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy) &&
-        fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry))
+    Get_approx<Point_2> get_approx; // Identity functor for all points but lazy points
+    if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
+        fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy) &&
+        fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry))
       {
         CGAL_PROFILER("Periodic_2_orientation_2 semi-static attempts");
 
@@ -124,30 +126,23 @@ public:
         double pry = ry - py;
 
         // Then semi-static filter.
-        double maxx = CGAL::abs(pqx);
-        double maxy = CGAL::abs(pqy);
-
-        double aprx = CGAL::abs(prx);
-        double apry = CGAL::abs(pry);
-
-        if (maxx < aprx) maxx = aprx;
-        if (maxy < apry) maxy = apry;
+        double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx));
+        double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry));
         double eps = 5.1107127829973299e-15 * maxx * maxy;
         double det = CGAL::determinant(pqx, pqy,
                                        prx, pry);
 
-        // Sort maxx < maxy
-        if (maxx > maxy)
-          std::swap(maxx, maxy);
+        double lo = min_double(maxx, maxy);
+        double hi = max_double(maxx, maxy);
 
         // Protect against underflow in the computation of eps.
-        if (maxx < 1e-97) /* cbrt(min_double/eps) */
+        if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */
           {
-            if (maxx == 0)
+            if (lo == 0)
               return ZERO;
           }
         // Protect against overflow in the computation of det.
-        else if (maxy < 1e102) /* cbrt(max_double [hadamard]/4) */
+        else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */
           {
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;
@@ -172,9 +167,10 @@ public:
     int opx = o_p.x();
     int opy = o_p.y();
     init_double(px, py, qx, qy, rx, ry, domxmax, domxmin, domymax, domymin, (FT*)(0));
-    if (fit_in_double(p.x(), px) && fit_in_double(p.y(), py) &&
-        fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy) &&
-        fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry) &&
+    Get_approx<Point_2> get_approx; // Identity functor for all points but lazy points
+    if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
+        fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy) &&
+        fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry) &&
         fit_in_double(_dom->xmax(), domxmax) &&
         fit_in_double(_dom->xmin(), domxmin) &&
         fit_in_double(_dom->ymax(), domymax) &&
@@ -191,30 +187,23 @@ public:
         double pry = ry - py + domy * ( o_r.y() - opy );
 
         // Then semi-static filter.
-        double maxx = CGAL::abs(pqx);
-        double maxy = CGAL::abs(pqy);
-
-        double aprx = CGAL::abs(prx);
-        double apry = CGAL::abs(pry);
-
-        if (maxx < aprx) maxx = aprx;
-        if (maxy < apry) maxy = apry;
+        double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx));
+        double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry));
         double eps = 4.111024169857068197e-15 * maxx * maxy;
         double det = CGAL::determinant(pqx, pqy,
                                        prx, pry);
 
-        // Sort maxx < maxy.
-        if (maxx > maxy)
-          std::swap(maxx, maxy);
+        double lo = min_double(maxx, maxy);
+        double hi = max_double(maxx, maxy);
 
         // Protect against underflow in the computation of eps.
-        if (maxx < 1e-97) /* cbrt(min_double/eps) */
+        if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */
           {
-            if (maxx == 0)
+            if (lo == 0)
               return ZERO;
           }
         // Protect against overflow in the computation of det.
-        else if (maxy < 1e102) /* cbrt(max_double [hadamard]/4) */
+        else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */
           {
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;

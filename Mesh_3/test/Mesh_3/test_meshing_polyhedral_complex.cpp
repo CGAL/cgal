@@ -49,12 +49,16 @@ struct Polyhedral_complex_tester : public Tester<K>
   {
     typedef typename CGAL::Mesh_polyhedron_3<K>::type Polyhedron;
     typedef CGAL::Polyhedral_complex_mesh_domain_3<K> Mesh_domain;
+
+    // Mesh_3 silently changes behavior if this value flips
+    static_assert(CGAL::Mesh_3::internal::Has_bbox_queryable_aabb_tree<Mesh_domain>::value);
+
     typedef typename CGAL::Mesh_triangulation_3<Mesh_domain, CGAL::Default, Concurrency_tag>::type Tr;
     typedef CGAL::Mesh_complex_3_in_triangulation_3<
       Tr,
       typename Mesh_domain::Corner_index,
       typename Mesh_domain::Curve_index> C3t3;
-    typedef CGAL::Mesh_criteria_3<Tr> Mesh_criteria;
+    typedef CGAL::Mesh_criteria_3<C3t3> Mesh_criteria;
 
     //Input
     const std::size_t nb_patches = sizeof(filenames) / sizeof(const char*);
