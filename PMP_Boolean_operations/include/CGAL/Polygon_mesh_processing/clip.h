@@ -179,6 +179,8 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     if (is_border(h, tm))
     {
       vertex_descriptor src = source(h, tm), tgt = target(h, tm);
+      //TODO: degenerate edges (due to rounding most probably or not handled)
+      if (get(vpm, src)==get(vpm,tgt)) return;
       v2h[tgt].push_back(h);
       border_vertices.push_back(tgt);
       csts.emplace_back(src, tgt);
@@ -383,8 +385,9 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     id_to_vertices[v_hint->id].push_back(border_vertices[id]);
     hint=v_hint->face();
   }
-  }
 
+  if (cdt.dimension()!=2) return;
+  }
 
 
   typedef CGAL::dynamic_vertex_property_t<std::size_t> V_tag;
@@ -403,8 +406,17 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     return vertex_handles[get(v2vid, vd)];
   };
 
-  for (auto vv : csts)
-    cdt.insert_constraint(vertex_handle(vv.first), vertex_handle(vv.second));
+  // The border might be self-intersecting (rounded intersection points when the plane passes
+  // through a vertex): we don't triangulate in that case.
+  try
+  {
+    for (auto vv : csts)
+      cdt.insert_constraint(vertex_handle(vv.first), vertex_handle(vv.second));
+  }
+  catch (const typename CDT::Intersection_of_constraints_exception&)
+  {
+    return;
+  }
 
   mark_domain_in_triangulation(cdt);
 
