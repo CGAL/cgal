@@ -851,9 +851,6 @@ rectangular_3_center_2_type2(
   typename Operations::Construct_iso_rectangle_2
   rect = op.construct_iso_rectangle_2_object();
 
-  typename Operations::Construct_vertex_2
-  v = op.construct_vertex_2_object();
-
   typename Operations::Less_x_2 less_x_2 = op.less_x_2_object();
   typename Operations::Less_y_2 less_y_2 = op.less_y_2_object();
 
