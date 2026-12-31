@@ -167,7 +167,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
 
   P_traits p_traits(plane_normal);
 
-  std::vector<vertex_descriptor> vertices_of_interest;
+  std::vector<vertex_descriptor> border_vertices;
   std::vector<std::pair<vertex_descriptor, vertex_descriptor>> csts;
 
   std::map<vertex_descriptor, std::vector<halfedge_descriptor> > v2h;
@@ -180,15 +180,15 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     {
       vertex_descriptor src = source(h, tm), tgt = target(h, tm);
       v2h[tgt].push_back(h);
-      vertices_of_interest.push_back(tgt);
+      border_vertices.push_back(tgt);
       csts.emplace_back(src, tgt);
     }
   }
 
-  if (vertices_of_interest.empty()) return;
+  if (border_vertices.empty()) return;
 
-  std::sort(vertices_of_interest.begin(), vertices_of_interest.end());
-  vertices_of_interest.erase(std::unique(vertices_of_interest.begin(), vertices_of_interest.end()), vertices_of_interest.end());
+  std::sort(border_vertices.begin(), border_vertices.end());
+  border_vertices.erase(std::unique(border_vertices.begin(), border_vertices.end()), border_vertices.end());
 
 // special code to deal with non-manifold situation in the output
 //--------------------------------------------------------------------
@@ -196,7 +196,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
   CGAL::extract_boundary_cycles(tm, std::back_inserter(cycles));
 
   std::vector<halfedge_descriptor> non_manifold_cones;
-  std::vector<vertex_descriptor> border_vertices;
+  std::vector<vertex_descriptor> manifold_border_vertices;
 
   auto compare_xy_2 = p_traits.compare_xy_2_object();
   auto orientation_2 = p_traits.orientation_2_object();
@@ -324,22 +324,23 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       if (umbrellas.size()>1)
         non_manifold_cones.insert(non_manifold_cones.end(), umbrellas.begin(), umbrellas.end());
       else
-        border_vertices.push_back(v);
+        manifold_border_vertices.push_back(v);
     }
     else
-      border_vertices.push_back(v);
+      manifold_border_vertices.push_back(v);
   }
 
   // handle interior edges connecting two border vertices that might end up as a non-manifold edge in the output
-  std::sort(border_vertices.begin(), border_vertices.end());
+  std::sort(manifold_border_vertices.begin(), manifold_border_vertices.end());
+
   std::vector<halfedge_descriptor> potential_nm_edges;
-  for (auto v : border_vertices)
+  for (auto v : manifold_border_vertices)
   {
     for (auto h : halfedges_around_target(v, tm))
     {
       if (!is_border_edge(h, tm) && v < source(h, tm))
       {
-        if (std::binary_search(border_vertices.begin(), border_vertices.end(), source(h, tm)))
+        if (std::binary_search(manifold_border_vertices.begin(), manifold_border_vertices.end(), source(h, tm)))
         {
           potential_nm_edges.push_back(h);
         }
@@ -351,13 +352,13 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
   CDT cdt(p_traits);
   // fill the triangulation
   std::vector< std::vector<vertex_descriptor> > id_to_vertices;
-  id_to_vertices.reserve(vertices_of_interest.size());
+  id_to_vertices.reserve(border_vertices.size());
   {
-  std::vector<std::size_t> indices(vertices_of_interest.size());
+  std::vector<std::size_t> indices(border_vertices.size());
   std::iota(indices.begin(), indices.end(), 0);
   std::vector<typename Traits::Point_3> points;
-  points.reserve(vertices_of_interest.size());
-  for (auto v : vertices_of_interest)
+  points.reserve(border_vertices.size());
+  for (auto v : border_vertices)
   {
     points.push_back(get(vpm, v));
   }
@@ -379,7 +380,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       c_vid++;
       id_to_vertices.emplace_back();
     }
-    id_to_vertices[v_hint->id].push_back(vertices_of_interest[id]);
+    id_to_vertices[v_hint->id].push_back(border_vertices[id]);
     hint=v_hint->face();
   }
   }
@@ -438,7 +439,6 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       {
         put(v2vid, *it, vid);
         id_to_vertices[vid].push_back(*it);
-        border_vertices.push_back(*it);
       }
     }
   }
