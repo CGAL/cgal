@@ -371,12 +371,16 @@ public:
           p2 = mid;
           value_at_p2 = value_at_mid;
           label_at_p2 = label_at_mid;
+          c2 = c_at_mid;
+          c2_is_inf = c_is_inf;
         }
         else
         {
           p1 = mid;
           value_at_p1 = value_at_mid;
           label_at_p1 = label_at_mid;
+          c1 = c_at_mid;
+          c1_is_inf = c_is_inf;
         }
       }
     }
