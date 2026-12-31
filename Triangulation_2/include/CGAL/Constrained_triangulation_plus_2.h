@@ -158,10 +158,7 @@ public:
   using typename Constraint_hierarchy::Constraint_id;
   using typename Constraint_hierarchy::Vertex_handle_compare;
 
-#ifdef CGAL_CDT_2_DEBUG_INTERSECTIONS
   using Triangulation::display_vertex;
-#endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
-
 
   using Point = typename Triangulation::Geom_traits::Point_2;
   using Segment = typename Triangulation::Geom_traits::Segment_2;
@@ -924,7 +921,7 @@ insert_subconstraint(Vertex_handle vaa,
         // - contain a vertex in its interior (`vi != vbb`);
         // - overlap a constrained edge.
         if(vi != vbb || fr->is_constrained(this->dimension() == 1 ? 2 : i)) {
-          throw typename Tr::Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+          throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, vaa, vi));
         }
       }
       this->mark_constraint(fr,i);
@@ -955,7 +952,7 @@ insert_subconstraint(Vertex_handle vaa,
       // includes_edge has checked a vi along the edge direction,
       // but we need a check for cases such as T-junctions
       if(!intersection && vi != vbb) {
-        throw typename Tr::Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+        throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, vaa, vi));
       }
     }
 
@@ -1109,7 +1106,7 @@ insert(const Point& a, Locate_type lt, Face_handle loc, int li)
     v1=loc->vertex(ccw(li)); //endpoint of the constraint
     v2=loc->vertex(cw(li)); // endpoint of the constraint
     if(std::is_same<typename Tr::Itag, No_constraint_intersection_tag>::value)
-      throw typename Tr::Intersection_of_constraints_exception(this, a, v1, v2);
+      throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(a, v1, v2));
 
     insert_in_constrained_edge = true;
   }
@@ -1149,7 +1146,7 @@ intersect(Face_handle f, int i,
           No_constraint_intersection_tag)
 {
   auto [v1, v2] = this->vertices(f, i);
-  throw typename Tr::Intersection_of_constraints_exception(this, vaa, vbb, v1, v2);
+  throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle();
 }
 
@@ -1162,7 +1159,7 @@ intersect(Face_handle f, int i,
           No_constraint_intersection_requiring_constructions_tag)
 {
   auto [v1, v2] = this->vertices(f, i);
-  throw typename Tr::Intersection_of_constraints_exception(this, vaa, vbb, v1, v2);
+  throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle();
 }
 

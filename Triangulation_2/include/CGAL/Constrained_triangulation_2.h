@@ -35,7 +35,6 @@
 #include <CGAL/intersections.h>
 #include <CGAL/squared_distance_2.h>
 #include <CGAL/tags.h>
-#include <CGAL/type_traits.h>
 #include <CGAL/Kernel_23/internal/Has_boolean_tags.h>
 #include <CGAL/NT_converter.h>
 
@@ -51,76 +50,11 @@ struct Exact_predicates_tag{}; // to be used with filtered exact number
 
 class Intersection_of_constraints_exception : public std::runtime_error
 {
-  static auto construct_what()
-  {
-    return std::string("Unauthorized intersections of constraints");
-  }
-
-  template <typename Tr, typename Vertex_handle, typename = void>
-  struct Can_the_point_be_displayed : std::false_type
-  {};
-
-  template <typename Tr, typename Vertex_handle>
-  struct Can_the_point_be_displayed<
-      Tr,
-      Vertex_handle,
-      std::void_t<decltype(std::declval<std::ostream&>() << std::declval<Tr>().point(std::declval<Vertex_handle>()))>>
-      : std::true_type
-  {};
-
-  template <typename Tr, typename Vertex_handle>
-  static inline constexpr bool can_the_point_be_displayed = Can_the_point_be_displayed<Tr, Vertex_handle>::value;
-
-  template <typename Tr, typename Vertex_handle>
-  static auto with_point(Tr* tr, Vertex_handle v) {
-    return IO::oformat([v, tr](std::ostream& os) -> auto& {
-      return os << IO::oformat(v, With_point_tag<Tr>{{-1}, tr});
-    }, IO_manip_tag{});
-  }
-
-  template <typename Tr, typename Vertex_handle>
-  static auto construct_what(Tr* tr,
-                             Vertex_handle vaa,
-                             Vertex_handle vbb,
-                             Vertex_handle v1,
-                             Vertex_handle v2)
-  {
-    if constexpr(can_the_point_be_displayed<Tr, Vertex_handle>) {
-      std::stringstream ss;
-      ss.copyfmt(std::cerr);
-      ss << "Unauthorized intersections of constraints: ( "
-          << with_point(tr, vaa) << "  " << with_point(tr, vbb) << " )" << " intersects with ("
-          << with_point(tr, v1) << ", " << with_point(tr, v2) << ")";
-      return ss.str();
-    } else {
-      return std::string("Unauthorized intersections of constraints");
-    }
-  }
-
-  template <typename Tr, typename Vertex_handle,
-            typename Point>
-  static auto construct_what(Tr* tr,
-                             Point p,
-                             Vertex_handle v1,
-                             Vertex_handle v2)
-  {
-    if constexpr(can_the_point_be_displayed<Tr, Vertex_handle>) {
-      std::stringstream ss;
-      ss.copyfmt(std::cerr);
-      ss << "Unauthorized intersections of constraints: point "
-          << p  << " intersects with (" << with_point(tr, v1) << ", " << with_point(tr, v2) << ")";
-      return ss.str();
-    } else {
-      return std::string("Unauthorized intersections of constraints");
-    }
-  }
-
 public:
-  template <typename Arg, typename... Args,
-      std::enable_if_t<!(sizeof...(Args) == 0 && std::is_same_v<CGAL::cpp20::remove_cvref_t<Arg>,
-                                                                Intersection_of_constraints_exception>)>* = nullptr>
-  Intersection_of_constraints_exception(Arg&& arg, Args&&... args)
-      : std::runtime_error(construct_what(std::forward<Arg>(arg), std::forward<Args>(args)...)) {}
+  explicit Intersection_of_constraints_exception(
+      const std::string& what = "Unauthorized intersections of constraints")
+      : std::runtime_error(what)
+  {}
 };
 
 // This was deprecated and replaced by ` No_constraint_intersection_tag` and `No_constraint_intersection_requiring_constructions_tag`
@@ -130,6 +64,13 @@ struct CGAL_DEPRECATED No_intersection_tag :
 { };
 
 namespace internal {
+
+template <typename T, typename = void>
+struct Is_ostream_insertable : std::false_type {};
+
+template <typename T>
+struct Is_ostream_insertable<T, std::void_t<decltype(std::declval<std::ostream&>() << std::declval<const T&>())>>
+  : std::true_type {};
 
 #if defined(CGAL_CDT_2_DEBUG_INTERSECTIONS) || defined(CGAL_DEBUG_POLYLINE_CONSTRAINT_HIERARCHY_2)
   struct Indentation_level {
@@ -418,7 +359,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
       // - contain a vertex in its interior (`vi != vbb`);
       // - overlap a constrained edge.
       if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-        throw Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+        throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
       }
     }
 
@@ -441,7 +382,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
     // includes_edge has checked a vi along the edge direction,
     // but we need a check for cases such as T-junctions
     if(!intersection && vi != vbb) {
-      throw Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+      throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
     }
   }
   if ( intersection) {
@@ -675,13 +616,43 @@ public:
       return are_there;
     }
 
-#ifdef CGAL_CDT_2_DEBUG_INTERSECTIONS
   auto display_vertex(Vertex_handle v) const {
     With_point_tag<const Constrained_triangulation_2> point_tag{ {-1}, this };
     using CGAL::IO::oformat;
     return IO::oformat(v, point_tag);
   }
-#endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
+
+protected:
+  // The two following functions construct the string for `Intersection_of_constraints_exception::what()`.
+  // The details are omitted if the points cannot be displayed (that is the case in the package Partition_2).
+
+  // The constraint `(vaa, vbb)` intersects the constraint `(v1, v2)`.
+  std::string intersection_error_message(Vertex_handle vaa, Vertex_handle vbb,
+                                         Vertex_handle v1, Vertex_handle v2) const
+  {
+    std::ostringstream ss;
+    ss.copyfmt(std::cerr);
+    ss << "Unauthorized intersections of constraints";
+    if constexpr (internal::Is_ostream_insertable<Point>::value) {
+      ss << ": ( " << display_vertex(vaa) << "  " << display_vertex(vbb) << " )"
+         << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
+    }
+    return ss.str();
+  }
+
+  // The point `p` lies on the constraint `(v1, v2)`.
+  std::string intersection_error_message(const Point& p, Vertex_handle v1, Vertex_handle v2) const
+  {
+    std::ostringstream ss;
+    ss.copyfmt(std::cerr);
+    ss << "Unauthorized intersections of constraints";
+    if constexpr (internal::Is_ostream_insertable<Point>::value) {
+      ss << ": point " << p << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
+    }
+    return ss.str();
+  }
+
+public:
 
  template<class OutputItEdges>
  OutputItEdges  incident_constraints(Vertex_handle v,
@@ -808,7 +779,7 @@ insert(const Point& a, Locate_type lt, Face_handle loc, int li)
     v1=loc->vertex(ccw(li)); //endpoint of the constraint
     v2=loc->vertex(cw(li)); // endpoint of the constraint
     if constexpr (std::is_same_v<Itag, No_constraint_intersection_tag>)
-      throw Intersection_of_constraints_exception(this, a, v1, v2);
+      throw Intersection_of_constraints_exception(intersection_error_message(a, v1, v2));
 
     insert_in_constrained_edge = true;
   }
@@ -920,7 +891,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
         // - contain a vertex in its interior (`vi != vbb`);
         // - overlap a constrained edge.
         if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-          throw Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+          throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
         }
       }
 
@@ -942,7 +913,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
       // includes_edge has checked a vi along the edge direction,
       // but we need a check for cases such as T-junctions
       if(!intersection && vi != vbb) {
-        throw Intersection_of_constraints_exception(this, vaa, vbb, vaa, vi);
+        throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
       }
     }
     if ( intersection) {
@@ -1124,7 +1095,7 @@ intersect(Face_handle f, int i,
           No_constraint_intersection_tag)
 {
   auto [v1, v2] = this->vertices(f, i);
-  throw Intersection_of_constraints_exception(this, vaa, vbb, v1, v2);
+  throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle() ;
 }
 
@@ -1137,7 +1108,7 @@ intersect(Face_handle f, int i,
           No_constraint_intersection_requiring_constructions_tag)
 {
   auto [v1, v2] = this->vertices(f, i);
-  throw Intersection_of_constraints_exception(this, vaa, vbb, v1, v2);
+  throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle() ;
 }
 
