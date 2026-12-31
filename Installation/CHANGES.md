@@ -4,6 +4,12 @@
 
 Release date: June 2027
 
+### [Polygon Mesh Processing - Meshing and Remeshing of Polygon Meshes](https://doc.cgal.org/6.4/Manual/packages.html#PkgPMPRemeshing)
+
+- Added a new named parameter `do_not_triangulate_faces` to
+  [`CGAL::Polygon_mesh_processing::split_long_edges()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__local__remeshing__grp.html),
+  to split edges without triangulating the incident faces, which then become polygonal faces.
+
 ### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
 - Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
