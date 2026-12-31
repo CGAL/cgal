@@ -16,6 +16,7 @@
 #include <CGAL/boost/graph/iterator.h>
 #include <CGAL/boost/graph/properties.h>
 
+#include <CGAL/FPU.h>
 #include <CGAL/Random.h>
 #include <CGAL/function_objects.h>
 
@@ -30,6 +31,15 @@
 namespace CGAL {
 
 namespace internal {
+
+// On platforms with excess precision (e.g. x87 with `-m32`), intermediate results may be
+// kept in 80-bit registers or rounded to `double`, depending on the surrounding code. The same
+// generator could then produce (slightly) different points for different vertex point maps.
+// These overloads force the value to be rounded to `double` (nothing is done for other types).
+template <typename FT>
+const FT& force_to_FT_precision(const FT& x) { return x; }
+
+inline double force_to_FT_precision(double x) { return CGAL_IA_FORCE_TO_DOUBLE(x); }
 
 template <class FaceGraph>
 void swap_vertices(typename boost::graph_traits<FaceGraph>::vertex_descriptor& p,
@@ -725,8 +735,8 @@ make_regular_prism(typename boost::graph_traits<Graph>::vertices_size_type nb_ve
   VPM vpm = choose_parameter(get_parameter(np, internal_np::vertex_point),
                              get_property_map(CGAL::vertex_point, g));
 
-  const FT to_rad = CGAL_PI / 180.0;
-  const FT precision = 360.0 / nb_vertices;
+  const FT to_rad = internal::force_to_FT_precision(CGAL_PI / 180.0);
+  const FT precision = internal::force_to_FT_precision(360.0 / nb_vertices);
   const FT diameter = 2 * radius;
 
   std::vector<vertex_descriptor> vertices;
@@ -737,16 +747,18 @@ make_regular_prism(typename boost::graph_traits<Graph>::vertices_size_type nb_ve
   //fill vertices
   for(typename boost::graph_traits<Graph>::vertices_size_type i=0; i < nb_vertices; ++i)
   {
+    const double angle = internal::force_to_FT_precision(to_double(FT(i)*precision*to_rad));
+
     put(vpm, vertices[i],
-        P(0.5*diameter * cos(to_double(FT(i)*precision*to_rad)) + base_center.x(),
+        P(internal::force_to_FT_precision(0.5*diameter*cos(angle)) + base_center.x(),
           height+base_center.y(),
-          -0.5*diameter * sin(to_double(FT(i)*precision*to_rad)) + base_center.z()));
+          internal::force_to_FT_precision(-0.5*diameter*sin(angle)) + base_center.z()));
 
     put(vpm,
         vertices[i+nb_vertices],
-        P(0.5*diameter * cos(to_double(FT(i)*precision*to_rad)) + base_center.x(),
+        P(internal::force_to_FT_precision(0.5*diameter*cos(angle)) + base_center.x(),
           base_center.y(),
-          -0.5*diameter * sin(to_double(FT(i)*precision*to_rad)) + base_center.z()));
+          internal::force_to_FT_precision(-0.5*diameter*sin(angle)) + base_center.z()));
   }
 
   //fill faces
@@ -837,8 +849,8 @@ make_pyramid(typename boost::graph_traits<Graph>::vertices_size_type nb_vertices
   typedef typename boost::graph_traits<Graph>::vertex_descriptor vertex_descriptor;
   typedef typename CGAL::Kernel_traits<P>::Kernel::FT FT;
 
-  const FT to_rad = CGAL_PI / 180.0;
-  const FT precision = 360.0/nb_vertices;
+  const FT to_rad = internal::force_to_FT_precision(CGAL_PI / 180.0);
+  const FT precision = internal::force_to_FT_precision(360.0/nb_vertices);
   const FT diameter = 2*radius;
 
   using parameters::choose_parameter;
@@ -863,10 +875,12 @@ make_pyramid(typename boost::graph_traits<Graph>::vertices_size_type nb_vertices
 
   for(typename boost::graph_traits<Graph>::vertices_size_type i=0; i<nb_vertices; ++i)
   {
+    const double angle = internal::force_to_FT_precision(to_double(FT(i)*precision*to_rad));
+
     put(vpm, vertices[i],
-        P(0.5*diameter*cos(to_double(FT(i)*precision*to_rad))+base_center.x(),
+        P(internal::force_to_FT_precision(0.5*diameter*cos(angle)) + base_center.x(),
           base_center.y(),
-          -0.5*diameter*sin(to_double(FT(i)*precision*to_rad))+base_center.z()));
+          internal::force_to_FT_precision(-0.5*diameter*sin(angle)) + base_center.z()));
   }
 
   //fill faces
@@ -949,9 +963,9 @@ make_icosahedron(Graph& g,
   for(int i=0; i<12; ++i)
     v_vertices[i] = add_vertex(g);
 
-  const FT phi = (FT(1) + CGAL::approximate_sqrt(FT(5))) / FT(2);
-  const FT t = radius / CGAL::approximate_sqrt(1 + square(phi));
-  const FT t_phi = t * phi;
+  const FT phi = internal::force_to_FT_precision((FT(1) + CGAL::approximate_sqrt(FT(5))) / FT(2));
+  const FT t = internal::force_to_FT_precision(radius / CGAL::approximate_sqrt(1 + square(phi)));
+  const FT t_phi = internal::force_to_FT_precision(t * phi);
 
   put(vpm, v_vertices[0], P(center.x(), center.y() + t, center.z() + t_phi));
   put(vpm, v_vertices[1], P(center.x(), center.y() + t, center.z() - t_phi));
