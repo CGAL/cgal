@@ -115,7 +115,7 @@ namespace CGAL {
     FT sm_sphere_radius = 5.0 * radius;
     FT sm_dichotomy_error = sm_distance * spacing / 1000.0;
 
-    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, Sphere(inner_point, sm_sphere_radius),
+    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, Sphere(inner_point, CGAL::square(sm_sphere_radius)),
       CGAL::parameters::relative_error_bound(sm_dichotomy_error / sm_sphere_radius));
 
     Mesh_criteria criteria(CGAL::parameters::facet_angle = sm_angle,
