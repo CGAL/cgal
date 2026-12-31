@@ -501,6 +501,9 @@ void test_exception()
   {
     if(std::string(e.what()).empty())
       failure("empty what()");
+    // the vertices of `CDT` have no time stamps, and none of the displayed vertices is infinite
+    if(std::string(e.what()).find("infinite") != std::string::npos)
+      failure("infinite vertex in what()");
   }
 }
 

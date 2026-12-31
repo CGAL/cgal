@@ -1276,7 +1276,6 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_tag<Tr>>
 {
   using CC_iterator = CGAL::internal::CC_iterator<DSC, Const>;
   using Base = Output_rep<CC_iterator, With_offset_tag>;
-  using Time_stamper = typename Base::Time_stamper;
 
   using Base::Base;
 
@@ -1288,7 +1287,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_tag<Tr>>
   std::ostream& operator()(std::ostream& out) const {
     this->Base::operator()(out);
     if(this->it.operator->() != nullptr) {
-      if(Time_stamper::time_stamp(this->it.operator->()) == 0)
+      if(tag.tr->is_infinite(this->it))
         return out << "= infinite_vertex()";
       return out << "= " << tag.tr->point(this->it);
     }
