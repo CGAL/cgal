@@ -4,6 +4,8 @@
 
 #include <boost/graph/adjacency_list.hpp>
 
+#include <cassert>
+#include <list>
 #include <map>
 #include <vector>
 
@@ -72,6 +74,44 @@ struct Polyline_visitor
 
 };
 
+// `add_edge()` is an optional member function of the visitor. Check that it is
+// also called when it is inherited, `const`, or a template.
+struct Edge_counter
+{
+  std::size_t nb_edges = 0;
+  void start_new_polyline() {}
+  void add_node(vertex_descriptor) {}
+  void add_edge(boost::graph_traits<Graph>::edge_descriptor) { ++nb_edges; }
+  void end_polyline() {}
+};
+
+struct Derived_edge_counter : Edge_counter {};
+
+struct Const_edge_counter
+{
+  std::size_t& nb_edges;
+  void start_new_polyline() {}
+  void add_node(vertex_descriptor) {}
+  void add_edge(const boost::graph_traits<Graph>::edge_descriptor&) const { ++nb_edges; }
+  void end_polyline() {}
+};
+
+struct Template_edge_counter
+{
+  std::size_t nb_edges = 0;
+  void start_new_polyline() {}
+  void add_node(vertex_descriptor) {}
+  template <typename Edge> void add_edge(Edge) { ++nb_edges; }
+  void end_polyline() {}
+};
+
+template <typename Visitor>
+void test_add_edge(const Graph& graph, Visitor visitor)
+{
+  CGAL::split_graph_into_polylines(graph, visitor);
+  // `polyA` and `polyB` have 4 edges each, and share one: parallel edges are merged
+  assert(visitor.nb_edges == 7);
+}
 
 int main()
 {
@@ -106,6 +146,12 @@ int main()
      }
      std::cout << std::endl;
    }
+
+  std::size_t nb_edges = 0;
+  test_add_edge(graph, Edge_counter{});
+  test_add_edge(graph, Derived_edge_counter{});
+  test_add_edge(graph, Const_edge_counter{nb_edges});
+  test_add_edge(graph, Template_edge_counter{});
 
   return 0;
 
