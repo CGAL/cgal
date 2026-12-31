@@ -1050,7 +1050,6 @@ void test_new_clip()
     PMP::refine_with_plane(c, K::Plane_3(1.,0.,0.,-1.), CGAL::parameters::do_not_triangulate_faces(false));
     assert(faces(c).size()==3);
     assert(vertices(c).size()==9);
-    std::ofstream("/tmp/out.off") << c;
   }
   {
     TriangleMesh ele;
@@ -1264,7 +1263,6 @@ void test_clip_and_split_with_plane_visitor()
     Clip_and_split_visitor visitor(sm);
     visitor.check();
     PMP::clip(sm, plane, params::visitor(std::ref(visitor)).do_not_triangulate_faces(!triangulate).clip_volume(clip_volume));
-    std::ofstream ("/tmp/out.off") << sm;
     visitor.check();
   };
 
