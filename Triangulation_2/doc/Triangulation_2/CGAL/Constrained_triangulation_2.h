@@ -195,10 +195,8 @@ intersections between input constraints are dealt with.
 typedef Itag Intersection_tag;
 
 /*!
-Exception, derived from `std::runtime_error`, thrown when the intersection tag is
-`No_constraint_intersection_tag` or `No_constraint_intersection_requiring_constructions_tag`,
-and the insertion of a point or of a constraint would break the conditions associated with the tag
-(see Section \ref PkgTriangulation2IntersectionTags).
+The type of the exception thrown when the insertion of a point or of a constraint would break the conditions
+associated with the intersection tag.
 */
 typedef CGAL::Intersection_of_constraints_exception Intersection_of_constraints_exception;
 
@@ -349,6 +347,8 @@ is_valid(bool verbose = false, int level = 0) const;
 
 /// @}
 
+}; /* end Constrained_triangulation_2 */
+
 /*!
 writes the triangulation as for `Triangulation_2<Traits,Tds>` and, for each face `f`, and integers `i=0,1,2`,
 writes "C" or "N" depending whether edge
@@ -356,7 +356,7 @@ writes "C" or "N" depending whether edge
 \relates Constrained_triangulation_2
 */
 template <typename  Traits, typename Tds, typename Itag>
-friend std::ostream & operator<<(std::ostream& os, const Constrained_triangulation_2<Traits,Tds,Itag> &ct);
+std::ostream & operator<<(std::ostream& os, const Constrained_triangulation_2<Traits,Tds,Itag> &ct);
 
 /*!
 reads a triangulation from stream `is` and assigns it to c`t`. Data in the stream must have the same format `operator<<` uses.
@@ -364,16 +364,18 @@ Note that `ct` is first cleared.
 \relates Constrained_triangulation_2
 */
 template <typename  Traits, typename Tds, typename Itag>
-friend std::istream& operator>>(std::istream& is,Constrained_triangulation_2<Traits,Tds,Itag> Ct& ct);
-
-}; /* end Constrained_triangulation_2 */
+std::istream& operator>>(std::istream& is,Constrained_triangulation_2<Traits,Tds,Itag> Ct& ct);
 
 /*!
 \ingroup PkgTriangulation2TriangulationClasses
 
-Exception used by constrained triangulations configured with
-the tags `No_constraint_intersection_tag` or `No_constraint_intersection_requiring_constructions_tag`
-when the insertion of a new constraint would break the respective conditions associated to each tag.
+Exception, derived from `std::runtime_error`, thrown when the intersection tag of a constrained triangulation is
+`No_constraint_intersection_tag` or `No_constraint_intersection_requiring_constructions_tag`,
+and the insertion of a point or of a constraint would break the conditions associated with the tag
+(see Section \ref PkgTriangulation2IntersectionTags).
+
+If the points of the triangulation can be written to a `std::ostream`, the string returned by `what()` contains the
+vertices or the point involved.
 
 \inherit std::runtime_error
 \relates Constrained_triangulation_2

@@ -359,7 +359,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
       // - contain a vertex in its interior (`vi != vbb`);
       // - overlap a constrained edge.
       if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-        throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
+        throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
       }
     }
 
@@ -382,7 +382,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
     // includes_edge has checked a vi along the edge direction,
     // but we need a check for cases such as T-junctions
     if(!intersection && vi != vbb) {
-      throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
+      throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
     }
   }
   if ( intersection) {
@@ -623,33 +623,51 @@ public:
   }
 
 protected:
-  // The two following functions construct the string for `Intersection_of_constraints_exception::what()`.
+  // The following functions construct the string for `Intersection_of_constraints_exception::what()`.
+
   // The details are omitted if the points cannot be displayed (that is the case in the package Partition_2).
+  template <typename Display_details>
+  static std::string error_message(Display_details display_details)
+  {
+    std::ostringstream ss;
+    ss.copyfmt(std::cerr);
+    ss.precision(17); // so that different points are displayed differently
+    ss << "Unauthorized intersections of constraints";
+    if constexpr (internal::Is_ostream_insertable<Point>::value) {
+      ss << ": ";
+      display_details(ss);
+    }
+    return ss.str();
+  }
 
   // The constraint `(vaa, vbb)` intersects the constraint `(v1, v2)`.
   std::string intersection_error_message(Vertex_handle vaa, Vertex_handle vbb,
                                          Vertex_handle v1, Vertex_handle v2) const
   {
-    std::ostringstream ss;
-    ss.copyfmt(std::cerr);
-    ss << "Unauthorized intersections of constraints";
-    if constexpr (internal::Is_ostream_insertable<Point>::value) {
-      ss << ": ( " << display_vertex(vaa) << "  " << display_vertex(vbb) << " )"
+    return error_message([&](auto& os) {
+      os << "(" << display_vertex(vaa) << ", " << display_vertex(vbb) << ")"
          << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
-    }
-    return ss.str();
+    });
   }
 
   // The point `p` lies on the constraint `(v1, v2)`.
   std::string intersection_error_message(const Point& p, Vertex_handle v1, Vertex_handle v2) const
   {
-    std::ostringstream ss;
-    ss.copyfmt(std::cerr);
-    ss << "Unauthorized intersections of constraints";
-    if constexpr (internal::Is_ostream_insertable<Point>::value) {
-      ss << ": point " << p << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
-    }
-    return ss.str();
+    return error_message([&](auto& os) {
+      os << "point " << p << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
+    });
+  }
+
+  // The constraint `(vaa, vbb)` passes through the vertex `vi`, or is already constrained if `vi == vbb`.
+  std::string overlap_error_message(Vertex_handle vaa, Vertex_handle vbb, Vertex_handle vi) const
+  {
+    return error_message([&](auto& os) {
+      os << "(" << display_vertex(vaa) << ", " << display_vertex(vbb) << ")";
+      if(vi != vbb)
+        os << " passes through the vertex " << display_vertex(vi);
+      else
+        os << " is already a constrained edge";
+    });
   }
 
 public:
@@ -891,7 +909,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
         // - contain a vertex in its interior (`vi != vbb`);
         // - overlap a constrained edge.
         if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-          throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
+          throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
         }
       }
 
@@ -913,7 +931,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
       // includes_edge has checked a vi along the edge direction,
       // but we need a check for cases such as T-junctions
       if(!intersection && vi != vbb) {
-        throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, vaa, vi));
+        throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
       }
     }
     if ( intersection) {

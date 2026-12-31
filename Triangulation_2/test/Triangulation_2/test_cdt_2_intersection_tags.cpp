@@ -490,21 +490,42 @@ void test_exception()
   static_assert(std::is_same_v<CGAL::Constrained_Delaunay_triangulation_2<Epick>::Intersection_tag,
                                CGAL::No_constraint_intersection_requiring_constructions_tag>); // default tag
 
-  try
-  {
-    CDT t;
+  auto check_what = [](const std::string& expected, auto insert) {
+    try
+    {
+      CDT t;
+      insert(t);
+      failure("no exception, instead of: " + expected);
+    }
+    catch(const CDT::Intersection_of_constraints_exception& e)
+    {
+      const std::string what = e.what();
+      if(what.find(expected) == std::string::npos)
+        failure("what() is \"" + what + "\" and does not contain \"" + expected + "\"");
+      // the vertices of `CDT` have no time stamps, and none of the displayed vertices is infinite
+      if(what.find("infinite") != std::string::npos)
+        failure("infinite vertex in what(): " + what);
+    }
+  };
+
+  check_what("intersects with", [](CDT& t) {
     t.insert_constraint(Point(0,0), Point(2,2));
     t.insert_constraint(Point(0,2), Point(2,0));
-    failure("no exception for a crossing");
-  }
-  catch(const CDT::Intersection_of_constraints_exception& e)
-  {
-    if(std::string(e.what()).empty())
-      failure("empty what()");
-    // the vertices of `CDT` have no time stamps, and none of the displayed vertices is infinite
-    if(std::string(e.what()).find("infinite") != std::string::npos)
-      failure("infinite vertex in what()");
-  }
+  });
+  check_what("point 1 0 intersects with", [](CDT& t) {
+    t.insert_constraint(Point(0,0), Point(2,0));
+    t.insert(Point(1,1));
+    t.insert(Point(1,0));
+  });
+  check_what("passes through the vertex", [](CDT& t) {
+    t.insert(Point(1,1));
+    t.insert(Point(0,2));
+    t.insert_constraint(Point(0,0), Point(2,2));
+  });
+  check_what("is already a constrained edge", [](CDT& t) {
+    t.insert_constraint(Point(0,0), Point(2,2));
+    t.insert_constraint(Point(0,0), Point(2,2));
+  });
 }
 
 int main()

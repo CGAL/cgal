@@ -921,7 +921,7 @@ insert_subconstraint(Vertex_handle vaa,
         // - contain a vertex in its interior (`vi != vbb`);
         // - overlap a constrained edge.
         if(vi != vbb || fr->is_constrained(this->dimension() == 1 ? 2 : i)) {
-          throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, vaa, vi));
+          throw typename Tr::Intersection_of_constraints_exception(this->overlap_error_message(vaa, vbb, vi));
         }
       }
       this->mark_constraint(fr,i);
@@ -952,7 +952,7 @@ insert_subconstraint(Vertex_handle vaa,
       // includes_edge has checked a vi along the edge direction,
       // but we need a check for cases such as T-junctions
       if(!intersection && vi != vbb) {
-        throw typename Tr::Intersection_of_constraints_exception(this->intersection_error_message(vaa, vbb, vaa, vi));
+        throw typename Tr::Intersection_of_constraints_exception(this->overlap_error_message(vaa, vbb, vi));
       }
     }
 
