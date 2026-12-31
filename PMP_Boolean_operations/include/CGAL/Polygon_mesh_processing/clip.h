@@ -411,8 +411,11 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
   //code to duplicate non-manifold edges only if they are in the CDT
   for (auto h : potential_nm_edges)
   {
-    if (cdt.is_edge(vertex_handle(source(h,tm)), vertex_handle(target(h, tm))))
+    typename CDT::Edge edge_ref;
+    if (cdt.is_edge(vertex_handle(source(h,tm)), vertex_handle(target(h, tm)), edge_ref.first, edge_ref.second))
     {
+      // first no need to duplicate if outside of the domain
+      if (!edge_ref.first->is_in_domain() && !cdt.mirror_edge(edge_ref).first->is_in_domain()) continue;
       auto nh=duplicate_border_attached_edge(h, tm, vpm);
       // nh is the equivalent to opposite(h)
       std::size_t id_src = get(v2vid, target(h, tm));
