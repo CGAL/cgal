@@ -1567,6 +1567,40 @@ void t_junction()
   }
 }
 
+// A manifold vertex S = (0, 0, 0) whose star crosses the plane z = 0 several times: seen from S, the
+// directions of the solid form a "snake" that zigzags across the plane. On each side of the plane, these
+// directions form a component touching the plane twice (a class of two umbrellas, S has two gaps that
+// must stay a single vertex) and a component touching it once (S must be duplicated for that class).
+void nm_vertex_mixed_classes()
+{
+  const std::vector<K::Point_3> points = {
+    {0, 0, 0},
+    {0.766044443118978, 0, 0.6427876096865393},
+    {0.5000000000000001, 0, -0.8660254037844386},
+    {-0.43301270189221946, 0.25, -0.8660254037844386},
+    {-0.8137976813493738, 0.46984631039295416, 0.3420201433256687},
+    {-0.46984631039295466, -0.8137976813493735, 0.3420201433256687},
+    {-0.38302222155948934, -0.6634139481689382, -0.6427876096865393},
+    {-1.4072008129054095e-16, -0.766044443118978, -0.6427876096865393},
+    {-9.184850993605151e-17, -0.5000000000000001, 0.8660254037844386},
+    {-0.24999999999999994, 0.43301270189221946, 0.8660254037844386},
+    {-0.469846310392954, 0.8137976813493738, -0.3420201433256687},
+    {0.8137976813493738, 0.46984631039295416, -0.3420201433256687},
+    {0.6634139481689384, 0.38302222155948895, 0.6427876096865393}};
+  const std::vector<std::array<std::size_t, 3> > triangles = {
+    {10, 2, 3}, {5, 8, 9}, {11, 1, 2}, {5, 9, 4}, {7, 5, 6}, {8, 5, 7},
+    {12, 1, 11}, {4, 10, 3}, {4, 9, 10}, {10, 11, 2}, {0, 2, 1}, {0, 3, 2},
+    {0, 4, 3}, {0, 5, 4}, {0, 6, 5}, {0, 7, 6}, {0, 8, 7}, {0, 9, 8},
+    {0, 10, 9}, {0, 11, 10}, {0, 12, 11}, {0, 1, 12}};
+
+  Surface_mesh input;
+  PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
+  assert(CGAL::is_closed(input) && PMP::is_outward_oriented(input));
+
+  check_closed_components("snake, keep below", input, K::Plane_3(0, 0, 1, 0), 2);
+  check_closed_components("snake, keep above", input, K::Plane_3(0, 0, -1, 0), 2);
+}
+
 int main()
 {
   std::cout << "Surface Mesh" << std::endl;
@@ -1612,6 +1646,9 @@ int main()
   std::cout << "Done!" << std::endl;
   std::cout << "running t_junction\n";
   t_junction();
+  std::cout << "Done!" << std::endl;
+  std::cout << "running nm_vertex_mixed_classes\n";
+  nm_vertex_mixed_classes();
   std::cout << "Done!" << std::endl;
 
   return EXIT_SUCCESS;

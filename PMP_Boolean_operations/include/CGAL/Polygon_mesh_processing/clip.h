@@ -21,7 +21,6 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
-#include <CGAL/Polygon_mesh_processing/manifoldness.h>
 #include <CGAL/Polygon_mesh_processing/repair.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Generic_clip_output_builder.h>
@@ -200,7 +199,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
 
 // special code to deal with non-manifold situation in the output
 //--------------------------------------------------------------------
-  std::vector<halfedge_descriptor> non_manifold_cones;
+  std::vector< std::vector<halfedge_descriptor> > non_manifold_cones;
   std::vector<vertex_descriptor> manifold_border_vertices;
 
   auto compare_xy_2 = p_traits.compare_xy_2_object();
@@ -328,7 +327,10 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       }
 
       if (umbrellas.size()>1)
-        non_manifold_cones.insert(non_manifold_cones.end(), umbrellas.begin(), umbrellas.end());
+      {
+        non_manifold_cones.emplace_back();
+        non_manifold_cones.back().swap(umbrellas);
+      }
       else
         manifold_border_vertices.push_back(v);
     }
@@ -446,27 +448,31 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
     }
   }
 
-  // now duplicate non-manifold vertices
-  if(!non_manifold_cones.empty())
-  {
-    internal::Vertex_collector<TriangleMesh> dmap;
-    for(halfedge_descriptor h : non_manifold_cones)
-      internal::make_umbrella_manifold(h, tm, dmap, parameters::vertex_point_map(vpm));
-    std::vector<std::vector<vertex_descriptor>> duplicated_vertices;
-    dmap.dump(std::back_inserter(duplicated_vertices));
-    for (const auto& verts : duplicated_vertices)
+  // now duplicate non-manifold vertices: `non_manifold_cones` contains for each non-manifold vertex
+  // one border halfedge per umbrella.
+  for (const std::vector<halfedge_descriptor>& umbrellas : non_manifold_cones)
+    for (std::size_t i=0; i<umbrellas.size(); ++i)
     {
-      std::size_t vid = get(v2vid, verts.front());
-      for (auto it = std::next(verts.begin()); it!=verts.end(); ++it)
+      halfedge_descriptor h = umbrellas[i];
+      vertex_descriptor v = target(h, tm);
+      if (i==0)
       {
-        put(v2vid, *it, vid);
-        id_to_vertices[vid].push_back(*it);
-        // *it is a copy of verts.front(), created by make_umbrella_manifold()
-        visitor.before_vertex_copy(verts.front(), tm, tm);
-        visitor.after_vertex_copy(verts.front(), tm, *it, tm);
+        set_halfedge(v, h, tm);
+        continue;
       }
+      visitor.before_vertex_copy(v, tm, tm);
+      vertex_descriptor nv = add_vertex(tm);
+      put(vpm, nv, get(vpm, v));
+      visitor.after_vertex_copy(v, tm, nv, tm);
+      for (halfedge_descriptor hc : halfedges_around_target(h, tm))
+        set_target(hc, nv, tm);
+      set_halfedge(nv, h, tm);
+
+      std::size_t vid = get(v2vid, v);
+      put(v2vid, nv, vid);
+      id_to_vertices[vid].push_back(nv);
     }
-  }
+
 
   // The copy of `v` that is the source of a border halfedge between copies of `v` and `w`,
   // having the orientation of a cap face where `v` and `w` are in ccw order in the CDT.
