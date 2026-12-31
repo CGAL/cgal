@@ -1,5 +1,11 @@
 #include <CGAL/Polygon_mesh_processing/clip.h>
 #include <CGAL/Polygon_mesh_processing/transform.h>
+#include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
+#include <CGAL/Polygon_mesh_processing/connected_components.h>
+#include <CGAL/Polygon_mesh_processing/polygon_soup_to_polygon_mesh.h>
+#include <CGAL/Polygon_mesh_processing/orientation.h>
+#include <CGAL/Polygon_mesh_processing/measure.h>
+#include <CGAL/IO/polygon_mesh_io.h>
 
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Polyhedron_3.h>
@@ -1385,6 +1391,100 @@ void saddle_cases()
   go("piercing_vertex", points3, triangles3);
 }
 
+// Planes through mesh vertices, found by a random sweep: the cross-section has degenerate
+// configurations (border edges of length zero, distinct border vertices at the same point,
+// border vertex on a border edge). Before the handling of non-manifold cross-sections, the hole
+// was left open in these cases. Now `clip()` either throws ("Unauthorized intersections of
+// constraints") or crashes (cases 23 of blobby and 41 of 3torus).
+void degenerate_planes_through_vertices()
+{
+  struct Plane_case
+  {
+    const char* mesh;
+    double a, b, c, d;
+  };
+
+  const std::vector<Plane_case> cases = {
+    {"elephant", -0.48244003793640966, 0.81864080446463294, -0.93122295344565298, -0.058325027417456987}, // case 11
+    {"sphere", -0.63635006593504051, -0.57532177588969802, 0.6648852730737993, 0.053986157671451443}, // case 3
+    {"sphere", -0.10109865124183792, 0.70007715041893692, 0.82991935085312885, -0.11132593399832437}, // case 21
+    {"sphere", -0.46959525782785727, -0.26456839474438965, -0.81265046655082129, -0.45900839670264698}, // case 59
+    {"blobby", -0.055570155120806985, 0.77442548902459518, 0.27511494215172605, -0.017999873776302799}, // case 23
+    {"3torus", -0.63635006593504051, -0.57532177588969802, 0.6648852730737993, -0.63864016946878466}, // case 3
+    {"3torus", -0.10049174177687015, 0.68456954600735775, -0.93737341641222383, -0.96474118409637222}, // case 13
+    {"3torus", -0.10109865124183792, 0.70007715041893692, 0.82991935085312885, -0.55801035981534119}, // case 21
+    {"3torus", -0.055570155120806985, 0.77442548902459518, 0.27511494215172605, 0.23949859002886362}, // case 23
+    {"3torus", 0.76093567682487029, 0.38956987219385408, 0.19773093148925347, -0.19862605648801426}, // case 29
+    {"3torus", 0.078684484066106508, 0.78511799751618416, -0.62685988321041664, 0.005758373099646566}, // case 31
+    {"3torus", -0.83829334812605028, 0.18539344810045111, 0.10578617732303708, -0.24498880977896151}, // case 41
+    {"3torus", -0.72495812138649163, 0.87345997314795443, -0.22652930049338749, -0.69673582961149438}, // case 47
+    {"3torus", 0.96433668575120257, -0.6500901506934389, -0.542899963325848, -0.4250290220800475}, // case 49
+    {"3torus", 0.87126999352320089, 0.70185690542777612, 0.7755401883180606, -0.83474824018071903}, // case 53
+  };
+
+  bool all_ok = true;
+  for(const Plane_case& pc : cases)
+  {
+    Surface_mesh input;
+    // read through a polygon soup: the vertex order matters to reproduce these cases
+    CGAL::IO::read_polygon_mesh(CGAL::data_file_path(std::string("meshes/") + pc.mesh + ".off"), input);
+    assert(!CGAL::is_empty(input));
+    PMP::triangulate_faces(input);
+
+    Surface_mesh m = input;
+    std::cout << "  " << pc.mesh << " " << K::Plane_3(pc.a, pc.b, pc.c, pc.d) << ": " << std::flush;
+    try
+    {
+      PMP::clip(m, K::Plane_3(pc.a, pc.b, pc.c, pc.d), CGAL::parameters::clip_volume(true));
+    }
+    catch(const std::exception& e)
+    {
+      std::cout << "exception: " << e.what() << std::endl;
+      all_ok = false;
+      continue;
+    }
+    // the hole might be left open in such degenerate cases, but the output must be valid
+    const bool valid = CGAL::is_valid_polygon_mesh(m);
+    std::cout << "valid=" << valid << " closed=" << CGAL::is_closed(m) << std::endl;
+    all_ok = all_ok && valid;
+  }
+  assert(all_ok);
+}
+
+// Three tents over the triangles (C, V0, V1), (C, V1, V2), and (C, V2, V0) of the top of a prism,
+// with C = (9, 6, 0.5) a non-border vertex of the clipped mesh. The valley edges C-Vi lie in the plane
+// z = 0.5 with the cap on both sides: keeping the part above, the output is made of the 3 tents,
+// touching along these edges (C must be duplicated 3 times, each Vi twice). Currently, the cap is
+// a single triangle V0V1V2 going through C and the valley edges, and the output has 1 component.
+void interior_vertex_in_plane()
+{
+  const std::vector<K::Point_3> points = {
+    {0, 0, 0.5}, {18, 0, 0.5}, {9, 18, 0.5},                    // 0-2: top V0, V1, V2
+    {0, 0, -4}, {18, 0, -4}, {9, 18, -4},                       // 3-5: bottom
+    {9, 6, 0.5},                                                // 6: C
+    {9, 2, 4}, {12, 8, 4}, {6, 8, 4}};                          // 7-9: tent peaks
+
+  const std::vector<std::array<std::size_t, 3> > triangles = {
+    {0, 1, 7}, {1, 6, 7}, {6, 0, 7}, {4, 1, 0}, {3, 4, 0},
+    {1, 2, 8}, {2, 6, 8}, {6, 1, 8}, {5, 2, 1}, {4, 5, 1},
+    {2, 0, 9}, {0, 6, 9}, {6, 2, 9}, {3, 0, 2}, {5, 3, 2}, {5, 4, 3}};
+
+  Surface_mesh input;
+  PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
+  assert(CGAL::is_closed(input) && PMP::is_outward_oriented(input));
+
+  // keep the part above z = 0.5
+  Surface_mesh m = input;
+  PMP::clip(m, K::Plane_3(0, 0, -1, 0.5), CGAL::parameters::clip_volume(true));
+
+  const std::size_t nb_cc = PMP::connected_components(m, get(CGAL::dynamic_face_property_t<std::size_t>(), m));
+  std::cout << "  three tents around an interior vertex: closed=" << CGAL::is_closed(m)
+            << " volume=" << (CGAL::is_closed(m) ? CGAL::to_double(PMP::volume(m)) : -1.)
+            << " components=" << nb_cc << std::endl;
+  assert(CGAL::is_closed(m));
+  assert(nb_cc == 3);
+}
+
 int main()
 {
   std::cout << "Surface Mesh" << std::endl;
@@ -1418,6 +1518,12 @@ int main()
   std::cout << "Done!" << std::endl;
   std::cout << "running saddle_cases\n";
   saddle_cases();
+  std::cout << "Done!" << std::endl;
+  std::cout << "running interior_vertex_in_plane\n";
+  interior_vertex_in_plane();
+  std::cout << "Done!" << std::endl;
+  std::cout << "running degenerate_planes_through_vertices\n";
+  degenerate_planes_through_vertices();
   std::cout << "Done!" << std::endl;
 
   return EXIT_SUCCESS;
