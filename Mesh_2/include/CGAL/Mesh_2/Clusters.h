@@ -23,6 +23,7 @@
 #include <CGAL/Unique_hash_map.h>
 
 #include <boost/iterator/transform_iterator.hpp>
+#include <CGAL/Compact_container.h>
 #include <CGAL/enum.h>
 #include <CGAL/functional.h>
 #include <map>
@@ -133,6 +134,12 @@ private:
    * Each vertex can have several clusters.
    */
   Cluster_map cluster_map;
+
+  /** Returns an object that displays the vertex `v` and its point, when written to a `std::ostream`. */
+  auto with_point(Vertex_handle v) const
+  {
+    return IO::oformat(v, With_point_tag<const Tr>{{-1}, &tr});
+  }
 
 public:
   typedef typename Cluster_map::const_iterator const_iterator;
@@ -351,9 +358,8 @@ update_cluster(Cluster& c, iterator it, Vertex_handle va,
         squared_distance(c.smallest_angle.first->point(), c.smallest_angle.second->point()) / FT(4);
   cluster_map.insert(Cluster_map_value_type(va,c));
 #ifdef CGAL_MESH_2_DEBUG_CLUSTERS
-  With_point_tag wpt{{-1}, tr };
-  std::cerr << "Cluster at " << IO::oformat(va, wpt) << " is updated.  "
-            << "\n  vm: " << IO::oformat(vm, wpt)
+  std::cerr << "Cluster at " << with_point(va) << " is updated.  "
+            << "\n  vm: " << with_point(vm)
             << "\n  reduction: " << reduction
             << "\n  min_sq_len: " << c.minimum_squared_length
             << "\n";
