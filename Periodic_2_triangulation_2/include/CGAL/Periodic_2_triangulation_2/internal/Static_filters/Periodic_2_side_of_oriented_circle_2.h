@@ -18,6 +18,7 @@
 
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 
@@ -84,42 +85,21 @@ public:
                                        qpx * rpy - qpy * rpx, rpx * rqx + rpy * rqy);
 
         // We compute the semi-static bound.
-        double maxx = CGAL::abs(qpx);
-        double maxy = CGAL::abs(qpy);
+        double maxx = max_double(CGAL::abs(qpx), CGAL::abs(rpx), CGAL::abs(tpx), CGAL::abs(tqx), CGAL::abs(rqx));
+        double maxy = max_double(CGAL::abs(qpy), CGAL::abs(rpy), CGAL::abs(tpy), CGAL::abs(tqy), CGAL::abs(rqy));
 
-        double arpx = CGAL::abs(rpx);
-        double arpy = CGAL::abs(rpy);
-
-        double atqx = CGAL::abs(tqx);
-        double atqy = CGAL::abs(tqy);
-
-        double atpx = CGAL::abs(tpx);
-        double atpy = CGAL::abs(tpy);
-
-        double arqx = CGAL::abs(rqx);
-        double arqy = CGAL::abs(rqy);
-
-        if (maxx < arpx) maxx = arpx;
-        if (maxx < atpx) maxx = atpx;
-        if (maxx < atqx) maxx = atqx;
-        if (maxx < arqx) maxx = arqx;
-
-        if (maxy < arpy) maxy = arpy;
-        if (maxy < atpy) maxy = atpy;
-        if (maxy < atqy) maxy = atqy;
-        if (maxy < arqy) maxy = arqy;
-
-        if (maxx > maxy)  std::swap(maxx, maxy);
+        double lo = min_double(maxx, maxy);
+        double hi = max_double(maxx, maxy);
 
         // Protect against underflow in the computation of eps.
-        if (maxx < 1e-73)
+        if (lo < 1e-73)
           {
-            if (maxx == 0)
+            if (lo == 0)
               return ON_ORIENTED_BOUNDARY;
           }
-        else if (maxy < 1e76) /* sqrt(sqrt(max_double/16 [hadamard])) */
+        else if (hi < 1e76) /* sqrt(sqrt(DBL_MAX/16)) (Hadamard bound) */
           {
-            double eps = 8.8878565762001373e-15 * maxx * maxy * (maxy * maxy);
+            double eps = 8.8878565762001373e-15 * lo * hi * (hi * hi);
             if (det > eps)  return ON_POSITIVE_SIDE;
             if (det < -eps) return ON_NEGATIVE_SIDE;
           }
@@ -144,10 +124,11 @@ public:
     int osx = o_s.x();
     int osy = o_s.y();
     init_double(px, py, qx, qy, rx, ry, sx, sy, domxmax, domxmin, domymax, domymin, (FT*)(0));
-    if (fit_in_double(p.x(), px) && fit_in_double(p.y(), py) &&
-        fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy) &&
-        fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry) &&
-        fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy) &&
+    Get_approx<Point_2> get_approx; // Identity functor for all points but lazy points
+    if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
+        fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy) &&
+        fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry) &&
+        fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy) &&
         fit_in_double(_dom->xmax(), domxmax) &&
         fit_in_double(_dom->xmin(), domxmin) &&
         fit_in_double(_dom->ymax(), domymax) &&
@@ -170,39 +151,26 @@ public:
         double rt2 = CGAL_NTS square(rsx) + CGAL_NTS square(rsy);
 
         // Compute the semi-static bound.
-        double maxx = CGAL::abs(psx);
-        double maxy = CGAL::abs(psy);
+        double maxx = max_double(CGAL::abs(psx), CGAL::abs(qsx), CGAL::abs(rsx));
+        double maxy = max_double(CGAL::abs(psy), CGAL::abs(qsy), CGAL::abs(rsy));
 
-        double aqsx = CGAL::abs(qsx);
-        double aqsy = CGAL::abs(qsy);
+        double lo = min_double(maxx, maxy);
+        double hi = max_double(maxx, maxy);
 
-        double arsx = CGAL::abs(rsx);
-        double arsy = CGAL::abs(rsy);
-
-        if (maxx < aqsx) maxx = aqsx;
-        if (maxx < arsx) maxx = arsx;
-
-        if (maxy < aqsy) maxy = aqsy;
-        if (maxy < arsy) maxy = arsy;
-
-        // Sort maxx < maxy.
-        if (maxx > maxy)
-          std::swap(maxx, maxy);
-
-        double eps = 1.0466759304746772485e-13 * maxx * maxy * (maxy * maxy);
+        double eps = 1.0466759304746772485e-13 * lo * hi * (hi * hi);
 
         double det = CGAL::determinant(psx, psy, pt2,
                                        qsx, qsy, qt2,
                                        rsx, rsy, rt2);
 
         // Protect against underflow in the computation of eps.
-        if (maxx < 1e-58) /* sqrt^5(min_double/eps) */
+        if (lo < 1e-58) /* sqrt^5(DBL_MIN/eps) */
           {
-            if (maxx == 0)
+            if (lo == 0)
               return ON_ORIENTED_BOUNDARY;
           }
         // Protect against overflow in the computation of det.
-        else if (maxy < 1e61) /* sqrt^5(max_double/4 [hadamard]) */
+        else if (hi < 1e61) /* sqrt^5(DBL_MAX/4) (Hadamard bound) */
           {
             if (det > eps)  return ON_POSITIVE_SIDE;
             if (det < -eps) return ON_NEGATIVE_SIDE;

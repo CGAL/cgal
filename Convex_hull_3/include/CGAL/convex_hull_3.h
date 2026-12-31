@@ -42,6 +42,7 @@
 #include <CGAL/boost/iterator/transform_iterator.hpp>
 #include <CGAL/boost/graph/named_params_helper.h>
 #include <CGAL/type_traits/is_iterator.h>
+#include <CGAL/utils_classes.h>
 
 #include <boost/mpl/has_xxx.hpp>
 #include <boost/graph/graph_traits.hpp>
@@ -263,32 +264,26 @@ class Is_on_positive_side_of_plane_3<Convex_hull_traits_3<Kernel, P, Tag_true>, 
   //this function is a made from the statically filtered version of Orientation_3
   int static_filtered(double psx,double psy, double psz) const{
 
-    // Then semi-static filter.
-    double apsx = CGAL::abs(psx);
-    double apsy = CGAL::abs(psy);
-    double apsz = CGAL::abs(psz);
+    using CGAL::internal::max_double;
+    using CGAL::internal::min_double;
 
-    double maxx = (Maxx < apsx)? apsx : Maxx;
-    double maxy = (Maxy < apsy)? apsy : Maxy;
-    double maxz = (Maxz < apsz)? apsz : Maxz;
+    // Then semi-static filter.
+    double maxx = max_double(Maxx, CGAL::abs(psx));
+    double maxy = max_double(Maxy, CGAL::abs(psy));
+    double maxz = max_double(Maxz, CGAL::abs(psz));
 
     double det =  psx*m10 - m20*psy + m21*psz;
 
-    // Sort maxx < maxy < maxz.
-    if (maxx > maxz)
-        std::swap(maxx, maxz);
-    if (maxy > maxz)
-        std::swap(maxy, maxz);
-    else if (maxy < maxx)
-        std::swap(maxx, maxy);
+    double lo = min_double(maxx, maxy, maxz);
+    double hi = max_double(maxx, maxy, maxz);
 
     // Protect against underflow in the computation of eps.
-    if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-      if (maxx == 0)
+    if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
+      if (lo == 0)
         return 0;
     }
     // Protect against overflow in the computation of det.
-    else if (maxz < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+    else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
       double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
       if (det > eps)  return 1;
       if (det < -eps) return -1;

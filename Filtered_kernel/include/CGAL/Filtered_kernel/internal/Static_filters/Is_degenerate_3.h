@@ -14,6 +14,8 @@
 #ifndef CGAL_INTERNAL_STATIC_FILTERS_IS_DEGENERATE_3_H
 #define CGAL_INTERNAL_STATIC_FILTERS_IS_DEGENERATE_3_H
 
+#include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
+
 namespace CGAL {
 
 namespace internal {
