@@ -1105,7 +1105,14 @@ remove_degree_init(Vertex_handle v, std::array<Face_handle, 8> &f,
     }
     w[d]->set_face(f[d]->neighbor(i[d]));//do no longer bother about set_face
     ++d;
-    if(d > 7) return d;
+    if(d > 7) {
+      // the infinite vertex might not have been reached yet
+      if(this->test_dim_down(v)) {
+        this->tds().remove_dim_down(v);
+        return 0; // dim is going down, v is already removed
+      }
+      return d;
+    }
     f[d] = f[d-1]->neighbor(ccw(i[d-1]));
   } while(f[d]!=f[0]);
   // all vertices finite but possibly w[0]

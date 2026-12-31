@@ -270,6 +270,11 @@ Release date: December 2026
 - The constructors of the classes [`CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_plane_policies`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1GarlandHeckbert__probabilistic__plane__policies.html)
   and [`CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_triangle_policies`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1GarlandHeckbert__probabilistic__triangle__policies.html)
   now accept an optional vertex point map.
+- Added the class [`CGAL::Surface_mesh_simplification::LindstromTurk_parameters`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__parameters.html),
+  which stores the volume, boundary, and shape weights used by the policies
+  [`CGAL::Surface_mesh_simplification::LindstromTurk_cost`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__cost.html)
+  and [`CGAL::Surface_mesh_simplification::LindstromTurk_placement`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__placement.html).
+  The documentation of the constructors of these policies, which did not match the code, has been fixed.
 
 ### [2D Polygon Partitioning](https://doc.cgal.org/6.3/Manual/packages.html#PkgPartition2)
 

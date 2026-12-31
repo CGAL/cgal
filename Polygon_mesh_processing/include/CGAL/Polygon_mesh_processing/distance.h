@@ -512,7 +512,7 @@ struct Triangle_structure_sampler_for_triangle_mesh
 
   double get_tr_area(const typename boost::graph_traits<Mesh>::face_descriptor& tr)
   {
-    return to_double(face_area(tr, tm, parameters::geom_traits(this->gt)));
+    return to_double(face_area(tr, tm, parameters::vertex_point_map(pmap).geom_traits(this->gt)));
   }
 
   template<typename Tr>//tr = face_descriptor here
@@ -1329,8 +1329,8 @@ preprocess_bounded_error_squared_Hausdorff_distance_impl(const TriangleMesh1& tm
 
   // Compute the max value that is used as infinity value for the given meshes.
   // In our case, it is twice the length of the diagonal of the bbox of two input meshes.
-  const Bbox_3 bbox1 = bbox(tm1);
-  const Bbox_3 bbox2 = bbox(tm2);
+  const Bbox_3 bbox1 = bbox(tm1, parameters::vertex_point_map(vpm1));
+  const Bbox_3 bbox2 = bbox(tm2, parameters::vertex_point_map(vpm2));
   const Bbox_3 bb = bbox1 + bbox2;
   const FT sq_dist =   square(bb.xmax() - bb.xmin())
                      + square(bb.ymax() - bb.ymin())
@@ -2072,8 +2072,8 @@ bounded_error_squared_one_sided_Hausdorff_distance_impl(const TriangleMesh1& tm1
     timer.start();
  #endif
 
-    const Bbox_3 bbox1 = bbox(tm1);
-    const Bbox_3 bbox2 = bbox(tm2);
+    const Bbox_3 bbox1 = bbox(tm1, parameters::vertex_point_map(vpm1));
+    const Bbox_3 bbox2 = bbox(tm2, parameters::vertex_point_map(vpm2));
     const Bbox_3 bb = bbox1 + bbox2;
     const FT sq_dist =   square(bb.xmax() - bb.xmin())
                        + square(bb.ymax() - bb.ymin())

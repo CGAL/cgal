@@ -1581,6 +1581,8 @@ private:
       unsigned int nb_incident_features = 0;
       for(halfedge_descriptor h : halfedges_around_target(v, mesh_))
       {
+        if (get(epmap_, edge(h, mesh_)))
+          return true; // A neighboring collapse must preserve both protected endpoints.
         halfedge_descriptor hopp = opposite(h, mesh_);
         if ( is_on_border(h) || is_on_patch_border(h)
           || is_on_border(hopp) || is_on_patch_border(hopp)
@@ -1911,9 +1913,10 @@ private:
 
     bool is_on_patch(const vertex_descriptor& v) const
     {
-      if(! has_border_){
-        return true;
-      }
+      // Without borders, each connected component is entirely selected or unselected.
+      if (!has_border_)
+        return is_on_patch(halfedge(v, mesh_));
+
       for(halfedge_descriptor h :
           halfedges_around_target(v, mesh_))
       {

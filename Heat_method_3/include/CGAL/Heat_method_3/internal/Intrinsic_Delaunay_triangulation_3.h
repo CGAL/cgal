@@ -53,8 +53,8 @@ struct IDT_vertex_distance_property_map;
 
 // forward declaration
 namespace internal {
-template<typename TriangleMesh, typename Traits>
-bool has_degenerate_faces(const TriangleMesh& tm, const Traits& traits)
+template<typename TriangleMesh, typename VPM, typename Traits>
+bool has_degenerate_faces(const TriangleMesh& tm, const VPM vpm, const Traits& traits)
 {
   typedef typename Traits::Vector_3 Vector_3;
   typename Traits::Construct_vector_3
@@ -64,10 +64,7 @@ bool has_degenerate_faces(const TriangleMesh& tm, const Traits& traits)
   typename Traits::Construct_cross_product_vector_3
     cross_product = traits.construct_cross_product_vector_3_object();
 
-  typedef typename boost::property_map< TriangleMesh, boost::vertex_point_t>::const_type VPM;
   typedef typename boost::property_traits<VPM>::reference Point_ref;
-
-  VPM vpm = get(boost::vertex_point, tm);
 
   for (typename boost::graph_traits<TriangleMesh>::face_descriptor f : faces(tm))
   {
@@ -437,7 +434,7 @@ private:
       stack.push(ed);
     }
 
-    if(CGAL::Heat_method_3::internal::has_degenerate_faces(m_intrinsic_tm, Traits()))
+    if(CGAL::Heat_method_3::internal::has_degenerate_faces(m_intrinsic_tm, vpm_intrinsic_tm, Traits()))
       mollify(min_length*1e-4);
 
     loop_over_edges(stack, mark_edges);

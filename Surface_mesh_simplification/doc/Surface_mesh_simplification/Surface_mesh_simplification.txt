@@ -148,7 +148,15 @@ The next constraints, if needed, optimize the local changes in volume and bounda
 Lastly, if a constraint is still needed (because the ones previously computed were incompatible),
 a third (and last) constraint is added to favor equilateral triangles over elongated triangles.
 
-The cost is then a weighted sum of the shape, volume and boundary optimization terms, where the user specifies the unit <I>weighting unit factor</I> for each term.
+The cost is then a weighted sum of the volume, boundary, and shape optimization terms:
+\f$ w_v \, f_v + w_b \, L^2 f_b + w_s \, L^4 f_s \f$, where \f$ L \f$ is the length of the edge.
+The factors \f$ L^2 \f$ and \f$ L^4 \f$ make the three terms homogeneous, so that the weights do not depend on the scale of the mesh.
+The weights \f$ w_v \f$, \f$ w_b \f$, and \f$ w_s \f$ can be specified by the user with the class
+`Surface_mesh_simplification::LindstromTurk_parameters`, and are by default 0.5, 0.5, and 0, respectively.
+The volume and boundary weights are also used in the computation of the placement of the replacement vertex, to balance
+the volume and boundary optimization constraints when the edge profile has boundary edges.
+The same parameters should thus be passed to both `Surface_mesh_simplification::LindstromTurk_cost`
+and `Surface_mesh_simplification::LindstromTurk_placement`.
 
 The local changes are computed independently for each edge using only
 the triangles currently adjacent to it at the time when the edge

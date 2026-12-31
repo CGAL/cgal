@@ -27,6 +27,7 @@ create_single_source_cgal_program("test_pmp_clip.cpp")
 create_single_source_cgal_program("test_refine_with_plane_macro.cpp")
 create_single_source_cgal_program("test_snap_rounding.cpp")
 create_single_source_cgal_program("test_mesh_kernel.cpp")
+create_single_source_cgal_program("test_vertex_point_map_forwarding.cpp")
 create_single_source_cgal_program("test_boolean_on_triangle_soup.cpp")
 
 find_package(TBB QUIET)
