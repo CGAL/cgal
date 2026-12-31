@@ -268,6 +268,14 @@ public:
         }
     }
 
+  // Builds an alpha-shape from an rvalue triangulation `dt'.
+  // `dt' is an lvalue here, so this delegates to the `Dt&' constructor.
+  Alpha_shape_2(Dt&& dt,
+                const Type_of_alpha& alpha = Type_of_alpha(0),
+                Mode m = GENERAL)
+    : Alpha_shape_2(dt, alpha, m)
+    {}
+
 public:
 
   //----------- OUTPUT POINTS CONNECTED BY PAIRS ----------------------

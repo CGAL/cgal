@@ -551,6 +551,12 @@ public:
     if (dimension() == 3) initialize_alpha();
   }
 
+  // Builds a fixed alpha-shape from an rvalue triangulation `dt'.
+  // `dt' is an lvalue here, so this delegates to the `Dt&' constructor.
+  Fixed_alpha_shape_3(Dt&& dt, NT alpha = 0)
+    : Fixed_alpha_shape_3(dt, alpha)
+    {}
+
   // Introduces an alpha-shape `A' for the alpha-value
   // `alpha' that is initialized with the points in the range
   // from first to last
