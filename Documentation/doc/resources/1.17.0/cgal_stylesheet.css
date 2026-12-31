@@ -5,22 +5,19 @@
   /* Light defaults */
   --back-nav-bg: #FAF9FB;
   --cgaladvanced-bg: #eeb;
-  --cgaladvanced-border: #9e9e7d;
-  --cgaladvanced-shadow: #ccc;
+  --cgaladvanced-hl: #66661a;
   --cgaldebug-bg: #c8a8d0;
-  --cgaldebug-border: #846f8a;
-  --cgaldebug-shadow: #777;
+  --cgaldebug-hl: #5c2d6b;
   --cgalmodification-bg: #f85858;
-  --cgalmodification-border: #000000;
-  --cgalmodification-shadow: #777;
+  --cgalmodification-hl: #5a0000;
   --collapsible-after-color: #7A93C5;
   --collapsible-bg: #fff;
   --collapsible-color: #602020;
   --content-bg: #fff;
   --content-color: #000;
-  --deprecated-bg: #d8c0a0;
-  --deprecated-border: #94836e;
-  --deprecated-shadow: #aaa;
+  --cgaldeprecated-bg: #d8c0a0;
+  --cgaldeprecated-hl: #6b4513;
+  --cgaldeprecated-text: #3d2a12;
   --iotable-border-color: #2D4068;
   --iotable-th-bg: #374F7F;
   --iotable-th-color: #FFFFFF;
@@ -34,22 +31,19 @@
   :root {
     --back-nav-bg: #1A1A1A;
     --cgaladvanced-bg: #4f4f19;
-    --cgaladvanced-border: #9e9e7d;
-    --cgaladvanced-shadow: #ccc;
+    --cgaladvanced-hl: #d2d27a;
     --cgaldebug-bg: #45244d;
-    --cgaldebug-border: #846f8a;
-    --cgaldebug-shadow: #777;
+    --cgaldebug-hl: #d3a9df;
     --cgalmodification-bg: #601616;
-    --cgalmodification-border: #000000;
-    --cgalmodification-shadow: #777;
+    --cgalmodification-hl: #ffb0b0;
     --collapsible-after-color: #7A93C5;
     --collapsible-bg: #000;
     --collapsible-color: #B0B0B0;
     --content-bg: #000;
     --content-color: #fff;
-    --deprecated-bg: #684618;
-    --deprecated-border: #94836e;
-    --deprecated-shadow: #aaa;
+    --cgaldeprecated-bg: #684618;
+    --cgaldeprecated-hl: #efc389;
+    --cgaldeprecated-text: #f3e6d3;
     --iotable-border-color: #5A6B9A;
     --iotable-th-bg: #223055;
     --iotable-th-color: #FFFFFF;
@@ -269,7 +263,6 @@ span.footnoteContent div {
 /* footnote support end */
 
 
-dl.section,
 dl.hasModels,
 dl.debugs,
 dl.models,
@@ -290,7 +283,7 @@ dl.todo dt a,
 dl.bug dt a,
 dl.test dt a {
   font-weight: bold;
-  color: black;
+  color: inherit;
 }
 
 div.toc {
@@ -321,64 +314,123 @@ div.groupText {
   z-index: 2;
 }
 
-dl.note,
-dl.warning,
-dl.attention,
-dl.pre,
-dl.post,
-dl.invariant,
-dl.deprecated,
-dl.todo,
-dl.test,
-dl.bug {
-  margin-left: -7px;
-  padding-left: 3px;
+/* Colored boxes: doxygen's own ones (\warning, \note, \pre, ...) and CGAL's ones
+   (\cgalAdvancedBegin, \cgalDebugBegin, \cgalModifBegin) share the same layout.
+   Each box publishes its colors in --box-bg and --box-hl. As custom properties are
+   inherited, the title and the inline code always use the colors of the innermost
+   box, also when boxes are nested (e.g. \cgalEpicExact in a \warning). */
+dl.warning, dl.attention, dl.important {
+  --box-bg: var(--warning-color-bg);
+  --box-hl: var(--warning-color-hl);
 }
 
+dl.note, dl.remark {
+  --box-bg: var(--note-color-bg);
+  --box-hl: var(--note-color-hl);
+}
+
+dl.pre, dl.post, dl.invariant {
+  --box-bg: transparent;
+  --box-hl: var(--invariant-color-hl);
+}
+
+dl.todo {
+  --box-bg: var(--todo-color-bg);
+  --box-hl: var(--todo-color-hl);
+}
+
+dl.test {
+  --box-bg: var(--test-color-bg);
+  --box-hl: var(--test-color-hl);
+}
+
+dl.bug {
+  --box-bg: var(--bug-color-bg);
+  --box-hl: var(--bug-color-hl);
+}
+
+/* Keep the brown of CGAL: change the variables used by doxygen.css. Not done in
+   :root, where the dark mode of doxygen.css would have a higher specificity. */
 dl.deprecated {
-  border-left: 4px solid;
-  border-color: #505050;
+  --deprecated-color-bg: var(--cgaldeprecated-bg);
+  --deprecated-color-hl: var(--cgaldeprecated-hl);
+  --deprecated-color-text: var(--cgaldeprecated-text);
+  --box-bg: var(--deprecated-color-bg);
+  --box-hl: var(--deprecated-color-hl);
 }
 
 div.CGALAdvanced {
-  background: var(--cgaladvanced-bg);
-  border: 1px solid var(--cgaladvanced-border);
-  box-shadow: 0.5ex 0.5ex var(--cgaladvanced-shadow);
+  --box-bg: var(--cgaladvanced-bg);
+  --box-hl: var(--cgaladvanced-hl);
 }
 
 div.CGALDebug {
-  background: var(--cgaldebug-bg);
-  border: 1px solid var(--cgaldebug-border);
-  box-shadow: 0.5ex 0.5ex var(--cgaldebug-shadow);
-}
-
-dl.deprecated {
-  background: var(--deprecated-bg);
-  border: 1px solid var(--deprecated-border);
-  box-shadow: 0.5ex 0.5ex var(--deprecated-shadow);
-}
-
-div.CGALAdvanced,
-div.CGALDebug,
-dl.deprecated {
-  border-radius: 1ex;
-  padding-top: 0.5ex;
-  padding-bottom: 0.25ex;
-  padding-left: 1ex;
-  padding-right: 1ex;
-  margin-bottom: 1ex;
+  --box-bg: var(--cgaldebug-bg);
+  --box-hl: var(--cgaldebug-hl);
 }
 
 div.CGALModification {
-  background: var(--cgalmodification-bg);
-  border: 1px solid var(--cgalmodification-border);
-  box-shadow: 0.5ex 0.5ex var(--cgalmodification-shadow);
-  border-radius: 1ex;
-  padding-top: 0.5ex;
-  padding-bottom: 0.25ex;
-  padding-left: 1ex;
-  padding-right: 1ex;
-  margin-bottom: 1ex;
+  --box-bg: var(--cgalmodification-bg);
+  --box-hl: var(--cgalmodification-hl);
+}
+
+/* Same layout as the boxes in doxygen.css */
+div.CGALAdvanced,
+div.CGALDebug,
+div.CGALModification {
+  background: var(--box-bg);
+  border-left: 8px solid var(--box-hl);
+  border-radius: 4px;
+  margin: 10px 0;
+  padding: 10px;
+}
+
+/* Titles. The first div in CGALAdvanced and CGALDebug is the title. */
+:is(dl.warning, dl.attention, dl.important, dl.note, dl.remark, dl.pre, dl.post,
+    dl.invariant, dl.todo, dl.test, dl.bug, dl.deprecated) > dt,
+div.CGALAdvanced > div:first-child,
+div.CGALDebug > div:first-child,
+div.CGALModification > dl.Modification > dt a {
+  color: var(--box-hl);
+  font-weight: bold;
+}
+
+/* Inline code: same formula as in doxygen.css */
+:is(dl.warning, dl.attention, dl.important, dl.note, dl.remark, dl.pre, dl.post,
+    dl.invariant, dl.todo, dl.test, dl.bug, dl.deprecated,
+    div.CGALAdvanced, div.CGALDebug, div.CGALModification) span.tt {
+  background-color: hsl(from var(--box-bg) h s calc(l + var(--fragment-highlight-filter)));
+}
+
+/* \pre, \post and \invariant are part of the regular description of a function and
+   are very frequent: only a thin bar, and the layout of "Parameters" and "Returns". */
+dl.pre, dl.post, dl.invariant {
+  background: none;
+  border-left-width: 4px;
+  border-radius: 0;
+  color: inherit;
+  padding: 0 0 0 6px;
+}
+
+dl.pre > dt, dl.post > dt, dl.invariant > dt {
+  color: inherit;
+}
+
+dl.pre > dd, dl.post > dd, dl.invariant > dd {
+  margin-inline-start: 30px;
+}
+
+div.CGALAdvanced > p,
+div.CGALDebug > p {
+  margin: 0.5ex 0;
+}
+
+div.CGALModification > dl.Modification {
+  margin: 0;
+}
+
+div.CGALModification > dl.Modification > dd {
+  margin-left: 0;
 }
 
 .Modification {
@@ -389,42 +441,6 @@ div.CGALModification {
   padding-left: 0ex;
   padding-right: 0ex;
   margin-bottom: 0ex;
-}
-
-/* The first div in CGALAdvanced sections is the "Advanced" header */
-div.CGALAdvanced > div,
-div.CGALDebug > div,
-dl.deprecated > dt > b > a {
-  font-style: italic;
-  font-weight: bold;
-}
-
-/* Everything else is noise and should stay in the normal font */
-div.CGALAdvanced > div ~ div,
-div.CGALDebug > div ~ div,
-dl.deprecated > dt ~ dt {
-  font-style: normal;
-  font-weight: normal;
-}
-
-/* More indentation for the text body */
-div.CGALAdvanced > p,
-div.CGALDebug > p,
-dl.deprecated > dd {
-  margin-left: 0;
-  margin-top: 1ex;
-  margin-bottom: 1ex;
-  padding-left: 1em;
-  padding-right: 1em;
-}
-
-/* Since doxygen 1.17, inline code has its own background color. Doxygen adapts
-   it to the color of its own boxes (note, warning, ...), do it for ours. */
-div.CGALAdvanced span.tt,
-div.CGALDebug span.tt,
-div.CGALModification span.tt,
-dl.deprecated span.tt {
-  background-color: transparent;
 }
 
 /* Adjust the top and bottom margins of div.fragment */
