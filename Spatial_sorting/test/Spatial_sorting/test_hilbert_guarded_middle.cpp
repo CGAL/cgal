@@ -12,6 +12,8 @@
 #include <CGAL/spatial_sort.h>
 #include <CGAL/spatial_sort_on_sphere.h>
 #include <CGAL/Random.h>
+#include <CGAL/Projection_traits_xy_3.h>
+#include <CGAL/Spatial_sorting/internal/fast_hilbert_sort_policy.h>
 
 #include <algorithm>
 #include <array>
@@ -160,6 +162,21 @@ void test_sphere()
   assert(a == b);
   std::cout << "same order as the middle policy." << std::endl;
 }
+
+// the policy chosen by internal::Fast_hilbert_sort_policy_2/3
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_2<Epick>,
+                             CGAL::Hilbert_sort_guarded_middle_policy>);
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_3<Epeck>,
+                             CGAL::Hilbert_sort_guarded_middle_policy>);
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_3<Epick, CGAL::Parallel_tag>,
+                             CGAL::Hilbert_sort_median_policy>);
+// no Compute_x_2
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_2<CGAL::Projection_traits_xy_3<Epick> >,
+                             CGAL::Hilbert_sort_median_policy>);
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_2<Minimal_traits_2>,
+                             CGAL::Hilbert_sort_guarded_middle_policy>);
+static_assert(std::is_same_v<CGAL::internal::Fast_hilbert_sort_policy_3<Minimal_traits_3>,
+                             CGAL::Hilbert_sort_guarded_middle_policy>);
 
 int main()
 {
