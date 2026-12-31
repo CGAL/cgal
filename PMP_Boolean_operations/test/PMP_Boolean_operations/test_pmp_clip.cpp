@@ -6,6 +6,8 @@
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/measure.h>
 #include <CGAL/IO/polygon_mesh_io.h>
+#include <CGAL/boost/graph/copy_face_graph.h>
+#include <CGAL/boost/graph/generators.h>
 
 #include <CGAL/Surface_mesh.h>
 #include <CGAL/Polyhedron_3.h>
@@ -1306,9 +1308,7 @@ void saddle_cases()
     Surface_mesh input;
     PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
 
-    CGAL::IO::write_polygon_mesh(prefix+"_input.off", input, CGAL::parameters::stream_precision(17)); // TODO: to remove when tests are done
-
-    std::cout << " input: closed=" << CGAL::is_closed(input)
+    std::cout << prefix << ": input: closed=" << CGAL::is_closed(input)
               << " outward=" << PMP::is_outward_oriented(input)
               << " self-intersects=" << PMP::does_self_intersect(input)
               << " volume=" << CGAL::to_double(PMP::volume(input)) << std::endl;
@@ -1332,12 +1332,6 @@ void saddle_cases()
         const bool returned = PMP::clip(m, typename K::Plane_3(0, 0, side, -side * z),
                                         CGAL::parameters::clip_volume(true));
         report(std::string("plane, keep ") + (side == 1 ? "below" : "above") + (z == 0.5 ? " z = 0.5" : " z = 0.5 - 1e-9"), m, returned);
-
-        std::stringstream oss;
-        oss.precision(17);
-        oss << prefix+"_returned_" << z << "_" << side << "_.off" << std::ends;
-
-        CGAL::IO::write_polygon_mesh(oss.str().c_str(), m, CGAL::parameters::stream_precision(17));
       }
     }
 
@@ -1345,8 +1339,6 @@ void saddle_cases()
     const bool returned = PMP::clip(m, typename K::Iso_cuboid_3(-1, -1, -1, 3, 2, 0.5),
                                     CGAL::parameters::clip_volume(true));
     report("iso-cuboid, keep below z = 0.5", m, returned);
-
-    CGAL::IO::write_polygon_mesh("isocuboid_z0.5", m, CGAL::parameters::stream_precision(17));
 
     assert(all_closed);
   };
@@ -1394,8 +1386,8 @@ void saddle_cases()
 // Planes through mesh vertices, found by a random sweep: the cross-section has degenerate
 // configurations (border edges of length zero, distinct border vertices at the same point,
 // border vertex on a border edge). Before the handling of non-manifold cross-sections, the hole
-// was left open in these cases. Now `clip()` either throws ("Unauthorized intersections of
-// constraints") or crashes (cases 23 of blobby and 41 of 3torus).
+// was left open in these cases, as it still is now. With the first version of that handling,
+// `clip()` either threw ("Unauthorized intersections of constraints") or crashed.
 void degenerate_planes_through_vertices()
 {
   struct Plane_case
@@ -1476,6 +1468,105 @@ void interior_vertex_in_plane()
   // and then don't consider the edges as non-manifold.
 }
 
+// Clip a copy of `input` by `plane` and check that the output is a valid closed mesh with `nb_cc` connected components
+void check_closed_components(const char* name, const Surface_mesh& input, const K::Plane_3& plane, std::size_t nb_cc)
+{
+  Surface_mesh m = input;
+  PMP::clip(m, plane, CGAL::parameters::clip_volume(true));
+  const std::size_t nb = PMP::connected_components(m, get(CGAL::dynamic_face_property_t<std::size_t>(), m));
+  std::cout << "  " << name << ": closed=" << CGAL::is_closed(m) << " components=" << nb << std::endl;
+  assert(CGAL::is_valid_polygon_mesh(m));
+  assert(CGAL::is_closed(m));
+  assert(PMP::is_outward_oriented(m));
+  assert(nb == nb_cc);
+  CGAL_USE(nb_cc);
+}
+
+// Cases where the output of `clip()` must be made of several volumes touching at vertices or edges
+void non_manifold_outputs()
+{
+  // A crown with a saddle vertex S = (0, 0, 0.5) surrounded by 4 peaks (z = 1) and 4 valleys (z = 0):
+  // the cross-section at z = 0.5 is made of 4 regions touching at S. Keeping the part above, S is
+  // duplicated 4 times. Keeping the part below, S is a single vertex with 4 gaps in its border.
+  {
+    const std::vector<K::Point_3> points = {
+      {0, 0, 0.5},                                              // 0: saddle S
+      {1, 0, 1}, {0, 1, 1}, {-1, 0, 1}, {0, -1, 1},             // 1-4: peaks
+      {1, 1, 0}, {-1, 1, 0}, {-1, -1, 0}, {1, -1, 0},           // 5-8: valleys
+      {2, 0, 0}, {2, 2, 0}, {0, 2, 0}, {-2, 2, 0},              // 9-16: outer ring
+      {-2, 0, 0}, {-2, -2, 0}, {0, -2, 0}, {2, -2, 0},
+      {0, 0, -1}};                                              // 17: bottom apex
+    const std::vector<std::array<std::size_t, 3> > triangles = {
+      {0, 1, 5}, {0, 5, 2}, {1, 9, 10}, {1, 10, 5}, {5, 10, 11}, {5, 11, 2},
+      {0, 2, 6}, {0, 6, 3}, {2, 11, 12}, {2, 12, 6}, {6, 12, 13}, {6, 13, 3},
+      {0, 3, 7}, {0, 7, 4}, {3, 13, 14}, {3, 14, 7}, {7, 14, 15}, {7, 15, 4},
+      {0, 4, 8}, {0, 8, 1}, {4, 15, 16}, {4, 16, 8}, {8, 16, 9}, {8, 9, 1},
+      {10, 9, 17}, {11, 10, 17}, {12, 11, 17}, {13, 12, 17},
+      {14, 13, 17}, {15, 14, 17}, {16, 15, 17}, {9, 16, 17}};
+    Surface_mesh input;
+    PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
+    check_closed_components("crown, keep below", input, K::Plane_3(0, 0, 1, -0.5), 1);
+    check_closed_components("crown, keep above", input, K::Plane_3(0, 0, -1, 0.5), 4);
+  }
+
+  // A prism over the pentagon V A B C D whose top is made of 3 tents over the triangles (V, A, B), (V, B, C),
+  // and (V, C, D): the valley edges V-B and V-C lie in the plane z = 0.5 and share the border vertex V.
+  // Keeping the part above, the 3 tents are separated: V is duplicated 3 times, B and C twice.
+  {
+    const std::vector<K::Point_3> points = {
+      {0, 0, 0.5}, {18, -24, 0.5}, {30, -6, 0.5}, {30, 6, 0.5}, {18, 24, 0.5},  // 0-4: top V, A, B, C, D
+      {0, 0, -4}, {18, -24, -4}, {30, -6, -4}, {30, 6, -4}, {18, 24, -4},       // 5-9: bottom
+      {16, -10, 4}, {20, 0, 4}, {16, 10, 4}};                                   // 10-12: tent peaks
+    const std::vector<std::array<std::size_t, 3> > triangles = {
+      {0, 1, 10}, {1, 2, 10}, {2, 0, 10}, {0, 2, 11}, {2, 3, 11}, {3, 0, 11},
+      {0, 3, 12}, {3, 4, 12}, {4, 0, 12}, {6, 1, 0}, {5, 6, 0}, {7, 2, 1},
+      {6, 7, 1}, {8, 3, 2}, {7, 8, 2}, {9, 4, 3}, {8, 9, 3}, {5, 0, 4},
+      {9, 5, 4}, {7, 6, 5}, {8, 7, 5}, {9, 8, 5}};
+    Surface_mesh input;
+    PMP::polygon_soup_to_polygon_mesh(points, triangles, input);
+    check_closed_components("fan of tents, keep below", input, K::Plane_3(0, 0, 1, -0.5), 1);
+    check_closed_components("fan of tents, keep above", input, K::Plane_3(0, 0, -1, 0.5), 3);
+  }
+
+  // Two cubes touching along the edge x = 1, y = 1: the cross-section at z = 0.5 is made of two squares
+  // touching at a corner, through two distinct border vertices at the same point.
+  {
+    Surface_mesh input;
+    CGAL::make_hexahedron(K::Iso_cuboid_3(0, 0, 0, 1, 1, 1), input);
+    CGAL::make_hexahedron(K::Iso_cuboid_3(1, 1, 0, 2, 2, 1), input);
+    PMP::triangulate_faces(input);
+    check_closed_components("two cubes, keep below", input, K::Plane_3(0, 0, 1, -0.5), 2);
+    check_closed_components("two cubes, keep above", input, K::Plane_3(0, 0, -1, 0.5), 2);
+  }
+}
+
+// A cube and a triangular prism whose vertical edge x = 1, y = 0.3 touches the face x = 1 of the cube:
+// in the cross-section at z = 0.5, a border vertex of the prism lies in the interior of a border edge
+// of the cube (T-junction). This configuration is not handled and the hole is left open,
+// but the output must be valid.
+void t_junction()
+{
+  Surface_mesh input;
+  CGAL::make_hexahedron(K::Iso_cuboid_3(0, 0, 0, 1, 1, 1), input);
+  const std::vector<K::Point_3> points = {{1, 0.3, 0}, {2, 0, 0}, {2, 1, 0}, {1, 0.3, 1}, {2, 0, 1}, {2, 1, 1}};
+  const std::vector<std::array<std::size_t, 3> > triangles = {
+    {0, 2, 1}, {3, 4, 5}, {0, 1, 4}, {0, 4, 3}, {1, 2, 5}, {1, 5, 4}, {2, 0, 3}, {2, 3, 5}};
+  Surface_mesh prism;
+  PMP::polygon_soup_to_polygon_mesh(points, triangles, prism);
+  assert(PMP::is_outward_oriented(prism));
+  CGAL::copy_face_graph(prism, input);
+  PMP::triangulate_faces(input);
+
+  for(const int side : {1, -1})
+  {
+    Surface_mesh m = input;
+    PMP::clip(m, K::Plane_3(0, 0, side, -side * 0.5), CGAL::parameters::clip_volume(true));
+    std::cout << "  T-junction, keep " << (side == 1 ? "below" : "above") << ": valid=" << CGAL::is_valid_polygon_mesh(m)
+              << " closed=" << CGAL::is_closed(m) << std::endl;
+    assert(CGAL::is_valid_polygon_mesh(m));
+  }
+}
+
 int main()
 {
   std::cout << "Surface Mesh" << std::endl;
@@ -1515,6 +1606,12 @@ int main()
   std::cout << "Done!" << std::endl;
   std::cout << "running degenerate_planes_through_vertices\n";
   degenerate_planes_through_vertices();
+  std::cout << "Done!" << std::endl;
+  std::cout << "running non_manifold_outputs\n";
+  non_manifold_outputs();
+  std::cout << "Done!" << std::endl;
+  std::cout << "running t_junction\n";
+  t_junction();
   std::cout << "Done!" << std::endl;
 
   return EXIT_SUCCESS;
