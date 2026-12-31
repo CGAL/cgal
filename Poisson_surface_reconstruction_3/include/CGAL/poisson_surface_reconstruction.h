@@ -23,6 +23,8 @@
 #include <CGAL/Poisson_reconstruction_function.h>
 #include <CGAL/property_map.h>
 
+#include <vector>
+
 namespace CGAL {
 
 
@@ -141,6 +143,30 @@ namespace CGAL {
 
     if(tr.number_of_vertices() == 0)
       return false;
+
+    // With `surface_only()`, the mesher removes all cells from the complex,
+    // but `facets_in_complex_3_to_triangle_mesh()` needs their subdomain indices to orient the facets.
+    // The surface is closed, so the side of each cell is found by flooding from infinity,
+    // switching side each time a facet of the complex is crossed.
+    typedef typename Tr::Cell_handle Cell_handle;
+    std::vector<Cell_handle> stack;
+    stack.push_back(tr.infinite_cell());
+    stack.back()->tds_data().mark_processed();
+    while(!stack.empty())
+    {
+      const Cell_handle c = stack.back();
+      stack.pop_back();
+      for(int i = 0; i < 4; ++i)
+      {
+        const Cell_handle n = c->neighbor(i);
+        if(!n->tds_data().is_clear())
+          continue;
+        n->tds_data().mark_processed();
+        if(c3t3.is_in_complex(c) != c3t3.is_in_complex(c, i))
+          c3t3.add_to_complex(n, 1);
+        stack.push_back(n);
+      }
+    }
 
     CGAL::facets_in_complex_3_to_triangle_mesh(c3t3, output_mesh);
 
