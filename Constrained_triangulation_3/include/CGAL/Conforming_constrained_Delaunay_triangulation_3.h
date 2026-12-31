@@ -4342,8 +4342,9 @@ public:
       try {
         fill_cdt_2(cdt_2, i);
         search_for_missing_subfaces(i);
-      } catch (typename CDT_2::Intersection_of_constraints_exception&) {
+      } catch (const typename CDT_2::Intersection_of_constraints_exception& e) {
         std::cerr << "ERROR: Intersection of constraints in face F#" << i << "\n";
+        std::cerr << "  details: " << e.what() << "\n";
         this->face_data[i].skip_face = true;
         dump_face_polygons(build_face_border_handles(face_borders(i)), i);
       } catch (Null_normal_error& e) {
