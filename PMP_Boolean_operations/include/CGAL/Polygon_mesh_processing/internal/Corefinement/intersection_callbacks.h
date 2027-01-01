@@ -46,6 +46,9 @@ protected:
   typedef boost::graph_traits<TriangleMesh> Graph_traits;
   typedef typename Graph_traits::face_descriptor face_descriptor;
   typedef typename Graph_traits::halfedge_descriptor halfedge_descriptor;
+  // the two maps may have different reference types
+  typedef typename boost::property_traits<VertexPointMapF>::reference PointF_ref;
+  typedef typename boost::property_traits<VertexPointMapE>::reference PointE_ref;
 
   // both maps have the same value type, but possibly different reference types
   typedef const typename boost::property_traits<VertexPointMapF>::value_type& Point;
@@ -72,9 +75,10 @@ public:
     if(is_border(eh,tm_edges)) eh = opposite(eh, tm_edges);
 
     //check if the segment intersects the plane of the facet or if it is included in the plane
-    Point a = get(vpmap_tmf, source(fh, tm_faces));
-    Point b = get(vpmap_tmf, target(fh, tm_faces));
-    Point c = get(vpmap_tmf, target(next(fh, tm_faces), tm_faces));
+    auto va=source(fh, tm_faces), vb=target(fh, tm_faces), vc=target(next(fh, tm_faces), tm_faces);
+    PointF_ref a = get(vpmap_tmf, va);
+    PointF_ref b = get(vpmap_tmf, vb);
+    PointF_ref c = get(vpmap_tmf, vc);
 
     /// SHOULD_USE_TRAITS_TAG
     using K = typename Kernel_traits<std::remove_cv_t<std::remove_reference_t<Point>>>::Kernel;
@@ -113,28 +117,32 @@ public:
 
   bool is_face_degenerated(halfedge_descriptor fh) const
   {
-    Point a = get(vpmap_tmf, source(fh, tm_faces));
-    Point b = get(vpmap_tmf, target(fh, tm_faces));
-    Point c = get(vpmap_tmf, target(next(fh, tm_faces), tm_faces));
+    auto va=source(fh, tm_faces), vb=target(fh, tm_faces), vc=target(next(fh, tm_faces), tm_faces);
+    PointF_ref a = get(vpmap_tmf, va);
+    PointF_ref b = get(vpmap_tmf, vb);
+    PointF_ref c = get(vpmap_tmf, vc);
 
     return collinear(a, b, c);
   }
 
   bool are_edge_faces_degenerated(halfedge_descriptor eh) const
   {
-    Point a = get(vpmap_tme, source(eh, tm_edges));
-    Point b = get(vpmap_tme, target(eh, tm_edges));
+    auto va=source(eh, tm_edges), vb=target(eh, tm_edges);
+    PointE_ref a = get(vpmap_tme, va);
+    PointE_ref b = get(vpmap_tme, vb);
 
     if(!is_border(eh,tm_edges))
     {
-      Point c = get(vpmap_tme, target(next(eh, tm_edges), tm_edges));
+      auto vc=target(next(eh, tm_edges), tm_edges);
+      PointE_ref c = get(vpmap_tme, vc);
       if (collinear(a, b, c)) return true;
     }
 
     eh = opposite(eh, tm_edges);
     if(!is_border(eh,tm_edges))
     {
-      Point c = get(vpmap_tme, target(next(eh, tm_edges), tm_edges));
+      auto vc = target(next(eh, tm_edges), tm_edges);
+      PointE_ref c = get(vpmap_tme, vc);
       if (collinear(a, b, c)) return true;
     }
 
