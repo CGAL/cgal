@@ -364,26 +364,19 @@ public:
        return res;
      }
 
-     // normal case ...
+     // normal case: start from the nearest vertex instead of inserting
+     // the centre, so the query does not mutate the triangulation.
+     // (The nearest vertex is inside the circle whenever the circle
+     // contains any vertices, so it is a valid seed.)
      Point p = tr_circlecenter(C);
-     Vertex_handle v = lookup(p);
-     bool new_v = false;
+     Vertex_handle v = nearest_vertex(p);
 
-     if ( v == nullptr )
-     {
-       new_v = true;
-       v = insert(p);
-     }
+     if (tr_circleptori(C, v->point()) == ON_UNBOUNDED_SIDE) return res;
 
      init_search();
 
      std::list<Vertex_handle> L;
      search(v,C,L);
-
-     if (new_v)
-     { L.pop_front();   //first one was inserted in range_search ...
-       remove(v);
-     }
 
      typename std::list<Vertex_handle>::const_iterator iter = L.begin();
      for(;iter != L.end() ;iter++){ *res= *iter; res++; }

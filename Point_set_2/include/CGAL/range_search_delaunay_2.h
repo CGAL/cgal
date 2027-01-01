@@ -171,27 +171,19 @@ OutputIterator range_search(Dt& delau,
        return res;
    }
 
-   // normal case ...
+   // normal case: start from the nearest vertex instead of inserting
+   // the centre, so the query does not mutate the triangulation.
+   // (The nearest vertex is inside the circle whenever the circle
+   // contains any vertices, so it is a valid seed.)
    Point p = Construct_center_2()(C);
-   Vertex_handle v = lookup(delau, p);
-   bool new_v = false;
+   Vertex_handle v = delau.nearest_vertex(p);
 
-   // we have to insert the center ...
-   if ( v == nullptr )
-   {
-       new_v = true;
-       v = delau.insert(p);
-   }
+   if (test(C, v->point()) == ON_UNBOUNDED_SIDE) return res;
 
    //std::map<Vertex*,int, std::less<Vertex*> > mark;
    Unique_hash_map<Vertex_handle, bool> mark;
 
-   dfs(delau,mark,v,C,res,new_v);
-
-   if (new_v)
-   {
-     delau.remove(v);
-   }
+   dfs(delau,mark,v,C,res,false);
 
    return res;
 }
@@ -322,27 +314,19 @@ OutputIterator range_search(Dt& delau,
        return res;
    }
 
-   // normal case ...
+   // normal case: start from the nearest vertex instead of inserting
+   // the centre, so the query does not mutate the triangulation.
+   // (The nearest vertex is inside the circle whenever the circle
+   // contains any vertices, so it is a valid seed.)
    Point p = Construct_center_2()(C);
-   Vertex_handle v = lookup(delau, p);
-   bool new_v = false;
+   Vertex_handle v = delau.nearest_vertex(p);
 
-   // we have to insert the center ...
-   if ( v == nullptr )
-   {
-       new_v = true;
-       v = delau.insert(p);
-   }
+   if (test(C, v->point()) == ON_UNBOUNDED_SIDE) return res;
 
    //std::map<Vertex*,int, std::less<Vertex*> > mark;
    Unique_hash_map<Vertex_handle, bool> mark;
 
-   dfs_using_predicate(delau,mark,v,C,res,new_v, return_if_succeded, pred);
-
-   if (new_v)
-   {
-     delau.remove(v);
-   }
+   dfs_using_predicate(delau,mark,v,C,res,false, return_if_succeded, pred);
 
    return res;
 }
