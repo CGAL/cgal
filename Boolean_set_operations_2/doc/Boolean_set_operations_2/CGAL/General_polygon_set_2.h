@@ -43,8 +43,8 @@ directly on objects of type `Traits::Polygon_2` or
 is simple and its boundary is oriented counterclockwise. An object of type
 `Traits::Polygon_with_holes_2` is valid, only if
 its outer boundary bounds a relatively simple general polygon oriented
-counterclockwise, and each one of its holes is a simple polygon oriented
-clockwise. The holes are pairwise disjoint, except perhaps at the vertices,
+counterclockwise, and each one of its holes is a relatively simple polygon
+oriented clockwise. The holes are pairwise disjoint, except perhaps at the vertices,
 and are contained in the polygon bounded by the outer boundary. The outer
 boundary and the holes are also pairwise disjoint, except perhaps at the
 vertices.

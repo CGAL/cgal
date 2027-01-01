@@ -1821,7 +1821,8 @@ namespace CGAL {
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container>
 bool join(const Polygon_2<Kernel, Container>& pgn1,
@@ -1842,7 +1843,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container, typename UsePolylines>
 bool join(const Polygon_2<Kernel, Container>& pgn1,
@@ -1854,7 +1856,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container>
 bool join(const Polygon_2<Kernel, Container>& pgn1,
@@ -1875,7 +1878,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container, typename UsePolylines>
 bool join(const Polygon_2<Kernel, Container>& pgn1,
@@ -1887,7 +1891,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container>
 bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
@@ -1908,7 +1913,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container, typename UsePolylines>
 bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
@@ -1920,7 +1926,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container>
 bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
@@ -1941,7 +1948,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Kernel, typename Container, typename UsePolylines>
 bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
@@ -1953,7 +1961,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  */
@@ -1966,7 +1975,8 @@ bool join(const General_polygon_2<ArrTraits>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  */
@@ -1980,7 +1990,8 @@ join(const General_polygon_2<ArrTraits>& pgn1,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  */
@@ -1994,7 +2005,8 @@ join(const General_polygon_with_holes_2<General_polygon_2<ArrTraits>>& pgn2,
  * \param pgn1 the 1st input polygon.
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  */
 template <typename Polygon>
 bool join(const General_polygon_with_holes_2<Polygon>& pgn1,
@@ -2084,7 +2096,8 @@ OutputIterator join(InputIterator1 begin1, InputIterator1 end1,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
  */
 template <typename Kernel, typename Container, typename GpsTraits>
@@ -2099,7 +2112,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
  */
 template <typename Kernel, typename Container, typename GpsTraits>
@@ -2114,7 +2128,8 @@ bool join(const Polygon_2<Kernel, Container>& pgn1,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
  */
 template <typename Kernel, typename Container, typename GpsTraits>
@@ -2129,7 +2144,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn2,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
  */
 template <typename Kernel, typename Container, typename GpsTraits>
@@ -2144,7 +2160,8 @@ bool join(const Polygon_with_holes_2<Kernel, Container>& pgn2,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
@@ -2161,7 +2178,8 @@ bool join(const General_polygon_2<ArrTraits>& pgn1,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
@@ -2179,7 +2197,8 @@ join(const General_polygon_2<ArrTraits>& pgn1,
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `%ArrTraits` must be a model of the concept
  *      `AosDirectionalXMonotoneTraits_2`.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
@@ -2196,7 +2215,8 @@ bool join(const General_polygon_with_holes_2<General_polygon_2<ArrTraits>>& pgn2
  * \param pgn2 the 2nd input polygon.
  * \param res the resulting union of \p pgn1 and \p pgn2.
  * \param traits a traits object.
- * \return `true` if the two input polygons overlap.
+ * \return `true` if the union of the two input polygons is connected, and `false`
+ *         otherwise.
  * \pre `GpsTraits` must be a model of the concept `GeneralPolygonSetTraits_2`.
  */
 template <typename Polygon, typename GpsTraits>

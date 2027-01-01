@@ -17,6 +17,7 @@ endforeach()
 
 if(CGAL_Qt6_FOUND)
   target_link_libraries(draw_polygon_set PRIVATE CGAL::CGAL_Basic_viewer)
+  target_link_libraries(relatively_simple PRIVATE CGAL::CGAL_Basic_viewer)
 else()
-  message(STATUS "NOTICE: The example 'draw_polygon_set' requires Qt and drawing will be disabled.")
+  message(STATUS "NOTICE: The examples 'draw_polygon_set' and 'relatively_simple' require Qt and drawing will be disabled.")
 endif()

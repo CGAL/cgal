@@ -24,6 +24,7 @@ as its <I>source</I> and the other as its <I>target</I>.
 \cgalHasModels{CGAL::Arr_rational_function_traits_2<AlgKernel,NtTraits>}
 \cgalHasModels{CGAL::Arr_Bezier_curve_traits_2<RatKernel,AlgKernel,NtTraits>}
 \cgalHasModels{CGAL::Arr_algebraic_segment_traits_2<Coefficient>}
+\cgalHasModels{CGAL::Arr_polyline_traits_2<SegmentTraits_2>}
 \cgalHasModelsEnd
 
 \sa `AosXMonotoneTraits_2`

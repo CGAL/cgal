@@ -42,12 +42,27 @@ typedef Traits_2::Polygon_with_holes_2             Polygon_with_holes_2;
  *                  pairwise disjoint except on vertices
  * 10. test10.dat---valid polygon with holes. Outer boundary is relatively
  *                  simple, case 2.
+ * 11. test11.dat---valid polygon with holes. Outer boundary is relatively
+ *                  simple, case 3.
+ * 12. test12.dat---valid polygon with holes. The outer boundary touches itself
+ *                  and thereby encloses an empty region.
+ * 13. test13.dat---valid polygon with holes. Same as 12, with a filled region
+ *                  inside the empty region.
+ * 14. test14.dat---valid polygon with holes. A hole touches itself at its
+ *                  leftmost vertex.
+ * 15. test15.dat---valid polygon with holes. A hole touches itself twice at its
+ *                  leftmost vertex.
+ * 16. test16.dat---valid polygon with holes. The outer boundary visits a vertex
+ *                  three times.
+ * 17. test17.dat---invalid polygon with holes. The outer boundary crosses
+ *                  itself; the inner part has the wrong orientation.
+ * 18. test18.dat---invalid polygon with holes. A hole crosses itself.
  *
  * test an input file. is_valid indicates the input polygon is valid. ErrorMsg
  * is displayed if the validation result doesn't equal is_valid.
  */
 
-bool test(const std::string& filename, std::ofstream& outfile)
+bool test(const std::string& filename)
 {
   std::ifstream input_file(filename.c_str());
 
@@ -69,16 +84,8 @@ bool test(const std::string& filename, std::ofstream& outfile)
   Polygon_with_holes_2 P(outer_pgn, holes.begin(), holes.end());
   Traits_2 tr;
   bool test_valid = CGAL::is_valid_polygon_with_holes(P, tr);
-  bool res = true;
-  if (test_valid != is_valid) {
-    res = false;
-    outfile << "Error validating " << filename <<std::endl;
-    //outfile << "P = " ;
-    //print_polygon_with_holes (P);
-    outfile << std::endl;
-  }
   input_file.close();
-  return res;
+  return test_valid == is_valid;
 }
 
 void special_warnings(const char*, const char* expr, const char* file, int line,
@@ -100,21 +107,15 @@ int main()
   CGAL::set_warning_handler(special_warnings);
   std::string testfile_prefix("data/validation/test");
   std::string testfile_suffix(".dat");
-  const char* output_filename("data/validation/validation_test_output.txt");
-  std::ofstream output_file (output_filename);
-  if (! output_file.is_open()) {
-    std::cerr << "Failed to open the " << output_filename <<std::endl;
-    return (1);
-  }
 
   int result = 0;
-  for (size_t i = 1; i < 11; ++i) {
+  for (size_t i = 1; i < 19; ++i) {
     std::stringstream strs;
     std::string si;
     strs << i;
     strs >> si;
     std::string filename = testfile_prefix + si + testfile_suffix;
-    bool res =  test(filename, output_file);
+    bool res =  test(filename);
     if (!res) {
       std::cout << "test " << i << " failed" << std::endl;
       result = 1;

@@ -5,15 +5,16 @@
 
 \cgalRefines{GpsTraitsGeneralPolygon_2}
 
-A model of this concept represents a simple general-polygon. The
+A model of this concept represents a general polygon. The
 geometric mapping of the edges of the polygon must be \f$ x\f$-monotone curves.
 The concept requires the ability to access these curves.
-The general polygon represented must be simple. That is, the
-only points of the plane belonging to two curves are the geometric mapping
-of the polygon vertices. In addition, the vertices of the represented
-polygon must be ordered consistently, and the curved must be directed
-accordingly. Only counterclockwise oriented polygons are valid operands
-of Boolean set-operations. General polygon that represent holes must be
+The curves may intersect only at their common endpoints, which are the
+geometric mapping of the polygon vertices. A general polygon used as an
+operand must be simple; one that represents the outer boundary or a hole of a
+general polygon with holes may be only relatively simple. In addition, the
+vertices of the represented polygon must be ordered consistently, and the
+curves must be directed accordingly. Only counterclockwise oriented polygons are valid operands
+of Boolean set-operations. General polygons that represent holes must be
 clockwise oriented.
 
 \cgalHasModelsBegin
@@ -105,7 +106,7 @@ Curve_const_iterator curves_end();
 /*!
 initializes the polygon with the polygonal chain given by the range.
 The value type of `Iterator` must be `X_monotone_curve_2`.
-\pre The curves in the range must define a simple polygon.
+\pre The curves in the range must define a simple or relatively simple polygon.
 */
 template <class Iterator>
 void init(Iterator begin, Iterator end);
