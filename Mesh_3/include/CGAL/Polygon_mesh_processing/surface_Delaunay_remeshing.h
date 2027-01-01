@@ -30,9 +30,12 @@
 #include <CGAL/facets_in_complex_3_to_triangle_mesh.h>
 
 #include <CGAL/Named_function_parameters.h>
+#include <CGAL/boost/graph/helpers.h>
 #include <CGAL/boost/graph/named_params_helper.h>
+#include <CGAL/Polygon_mesh_processing/orientation.h>
 
 #include <limits>
+#include <vector>
 
 namespace CGAL {
 
@@ -173,6 +176,17 @@ namespace Polygon_mesh_processing {
 * `polyline_constraints`, and `features_angle_bound`. The selected edges are protected only
 * if `protect_constraints` is set to `true`.
 *
+* @note If both `tmesh` and the output mesh are closed, then the output mesh bounds a volume
+* (see `CGAL::Polygon_mesh_processing::does_bound_a_volume()`). Only a global orientation choice is taken
+* from the input: the output mesh is oriented as if
+* `CGAL::Polygon_mesh_processing::orient_to_bound_a_volume()` was called on it, with the named parameter
+* `outward_orientation` set to the value returned by
+* `CGAL::Polygon_mesh_processing::is_outward_oriented()` for `tmesh`.
+* In particular, if `tmesh` does not bound a volume, the orientation of some of its connected components
+* is not preserved.
+* If `tmesh` or the output mesh is not closed, the orientation of each connected component
+* of the output mesh is unspecified.
+*
 */
 template<typename TriangleMesh
        , typename TriangleMeshOut = TriangleMesh
@@ -296,6 +310,37 @@ surface_Delaunay_remeshing(const TriangleMesh& tmesh,
                                       CGAL::parameters::no_perturb(),
                                       CGAL::parameters::no_exude(),
                                       CGAL::parameters::surface_only());
+
+  // flood from infinity to restore input orientation when possible
+  if (!is_empty(tmesh) && CGAL::is_closed(tmesh))
+  {
+    using Cell_handle = typename Tr::Cell_handle;
+    const Tr& tr = c3t3.triangulation();
+
+    // The facets are oriented towards the cells that are not in the complex:
+    // put the outside in the complex instead of the inside if the input is inward oriented.
+    if (!is_outward_oriented(tmesh, parameters::vertex_point_map(vpmap)))
+      c3t3.add_to_complex(tr.infinite_cell(), 1);
+
+    std::vector<Cell_handle> stack;
+    stack.push_back(tr.infinite_cell());
+    stack.back()->tds_data().mark_processed();
+    while (!stack.empty())
+    {
+      const Cell_handle c = stack.back();
+      stack.pop_back();
+      for (int i = 0; i < 4; ++i)
+      {
+        const Cell_handle n = c->neighbor(i);
+        if (!n->tds_data().is_clear())
+          continue;
+        n->tds_data().mark_processed();
+        if (c3t3.is_in_complex(c) != c3t3.is_in_complex(c, i))
+          c3t3.add_to_complex(n, 1);
+        stack.push_back(n);
+      }
+    }
+  }
 
   TriangleMeshOut out;
   CGAL::facets_in_complex_3_to_triangle_mesh(c3t3, out);
