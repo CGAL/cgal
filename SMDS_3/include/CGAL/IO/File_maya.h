@@ -14,7 +14,7 @@
 
 #include <CGAL/license/SMDS_3.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/utility.h>
 
 #include <boost/unordered_map.hpp>

@@ -501,7 +501,7 @@ namespace boost {
 #endif //CGAL_NO_DEPRECATED_CODE
 
 #include <CGAL/boost/graph/properties_Polyhedron_3.h>
-#include <CGAL/boost/graph/properties_Polyhedron_3_time_stamp.h>
+#include <CGAL/boost/graph/properties_Polyhedron_3_timestamp.h>
 #include <CGAL/boost/graph/properties_Polyhedron_3_features.h>
 #undef CGAL_HDS_PARAM_
 

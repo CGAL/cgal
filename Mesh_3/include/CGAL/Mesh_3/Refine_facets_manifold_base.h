@@ -21,7 +21,7 @@
 #include <CGAL/Mesh_3/Triangulation_helpers.h>
 
 #include <CGAL/utility.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <boost/bimap.hpp>
 #include <boost/bimap/unordered_set_of.hpp>

@@ -413,7 +413,7 @@ struct Get_pmap_of_surface_mesh {
 
 } // namespace CGAL
 
-#include <CGAL/boost/graph/properties_Surface_mesh_time_stamp.h>
+#include <CGAL/boost/graph/properties_Surface_mesh_timestamp.h>
 #include <CGAL/boost/graph/properties_Surface_mesh_features.h>
 
 #endif // DOXYGEN_RUNNING

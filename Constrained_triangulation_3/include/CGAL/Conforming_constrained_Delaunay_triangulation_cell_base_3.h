@@ -18,7 +18,7 @@
 #include <CGAL/IO/io.h>
 #include <CGAL/SMDS_3/io_signature.h>
 #include <CGAL/Triangulation_cell_base_3.h>
-#include <CGAL/Triangulation_simplex_base_with_time_stamp.h>
+#include <CGAL/Triangulation_simplex_base_with_timestamp.h>
 
 #include <istream>
 #include <ostream>
@@ -45,9 +45,9 @@ namespace CGAL {
  */
 template <typename Traits, typename CellBase = Triangulation_cell_base_3<Traits> >
 class Conforming_constrained_Delaunay_triangulation_cell_base_3
-    : public Triangulation_simplex_base_with_time_stamp<CellBase>
+    : public Triangulation_simplex_base_with_timestamp<CellBase>
 {
-  using Base = Triangulation_simplex_base_with_time_stamp<CellBase>;
+  using Base = Triangulation_simplex_base_with_timestamp<CellBase>;
   Conforming_constrained_Delaunay_triangulation_cell_data_3 ccdt_3_data_;
 
 public:

@@ -145,13 +145,13 @@ public:
 #if 0
     // This is used to compute colors depending on what is old and what is new.
     // It is not currently used (a uniform gray color is used), but leaving it as it might be useful.
-    std::size_t min_time_stamp = -1, max_time_stamp = 0;
+    std::size_t min_timestamp = -1, max_timestamp = 0;
     for(auto cit=wrapper.triangulation().finite_cells_begin(), cend=wrapper.triangulation().finite_cells_end(); cit!=cend; ++cit)
     {
-      if(cit->time_stamp() > max_time_stamp)
-        max_time_stamp = cit->time_stamp();
-      if(cit->time_stamp() < min_time_stamp)
-        min_time_stamp = cit->time_stamp();
+      if(cit->timestamp() > max_timestamp)
+        max_timestamp = cit->timestamp();
+      if(cit->timestamp() < min_timestamp)
+        min_timestamp = cit->timestamp();
     }
 #endif
 
@@ -185,7 +185,7 @@ public:
       faces->emplace_back(std::vector<std::size_t>{ids[0], ids[1], ids[2]});
 
 #if 0
-      double color_val = double(c->time_stamp() - min_time_stamp) / double(max_time_stamp - min_time_stamp);
+      double color_val = double(c->timestamp() - min_timestamp) / double(max_timestamp - min_timestamp);
        color_val = int(256. * color_val);
       fcolors.push_back(CGAL::IO::Color(color_val, 10, 150)); // young is red, old is blue
       // fcolors.push_back(CGAL::IO::Color(256 - color_val, 256 - color_val, 256 - color_val)); // young is light, old is dark

@@ -38,7 +38,7 @@ struct Debug_messages_tools {
   static std::string disp_vert(Vertex_handle v, Tag_true) {
     std::stringstream ss;
     ss.precision(17);
-    ss << (void*)(&*v) << "[ts=" << v->time_stamp() << "]"
+    ss << (void*)(&*v) << "[ts=" << v->timestamp() << "]"
        << "(" << v->point() <<")";
     return ss.str();
   }

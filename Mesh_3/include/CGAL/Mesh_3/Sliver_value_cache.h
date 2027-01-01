@@ -15,7 +15,7 @@
 
 #include <CGAL/license/Mesh_3.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Has_member.h>
 #include <CGAL/unordered_flat_map.h>
 
@@ -106,7 +106,7 @@ struct Sliver_value_cache_sanity_checker
     bool a = in_cell.has_value(c);
     bool b = map.has_value(c);
     if (a != b) {
-      std::cerr << "[Sliver_value_cache_sanity_checker] has_value mismatch for C#" << c->time_stamp() << " in_cell=" << a << ", map=" << b << std::endl;
+      std::cerr << "[Sliver_value_cache_sanity_checker] has_value mismatch for C#" << c->timestamp() << " in_cell=" << a << ", map=" << b << std::endl;
       std::cerr << "map @ " << &(map.cache) << std::endl;
       std::abort();
     }

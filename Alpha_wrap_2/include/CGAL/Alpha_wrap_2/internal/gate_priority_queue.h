@@ -116,10 +116,10 @@ struct Less_gate
     if(a.priority() == b.priority())
     {
       // arbitrary, the sole purpose is to make it a total order for determinism
-      if(a.edge().first->time_stamp() == b.edge().first->time_stamp())
+      if(a.edge().first->timestamp() == b.edge().first->timestamp())
         return a.edge().second < b.edge().second;
 
-      return a.edge().first->time_stamp() < b.edge().first->time_stamp();
+      return a.edge().first->timestamp() < b.edge().first->timestamp();
     }
 
     return a.priority() > b.priority();
@@ -186,7 +186,7 @@ struct Gate_ID_PM
     using Edge = typename Tr::Edge;
 
     const Edge& f = k.edge();
-    return (3 * f.first->time_stamp() + f.second);
+    return (3 * f.first->timestamp() + f.second);
   }
 };
 

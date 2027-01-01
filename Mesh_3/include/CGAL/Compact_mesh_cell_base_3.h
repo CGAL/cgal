@@ -28,7 +28,7 @@
 #include <CGAL/SMDS_3/io_signature.h>
 #include <CGAL/tags.h>
 #include <CGAL/TDS_3/internal/Dummy_tds_3.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <array>
 #include <cstddef>
@@ -328,7 +328,7 @@ public:
     , next_intrusive_(rhs.next_intrusive_)
     , previous_intrusive_(rhs.previous_intrusive_)
 #endif
-    , time_stamp_(rhs.time_stamp_)
+    , timestamp_(rhs.timestamp_)
   {
   }
 
@@ -563,11 +563,11 @@ public:
   ///@{
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
   ///@}
 
@@ -586,7 +586,7 @@ private:
   Cell_handle next_intrusive_ = {}, previous_intrusive_ = {};
 #endif
 
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
   //  Point_container _hidden;
 

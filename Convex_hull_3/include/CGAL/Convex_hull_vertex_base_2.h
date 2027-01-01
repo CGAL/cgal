@@ -20,7 +20,7 @@
 #include <CGAL/Triangulation_ds_vertex_base_2.h>
 #include <CGAL/IO/io.h>
 #include <CGAL/Has_timestamp.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <cstddef>
 #include <iostream>
@@ -41,7 +41,7 @@ public:
 private:
   int _info = 0;
   Point _p;
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
 public:
   template < typename TDS2 >
@@ -74,11 +74,11 @@ public:
   ///@{
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
   ///@}
 };

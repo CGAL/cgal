@@ -31,7 +31,7 @@
 #include <CGAL/Iterator_range.h>
 #include <CGAL/iterator.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Triangulation_data_structure_3.h>
 #include <CGAL/Union_find.h>
 #include <CGAL/Unique_hash_map.h>

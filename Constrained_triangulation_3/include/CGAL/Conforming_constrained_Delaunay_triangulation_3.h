@@ -63,7 +63,7 @@
 #include <CGAL/Triangulation_data_structure_2.h>
 #include <CGAL/Triangulation_data_structure_3.h>
 #include <CGAL/Triangulation_face_base_with_info_2.h>
-#include <CGAL/Triangulation_simplex_base_with_time_stamp.h>
+#include <CGAL/Triangulation_simplex_base_with_timestamp.h>
 #include <CGAL/Triangulation_vertex_base_3.h>
 #include <CGAL/Triangulation_vertex_base_with_info_2.h>
 #include <CGAL/type_traits.h>
@@ -573,7 +573,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_and_info_t
   using Base = Output_rep<CGAL::internal::CC_iterator<DSC, Const>>;
   using CC_iterator = CGAL::internal::CC_iterator<DSC, Const>;
   using Compact_container = typename CC_iterator::CC;
-  using Time_stamper = typename Compact_container::Time_stamper;
+  using Timestamper = typename Compact_container::Timestamper;
 
   using Base::Base;
 
@@ -583,7 +583,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_and_info_t
   }
 
   std::ostream& operator()(std::ostream& out) const {
-    out << Time_stamper::display_id(this->it.operator->(), offset);
+    out << Timestamper::display_id(this->it.operator->(), offset);
     if(this->it.operator->() != nullptr) {
       out << (this->it->ccdt_3_data().is_Steiner_vertex_on_edge() ? "(Steiner)" : "")
           << (this->it->ccdt_3_data().is_Steiner_vertex_in_face() ? "(Steiner in face)" : "")
@@ -1338,7 +1338,7 @@ private:
       Facet facet_3d = {};
     };
     using Vb1 = Triangulation_vertex_base_with_info_2<Vertex_info, Projection_traits>;
-    using Vb = Triangulation_simplex_base_with_time_stamp<Vb1>;
+    using Vb = Triangulation_simplex_base_with_timestamp<Vb1>;
     using Fb1 = Triangulation_face_base_with_info_2<Face_info, Projection_traits>;
     using Fb = Constrained_triangulation_face_base_2<Projection_traits, Fb1>;
     using TDS = Triangulation_data_structure_2<Vb, Fb>;
@@ -3828,7 +3828,7 @@ private:
   template <typename Cell_range, typename Facets_range, typename Vertices_range>
   auto triangulate_cavity(const Cell_range& orig_cells_of_cavity,
                           const Facets_range& orig_facets_of_cavity_border,
-                          const Vertices_range& orig_vertices_of_cavity) const ///@TODO: not deterministic, without time stamps
+                          const Vertices_range& orig_vertices_of_cavity) const ///@TODO: not deterministic, without timestamps
   {
     using Vertex_map = typename T_3::Vertex_handle_unique_hash_map;
     struct {
@@ -4291,7 +4291,7 @@ public:
                   << " != number_of_finite_edges() = " << this->number_of_finite_edges() << std::endl;
       }
       for(auto v1: this->finite_vertex_handles()) {
-        for(auto v2: this->all_finite_edges[v1->time_stamp()]) {
+        for(auto v2: this->all_finite_edges[v1->timestamp()]) {
           test = this->is_edge(v1, v2);
           result = result && test;
           if(!test && verbose) {
@@ -4302,7 +4302,7 @@ public:
       }
       for(auto e : this->finite_edges()) {
         auto [v1, v2] = make_sorted_pair(this->vertices(e));
-        auto v1_index = v1->time_stamp();
+        auto v1_index = v1->timestamp();
         test = this->all_finite_edges[v1_index].find(v2)!= this->all_finite_edges[v1_index].end();
         result = result && test;
         if(!test && verbose) {
@@ -4572,7 +4572,7 @@ public:
       std::optional<decltype(CGAL::IO::make_indenting_guards("| ", std::cerr, std::cout, std::clog))> indent_guards;
       if constexpr(cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
         std::cerr << cdt_3_format("test_cell #{}\n  {}\n  {}\n  {}\n  {}\n",
-            cell->time_stamp(),
+            cell->timestamp(),
             IO::oformat(cell->vertex(0), with_point_and_info),
             IO::oformat(cell->vertex(1), with_point_and_info),
             IO::oformat(cell->vertex(2), with_point_and_info),
@@ -4722,7 +4722,7 @@ public:
       if(tr().is_infinite(ch.current_circulator())) {
         continue;
       }
-      std::cerr << cdt_3_format("Test tetrahedron (#{}):\n  {}\n  {}\n  {}\n  {}\n", ch->time_stamp(),
+      std::cerr << cdt_3_format("Test tetrahedron (#{}):\n  {}\n  {}\n  {}\n  {}\n", ch->timestamp(),
                                 of(ch->vertex(0)), of(ch->vertex(1)), of(ch->vertex(2)), of(ch->vertex(3)));
       bool does_intersect_region = std::invoke([&]() {
         for(int i = 0; i < 4; ++i) {
@@ -4743,7 +4743,7 @@ public:
         exception_ostream()
             << cdt_3_format(
                    "ERROR: The following tetrahedron (#{}) does not intersect the region:\n  {}\n  {}\n  {}\n  {}",
-                   ch->time_stamp(), of(ch->vertex(0)), of(ch->vertex(1)), of(ch->vertex(2)), of(ch->vertex(3)))
+                   ch->timestamp(), of(ch->vertex(0)), of(ch->vertex(1)), of(ch->vertex(2)), of(ch->vertex(3)))
             << std::endl;
       }
     }
@@ -4787,14 +4787,14 @@ public:
       if(is_in_set != intersects) {
         exception_ostream() << cdt_3_format(
             "ERROR: tetrahedron #{} is {} in the intersecting_cells_to_check set but it {}intersects the region\n",
-            ch->time_stamp(),
+            ch->timestamp(),
             is_in_set ? "" : "not",
             intersects ? "" : "does not ")<< std::endl;
       }
 
       auto dump_tetrahedron = [&](const std::string& prefix) {
         std::ofstream dump_tetrahedron(
-            cdt_3_format("{}_{}_{}_tetrahedron_{}.off", prefix, face_index, region_index, ch->time_stamp()));
+            cdt_3_format("{}_{}_{}_tetrahedron_{}.off", prefix, face_index, region_index, ch->timestamp()));
         dump_tetrahedron.precision(17);
         Mesh mesh;
         CGAL::make_tetrahedron(tr().point(ch->vertex(0)), tr().point(ch->vertex(1)), tr().point(ch->vertex(2)),
@@ -4830,7 +4830,7 @@ public:
           auto v2 = tets_intersect_region_mesh.add_vertex(from_exact((*tri)[2]));
           std::array arr{v0, v1, v2};
           auto f = CGAL::Euler::add_face(arr, tets_intersect_region_mesh);
-          put(color_vpmap, f, static_cast<int>(ch->time_stamp()));
+          put(color_vpmap, f, static_cast<int>(ch->timestamp()));
         }
         if(const auto* vec = std::get_if<std::vector<Epeck::Point_3>>(&tetrahedron_triangle_intersection_opt.value()))
         {

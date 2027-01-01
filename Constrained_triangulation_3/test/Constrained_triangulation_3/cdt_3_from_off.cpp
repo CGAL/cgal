@@ -398,16 +398,16 @@ std::function<void()> create_output_finalizer(const CDT& cdt, const CDT_options&
 
       std::vector<K::Point_3> points(cdt.number_of_vertices());
       for(auto v: cdt.finite_vertex_handles()) {
-        points.at(v->time_stamp() -1) = v->point();
+        points.at(v->timestamp() -1) = v->point();
       }
       std::vector<std::array<std::size_t, 4>> indexed_tetra;
       indexed_tetra.reserve(cdt.number_of_cells());
       for(auto ch: cdt.finite_cell_handles()) {
         if(cells_map[ch] > 0) {
-          indexed_tetra.push_back({ch->vertex(0)->time_stamp() -1,
-                                   ch->vertex(1)->time_stamp() -1,
-                                   ch->vertex(2)->time_stamp() -1,
-                                   ch->vertex(3)->time_stamp() -1});
+          indexed_tetra.push_back({ch->vertex(0)->timestamp() -1,
+                                   ch->vertex(1)->timestamp() -1,
+                                   ch->vertex(2)->timestamp() -1,
+                                   ch->vertex(3)->timestamp() -1});
         }
       }
       std::vector<std::size_t> cell_idsl(indexed_tetra.size(), 1);
@@ -675,22 +675,22 @@ int go(Mesh mesh, CDT_options options) {
     }
     auto _ = CGAL::CDT_3_OUTPUT_TASK_guard();
     using Vertex_index = Mesh::Vertex_index;
-    [[maybe_unused]] std::size_t time_stamp_counter = 0u;
+    [[maybe_unused]] std::size_t timestamp_counter = 0u;
     for(auto v : cdt.finite_vertex_handles()) {
-      [[maybe_unused]] const auto time_stamp = v->time_stamp();
-      assert(++time_stamp_counter == time_stamp);
+      [[maybe_unused]] const auto timestamp = v->timestamp();
+      assert(++timestamp_counter == timestamp);
       if(!v->ccdt_3_data().is_Steiner_vertex_on_edge())
         continue;
       const auto [va, vb] = cdt.ancestors_of_Steiner_vertex_on_edge(v);
-      const auto index_va = Vertex_index{static_cast<unsigned>(va->time_stamp() - 1)};
-      const auto index_vb = Vertex_index{static_cast<unsigned>(vb->time_stamp() - 1)};
+      const auto index_va = Vertex_index{static_cast<unsigned>(va->timestamp() - 1)};
+      const auto index_vb = Vertex_index{static_cast<unsigned>(vb->timestamp() - 1)};
       auto [it, end] = CGAL::halfedges_around_source(index_va, mesh);
       it = std::find_if(it, end, [&mesh, index_vb](auto he) { return target(he, mesh) == index_vb; });
       CGAL_assertion(it != end);
       auto he = CGAL::Euler::split_edge(*it, mesh);
       auto mesh_v = target(he, mesh);
       put(pmaps.mesh_vertex_point_map, mesh_v, v->point());
-      assert(mesh_v == Vertex_index{static_cast<unsigned>(time_stamp - 1)});
+      assert(mesh_v == Vertex_index{static_cast<unsigned>(timestamp - 1)});
     }
     std::ofstream out_mesh(options.dump_after_conforming_filename);
     out_mesh.precision(17);

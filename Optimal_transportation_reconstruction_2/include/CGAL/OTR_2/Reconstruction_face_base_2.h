@@ -20,7 +20,7 @@
 #include <CGAL/tags.h>
 #include <CGAL/Triangulation_face_base_2.h>
 #include <CGAL/Has_timestamp.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <cstddef>
 #include <utility>
@@ -68,7 +68,7 @@ private:
 
   FT m_relevance[3];
 
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
 public:
   Reconstruction_face_base_2()
@@ -203,11 +203,11 @@ public:
   ///@{
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
   ///@}
 };

@@ -24,7 +24,7 @@
 #include <CGAL/Mesh_3/Triangulation_helpers.h>
 #include <CGAL/refine_mesh_3.h>
 #include <CGAL/SMDS_3/Dump_c3t3.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <CGAL/Named_function_parameters.h>
 #include <boost/unordered_set.hpp>

@@ -1,4 +1,4 @@
-#define CGAL_COMPACT_CONTAINER_DEBUG_TIME_STAMP 1
+#define CGAL_COMPACT_CONTAINER_DEBUG_TIMESTAMP 1
 // Copyright (c) 2009 INRIA Sophia-Antipolis (France).
 // All rights reserved.
 //

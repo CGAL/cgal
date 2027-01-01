@@ -20,7 +20,7 @@ int main()
 #include <CGAL/Compact_container.h>
 #include <CGAL/Concurrent_compact_container.h>
 #include <CGAL/Random.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/use.h>
 #define TBB_PREVIEW_GLOBAL_CONTROL 1
 # include <tbb/global_control.h>
@@ -38,13 +38,13 @@ struct Node_1
 
   typedef CGAL::Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
-  std::size_t time_stamp_ = CGAL::Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = CGAL::Timestamper<void>::invalid_timestamp;
 };
 
 class Node_2
@@ -380,18 +380,18 @@ void test(const Cont &)
 
 
 template < class Cont >
-void test_time_stamps() {
+void test_timestamps() {
   Cont c1;
   for (std::size_t i = 0 ; i < 10 ; ++i)
     c1.emplace();
   typename Cont::iterator it = c1.begin();
   for (std::size_t i = 0 ; i < 10 ; ++i) {
-    assert(i == it++->time_stamp());
+    assert(i == it++->timestamp());
   }
   Cont c2(c1);
   it = c2.begin();
   for (std::size_t i = 0 ; i < 10 ; ++i) {
-    assert(i == it++->time_stamp());
+    assert(i == it++->timestamp());
   }
 }
 
@@ -451,7 +451,7 @@ int main()
   }*/
 
   tbb::global_control c(tbb::global_control::max_allowed_parallelism, 1);
-  test_time_stamps<CGAL::Concurrent_compact_container<Node_1> >();
+  test_timestamps<CGAL::Concurrent_compact_container<Node_1> >();
   return 0;
 }
 

@@ -38,7 +38,7 @@
 #include <CGAL/Object.h>
 #include <CGAL/Profile_counter.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/tuple.h>
 #include <CGAL/use.h>
 #include <CGAL/unordered_flat_map.h>

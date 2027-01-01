@@ -15,7 +15,7 @@
 
 #include <CGAL/license/SMDS_3.h>
 
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/IO/File_medit.h>
 #include <CGAL/utility.h>
 

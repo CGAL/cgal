@@ -9,8 +9,8 @@
 //
 // Author(s)     : Andreas Fabri
 
-#ifndef CGAL_PROPERTIES_SURFACE_MESH_TIME_STAMP_H
-#define CGAL_PROPERTIES_SURFACE_MESH_TIME_STAMP_H
+#ifndef CGAL_PROPERTIES_SURFACE_MESH_TIMESTAMP_H
+#define CGAL_PROPERTIES_SURFACE_MESH_TIMESTAMP_H
 
 #include <CGAL/license/Surface_mesh.h>
 
@@ -24,7 +24,7 @@ namespace boost {
 
 
 template <typename P>
-struct property_map<CGAL::Surface_mesh<P>, CGAL::vertex_time_stamp_t>
+struct property_map<CGAL::Surface_mesh<P>, CGAL::vertex_timestamp_t>
 {
 
   typedef typename boost::graph_traits<CGAL::Surface_mesh<P> >::vertex_descriptor vertex_descriptor;
@@ -35,7 +35,7 @@ struct property_map<CGAL::Surface_mesh<P>, CGAL::vertex_time_stamp_t>
 
 
 template <typename P>
-struct property_map<CGAL::Surface_mesh<P>, CGAL::halfedge_time_stamp_t>
+struct property_map<CGAL::Surface_mesh<P>, CGAL::halfedge_timestamp_t>
 {
 
   typedef typename boost::graph_traits<CGAL::Surface_mesh<P> >::halfedge_descriptor halfedge_descriptor;
@@ -46,7 +46,7 @@ struct property_map<CGAL::Surface_mesh<P>, CGAL::halfedge_time_stamp_t>
 
 
 template <typename P>
-struct property_map<CGAL::Surface_mesh<P>, CGAL::face_time_stamp_t>
+struct property_map<CGAL::Surface_mesh<P>, CGAL::face_timestamp_t>
 {
 
   typedef typename boost::graph_traits<CGAL::Surface_mesh<P> >::face_descriptor face_descriptor;
@@ -67,51 +67,51 @@ namespace CGAL {
    >::type
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::vertex_time_stamp_t)
-inline get(CGAL::vertex_time_stamp_t, Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::vertex_timestamp_t)
+inline get(CGAL::vertex_timestamp_t, Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::vertex_descriptor vertex_descriptor;
-  return smesh. template add_property_map<vertex_descriptor,std::size_t>("v:time_stamp").first;
+  return smesh. template add_property_map<vertex_descriptor,std::size_t>("v:timestamp").first;
 }
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::vertex_time_stamp_t)
-inline get(CGAL::vertex_time_stamp_t, const Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::vertex_timestamp_t)
+inline get(CGAL::vertex_timestamp_t, const Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::vertex_descriptor vertex_descriptor;
-  return smesh. template property_map<vertex_descriptor,std::size_t>("v:time_stamp").value();
+  return smesh. template property_map<vertex_descriptor,std::size_t>("v:timestamp").value();
 }
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::halfedge_time_stamp_t)
-inline get(CGAL::halfedge_time_stamp_t, Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::halfedge_timestamp_t)
+inline get(CGAL::halfedge_timestamp_t, Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::halfedge_descriptor halfedge_descriptor;
-  return smesh. template add_property_map<halfedge_descriptor,std::size_t>("h:time_stamp").first;
+  return smesh. template add_property_map<halfedge_descriptor,std::size_t>("h:timestamp").first;
 }
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::halfedge_time_stamp_t)
-inline get(CGAL::halfedge_time_stamp_t, const Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::halfedge_timestamp_t)
+inline get(CGAL::halfedge_timestamp_t, const Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::halfedge_descriptor halfedge_descriptor;
-  return smesh. template property_map<halfedge_descriptor,std::size_t>("h:time_stamp").value();
+  return smesh. template property_map<halfedge_descriptor,std::size_t>("h:timestamp").value();
 }
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::face_time_stamp_t)
-inline get(CGAL::face_time_stamp_t, Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::face_timestamp_t)
+inline get(CGAL::face_timestamp_t, Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::face_descriptor face_descriptor;
-  return smesh. template add_property_map<face_descriptor,std::size_t>("v:time_stamp").first;
+  return smesh. template add_property_map<face_descriptor,std::size_t>("f:timestamp").first;
 }
 
 template <typename P>
-CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::face_time_stamp_t)
-inline get(CGAL::face_time_stamp_t, const Surface_mesh<P> & smesh)
+CGAL_PROPERTY_SURFACE_MESH_RETURN_TYPE(CGAL::face_timestamp_t)
+inline get(CGAL::face_timestamp_t, const Surface_mesh<P> & smesh)
 {
   typedef typename boost::graph_traits<Surface_mesh<P> >::face_descriptor face_descriptor;
-  return smesh. template property_map<face_descriptor,std::size_t>("v:time_stamp").value();
+  return smesh. template property_map<face_descriptor,std::size_t>("f:timestamp").value();
 }
 } // namespace CGAL
 
@@ -119,4 +119,4 @@ inline get(CGAL::face_time_stamp_t, const Surface_mesh<P> & smesh)
 
 #endif // DOXYGEN_RUNNING
 
-#endif //CGAL_PROPERTIES_SURFACE_MESH_TIME_STAMP_H
+#endif //CGAL_PROPERTIES_SURFACE_MESH_TIMESTAMP_H

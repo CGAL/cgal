@@ -32,7 +32,7 @@
 #include <CGAL/memory.h>
 #include <CGAL/iterator.h>
 #include <CGAL/CC_safe_handle.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 
 #include <tbb/enumerable_thread_specific.h>
 #include <tbb/queuing_mutex.h>
@@ -203,8 +203,11 @@ class Concurrent_compact_container
       internal::Erase_counter_strategy<internal::has_increment_erase_counter<U>::value>;
 
 public:
-  typedef CGAL::Time_stamper_impl<T>                Time_stamper;
-  typedef Time_stamper                              Time_stamper_impl; // backward compatibility
+  typedef CGAL::Timestamper_impl<T>                 Timestamper;
+#ifndef CGAL_NO_DEPRECATED_CODE
+  typedef Timestamper                               Time_stamper;      // backward compatibility
+  typedef Timestamper                               Time_stamper_impl; // backward compatibility
+#endif
 
   typedef T                                         value_type;
   typedef Allocator                                 allocator_type;
@@ -304,8 +307,8 @@ public:
     std::swap(m_last_item, c.m_last_item);
     std::swap(m_free_lists, c.m_free_lists);
     m_all_items.swap(c.m_all_items);
-    // non-atomic swap of m_time_stamp
-    c.m_time_stamp = m_time_stamp.exchange(c.m_time_stamp.load());
+    // non-atomic swap of m_timestamp
+    c.m_timestamp = m_timestamp.exchange(c.m_timestamp.load());
   }
 
   friend void swap(Concurrent_compact_container& a, Concurrent_compact_container& b) {
@@ -349,7 +352,7 @@ public:
     FreeList * fl = get_free_list();
     pointer ret = init_insert(fl);
     {
-      internal::Time_stamp_and_erase_counter_backup_and_restore_guard<T, Time_stamper>
+      internal::Timestamp_and_erase_counter_backup_and_restore_guard<T, Timestamper>
           guard(ret);
       new (ret) value_type(std::forward<Args>(args)...);
     }
@@ -383,7 +386,7 @@ private:
     CGAL_precondition(type(x) == USED);
     EraseCounterStrategy<T>::increment_erase_counter(*x);
     {
-      internal::Time_stamp_and_erase_counter_backup_and_restore_guard<T, Time_stamper>
+      internal::Timestamp_and_erase_counter_backup_and_restore_guard<T, Timestamper>
           guard(ptr);
 
       std::allocator_traits<allocator_type>::destroy(m_alloc, ptr);
@@ -591,7 +594,7 @@ private:
   {
     CGAL_assertion(type(ret) == USED);
     fl->dec_size();
-    Time_stamper::set_time_stamp(ret, m_time_stamp);
+    Timestamper::set_timestamp(ret, m_timestamp);
     return iterator(ret, 0);
   }
 
@@ -668,7 +671,7 @@ private:
   // function considerably when has_trivial_destructor<T>.
   using All_items = std::vector<std::pair<pointer, size_type> >;
 
-  using time_stamp_t = std::atomic<std::size_t>;
+  using timestamp_t = std::atomic<std::size_t>;
 
   void init()
   {
@@ -684,7 +687,7 @@ private:
     m_first_item = nullptr;
     m_last_item  = nullptr;
     m_all_items  = All_items();
-    m_time_stamp = 0;
+    m_timestamp = 0;
   }
 
   allocator_type    m_alloc;
@@ -699,7 +702,7 @@ private:
   pointer           m_last_item     = nullptr;
   All_items         m_all_items     = {};
   mutable Mutex     m_mutex;
-  time_stamp_t      m_time_stamp    = {};
+  timestamp_t       m_timestamp     = {};
 
 };
 
@@ -813,7 +816,7 @@ void Concurrent_compact_container<T, Allocator>::
   for (size_type i = old_block_size; i >= 1; --i)
   {
     EraseCounterStrategy<T>::set_erase_counter(*(new_block + i), 0);
-    Time_stamper::initialize_time_stamp(new_block + i);
+    Timestamper::initialize_timestamp(new_block + i);
     put_on_free_list(new_block + i, fl);
   }
 }

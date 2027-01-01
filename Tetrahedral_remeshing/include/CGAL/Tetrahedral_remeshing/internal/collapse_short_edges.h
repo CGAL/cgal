@@ -115,7 +115,7 @@ public:
     /*vertex of main tr - vertex of collapse tr*/
     // the star holds around twenty distinct vertices, so a linear scan over
     // handles compares cheaper than hashing them : hashing a compact-container
-    // iterator goes through Time_stamper, and this runs on every attempt
+    // iterator goes through Timestamper, and this runs on every attempt
     boost::container::small_vector<std::pair<Vertex_handle, int>, 32> v2i;
     const auto index_of = [&v2i](const Vertex_handle vh) -> int
     {

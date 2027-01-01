@@ -23,7 +23,7 @@
 #include <CGAL/SMDS_3/io_signature.h>
 #include <CGAL/tags.h>
 #include <CGAL/TDS_3/internal/Dummy_tds_3.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Triangulation_cell_base_3.h>
 
 #ifdef CGAL_LINKED_WITH_TBB
@@ -100,7 +100,7 @@ public:
 
   Simplicial_mesh_cell_base_3(const Simplicial_mesh_cell_base_3& rhs)
     : Cb(static_cast<const Cb&>(rhs)),
-      time_stamp_(rhs.time_stamp_),
+      timestamp_(rhs.timestamp_),
       subdomain_index_(rhs.subdomain_index_)
   {
     for(int i=0; i <4; ++i)
@@ -176,11 +176,11 @@ public:
   ///@{
   typedef Tag_true Has_timestamp;
 
-  std::size_t time_stamp() const {
-    return time_stamp_;
+  std::size_t timestamp() const {
+    return timestamp_;
   }
-  void set_time_stamp(const std::size_t& ts) {
-    time_stamp_ = ts;
+  void set_timestamp(const std::size_t& ts) {
+    timestamp_ = ts;
   }
   ///@}
 
@@ -189,7 +189,7 @@ private:
   /// Stores surface_index for each facet of the cell
   std::array<Surface_patch_index, 4> surface_index_table_ = {};
 
-  std::size_t time_stamp_ = Time_stamper<void>::invalid_time_stamp;
+  std::size_t timestamp_ = Timestamper<void>::invalid_timestamp;
 
   // The index of the cell of the input complex that contains me
   Subdomain_index subdomain_index_ = {};

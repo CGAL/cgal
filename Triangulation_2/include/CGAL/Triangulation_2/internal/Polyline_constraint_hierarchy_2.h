@@ -1397,7 +1397,7 @@ print(std::ostream& os) const
               internal::has_timestamp_v<CGAL::cpp20::remove_cvref_t<decltype(*v)>>;
           if constexpr(star_v_has_timestamp) {
             CGAL_USE(vertex_num_map);
-            return os << '#' << v->time_stamp();
+            return os << '#' << v->timestamp();
           } else {
             auto it = vertex_num_map.find(v);
             auto n = (it == vertex_num_map.end()) ? -1 : it->second;

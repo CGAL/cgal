@@ -15,7 +15,7 @@
 
 #include <CGAL/license/Constrained_triangulation_3.h>
 
-#include <CGAL/Triangulation_simplex_base_with_time_stamp.h>
+#include <CGAL/Triangulation_simplex_base_with_timestamp.h>
 #include <CGAL/Triangulation_vertex_base_3.h>
 #include <CGAL/Conforming_constrained_Delaunay_triangulation_vertex_data_3.h>
 #include <CGAL/SMDS_3/io_signature.h>
@@ -39,7 +39,7 @@ namespace CGAL {
  */
 template < typename Traits, typename VertexBase = Triangulation_vertex_base_3<Traits> >
 class Conforming_constrained_Delaunay_triangulation_vertex_base_3
-  : public Triangulation_simplex_base_with_time_stamp<VertexBase>
+  : public Triangulation_simplex_base_with_timestamp<VertexBase>
 {
   Conforming_constrained_Delaunay_triangulation_vertex_data_3 ccdt_3_data_;
 
@@ -52,7 +52,7 @@ public:
   };
 
   // constructors, inherited from the base class
-  using Base = Triangulation_simplex_base_with_time_stamp<VertexBase>;
+  using Base = Triangulation_simplex_base_with_timestamp<VertexBase>;
   using Base::Base;
 
   // model of ConformingConstrainedDelaunayTriangulationVertexBase_3

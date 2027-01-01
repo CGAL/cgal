@@ -55,7 +55,7 @@
 #include <CGAL/IO/io.h>
 #include <CGAL/STL_Extension/internal/Has_member_visited.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Triangulation_utils_3.h>
 #include <CGAL/type_traits.h>
 #include <CGAL/Unique_hash_map.h>

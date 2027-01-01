@@ -183,9 +183,9 @@ struct Is_writable_property_map<PropertyMap, boost::lvalue_property_map_tag>
 enum vertex_feature_degree_t    { vertex_feature_degree };
 enum edge_is_feature_t          { edge_is_feature };
 
-enum vertex_time_stamp_t        { vertex_time_stamp};
-enum halfedge_time_stamp_t      { halfedge_time_stamp};
-enum face_time_stamp_t          { face_time_stamp};
+enum vertex_timestamp_t        { vertex_timestamp};
+enum halfedge_timestamp_t      { halfedge_timestamp};
+enum face_timestamp_t          { face_timestamp};
 
 template<typename ID>
 struct vertex_incident_patches_t {

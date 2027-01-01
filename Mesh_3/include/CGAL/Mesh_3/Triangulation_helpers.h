@@ -23,7 +23,7 @@
 #include <CGAL/STL_Extension/internal/Has_member_visited.h>
 #include <CGAL/STL_Extension/internal/Has_nested_type_Bare_point.h>
 #include <CGAL/tags.h>
-#include <CGAL/Time_stamper.h>
+#include <CGAL/Timestamper.h>
 #include <CGAL/Triangulation_data_structure_3.h>
 
 #include <boost/mpl/eval_if.hpp>
@@ -371,10 +371,10 @@ no_topological_change__without_set_point(
       {
         // Build a copy of c, and replace V0 by a temporary vertex (position "p")
         typename Cell_handle::value_type c_copy (*c);
-        Cell_range::Time_stamper_impl::initialize_time_stamp(&c_copy);
+        Cell_range::Timestamper::initialize_timestamp(&c_copy);
         int i_v0;
         typename Vertex_handle::value_type v;
-        Vertex_range::Time_stamper_impl::initialize_time_stamp(&v);
+        Vertex_range::Timestamper::initialize_timestamp(&v);
         if (c_copy.has_vertex(v0, i_v0))
         {
           v.set_point(p);
@@ -393,10 +393,10 @@ no_topological_change__without_set_point(
       {
         // Build a copy of cj, and replace V0 by a temporary vertex (position "p")
         typename Cell_handle::value_type cj_copy (*cj);
-        Cell_range::Time_stamper_impl::initialize_time_stamp(&cj_copy);
+        Cell_range::Timestamper::initialize_timestamp(&cj_copy);
         int i_v0;
         typename Vertex_handle::value_type v;
-        Vertex_range::Time_stamper_impl::initialize_time_stamp(&v);
+        Vertex_range::Timestamper::initialize_timestamp(&v);
         if (cj_copy.has_vertex(v0, i_v0))
         {
           v.set_point(p);

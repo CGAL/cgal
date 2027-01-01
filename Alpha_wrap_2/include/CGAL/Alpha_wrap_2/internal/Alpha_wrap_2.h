@@ -1375,7 +1375,7 @@ public:
         Face_circulator new_fh = m_tr.incident_faces(vh), done(new_fh);
         do
         {
-          // std::cout << "new face has time stamp " << new_fh->time_stamp() << std::endl;
+          // std::cout << "new face has timestamp " << new_fh->timestamp() << std::endl;
           new_fh->set_label(m_tr.is_infinite(new_fh) ? Face_label::OUTSIDE : Face_label::INSIDE);
 
 #ifndef CGAL_AW2_USE_SORTED_PRIORITY_QUEUE
