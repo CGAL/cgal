@@ -1,3 +1,5 @@
+// First include so that warning gets suppressed on gcc
+#include <CGAL/boost/property_map/vector_property_map.h>
 #include <CGAL/Polygon_mesh_processing/remesh_planar_patches.h>
 #include <CGAL/Polygon_mesh_processing/region_growing.h>
 #include <CGAL/Polygon_mesh_processing/manifoldness.h>
