@@ -168,7 +168,7 @@ struct Compose_property_map<KeyMap, ValueMap, boost::readable_property_map_tag>
   {}
 
   friend
-  reference get(Compose_property_map map, const key_type& k)
+  reference get(const Compose_property_map& map, const key_type& k)
   {
     return get(map.value_map, get(map.key_map,k));
   }
@@ -224,7 +224,7 @@ struct Compose_property_map<KeyMap, ValueMap, boost::read_write_property_map_tag
   {}
 
   friend
-  reference get(Compose_property_map map, const key_type& k)
+  reference get(const Compose_property_map& map, const key_type& k)
   {
     return get(map.value_map, get(map.key_map,k));
   }
@@ -258,7 +258,7 @@ struct Compose_property_map<KeyMap, ValueMap, boost::lvalue_property_map_tag>
   {}
 
   friend
-  reference get(Compose_property_map map, const key_type& k)
+  reference get(const Compose_property_map& map, const key_type& k)
   {
     return get(map.value_map, get(map.key_map,k));
   }

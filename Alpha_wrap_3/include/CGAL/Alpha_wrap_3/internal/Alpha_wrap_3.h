@@ -128,7 +128,7 @@ class Alpha_wrapper_3
   using Default_Cb = Alpha_wrap_triangulation_cell_base_3<Default_Gt>;
   using Default_Cbt = Cell_base_with_timestamp<Default_Cb>; // for determinism
   using Default_Tds = CGAL::Triangulation_data_structure_3<Default_Vb, Default_Cbt>;
-  using Default_Triangulation = CGAL::Delaunay_triangulation_3<Default_Gt, Default_Tds, Fast_location>;
+  using Default_Triangulation = CGAL::Delaunay_triangulation_3<Default_Gt, Default_Tds, Compact_location>;
 
 public:
   using Triangulation = typename Default::Get<Triangulation_, Default_Triangulation>::type;
@@ -240,16 +240,14 @@ public:
   }
 
 private:
-  const Point_3& circumcenter(const Cell_handle c) const
+  decltype(auto) circumcenter(const Cell_handle c) const
   {
-    // We only cross an infinite facet once, so this isn't going to be recomputed many times
     if(m_tr.is_infinite(c))
     {
       const int inf_index = c->index(m_tr.infinite_vertex());
-      c->set_circumcenter(
-            geom_traits().construct_circumcenter_3_object()(m_tr.point(c, (inf_index+1)&3),
-                                                            m_tr.point(c, (inf_index+2)&3),
-                                                            m_tr.point(c, (inf_index+3)&3)));
+      return geom_traits().construct_circumcenter_3_object()(m_tr.point(c, (inf_index+1)&3),
+                                                             m_tr.point(c, (inf_index+2)&3),
+                                                             m_tr.point(c, (inf_index+3)&3));
     }
 
     return c->circumcenter(geom_traits());
@@ -861,11 +859,7 @@ private:
       return;
     }
 
-    if(!PMP::is_polygon_soup_a_polygon_mesh(faces))
-    {
-      CGAL_warning_msg(false, "Failed to extract a manifold boundary!");
-      return;
-    }
+    CGAL_postcondition(PMP::is_polygon_soup_a_polygon_mesh(faces));
 
     PMP::polygon_soup_to_polygon_mesh(points, faces, output_mesh,
                                       CGAL::parameters::default_values(),
@@ -1343,6 +1337,7 @@ private:
         const Cell_handle conflict_cell = m_tr.locate(steiner_point, lt, li, lj, nh);
         CGAL_assertion(lt != Triangulation::VERTEX);
 
+#ifdef CGAL_AW3_USE_SORTED_PRIORITY_QUEUE
         // Using small vectors like in Triangulation_3 does not bring any runtime improvement
         std::vector<Facet> boundary_facets;
         std::vector<Cell_handle> conflict_zone;
@@ -1353,7 +1348,6 @@ private:
                             std::back_inserter(boundary_facets),
                             std::back_inserter(conflict_zone));
 
-#ifdef CGAL_AW3_USE_SORTED_PRIORITY_QUEUE
         // Purge the queue of facets that will be deleted/modified by the Steiner point insertion,
         // and which might have been gates
         for(const Cell_handle& cch : conflict_zone)

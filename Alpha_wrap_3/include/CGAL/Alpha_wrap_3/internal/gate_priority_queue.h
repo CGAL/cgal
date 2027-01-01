@@ -132,23 +132,26 @@ class Gate
   : public Gate_steiner_info<Tr>
 #endif
 {
-  using Facet = typename Tr::Facet;
   using FT = typename Tr::Geom_traits::FT;
 
+  using Facet = typename Tr::Facet;
+  using Cell_handle = typename Tr::Cell_handle;
+
 private:
-  Facet m_facet, m_mirror_facet;
+  Facet m_facet;
+  Cell_handle m_mirror_cell;
   const unsigned int m_erase_counter_mem;
   const unsigned int m_mirror_erase_counter_mem;
 
 public:
   // Constructors
   Gate(const Facet& facet,
-       const Tr& tr)
+       const Tr&)
     :
       m_facet(facet),
-      m_mirror_facet(tr.mirror_facet(facet)),
+      m_mirror_cell(facet.first->neighbor(facet.second)),
       m_erase_counter_mem(m_facet.first->erase_counter()),
-      m_mirror_erase_counter_mem(m_mirror_facet.first->erase_counter())
+      m_mirror_erase_counter_mem(m_mirror_cell->erase_counter())
   {
   }
 
@@ -158,7 +161,7 @@ public:
   bool is_zombie() const
   {
     return (m_facet.first->erase_counter() != m_erase_counter_mem) ||
-           (m_mirror_facet.first->erase_counter() != m_mirror_erase_counter_mem);
+           (m_mirror_cell->erase_counter() != m_mirror_erase_counter_mem);
   }
 };
 
