@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Arrangement_on_surface_2_benchmarks)
 find_package(Boost CONFIG ${BOOST_MIN_VERSION} REQUIRED COMPONENTS program_options)
 find_package(CGAL REQUIRED OPTIONAL_COMPONENTS Qt6)
@@ -16,3 +16,8 @@ target_link_libraries(bench_arr_polylines PRIVATE CGAL::CGAL Boost::program_opti
 add_executable(bench_arr_polylines_rational bench_arr_polylines.cpp)
 target_compile_definitions(bench_arr_polylines_rational PRIVATE CGAL_BENCH_KERNEL=2)
 target_link_libraries(bench_arr_polylines_rational PRIVATE CGAL::CGAL Boost::program_options)
+
+# Performance of the operations that go through the arrangement geometry
+# traits; used, e.g., to compare builds before and after a change.
+add_executable(arr_traits_benchmark arr_traits_benchmark.cpp)
+target_link_libraries(arr_traits_benchmark PRIVATE CGAL::CGAL)

@@ -1,7 +1,7 @@
 # Created by the script cgal_create_cmake_script
 # This is the CMake script for compiling a CGAL application.
 
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Linear_cell_complex_Tests)
 
 find_package(CGAL REQUIRED)
@@ -62,3 +62,9 @@ create_single_source_cgal_program(test_plane_graph_alias.cpp ${hfiles})
 target_compile_definitions(test_plane_graph_alias PRIVATE CGAL_NO_DEPRECATION_WARNINGS)
 
 create_single_source_cgal_program(lcc_test_hook_operator.cpp)
+
+create_single_source_cgal_program(lcc_graphics_scene_values.cpp)
+
+create_single_source_cgal_program(lcc_scaled_jacobian_test.cpp)
+
+create_single_source_cgal_program(lcc_graphics_scene_shared_faces.cpp)

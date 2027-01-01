@@ -331,10 +331,11 @@ _insert(const Polygon_2& pgn, Arrangement_on_surface_2 & arr)
   Curve_const_iterator curr = itr_pair.first;
   Curve_const_iterator end  = itr_pair.second;
 
+  const auto* traits = arr.traits_adaptor();
   const Arr_parameter_space  ps_x =
-    m_traits_adaptor.parameter_space_in_x_2_object()(*curr, ARR_MIN_END);
+    traits->parameter_space_in_x_2_object()(*curr, ARR_MIN_END);
   const Arr_parameter_space  ps_y =
-    m_traits_adaptor.parameter_space_in_y_2_object()(*curr, ARR_MIN_END);
+    traits->parameter_space_in_y_2_object()(*curr, ARR_MIN_END);
 
   Object obj_f;
   if ((ps_x == ARR_INTERIOR) && (ps_y == ARR_INTERIOR))
@@ -372,31 +373,13 @@ _insert(const Polygon_2& pgn, Arrangement_on_surface_2 & arr)
     curr_he = first_he->twin();
   }
 
-  Curve_const_iterator temp = curr;
-  ++temp;
-  if (temp == end) // a polygon with circular arcs may have only
-                  // two edges (full circle for example)
-  {
-    /*Halfedge_handle he =
-      arr.insert_at_vertices(*temp, curr_he, first_he);*/
-    bool new_face_created = false;
-    bool dummy_swapped_predecessors = false;
-    Halfedge_handle he = accessor.insert_at_vertices_ex (curr_he,
-                                                         *temp, (cmp_ends(*temp) == CGAL::SMALLER ? ARR_LEFT_TO_RIGHT : ARR_RIGHT_TO_LEFT),
-                                                         first_he->next(),
-                                                         new_face_created,
-                                                         dummy_swapped_predecessors);
-    // TODO EBEB 2012-08-06 do we have to care if order has been swapped,
-    // or do we have to disallow swapping?
+  // A closed polygon has at least two x-monotone edges (a polygon with
+  // circular arcs may have only two, e.g. a full circle). The case of two
+  // edges is handled by the general code below: the loop is skipped and the
+  // second edge closes the face.
+  CGAL_assertion(std::next(curr) != end);
 
-    CGAL_assertion(new_face_created);
-    CGAL_assertion((he->face() != he->twin()->face()));
-
-    he->face()->set_contained(true);
-    return;
-  }
-
-  //The polygon has 3 or more edges
+  // loop for polygon with at least 3 edges
   Curve_const_iterator last = end;
   --last;
   for(++curr ; curr != last; ++curr)
@@ -617,7 +600,7 @@ template <class Traits_, class TopTraits_, class ValidationPolicy>
   polygons_with_holes(OutputIterator out) const
 {
   typedef Arr_bfs_scanner<Arrangement_on_surface_2, OutputIterator>     Arr_bfs_scanner;
-  Arr_bfs_scanner scanner(this->m_traits, out);
+  Arr_bfs_scanner scanner(this->m_traits.get(), out);
   scanner.scan(*(this->m_arr));
   return (scanner.output_iterator());
 }
@@ -633,7 +616,7 @@ template <class Traits_, class TopTraits_, class ValidationPolicy>
     Arr_bfs_scanner;
   //counting_output_operator CTOR requires a parameter
   std::size_t cc = 0;
-  Arr_bfs_scanner scanner(this->m_traits, Counting_output_iterator(&cc));
+  Arr_bfs_scanner scanner(this->m_traits.get(), Counting_output_iterator(&cc));
   scanner.scan(*(this->m_arr));
   return (scanner.output_iterator().current_counter());
 }
@@ -686,7 +669,7 @@ template <class Traits_, class TopTraits_, class ValidationPolicy>
   typedef Arr_bfs_scanner<Arrangement_on_surface_2, OutputItr>     Arr_bfs_scanner;
 
   OutputItr oi (pgn);
-  Arr_bfs_scanner scanner(this->m_traits, oi);
+  Arr_bfs_scanner scanner(this->m_traits.get(), oi);
 
 
   Ccb_halfedge_const_circulator ccb_of_pgn = get_boundary_of_polygon(f);

@@ -166,9 +166,9 @@ ch_bykat_with_threshold(InputIterator   first, InputIterator last,
   PointIterator           r;
   PointIterator           Pbegin, Pend;
 
-  P.push_back(Point_2() );
+  P.push_back(Point_2(CGAL::ORIGIN) );
   std::copy(first,last,std::back_inserter(P));
-  P.push_back(Point_2() );
+  P.push_back(Point_2(CGAL::ORIGIN) );
   Pbegin = std::next(P.begin());
   Pend   = std::prev(P.end());
   ch_we_point(Pbegin, Pend, l, r, ch_traits);

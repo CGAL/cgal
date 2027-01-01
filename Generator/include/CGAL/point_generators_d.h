@@ -173,7 +173,7 @@ points_on_cube_grid_d( int dimension, double a,
     }
 
     double base = -a;  // Left and bottom boundary.
-    double step = 2*a/(m-1);
+    double step = (m == 1) ? 0. : 2*a/(m-1);
     std::vector<int> indices(dimension);
     std::vector<double> coord(dimension);
 
@@ -187,10 +187,9 @@ points_on_cube_grid_d( int dimension, double a,
       for(j=0; j< dimension; ++j) {
         coord[j]=base+step*indices[j];
       }
-      *o = creator(coord.begin(), coord.end() );
+      *o++ = creator(coord.begin(), coord.end() );
       ++i;
       if (i==n) break;
-      ++o;
       // find index to increment
       for ( j=0; j < dimension; ++j) if ( indices[j]<m-1 ) break;
       // increment and reset smaller indices

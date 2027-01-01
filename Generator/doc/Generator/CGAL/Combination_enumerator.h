@@ -46,7 +46,7 @@ Combination_enumerator(const Combination_enumerator & combi);
 Returns the `i`-th element of the current combination.
 \pre `0 <= i < number_of_elements()`
 */
-const CombinationElement & operator[](int i);
+const CombinationElement & operator[](int i) const;
 
 /// @}
 
@@ -57,25 +57,25 @@ const CombinationElement & operator[](int i);
 /*!
 Returns the size of the enumerated combinations (the parameter `k` from the class' constructor).
 */
-int number_of_elements();
+int number_of_elements() const;
 
 /*!
 Returns the smallest element of the source range. (the parameter `first` of the
 constructor of the class).
 */
-const CombinationElement & min_element();
+const CombinationElement & min_element() const;
 
 /*!
 Returns the successor to the largest element of the source range (the parameter `beyond` of
 the constructor of the class).
 */
-const CombinationElement & beyond_element();
+const CombinationElement & beyond_element() const;
 
 
 /*!
 Returns `true` if and only if all combinations have been enumerated.
 */
-bool finished();
+bool finished() const;
 
 
 /// @}

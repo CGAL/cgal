@@ -95,7 +95,7 @@ namespace Polygon_mesh_processing {
 *   \cgalParamNBegin{use_safety_constraints}
 *     \cgalParamDescription{If `true`, vertex moves that would worsen the mesh are ignored.}
 *     \cgalParamType{Boolean}
-*     \cgalParamDefault{`false`}
+*     \cgalParamDefault{`true`}
 *   \cgalParamNEnd
 *
 *   \cgalParamNBegin{use_Delaunay_flips}
