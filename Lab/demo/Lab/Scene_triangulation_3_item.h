@@ -134,6 +134,8 @@ public:
   void show_spheres(bool b);
   void computeIntersection();
   void set_cut_edge(bool b);
+  void copy_cut_plane();
+  void paste_cut_plane();
 
   virtual QPixmap graphicalToolTip() const override;
 
