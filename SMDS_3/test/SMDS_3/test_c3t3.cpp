@@ -70,6 +70,8 @@ struct Tester
     assert(c3t3.facets_in_complex_begin() == c3t3.facets_in_complex_end());
     assert(c3t3.number_of_cells_in_complex() == 0);
     assert(c3t3.number_of_facets_in_complex() == 0);
+    assert(c3t3.number_of_cells_in_subdomain(Subdomain_index(1)) == 0);
+    assert(c3t3.number_of_facets_in_patch(Surface_patch_index(0,1)) == 0);
 
     //-------------------------------------------------------
     // Data generation : fill a triangulation with 4 vertices
@@ -375,6 +377,41 @@ struct Tester
     assert ( std::distance(subdomain_cit_bis,cend) == 1 );
     assert ( c3t3.subdomain_index(subdomain_cit_bis) == subdomain_index_bis );
 
+    assert ( c3t3.cells_in_complex_begin(subdomain_index) ==
+             c3t3.cells_in_complex_end(subdomain_index) );
+    assert ( std::distance(c3t3.cells_in_complex_begin(subdomain_index_bis),
+                           c3t3.cells_in_complex_end(subdomain_index_bis)) == 1 );
+
+    const C3t3& const_c3t3 = c3t3;
+    assert ( const_c3t3.number_of_cells_in_subdomain(subdomain_index) == 0 );
+    assert ( const_c3t3.number_of_cells_in_subdomain(subdomain_index_bis) == 1 );
+    // the default index means "not in the complex"
+    assert ( const_c3t3.number_of_cells_in_subdomain(Subdomain_index()) == 0 );
+
+    // decrementing the past-the-end iterator must respect the index,
+    // whatever the order of the cells
+    {
+      C3t3 c3t3_two_cells;
+      Tr& tr2 = c3t3_two_cells.triangulation();
+      tr2.insert(p1);
+      tr2.insert(p2);
+      tr2.insert(p3);
+      tr2.insert(p4);
+      tr2.insert(Weighted_point(0,0,-1));
+      assert ( tr2.number_of_finite_cells() == 2 );
+      Cell_handle first = tr2.finite_cells_begin();
+      Cell_handle second = std::next(tr2.finite_cells_begin());
+      c3t3_two_cells.add_to_complex(first, subdomain_index);
+      c3t3_two_cells.add_to_complex(second, subdomain_index_bis);
+
+      typename C3t3::Cells_in_complex_iterator it = c3t3_two_cells.cells_in_complex_end(subdomain_index);
+      --it;
+      assert ( Cell_handle(it) == first );
+      it = c3t3_two_cells.cells_in_complex_end(subdomain_index_bis);
+      --it;
+      assert ( Cell_handle(it) == second );
+    }
+
     // -----------------------------------
     // Test surface patch iterators
     // -----------------------------------
@@ -399,6 +436,21 @@ struct Tester
     assert ( std::distance(patch_fit_bis,fend) == 1 );
     assert ( c3t3.surface_patch_index(*patch_fit) == surface_patch_index );
     assert ( c3t3.surface_patch_index(*patch_fit_bis) == surface_patch_index_bis );
+
+    // decrementing the past-the-end iterator must respect the index
+    {
+      typename C3t3::Facets_in_complex_iterator it = c3t3.facets_in_complex_end(surface_patch_index);
+      --it;
+      assert ( c3t3.surface_patch_index(*it) == surface_patch_index );
+      typename C3t3::Facets_in_complex_iterator it_bis = c3t3.facets_in_complex_end(surface_patch_index_bis);
+      --it_bis;
+      assert ( c3t3.surface_patch_index(*it_bis) == surface_patch_index_bis );
+    }
+
+    assert ( const_c3t3.number_of_facets_in_patch(surface_patch_index) == 3 );
+    assert ( const_c3t3.number_of_facets_in_patch(surface_patch_index_bis) == 1 );
+    // the default index means "not in the complex"
+    assert ( const_c3t3.number_of_facets_in_patch(Surface_patch_index()) == 0 );
 
     std::ofstream out_medit("test-medit.mesh");
     CGAL::IO::write_MEDIT(out_medit, c3t3);

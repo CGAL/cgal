@@ -1024,6 +1024,18 @@ public:
     return number_of_cells_in_complex();
   }
   /**
+  * returns the number of cells which belong to the subdomain of index \p index.
+  * The count is not cached: all the cells of the triangulation are visited.
+  */
+  size_type number_of_cells_in_subdomain(const Subdomain_index& index) const
+  {
+    size_type nb = 0;
+    for(Cell_handle c : cells_in_complex())
+      if(subdomain_index(c) == index)
+        ++nb;
+    return nb;
+  }
+  /**
   * returns the number of surface facets of the complex
   */
   size_type number_of_facets_in_complex() const { return number_of_facets_; }
@@ -1033,6 +1045,18 @@ public:
   size_type number_of_facets() const
   {
     return number_of_facets_in_complex();
+  }
+  /**
+  * returns the number of facets which belong to the surface patch of index \p index.
+  * The count is not cached: all the finite facets of the triangulation are visited.
+  */
+  size_type number_of_facets_in_patch(const Surface_patch_index& index) const
+  {
+    size_type nb = 0;
+    for(const Facet& f : facets_in_complex())
+      if(surface_patch_index(f) == index)
+        ++nb;
+    return nb;
   }
   /**
    * returns the number of edges of the complex
@@ -1400,10 +1424,10 @@ public:
   }
 
   /// returns the past-the-end iterator for the cells of the 3D complex
-  Cells_in_complex_iterator cells_in_complex_end() const
+  Cells_in_complex_iterator cells_in_complex_end(const Subdomain_index& index = Subdomain_index()) const
   {
     return CGAL::filter_iterator(tr_.all_cells_end(),
-                                 Cell_not_in_complex(*this));
+                                 Cell_not_in_complex(*this, index));
   }
 
   /// returns a `Facets_in_complex_iterator` to the first facet of the 2D complex
@@ -1423,10 +1447,10 @@ public:
   }
 
   /// returns past-the-end iterator on facet of the 2D complex
-  Facets_in_complex_iterator facets_in_complex_end(const Surface_patch_index = Surface_patch_index()) const
+  Facets_in_complex_iterator facets_in_complex_end(const Surface_patch_index& index = Surface_patch_index()) const
   {
     return CGAL::filter_iterator(tr_.finite_facets_end(),
-      Facet_iterator_not_in_complex(*this));
+      Facet_iterator_not_in_complex(*this, index));
   }
 
   /// returns a `Edges_in_complex_iterator` to the first edge of the 1D complex
@@ -1447,10 +1471,10 @@ public:
   }
 
   /// returns past-the-end iterator on edges of the 1D complex
-  Edges_in_complex_iterator edges_in_complex_end(const Curve_index& = Curve_index()) const
+  Edges_in_complex_iterator edges_in_complex_end(const Curve_index& index = Curve_index()) const
   {
     return CGAL::filter_iterator(this->triangulation().finite_edges_end(),
-                                 Edge_iterator_not_in_complex(*this));
+                                 Edge_iterator_not_in_complex(*this, index));
   }
 
   /// returns a `Vertices_in_complex_iterator` to the first vertex of the 0D complex
@@ -1471,10 +1495,10 @@ public:
   }
 
   /// returns past-the-end iterator on vertices of the 0D complex
-  Vertices_in_complex_iterator vertices_in_complex_end() const
+  Vertices_in_complex_iterator vertices_in_complex_end(const Corner_index& index = Corner_index()) const
   {
     return CGAL::filter_iterator(corners_.end(),
-                                 Vertex_iterator_not_in_complex(*this));
+                                 Vertex_iterator_not_in_complex(*this, index));
   }
 
   /*!
