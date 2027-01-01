@@ -127,7 +127,7 @@ public:
   using Shared_geometry_traits = std::shared_ptr<const Traits_2>;
 
 protected:
-  // The traits, shared with the arrangements of the set and of its copies. Traits given by the caller are not owned.
+  // The traits, shared with the arrangements of the set and of its copies. Traits given by reference are copied.
   Shared_geometry_traits m_traits;
 
 
@@ -148,9 +148,9 @@ public:
     m_arr(new Aos_2(m_traits))
   {}
 
-  // constructs with traits object
+  // constructs with traits object; the set keeps a copy of the traits
   Gps_on_surface_base_2(const Traits_2& tr) :
-    m_traits(_non_owning(tr)),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits))
   {}
 
@@ -188,7 +188,7 @@ public:
 
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_2& pgn, const Traits_2& tr) :
-    m_traits(_non_owning(tr)),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn, *m_traits);
     _insert(pgn, *m_arr);
@@ -213,7 +213,7 @@ public:
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes,
                                  const Traits_2& tr) :
-    m_traits(_non_owning(tr)),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn_with_holes,*m_traits);
     _insert(pgn_with_holes, *m_arr);
@@ -225,11 +225,6 @@ protected:
     m_traits(arr->shared_geometry_traits()),
     m_arr(arr)
    {}
-
-  /*! wraps traits owned by the caller in a non-owning shared pointer.
-   */
-  static Shared_geometry_traits _non_owning(const Traits_2& tr)
-  { return Shared_geometry_traits(std::shared_ptr<void>(), &tr); }
 
 public:
   // destructs
@@ -281,14 +276,14 @@ public:
   // tests for intersection with a simple polygon
   bool do_intersect(const Polygon_2& pgn) const {
     ValidationPolicy::is_valid(pgn, *m_traits);
-    Self other(pgn, *m_traits);
+    Self other(pgn, m_traits);
     return do_intersect(other);
   }
 
   // tests for intersection with a polygon with holes
   bool do_intersect(const Polygon_with_holes_2& pgn_with_holes) const {
     ValidationPolicy::is_valid(pgn_with_holes, *m_traits);
-    Self other(pgn_with_holes, *m_traits);
+    Self other(pgn_with_holes, m_traits);
     return do_intersect(other);
   }
 
