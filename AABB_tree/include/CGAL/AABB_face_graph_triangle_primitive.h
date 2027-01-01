@@ -61,19 +61,15 @@ class AABB_face_graph_triangle_primitive
                                              std::pair<typename boost::graph_traits<FaceGraph>::face_descriptor, const FaceGraph*> >,
                         Triangle_from_face_descriptor_map<
                           FaceGraph,
-                          typename Default::Get<VertexPointPMap,
-                                                typename boost::property_map< FaceGraph,
-                                                                              vertex_point_t>::const_type >::type>,
+                          typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<FaceGraph> >::type>,
                         One_point_from_face_descriptor_map<
                           FaceGraph,
-                          typename Default::Get<VertexPointPMap,
-                                                typename boost::property_map< FaceGraph,
-                                                                              vertex_point_t>::const_type >::type>,
+                          typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<FaceGraph> >::type>,
                         OneFaceGraphPerTree,
                         CacheDatum >
 #endif
 {
-  typedef typename Default::Get<VertexPointPMap, typename boost::property_map< FaceGraph, vertex_point_t>::const_type >::type VertexPointPMap_;
+  typedef typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<FaceGraph> >::type VertexPointPMap_;
   typedef typename boost::graph_traits<FaceGraph>::face_descriptor FD;
   typedef std::conditional_t<OneFaceGraphPerTree::value, FD, std::pair<FD, const FaceGraph*> > Id_;
 

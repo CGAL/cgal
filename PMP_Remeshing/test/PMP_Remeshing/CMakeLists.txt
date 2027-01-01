@@ -15,6 +15,7 @@ create_single_source_cgal_program("remeshing_with_isolated_constraints_test.cpp"
 create_single_source_cgal_program("test_mesh_smoothing.cpp")
 create_single_source_cgal_program("triangulate_faces_test.cpp")
 create_single_source_cgal_program("triangulate_faces_hole_filling_dt3_test.cpp")
+create_single_source_cgal_program("test_external_vertex_point_map.cpp")
 create_single_source_cgal_program("triangulate_faces_hole_filling_all_search_test.cpp")
 
 find_package(Eigen3 QUIET)

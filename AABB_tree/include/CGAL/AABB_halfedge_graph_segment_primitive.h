@@ -75,19 +75,15 @@ class AABB_halfedge_graph_segment_primitive
                                               std::pair<typename boost::graph_traits<HalfedgeGraph>::edge_descriptor, const HalfedgeGraph*> >,
                             Segment_from_edge_descriptor_map<
                               HalfedgeGraph,
-                              typename Default::Get<VertexPointPMap,
-                                                    typename boost::property_map< HalfedgeGraph,
-                                                                                  vertex_point_t>::const_type >::type >,
+                              typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<HalfedgeGraph> >::type >,
                             Source_point_from_edge_descriptor_map<
                               HalfedgeGraph,
-                              typename Default::Get<VertexPointPMap,
-                                                    typename boost::property_map< HalfedgeGraph,
-                                                                                  vertex_point_t>::const_type >::type >,
+                              typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<HalfedgeGraph> >::type >,
                             OneHalfedgeGraphPerTree,
                             CacheDatum >
 #endif
 {
-  typedef typename Default::Get<VertexPointPMap,typename boost::property_map< HalfedgeGraph,vertex_point_t>::const_type >::type  VertexPointPMap_;
+  typedef typename Default::Lazy_get<VertexPointPMap, BGL::internal::Get_const_vertex_point_map<HalfedgeGraph> >::type  VertexPointPMap_;
   typedef typename boost::graph_traits<HalfedgeGraph>::edge_descriptor ED;
   typedef std::conditional_t<OneHalfedgeGraphPerTree::value, ED, std::pair<ED, const HalfedgeGraph*> > Id_;
 

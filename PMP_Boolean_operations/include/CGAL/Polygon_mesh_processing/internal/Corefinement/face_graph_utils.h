@@ -363,13 +363,23 @@ struct Dummy_default_vertex_point_map
   }
 };
 
+template <class VPM, class Point_3>
+struct Has_point_type
+  : public std::is_same<Point_3, typename boost::property_traits<VPM>::value_type>
+{};
+
+// no vertex point map provided, and `PolygonMesh` has no internal one
+template <class Point_3>
+struct Has_point_type<boost::cgal_no_property::type, Point_3>
+  : public std::false_type
+{};
+
 template <class Point_3, class NamedParameters, class PolygonMesh>
 struct TweakedGetVertexPointMap
 {
   typedef typename GetVertexPointMap<PolygonMesh,
                                      NamedParameters>::type Default_map;
-  typedef typename std::is_same<Point_3,
-    typename boost::property_traits<Default_map>::value_type>::type Use_default_tag;
+  typedef typename Has_point_type<Default_map, Point_3>::type Use_default_tag;
 
   typedef std::conditional_t<
     Use_default_tag::value,

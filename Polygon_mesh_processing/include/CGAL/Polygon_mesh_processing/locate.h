@@ -1351,33 +1351,29 @@ template <typename TriangleMesh,
           int dim = CGAL::Ambient_dimension<Point>::value>
 struct Point_to_Point_3 // 2D case
 {
-  typedef typename GetGeomTraits<TriangleMesh>::type::Point_3    Point_3;
+  typedef typename CGAL::Kernel_traits<Point>::Kernel::Point_3   Point_3;
 
   Point_3 operator()(const Point& p) const { return Point_3(p.x(), p.y(), 0); }
 };
 
-template <typename TriangleMesh>
-struct Point_to_Point_3<TriangleMesh,
-                        typename GetGeomTraits<TriangleMesh>::type::Point_3,
-                        3> // 3D case with nothing to do
-{
-  typedef typename GetGeomTraits<TriangleMesh>::type::Point_3    Point_3;
-
-  const Point_3& operator()(const Point_3& p) const { return p; }
-};
-
 template <typename TriangleMesh, typename Point>
-struct Point_to_Point_3<TriangleMesh, Point, 3> // Generic 3D case
+struct Point_to_Point_3<TriangleMesh, Point, 3> // 3D case
 {
-  typedef typename GetGeomTraits<TriangleMesh>::type::Point_3    Point_3;
+  typedef typename CGAL::Kernel_traits<Point>::Kernel::Point_3   Point_3;
 
-  Point_3 operator()(const Point& p) const { return Point_3(p.x(), p.y(), p.z()); }
+  decltype(auto) operator()(const Point& p) const
+  {
+    if constexpr (std::is_same_v<Point, Point_3>)
+      return (p); // nothing to do
+    else
+      return Point_3(p.x(), p.y(), p.z());
+  }
 };
 
-template <typename TriangleMesh>
+template <typename TriangleMesh, typename NamedParameters = parameters::Default_named_parameters>
 struct Ray_to_Ray_3 // 2D case
 {
-  typedef typename GetGeomTraits<TriangleMesh>::type                       Geom_traits;
+  typedef typename GetGeomTraits<TriangleMesh, NamedParameters>::type      Geom_traits;
   typedef typename Geom_traits::Ray_2                                      Ray_2;
   typedef typename Geom_traits::Ray_3                                      Ray_3;
   typedef Point_to_Point_3<TriangleMesh, typename Geom_traits::Point_2>    P2_to_P3;
@@ -1794,7 +1790,7 @@ locate_with_AABB_tree(const typename internal::Location_traits<TriangleMesh, Nam
 
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters>::const_type              VertexPointMap;
   typedef internal::Point_to_Point_3_VPM<TriangleMesh, VertexPointMap>                       WrappedVPM;
-  typedef internal::Ray_to_Ray_3<TriangleMesh>                                               R_to_R3;
+  typedef internal::Ray_to_Ray_3<TriangleMesh, NamedParameters>                              R_to_R3;
 
   typedef typename CGAL::AABB_face_graph_triangle_primitive<TriangleMesh, Point3VPM>         Primitive;
   typedef typename CGAL::AABB_traits_3<Geom_traits, Primitive>                               AABB_traits;
@@ -1903,7 +1899,7 @@ template <typename TriangleMesh, typename NamedParameters = parameters::Default_
 Face_location<TriangleMesh, FT>
 locate(const Ray& ray,
 #else
-typename internal::Location_traits<TriangleMesh>::Face_location
+typename internal::Location_traits<TriangleMesh, NamedParameters>::Face_location
 locate(const typename internal::Location_traits<TriangleMesh, NamedParameters>::Ray& ray,
 #endif
        const TriangleMesh& tm,

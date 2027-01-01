@@ -409,8 +409,7 @@ void isotropic_remeshing(const FaceRange& faces
 * activated (to match the constrained edge length required by the
 * remeshing algorithm to be guaranteed to terminate)
 *
-* @tparam PolygonMesh model of `MutableFaceGraph` that
-*         has an internal property map for `CGAL::vertex_point_t`.
+* @tparam PolygonMesh model of `MutableFaceGraph`
 * @tparam EdgeRange range of `boost::graph_traits<PolygonMesh>::%edge_descriptor`,
 *   model of `Range`. Its iterator type is `InputIterator`.
 * @tparam SizingFunction model of `PMPSizingField`

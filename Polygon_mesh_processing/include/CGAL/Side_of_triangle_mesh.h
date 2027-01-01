@@ -90,10 +90,9 @@ class Side_of_triangle_mesh
                                                        GeomTraits,
                                                        VertexPointMap_>
                                      >::type AABB_tree_;
-  typedef typename Default::Get<VertexPointMap_,
-                                typename boost::property_map<TriangleMesh,
-                                                             vertex_point_t>::const_type>::type
-                                  VertexPointMap;
+  typedef typename Default::Lazy_get<VertexPointMap_,
+                                     BGL::internal::Get_const_vertex_point_map<TriangleMesh>
+                                    >::type                 VertexPointMap;
   typedef typename GeomTraits::Point_3 Point;
 
   //members
