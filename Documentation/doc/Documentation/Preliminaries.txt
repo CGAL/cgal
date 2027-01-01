@@ -77,6 +77,14 @@ found in the C++ standard, which serve as a formal description of the interface 
 required of template arguments. The concept-model pattern provides the philosophical framework
 for designing generic libraries like \cgal.
 
+Most concepts are documented in the reference manual of the package that uses them.
+The concepts that are not specific to a package are listed in \ref PkgManualConcepts,
+which is divided into three groups:
+
+- \ref PkgManualConceptsCpp, such as `CopyConstructible` or `ForwardIterator`,
+- \ref PkgManualConceptsCGAL, such as `AdaptableUnaryFunction` or `RandomAccessContainer`,
+- \ref PkgManualConceptsBoost, such as `ReadWritePropertyMap` or `BidirectionalGraph`.
+
 \section preliminaries_secchecks Checks
 
 Much of the \cgal code contains assert statements for preconditions, and postconditions of functions
