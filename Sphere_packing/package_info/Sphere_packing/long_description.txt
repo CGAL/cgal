@@ -1,0 +1,1 @@
+Computes a dense packing of non-overlapping spheres inside a closed triangle mesh using GPU-accelerated ProtoSphere.
