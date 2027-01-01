@@ -322,8 +322,9 @@ void refine_with_plane(PolygonMesh& pm,
                                    && is_default_parameter<NamedParameters, internal_np::edge_is_marked_map_t>::value
                                    && is_default_parameter<NamedParameters, internal_np::vertex_oriented_side_map_t>::value;
   if(use_convex_specialization){
-    halfedge_descriptor he = internal::find_crossing_edge(pm, plane, np);
-    internal::refine_convex_with_plane(pm, plane, he, np);
+    halfedge_descriptor he = internal::find_crossing_edge(pm, plane, np, BGT::null_face(), false);
+    if(he != BGT::null_halfedge())
+      internal::refine_convex_with_plane(pm, plane, he, np, /*triangulate_both_sides=*/true);
     return;
   }
 
