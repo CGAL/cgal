@@ -729,6 +729,9 @@ public:
   // so only the edges between vertices of dimension 0 or 1 are tested.
   void spatial_sort_triangulation()
   {
+    if constexpr (!std::is_same_v<CellSelector, All_cells_selected<Tr>>)
+      return;
+
     if (tr().dimension() != 3)
       return;
 
