@@ -23,6 +23,9 @@
 #ifndef TEST_TRIANGULATION_ITERATORS_C
 #define TEST_TRIANGULATION_ITERATORS_C
 
+#include <array>
+#include <cassert>
+
 template < class Triangulation >
 typename Triangulation::size_type
 _test_cls_face_iterator( const Triangulation &T );
@@ -95,6 +98,7 @@ _test_cls_face_iterator( const Triangulation &T )
     f = *fit;
     fh = fit;
     vh = fit->vertex(0);
+    assert((T.vertices(fh) == std::array<Vertex_handle, 3>{fh->vertex(0), fh->vertex(1), fh->vertex(2)}));
     n_finite++;
   }
   assert(n_finite == T.number_of_faces());
@@ -138,6 +142,7 @@ _test_cls_vertex_iterator( const Triangulation &T )
        ++vit) {
     v = *vit;
     vh = vit;
+    assert(T.vertices(vh)[0] == vh);
     fh = vit->face();
     nv++;
   }
@@ -195,6 +200,7 @@ _test_cls_edge_iterator( const Triangulation &T )
   typedef typename Triangulation::Finite_edges_iterator
                                   Finite_edges_iterator;
   typedef typename Triangulation::Edge     Edge;
+  typedef typename Triangulation::Vertex_handle   Vertex_handle;
   typedef typename Triangulation::Face_handle     Face_handle;
   typedef typename Triangulation::size_type      size_type;
 
@@ -211,6 +217,9 @@ _test_cls_edge_iterator( const Triangulation &T )
        ++eit){
     e = *eit;
     fh = eit->first;
+    assert((T.vertices(e) ==
+            std::array<Vertex_handle, 2>{fh->vertex(T.ccw(e.second)), fh->vertex(T.cw(e.second))}));
+    assert(T.vertices(e) == T.vertices(fh, e.second));
     ne++;
   }
 

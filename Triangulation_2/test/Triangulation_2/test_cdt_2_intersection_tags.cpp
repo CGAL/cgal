@@ -481,14 +481,12 @@ struct Intersection_tag_test
   }
 };
 
+template <class CDT>
 void test_exception()
 {
-  using CDT = CGAL::Constrained_Delaunay_triangulation_2<Epick, CGAL::Default, CGAL::No_constraint_intersection_tag>;
   using Point = Epick::Point_2;
 
-  static_assert(std::is_base_of_v<std::exception, CDT::Intersection_of_constraints_exception>);
-  static_assert(std::is_same_v<CGAL::Constrained_Delaunay_triangulation_2<Epick>::Intersection_tag,
-                               CGAL::No_constraint_intersection_requiring_constructions_tag>); // default tag
+  static_assert(std::is_base_of_v<std::exception, typename CDT::Intersection_of_constraints_exception>);
 
   auto check_what = [](const std::string& expected, auto insert) {
     try
@@ -497,7 +495,7 @@ void test_exception()
       insert(t);
       failure("no exception, instead of: " + expected);
     }
-    catch(const CDT::Intersection_of_constraints_exception& e)
+    catch(const typename CDT::Intersection_of_constraints_exception& e)
     {
       const std::string what = e.what();
       if(what.find(expected) == std::string::npos)
@@ -530,7 +528,13 @@ void test_exception()
 
 int main()
 {
-  test_exception();
+  static_assert(std::is_same_v<CGAL::Constrained_Delaunay_triangulation_2<Epick>::Intersection_tag,
+                               CGAL::No_constraint_intersection_requiring_constructions_tag>); // default tag
+
+  using CDT = CGAL::Constrained_Delaunay_triangulation_2<Epick, CGAL::Default, CGAL::No_constraint_intersection_tag>;
+  test_exception<CGAL::Constrained_triangulation_2<Epick, CGAL::Default, CGAL::No_constraint_intersection_tag>>();
+  test_exception<CDT>();
+  test_exception<CGAL::Constrained_triangulation_plus_2<CDT>>();
 
   Intersection_tag_test<Epick> epick;
   Intersection_tag_test<Epeck> epeck;

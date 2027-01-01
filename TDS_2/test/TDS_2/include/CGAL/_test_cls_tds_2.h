@@ -22,6 +22,7 @@
 
 
 #include <cassert>
+#include <array>
 #include <fstream>
 #include <CGAL/use.h>
 #include <CGAL/_test_cls_tds_vertex.h>
@@ -620,6 +621,7 @@ _test_tds_iterators( const Tds&  tds)
        ++vitp) {
    v = *vitp;
    vh = vitp;
+   assert(tds.vertices(vh)[0] == vh);
    fh = vitp->face();
    nv += 1;
   }
@@ -638,6 +640,7 @@ _test_tds_iterators( const Tds&  tds)
     f = *fitp;
     fh = fitp;
     vh = fitp->vertex(0);
+    assert((tds.vertices(fh) == std::array<Vertex_handle, 3>{fh->vertex(0), fh->vertex(1), fh->vertex(2)}));
     nf += 1;
   }
   assert(nf == tds.number_of_faces());
@@ -653,6 +656,9 @@ _test_tds_iterators( const Tds&  tds)
        ++eitp) {
     e = *eitp;
     fh = eitp->first;
+    assert((tds.vertices(e) ==
+            std::array<Vertex_handle, 2>{fh->vertex(tds.ccw(e.second)), fh->vertex(tds.cw(e.second))}));
+    assert(tds.vertices(e) == tds.vertices(fh, e.second));
     ne += 1;
   }
   assert(ne == tds.number_of_edges());

@@ -7,6 +7,8 @@
 #include <CGAL/point_generators_2.h>
 #include <CGAL/use.h>
 
+#include <array>
+
 template <class T>
 void test_constructor()
 {
@@ -239,6 +241,10 @@ void test_iterators()
        eit != t_const.edges_end(); ++eit)
     {
       ++size;
+      const auto [fh, i] = *eit;
+      assert((t_const.vertices(*eit) ==
+              std::array<typename T::Vertex_handle, 2>{fh->vertex(T::ccw(i)), fh->vertex(T::cw(i))}));
+      assert(t_const.vertices(*eit) == t_const.vertices(fh, i));
     }
   assert(size == t_const.number_of_stored_edges());
   size = 0;
@@ -262,6 +268,11 @@ void test_iterators()
        fit != t_const.faces_end(); ++fit)
     {
       ++size;
+      typename T::Face_handle fh = fit;
+      typename T::Vertex_handle vh = fh->vertex(0);
+      assert((t_const.vertices(fh) ==
+              std::array<typename T::Vertex_handle, 3>{vh, fh->vertex(1), fh->vertex(2)}));
+      assert(t_const.vertices(vh)[0] == vh);
     }
   assert(size == t_const.number_of_stored_faces());
   size = 0;

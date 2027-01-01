@@ -26,7 +26,6 @@
 #include <utility>
 
 #include <CGAL/Compact_container.h>
-#include <CGAL/IO/io_tags.h>
 #include <CGAL/assertions.h>
 #include <CGAL/Triangulation_2.h>
 #include <CGAL/Constrained_triangulation_face_base_2.h>
