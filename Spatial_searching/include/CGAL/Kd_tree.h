@@ -362,6 +362,7 @@ public:
     if (Enable_points_cache::value)
     {
       typename SearchTraits::Construct_cartesian_const_iterator_d construct_it = traits_.construct_cartesian_const_iterator_d_object();
+      CGAL_assertion(points_cache.empty());
       points_cache.reserve(dim_ * pts.size());
       for (std::size_t i = 0; i < pts.size(); ++i)
         points_cache.insert(points_cache.end(), construct_it(ptstmp[i]), construct_it(ptstmp[i], 0));
@@ -451,6 +452,7 @@ public:
       internal_nodes.clear();
       leaf_nodes.clear();
       data.clear();
+      points_cache.clear();
       delete bbox;
       built_ = false;
     }
@@ -548,7 +550,14 @@ private:
       iterator lasti = lnode->end() - 1;
       if (pi != lasti) {
         // Hack to get a non-const iterator
-        std::iter_swap(pts.begin()+(pi-pts.begin()), pts.begin()+(lasti-pts.begin()));
+        const std::ptrdiff_t pi_idx = pi - pts.begin();
+        const std::ptrdiff_t lasti_idx = lasti - pts.begin();
+        std::iter_swap(pts.begin() + pi_idx, pts.begin() + lasti_idx);
+        if (Enable_points_cache::value) {
+          std::swap_ranges(points_cache.begin() + pi_idx * dim_,
+                           points_cache.begin() + (pi_idx + 1) * dim_,
+                           points_cache.begin() + lasti_idx * dim_);
+        }
       }
       lnode->drop_last_point();
     } else if (!equal_to_p(*lnode->begin())) {

@@ -440,7 +440,7 @@ namespace CGAL {
         // With cache
         bool search_in_leaf(typename Tree::Leaf_node_const_handle node, Tag_true, bool search_furthest)
         {
-          typename Tree::iterator it_node_point = node->begin(), it_node_point_end = node->end();
+          typename Tree::iterator it_node_point = node->begin();
           typename std::vector<FT>::const_iterator cache_point_begin = m_tree.cache_begin() + m_dim*(it_node_point - m_tree.begin());
 
           for (; it_node_point != node->end(); ++it_node_point)
