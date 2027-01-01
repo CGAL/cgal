@@ -31,7 +31,7 @@ std::size_t peel_slivers(C3T3& c3t3,
 template<typename C3T3, typename CellSelector>
 std::size_t peel_slivers(C3T3& c3t3,
                          const typename C3T3::Triangulation::Geom_traits::FT& sliver_angle,
-                         const CellSelector& cell_selector)
+                         CellSelector& cell_selector)
 {
   using FT = typename C3T3::Triangulation::Geom_traits::FT;
   using Cell_handle = typename C3T3::Triangulation::Cell_handle;
@@ -102,6 +102,7 @@ std::size_t peel_slivers(C3T3& c3t3,
     }
 
     c3t3.remove_from_complex(c);
+    put(cell_selector, c, false);
     ++nb_slivers_peel;
   }
 
@@ -124,8 +125,8 @@ std::size_t peel_slivers(C3T3 & c3t3,
   const typename C3T3::Triangulation::Geom_traits::FT & sliver_angle)
 {
   using Tr = typename C3T3::Triangulation;
-  return peel_slivers(c3t3, sliver_angle,
-    CGAL::Tetrahedral_remeshing::internal::All_cells_selected<Tr>());
+  CGAL::Tetrahedral_remeshing::internal::All_cells_selected<Tr> all_cells_selected;
+  return peel_slivers(c3t3, sliver_angle, all_cells_selected);
 }
 
 

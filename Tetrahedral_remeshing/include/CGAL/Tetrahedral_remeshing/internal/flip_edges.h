@@ -1860,6 +1860,11 @@ std::size_t flipBoundaryEdges(
     const Facet& f0 = boundary_facets[0];
     const Facet& f1 = boundary_facets[1];
 
+    // facets between selected and non-selected cells are on the boundary
+    // of the selection, but they may not belong to the complex
+    if (!c3t3.is_in_complex(f0) || !c3t3.is_in_complex(f1))
+      continue;
+
     // find 3rd and 4th vertices to flip on surface
     const Vertex_handle vh2 = third_vertex(f0, vh0, vh1, tr);
     const Vertex_handle vh3 = third_vertex(f1, vh0, vh1, tr);

@@ -152,7 +152,7 @@ public:
     , m_protect_boundaries(protect_boundaries)
     , m_cell_selector(cell_selector)
     , m_visitor(visitor)
-    , m_vertex_smoother(sizing, cell_selector, protect_boundaries, smooth_constrained_edges)
+    , m_vertex_smoother(sizing, m_cell_selector, protect_boundaries, smooth_constrained_edges)
     , m_c3t3_pbackup(NULL)
     , m_tr_pbackup(&tr)
   {
@@ -183,7 +183,7 @@ public:
     , m_protect_boundaries(protect_boundaries)
     , m_cell_selector(cell_selector)
     , m_visitor(visitor)
-    , m_vertex_smoother(sizing, cell_selector, protect_boundaries, smooth_constrained_edges)
+    , m_vertex_smoother(sizing, m_cell_selector, protect_boundaries, smooth_constrained_edges)
     , m_c3t3_pbackup(&c3t3)
     , m_tr_pbackup(NULL)
   {
@@ -729,6 +729,9 @@ public:
   // so only the edges between vertices of dimension 0 or 1 are tested.
   void spatial_sort_triangulation()
   {
+    if constexpr (!std::is_same_v<CellSelector, All_cells_selected<Tr>>)
+      return;
+
     if (tr().dimension() != 3)
       return;
 

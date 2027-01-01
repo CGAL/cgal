@@ -131,7 +131,7 @@ rectangular_3_center_2_type1(
   P_below_right pt_b_r =
     t.construct_point_2_below_right_implicit_point_2_object();
 
-  // initialize best radius so far
+  // initialize best side length (2 * radius) so far
   rad = sdist(v(r, 2), v(r, 0));
   // init to prevent default constructor requirement
   Point bestpoint = *f;
@@ -851,9 +851,6 @@ rectangular_3_center_2_type2(
   typename Operations::Construct_iso_rectangle_2
   rect = op.construct_iso_rectangle_2_object();
 
-  typename Operations::Construct_vertex_2
-  v = op.construct_vertex_2_object();
-
   typename Operations::Less_x_2 less_x_2 = op.less_x_2_object();
   typename Operations::Less_y_2 less_y_2 = op.less_y_2_object();
 
@@ -863,7 +860,7 @@ rectangular_3_center_2_type2(
   // the range [s, e) defines the point set P
   RandomAccessIterator s = f;
   RandomAccessIterator e = l;
-  // a flag to indicate whether we need to search the radius
+  // a flag to indicate whether we need to search the side length
   // in the final brute-force step or not
   bool radius_is_known = false;
 
@@ -871,7 +868,7 @@ rectangular_3_center_2_type2(
   Rectangle Q_t, Q_r;
   bool Q_t_empty = true, Q_r_empty = true;
 
-  // lower bound for the diameter (2 * radius)
+  // lower bound for the side length (2 * radius)
   // also store the corresponding positions of q_t and q_r
   FT rho_max = 0, rho_min = -1, q_t_q_r_cover_at_rho_min = 0;
   Point q_t_at_rho_max(CGAL::ORIGIN), q_r_at_rho_max(CGAL::ORIGIN),
@@ -880,7 +877,7 @@ rectangular_3_center_2_type2(
 
 #ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
   {
-    // First try whether the best radius so far can be reached at all
+    // First try whether the best side length so far can be reached at all
     RandomAccessIterator m =
       partition(f, l, [&rad, &op](const Point& p){ return rad > op.delta()(p); });
     IP pos = min_max_element(m, l, op.compare_x(), op.compare_y());
@@ -1064,14 +1061,9 @@ rectangular_3_center_2_type2(
     std::nth_element(m + 1, m + 1 + cutoff, b1, op.greater_y_2_object());
     Point y_max_cutoff = *(m + 1 + cutoff);
 
-    Point Pmin = v(rect(x_min_cutoff, y_min_cutoff),
-                   less_x_2(x_min_cutoff, y_min_cutoff) ?
-                   less_y_2(x_min_cutoff, y_min_cutoff) ? 3 : 0
-                   : less_y_2(x_min_cutoff, y_min_cutoff) ? 2 : 1);
-    Point Pmax = v(rect(x_max_cutoff, y_max_cutoff),
-                   less_x_2(x_max_cutoff, y_max_cutoff) ?
-                   less_y_2(x_max_cutoff, y_max_cutoff) ? 1 : 2
-                   : less_y_2(x_max_cutoff, y_max_cutoff) ? 0 : 3);
+    // x of the first point, y of the second point
+    Point Pmin = op.pt_a_r()(x_min_cutoff, y_min_cutoff, FT(0)); // abusing pt_at_r with 0 because there is no cp
+    Point Pmax = op.pt_a_r()(x_max_cutoff, y_max_cutoff, FT(0));
 
     Rectangle B = rect(Pmin, Pmax);
 
@@ -1140,7 +1132,7 @@ CGAL_3CENTER_REPEAT_CHECK:
       // no covering
       if (b1 - s < cutoff) {
         // in degenerate situations it can happen that the number of
-        // points in R is too small => decrease radius and check again
+        // points in R is too small => decrease side length and check again
         --s_b;
         CGAL_assertion(!loopcheck);
         CGAL_assertion(s != s_b);
@@ -1165,7 +1157,12 @@ CGAL_3CENTER_REPEAT_CHECK:
 
     // we still have a covering
 
-    if (s_b == s) {
+    // the points in [s_u, s_b] are at the same distance from the corner
+    RandomAccessIterator s_u =
+      partition(s, s_b,
+                [&op, s_b](const Point& p){ return op.delta()(p) < op.delta()(*s_b); });
+
+    if (s_u == s) {
       CGAL_expensive_assertion_code(
         std::vector< Point > tmppts(f, l);
         RandomAccessIterator ii =
@@ -1212,24 +1209,26 @@ CGAL_3CENTER_REPEAT_CHECK:
       continue;
     }
 
-    // we have to take the next smaller radius
+    // we have to take the next smaller side length
     RandomAccessIterator next =
-      max_element_if(s, s_b,
-                     [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); },
-                     [&op, s_b](const Point& p){ return op.delta()(*s_b) != op.delta()(p); });
+      max_element(s, s_u,
+                  [&op](const Point& p1, const Point& p2){ return op.delta()(p1) < op.delta()(p2); });
     rho_max = op.delta()(*s_b);
     q_t_at_rho_max = q_t, q_r_at_rho_max = q_r;
     CGAL_assertion(op.delta()(*next) < op.delta()(*s_b));
-    q_t_afap = op.update_x_square(q_t_afap, *s_b);
-    q_r_afap = op.update_y_square(q_r_afap, *s_b);
+    // these get uncovered now
+    for (RandomAccessIterator it = s_u; it != s_b + 1; ++it) {
+      q_t_afap = op.update_x_square(q_t_afap, *it);
+      q_r_afap = op.update_y_square(q_r_afap, *it);
+    }
     q_t = op.place_x_square(q_t_afap, r, op.delta()(*next));
     q_r = op.place_y_square(q_r_afap, r, op.delta()(*next));
 
     // again check for covering
     auto le_delta_next = [&op, next](const FT& v){ return op.delta()(*next) >= v; };
-    b2 = partition(s_b, e,
+    b2 = partition(s_u, e,
                    [&op, &le_delta_next, &q_t](const Point& p){ return le_delta_next( op.distance()(q_t,p) ); });
-    b1 = partition(s_b, b2,
+    b1 = partition(s_u, b2,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
     b3 = partition(b2, e,
                    [&op, &le_delta_next, &q_r](const Point& p){ return le_delta_next( op.distance()(q_r,p) ); });
@@ -1298,9 +1297,9 @@ CGAL_3CENTER_REPEAT_CHECK:
         (!Q_r_empty && op.compute_y_distance(q_r, Q_r) > rho_max)) {
       rho_max = max BOOST_PREVENT_MACRO_SUBSTITUTION (op.compute_x_distance(q_t, Q_t),
                                op.compute_y_distance(q_r, Q_r));
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-      CGAL_assertion(rho_max <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+      // keep the best covering so far if this one is not better
+      if (rho_max >= rad)
+        return o;
       rad = rho_max;
       *o++ = op.construct_corner_square(r, rad / FT(2));
       *o++ = op.construct_x_square(q_t, rad / FT(2));
@@ -1361,7 +1360,7 @@ CGAL_3CENTER_REPEAT_CHECK:
   // rho_min corresponds to a non-covering with
   //   - q_t_at_rho_min is the corr. position of q_t,
   //   - q_r_at_rho_min is the corr. position of q_r and
-  //   - q_t_q_r_cover_at_rho_min is the radius needed to
+  //   - q_t_q_r_cover_at_rho_min is the side length needed to
   //     cover Q_t and Q_r
   //   - the range [s_at_rho_min, e_at_rho_min) contains the points
   //     still to be covered
@@ -1395,9 +1394,10 @@ CGAL_3CENTER_REPEAT_CHECK:
   } else
     q_t = q_t_at_rho_min, q_r = q_r_at_rho_min;
 
-#ifndef CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
-  CGAL_assertion(rad_2 <= rad);
-#endif // ! CGAL_3COVER_NO_CHECK_OPTIMUM_FIRST
+  // keep the best covering so far if this one is not better, e.g.,
+  // if two squares are already sufficient to achieve it
+  if (rad_2 >= rad)
+    return o;
   rad = rad_2;
   *o++ = op.construct_corner_square(r, rad / FT(2));
   *o++ = op.construct_x_square(q_t, rad / FT(2));
