@@ -80,6 +80,7 @@ class LessThanComparable {};
 /// The concept `AdaptableFunctor` defines an adaptable functor, that is, a functor that can be
 /// used with function object adaptors such as binders and composers.
 ///
+/// See Section \ref preliminaries_secfunctors for what is called a functor in \cgal.
 class AdaptableFunctor {};
 
 /// \ingroup PkgManualConceptsCGAL
