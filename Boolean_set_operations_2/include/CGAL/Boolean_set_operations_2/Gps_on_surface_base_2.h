@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include <CGAL/license/Boolean_set_operations_2.h>
 
@@ -121,11 +122,13 @@ private:
 
   using Point_location = typename Arrangement_on_surface_2::Topology_traits::Default_point_location_strategy;
 
-protected:
-  using Shared_traits = std::shared_ptr<const Traits_2>;
+public:
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = std::shared_ptr<const Traits_2>;
 
+protected:
   // The traits, shared with the arrangements of the set and of its copies. Traits given by the caller are not owned.
-  Shared_traits m_traits;
+  Shared_geometry_traits m_traits;
 
 
   Aos_2* m_arr;         // the underlying arrangement
@@ -138,6 +141,12 @@ public:
     m_arr(new Aos_2(m_traits))
   {}
 
+
+  // constructs with a shared traits object; the set (co-)owns the traits
+  explicit Gps_on_surface_base_2(Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
+    m_arr(new Aos_2(m_traits))
+  {}
 
   // constructs with traits object
   Gps_on_surface_base_2(const Traits_2& tr) :
@@ -169,6 +178,14 @@ public:
     _insert(pgn, *m_arr);
   }
 
+  // constructs from a polygon and a shared traits object
+  Gps_on_surface_base_2(const Polygon_2& pgn, Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
+    m_arr(new Aos_2(m_traits)) {
+    ValidationPolicy::is_valid(pgn, *m_traits);
+    _insert(pgn, *m_arr);
+  }
+
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_2& pgn, const Traits_2& tr) :
     m_traits(_non_owning(tr)),
@@ -182,6 +199,14 @@ public:
     m_traits(std::make_shared<Traits_2>()),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn_with_holes,*m_traits);
+    _insert(pgn_with_holes, *m_arr);
+  }
+
+  // constructs from a polygon with holes and a shared traits object
+  Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes, Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
+    m_arr(new Aos_2(m_traits)) {
+    ValidationPolicy::is_valid(pgn_with_holes, *m_traits);
     _insert(pgn_with_holes, *m_arr);
   }
 
@@ -203,7 +228,8 @@ protected:
 
   /*! wraps traits owned by the caller in a non-owning shared pointer.
    */
-  static Shared_traits _non_owning(const Traits_2& tr) { return Shared_traits(std::shared_ptr<void>(), &tr); }
+  static Shared_geometry_traits _non_owning(const Traits_2& tr)
+  { return Shared_geometry_traits(std::shared_ptr<void>(), &tr); }
 
 public:
   // destructs
