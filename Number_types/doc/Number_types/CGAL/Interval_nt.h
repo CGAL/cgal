@@ -222,6 +222,14 @@ functions. The macros `CGAL_FE_TONEAREST`, `CGAL_FE_TOWARDZERO`,
 `CGAL_FE_UPWARD` and `CGAL_FE_DOWNWARD` are the values corresponding
 to the rounding modes.
 
+On platforms without directed rounding modes, the macro
+`CGAL_ALWAYS_ROUND_TO_NEAREST` must be defined before including any \cgal
+header. The rounding mode is then never changed, and each computed bound is
+instead moved outward to the next `double`. The inclusion property still
+holds, but operations are slower and intervals are wider, so that filtered
+predicates resort to exact arithmetic more often. This macro is defined
+automatically when compiling to WebAssembly (for example with Emscripten).
+
 */
 
 /// @{

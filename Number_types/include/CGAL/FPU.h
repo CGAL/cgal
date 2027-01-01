@@ -53,6 +53,12 @@ extern "C" {
 #  include <fenv.h>
 #endif
 
+// WebAssembly has no directed rounding modes. With Emscripten, fesetround()
+// reports success but has no effect.
+#if defined __wasm__ && !defined CGAL_ALWAYS_ROUND_TO_NEAREST
+#  define CGAL_ALWAYS_ROUND_TO_NEAREST
+#endif
+
 
 // Some useful constants
 
@@ -148,7 +154,7 @@ inline double IA_opacify(double x)
   // etc.
   // This seems to produce code that is ok (not optimal but better than
   // volatile). In case of trouble, use volatile instead.
-# ifdef CGAL_HAS_SSE2
+# if defined CGAL_HAS_SSE2 && !defined __wasm__
   asm volatile ("" : "+x"(x) );
 # elif (defined __VFP_FP__ && !defined __SOFTFP__) || defined __aarch64__
   // ARM
@@ -461,6 +467,17 @@ typedef unsigned long FPU_CW_t;
 #define CGAL_FE_TOWARDZERO   (0xC00000)
 #define CGAL_FE_UPWARD       (0x400000)
 #define CGAL_FE_DOWNWARD     (0x800000)
+
+#elif defined __wasm__
+// The rounding mode is always to nearest. Do not rely on <fenv.h>: with WASI
+// it only defines FE_TONEAREST.
+#define CGAL_IA_SETFPCW(CW) CGAL_USE(CW)
+#define CGAL_IA_GETFPCW(CW) CW = CGAL_FE_TONEAREST
+typedef int FPU_CW_t;
+#define CGAL_FE_TONEAREST    (0x0)
+#define CGAL_FE_TOWARDZERO   (0x1)
+#define CGAL_FE_UPWARD       (0x2)
+#define CGAL_FE_DOWNWARD     (0x3)
 
 #else
 // This is a version following the ISO C99 standard, which aims at portability.
