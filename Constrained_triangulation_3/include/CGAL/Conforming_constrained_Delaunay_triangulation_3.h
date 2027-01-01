@@ -565,8 +565,8 @@ concept Range_of_polygon_3 = std::ranges::common_range<Polygons>
       && Polygon_3<std::ranges::range_value_t<Polygons>, Kernel>;
 #endif // concepts
 
-template <class DSC, bool Const>
-struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_and_info_tag>
+template <class DSC, bool Const, typename Tr>
+struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_and_info_tag<Tr>>
   : public Output_rep<CGAL::internal::CC_iterator<DSC, Const>>
 {
   int offset = 0;
@@ -577,7 +577,7 @@ struct Output_rep<CGAL::internal::CC_iterator<DSC, Const>, With_point_and_info_t
 
   using Base::Base;
 
-  Output_rep(const CC_iterator& it, With_point_and_info_tag tag)
+  Output_rep(const CC_iterator& it, With_point_and_info_tag<Tr> tag)
     : Base(it), offset(tag.offset)
   {
   }
@@ -2094,11 +2094,11 @@ public:
     return {min_distance, vertices_of_min_edge};
   }
 
-  static void print_minimum_distance_info(const Min_distance_result& min_dist) {
+  void print_minimum_distance_info(const Min_distance_result& min_dist) const {
     std::cout << "Min distance between vertices: " << min_dist.min_distance << '\n'
               << "  between vertices:          : "
-              << CGAL::IO::oformat(min_dist.vertices_of_min_edge[0], CGAL::With_point_tag{}) << "    "
-              << CGAL::IO::oformat(min_dist.vertices_of_min_edge[1], CGAL::With_point_tag{}) << "\n\n";
+              << with_point(min_dist.vertices_of_min_edge[0]) << "    "
+              << with_point(min_dist.vertices_of_min_edge[1]) << "\n\n";
   }
 
   struct Constraint_distance_result {
@@ -2190,10 +2190,10 @@ public:
     if(this->debug().display_statistics()) {
       std::cout << "Min distance between constraint segment and vertex: " << min_distance << '\n'
             << "  between segment                                 : "
-            << CGAL::IO::oformat(min_va, CGAL::With_point_tag{}) << "    "
-            << CGAL::IO::oformat(min_vb, CGAL::With_point_tag{}) << '\n'
+            << with_point(min_va) << "    "
+            << with_point(min_vb) << '\n'
             << "  and vertex                                      : "
-            << CGAL::IO::oformat(min_vertex, CGAL::With_point_tag{}) << "\n\n";
+            << with_point(min_vertex) << "\n\n";
     }
     this->check_segment_vertex_distance_or_throw(min_va, min_vb, min_vertex, min_distance);
   }
@@ -2209,8 +2209,8 @@ public:
     if(this->debug().display_statistics()) {
       std::cout << "Min distance between vertices: " << result.min_distance << '\n'
                 << "  between vertices           : "
-                << CGAL::IO::oformat(result.vertices_of_min_edge[0], CGAL::With_point_tag{}) << "    "
-                << CGAL::IO::oformat(result.vertices_of_min_edge[1], CGAL::With_point_tag{}) << "\n\n";
+                << with_point(result.vertices_of_min_edge[0]) << "    "
+                << with_point(result.vertices_of_min_edge[1]) << "\n\n";
     }
     this->check_vertex_vertex_distance_or_throw(result.vertices_of_min_edge[0],
                                                 result.vertices_of_min_edge[1],
@@ -2310,9 +2310,9 @@ private:
       auto insert_constraint_in_cdt_2 = [&](const auto& va, const auto& vb) {
         if(this->debug().input_faces()) {
           std::cerr << "cdt_2.insert_constraint ("
-                    << IO::oformat(va->info().vertex_handle_3d, with_point_and_info)
+                    << with_point_and_info(va->info().vertex_handle_3d)
                     << " , "
-                    << IO::oformat(vb->info().vertex_handle_3d, with_point_and_info)
+                    << with_point_and_info(vb->info().vertex_handle_3d)
                     << ")\n";
         }
         auto cstr_id = cdt_2.insert_constraint(va, vb);
@@ -2714,9 +2714,9 @@ private:
 
         if(this->debug().regions()) {
           std::cerr << "Edge interior intersects region in face with vertices:\n  "
-                    << IO::oformat(fh->vertex(0)->info().vertex_handle_3d, with_point_and_info) << "\n  "
-                    << IO::oformat(fh->vertex(1)->info().vertex_handle_3d, with_point_and_info) << "\n  "
-                    << IO::oformat(fh->vertex(2)->info().vertex_handle_3d, with_point_and_info) << "\n";
+                    << with_point_and_info(fh->vertex(0)->info().vertex_handle_3d) << "\n  "
+                    << with_point_and_info(fh->vertex(1)->info().vertex_handle_3d) << "\n  "
+                    << with_point_and_info(fh->vertex(2)->info().vertex_handle_3d) << "\n";
         }
 
         return {1,
@@ -3010,7 +3010,7 @@ private:
     });
     CGAL_assume(vertex_above != Vertex_handle{});
     if(this->debug().regions()) {
-      std::cerr << "The vertex above the region is " << IO::oformat(vertex_above, with_point_and_info) << "\n";
+      std::cerr << "The vertex above the region is " << with_point_and_info(vertex_above) << "\n";
     }
 
     CGAL::unordered_flat_set<Facet, boost::hash<Facet>> remaining_facets_of_border(facets_of_border.begin(),
@@ -3027,9 +3027,9 @@ private:
       auto [c, i] = facet;
       if(this->debug().regions()) {
         std::cerr << "  stack facet " << (above_below == 1 ? "above" : "below") << ":  "
-                  << IO::oformat(c->vertex(tr().vertex_triple_index(i, 0)), with_point_and_info) << "  "
-                  << IO::oformat(c->vertex(tr().vertex_triple_index(i, 1)), with_point_and_info) << "  "
-                  << IO::oformat(c->vertex(tr().vertex_triple_index(i, 2)), with_point_and_info) << "\n";
+                  << with_point_and_info(c->vertex(tr().vertex_triple_index(i, 0))) << "  "
+                  << with_point_and_info(c->vertex(tr().vertex_triple_index(i, 1))) << "  "
+                  << with_point_and_info(c->vertex(tr().vertex_triple_index(i, 2))) << "\n";
       }
 
       if(above_below == 1) {
@@ -3086,14 +3086,14 @@ private:
           if(remaining_facets_of_border.erase(neighbor_facet) > 0) {
             if(this->debug().regions()) {
               std::cerr << "  -> stack push new facet " << (next_facet_is_above_below == 1 ? "above" : "below") << ":  "
-                        << IO::oformat(neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 0)),
-                                       with_point_and_info)
+                        << with_point_and_info(
+                               neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 0)))
                         << "  "
-                        << IO::oformat(neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 1)),
-                                       with_point_and_info)
+                        << with_point_and_info(
+                               neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 1)))
                         << "  "
-                        << IO::oformat(neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 2)),
-                                       with_point_and_info)
+                        << with_point_and_info(
+                               neighbor_facet.first->vertex(tr().vertex_triple_index(neighbor_facet.second, 2)))
                         << "\n";
             }
             stack.push({neighbor_facet, next_facet_is_above_below});
@@ -3139,7 +3139,7 @@ private:
           if(is_marked(v, Vertex_marker::CAVITY)) {
             clear_mark(v, Vertex_marker::CAVITY);
             if(this->debug().regions()) {
-              std::cerr << "  " << IO::oformat(v, with_point_and_info) << "\n";
+              std::cerr << "  " << with_point_and_info(v) << "\n";
             }
           }
         }
@@ -3209,7 +3209,7 @@ private:
     if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
       std::cerr << "region_border_vertices.size() = " << region_border_vertices.size() << "\n";
       for(auto v : region_border_vertices) {
-        std::cerr << cdt_3_format("  {}\n", IO::oformat(v, with_point));
+        std::cerr << cdt_3_format("  {}\n", with_point(v));
       }
       std::ofstream out(cdt_3_format("dump_border_edges_region_{}_{}.polylines.txt", face_index, region_index));
       out.precision(17);
@@ -3284,13 +3284,13 @@ private:
         if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
           std::cerr << cdt_3_format
               ("NOTE: diagonal: {:.6} {:.6}  {} in tr\n",
-              IO::oformat(*diagonal.begin(), with_point),
-              IO::oformat(*std::next(diagonal.begin()), with_point),
+              with_point(*diagonal.begin()),
+              with_point(*std::next(diagonal.begin())),
               this->is_edge(*diagonal.begin(), *std::next(diagonal.begin())) ? "IS" : "is NOT");
           std::cerr << cdt_3_format(
               "NOTE: the other diagonal: {:.6} {:.6}  {} in tr\n",
-              IO::oformat(*other_diagonal.begin(), with_point),
-              IO::oformat(*std::next(other_diagonal.begin()), with_point),
+              with_point(*other_diagonal.begin()),
+              with_point(*std::next(other_diagonal.begin())),
               this->is_edge(*other_diagonal.begin(), *std::next(other_diagonal.begin())) ? "IS" : "is NOT");
           if(cdt_2.geom_traits().side_of_oriented_circle_2_object()(
                 (*region_border_vertices.begin())->point(), (*std::next(region_border_vertices.begin()))->point(),
@@ -3419,13 +3419,13 @@ private:
         std::cerr << "    ";
         auto vertices = tr().vertices(f);
         for(int i = 0; i < 3; ++i) {
-          std::cerr << IO::oformat(vertices[i], with_point_and_info) << "  ";
+          std::cerr << with_point_and_info(vertices[i]) << "  ";
         }
         std::cerr << "\n";
       }
       std::cerr << "  Vertices:\n";
       for(const auto& v : std::set(original_vertices_of_lower_cavity.begin(), original_vertices_of_lower_cavity.end())) {
-        std::cerr << "    " << IO::oformat(v, with_point_and_info) << "\n";
+        std::cerr << "    " << with_point_and_info(v) << "\n";
       }
       std::cerr << "Upper cavity:\n";
       std::cerr << "  Facets:\n";
@@ -3433,13 +3433,13 @@ private:
         std::cerr << "    ";
         auto vertices = tr().vertices(f);
         for(int i = 0; i < 3; ++i) {
-          std::cerr << IO::oformat(vertices[i], with_point_and_info) << "  ";
+          std::cerr << with_point_and_info(vertices[i]) << "  ";
         }
         std::cerr << "\n";
       }
       std::cerr << "  Vertices:\n";
       for(const auto& v : std::set(original_vertices_of_upper_cavity.begin(), original_vertices_of_upper_cavity.end())) {
-        std::cerr << "    " << IO::oformat(v, with_point_and_info) << "\n";
+        std::cerr << "    " << with_point_and_info(v) << "\n";
       }
     }
     auto register_internal_constrained_facet = [this](Facet f) { this->register_facet_to_be_constrained(f); };
@@ -3575,9 +3575,9 @@ private:
         CGAL_assertion(vt[0] != vt[2]);
         CGAL_assertion(vt[1] != vt[2]);
         std::cerr << cdt_3_format("outer map: Adding {}triple ({:.6}, {:.6}, {:.6})\n", extra,
-                                IO::oformat(vt[0], with_point),
-                                IO::oformat(vt[1], with_point),
-                                IO::oformat(vt[2], with_point));
+                                with_point(vt[0]),
+                                with_point(vt[1]),
+                                with_point(vt[2]));
         std::stringstream filename;
         filename << "dump_upper_outer_map_region_" << face_index << "_" << region_index << ".off";
         std::ofstream out(filename.str());
@@ -3643,9 +3643,9 @@ private:
         std::cerr << "upper_inner_map:\n";
         for(auto [vt, _] : upper_inner_map) {
           std::cerr << cdt_3_format("  {:.6}, {:.6}, {:.6})\n",
-                                  IO::oformat(vt[0], with_point),
-                                  IO::oformat(vt[1], with_point),
-                                  IO::oformat(vt[2], with_point));
+                                  with_point(vt[0]),
+                                  with_point(vt[1]),
+                                  with_point(vt[2]));
         }
       }
       this->copy_triangulation_into_hole(map_upper_cavity_vertices_to_ambient_vertices,
@@ -3678,9 +3678,9 @@ private:
         std::cerr << "outer_map:\n";
         for(auto [vt, _] : outer_map) {
           std::cerr << cdt_3_format("  {:.6}, {:.6}, {:.6})\n",
-                                  IO::oformat(vt[0], with_point),
-                                  IO::oformat(vt[1], with_point),
-                                  IO::oformat(vt[2], with_point));
+                                  with_point(vt[0]),
+                                  with_point(vt[1]),
+                                  with_point(vt[2]));
         }
         std::stringstream filename;
         filename << "dump_lower_outer_map_region_" << face_index << "_" << region_index << ".off";
@@ -3860,8 +3860,8 @@ private:
       if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
         std::cerr << cdt_3_format("inserted {}cavity vertex {:.6} -> {:.6}\n",
                                 extra,
-                                IO::oformat(cavity_v, with_point_and_info),
-                                IO::oformat(v, with_point_and_info));
+                                with_point_and_info(cavity_v),
+                                with_point_and_info(v));
       }
       return cavity_v;
     };
@@ -4064,8 +4064,8 @@ private:
     const auto mid = construct_midpoint(a, b);
     if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().Steiner_points()) {
       std::cerr << cdt_3_format("Inserting Steiner (midpoint) point {} of constrained edge ({:.6} , {:.6})\n",
-                              IO::oformat(mid), IO::oformat(va_3d, with_point_and_info),
-                              IO::oformat(vb_3d, with_point_and_info));
+                              IO::oformat(mid), with_point_and_info(va_3d),
+                              with_point_and_info(vb_3d));
     }
     auto&& contexts = this->constraint_hierarchy.contexts(va_3d, vb_3d);
     if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().verbose_special_cases()) {
@@ -4079,7 +4079,7 @@ private:
           {
             std::cerr << cdt_3_format("    {} {}\n",
                                      (vh_it == current) ? '>' : '-',
-                                     IO::oformat(*vh_it, with_point_and_info));
+                                     with_point_and_info(*vh_it));
           }
         }
       }
@@ -4121,8 +4121,8 @@ private:
       const bool is_3d = this->is_edge(va_3d, vb_3d);
       if constexpr(cdt_3_can_use_cxx20_format()) {
         if(this->debug().copy_triangulation_into_hole() || this->debug().conforming_validation()) {
-          std::cerr << cdt_3_format("Edge is 3D: {:6}  ({} , {})\n", is_3d, IO::oformat(va_3d, with_point_and_info),
-                                    IO::oformat(vb_3d, with_point_and_info));
+          std::cerr << cdt_3_format("Edge is 3D: {:6}  ({} , {})\n", is_3d, with_point_and_info(va_3d),
+                                    with_point_and_info(vb_3d));
         }
       }
       CGAL_assertion(is_3d || !cdt_2.is_constrained(edge));
@@ -4168,8 +4168,8 @@ private:
             const auto va_3d = va->info().vertex_handle_3d;
             const auto vb_3d = vb->info().vertex_handle_3d;
             std::cerr << cdt_3_format("    ({:.6} , {:.6})\n",
-                                      IO::oformat(va_3d, with_point_and_info),
-                                      IO::oformat(vb_3d, with_point_and_info));
+                                      with_point_and_info(va_3d),
+                                      with_point_and_info(vb_3d));
           }
         }
         const auto encroach_edge_opt =
@@ -4226,11 +4226,11 @@ public:
                 const auto v = tr().vertices(it);
                 std::cerr << "non-empty sphere at non-constrained facet (" << IO::oformat(Cell_handle(it))
                           << ", " << i << ") the cell is:\n  "
-                          << IO::oformat(v[0], with_point) << "\n  "
-                          << IO::oformat(v[1], with_point) << "\n  "
-                          << IO::oformat(v[2], with_point) << "\n  "
-                          << IO::oformat(v[3], with_point) << "\ncontains:\n  "
-                          << IO::oformat(n->vertex(n_index), with_point_and_info) << '\n';
+                          << with_point(v[0]) << "\n  "
+                          << with_point(v[1]) << "\n  "
+                          << with_point(v[2]) << "\n  "
+                          << with_point(v[3]) << "\ncontains:\n  "
+                          << with_point_and_info(n->vertex(n_index)) << '\n';
                 using EK = CGAL::Exact_predicates_exact_constructions_kernel;
                 const auto to_exact = CGAL::Cartesian_converter<Geom_traits, EK>();
                 const auto from_exact = CGAL::Cartesian_converter<EK, Geom_traits>();
@@ -4295,8 +4295,8 @@ public:
           test = this->is_edge(v1, v2);
           result = result && test;
           if(!test && verbose) {
-            std::cerr << "edge (" << IO::oformat(v1, with_point_and_info) << ", "
-                << IO::oformat(v2, with_point_and_info) << ") is not an edge" << std::endl;
+            std::cerr << "edge (" << with_point_and_info(v1) << ", "
+                << with_point_and_info(v2) << ") is not an edge" << std::endl;
           }
         }
       }
@@ -4306,8 +4306,8 @@ public:
         test = this->all_finite_edges[v1_index].find(v2)!= this->all_finite_edges[v1_index].end();
         result = result && test;
         if(!test && verbose) {
-          std::cerr << "finite edge (" << IO::oformat(v1, with_point_and_info) << ", "
-                    << IO::oformat(v2, with_point_and_info) << ") is not in the set all_finite_edges"
+          std::cerr << "finite edge (" << with_point_and_info(v1) << ", "
+                    << with_point_and_info(v2) << ") is not in the set all_finite_edges"
                     << std::endl;
         }
       }
@@ -4342,8 +4342,9 @@ public:
       try {
         fill_cdt_2(cdt_2, i);
         search_for_missing_subfaces(i);
-      } catch (typename CDT_2::Intersection_of_constraints_exception&) {
+      } catch (const typename CDT_2::Intersection_of_constraints_exception& e) {
         std::cerr << "ERROR: Intersection of constraints in face F#" << i << "\n";
+        std::cerr << "  details: " << e.what() << "\n";
         this->face_data[i].skip_face = true;
         dump_face_polygons(build_face_border_handles(face_borders(i)), i);
       } catch (Null_normal_error& e) {
@@ -4514,14 +4515,14 @@ public:
       {
         if constexpr (cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
           std::cerr << cdt_3_format("test_edge {}   {}   return {} {}\n",
-                                    IO::oformat(v0, with_point_and_info),
-                                    IO::oformat(v1, with_point_and_info),
+                                    with_point_and_info(v0),
+                                    with_point_and_info(v1),
                                     b,
                                     not_visited ? "(new)" : "(cached)");
           if(not_visited && b) {
-            std::cerr << "  triangle " << IO::oformat(triangle_vertices[0], with_point_and_info) << "\n"
-                      << "           " << IO::oformat(triangle_vertices[1], with_point_and_info) << "\n"
-                      << "           " << IO::oformat(triangle_vertices[2], with_point_and_info) << "\n";
+            std::cerr << "  triangle " << with_point_and_info(triangle_vertices[0]) << "\n"
+                      << "           " << with_point_and_info(triangle_vertices[1]) << "\n"
+                      << "           " << with_point_and_info(triangle_vertices[2]) << "\n";
           }
         }
         CGAL_USE(this, v0, v1, b, not_visited);
@@ -4549,8 +4550,8 @@ public:
           std::stringstream ss;
           ss.precision(std::cerr.precision());
           ss << "Error: detected a self-intersection.\n"
-                 "  The constrained edge (" << IO::oformat(v0, with_point_and_info)
-             << ", " << IO::oformat(v1, with_point_and_info)
+                 "  The constrained edge (" << with_point_and_info(v0)
+             << ", " << with_point_and_info(v1)
              << ") intersects the interior of the polygonal constraint #" << face_index
              << " (sub-region #" << region_index << ").\n"
              << "  The input data is either self-intersecting or the input"
@@ -4573,10 +4574,10 @@ public:
       if constexpr(cdt_3_can_use_cxx20_format()) if(this->debug().regions()) {
         std::cerr << cdt_3_format("test_cell #{}\n  {}\n  {}\n  {}\n  {}\n",
             cell->time_stamp(),
-            IO::oformat(cell->vertex(0), with_point_and_info),
-            IO::oformat(cell->vertex(1), with_point_and_info),
-            IO::oformat(cell->vertex(2), with_point_and_info),
-            IO::oformat(cell->vertex(3), with_point_and_info));
+            with_point_and_info(cell->vertex(0)),
+            with_point_and_info(cell->vertex(1)),
+            with_point_and_info(cell->vertex(2)),
+            with_point_and_info(cell->vertex(3)));
         indent_guards.emplace(CGAL::IO::make_indenting_guards("| ", std::cerr, std::cout, std::clog));
       }
       bool does_intersect = false;
@@ -4628,8 +4629,8 @@ public:
     // Dump intersecting edges information
     for(auto edge : intersecting_edges) {
       auto [v1, v2] = tr().vertices(edge);
-      std::cerr << cdt_3_format("  edge: {}   {}\n", IO::oformat(v1, with_point_and_info),
-                              IO::oformat(v2, with_point_and_info));
+      std::cerr << cdt_3_format("  edge: {}   {}\n", with_point_and_info(v1),
+                              with_point_and_info(v2));
     }
 
     // Dump upper and lower cavity facets
@@ -4652,7 +4653,7 @@ public:
       std::cerr << "  facet:  ";
       const auto facet_vertices = tr().vertices(facet);
       for(auto v: facet_vertices) {
-        std::cerr << IO::oformat(v, with_point_and_info) << "  ";
+        std::cerr << with_point_and_info(v) << "  ";
       }
       // This assertion is wrong, because there might be only one half-cavity and not a full cavity.
       // CGAL_assertion(!std::all_of(facet_vertices.begin(), facet_vertices.end(),
@@ -4676,19 +4677,15 @@ public:
     const auto to_exact = CGAL::Cartesian_converter<Geom_traits, EK>();
     const auto& cdt_2 = this->face_cdt_2(face_index);
 
-    auto of = [](auto&&... args) {
-      return IO::oformat(std::forward<decltype(args)>(args)..., with_point_and_info);
-    };
-
     auto indent_guard = CGAL::IO::make_indenting_guards("| ", std::cerr, std::cout, std::clog);
     std::cerr << cdt_3_format("intersecting edge #{}: ( {}   {} )\n"
                               "intersected triangle vertices: {}\n"
                               "                               {}\n"
                               "                               {}\n",
-                              edge_index, of(v_above), of(v_below),
-                              of(first_intersected_triangle_vertices[0]),
-                              of(first_intersected_triangle_vertices[1]),
-                              of(first_intersected_triangle_vertices[2]));
+                              edge_index, with_point_and_info(v_above), with_point_and_info(v_below),
+                              with_point_and_info(first_intersected_triangle_vertices[0]),
+                              with_point_and_info(first_intersected_triangle_vertices[1]),
+                              with_point_and_info(first_intersected_triangle_vertices[2]));
     dump_region(face_index, region_index, cdt_2);
 
     const auto p_above = this->point(v_above);
@@ -4723,7 +4720,8 @@ public:
         continue;
       }
       std::cerr << cdt_3_format("Test tetrahedron (#{}):\n  {}\n  {}\n  {}\n  {}\n", ch->time_stamp(),
-                                of(ch->vertex(0)), of(ch->vertex(1)), of(ch->vertex(2)), of(ch->vertex(3)));
+                                with_point_and_info(ch->vertex(0)), with_point_and_info(ch->vertex(1)),
+                                with_point_and_info(ch->vertex(2)), with_point_and_info(ch->vertex(3)));
       bool does_intersect_region = std::invoke([&]() {
         for(int i = 0; i < 4; ++i) {
           for(int j = i + 1; j < 4; ++j) {
@@ -4743,7 +4741,8 @@ public:
         exception_ostream()
             << cdt_3_format(
                    "ERROR: The following tetrahedron (#{}) does not intersect the region:\n  {}\n  {}\n  {}\n  {}",
-                   ch->time_stamp(), of(ch->vertex(0)), of(ch->vertex(1)), of(ch->vertex(2)), of(ch->vertex(3)))
+                   ch->time_stamp(), with_point_and_info(ch->vertex(0)), with_point_and_info(ch->vertex(1)),
+                   with_point_and_info(ch->vertex(2)), with_point_and_info(ch->vertex(3)))
             << std::endl;
       }
     }

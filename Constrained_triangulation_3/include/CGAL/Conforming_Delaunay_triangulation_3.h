@@ -292,8 +292,18 @@ public:
   using Locate_type = typename T_3::Locate_type;
 
   inline static With_offset_tag with_offset{ -1 };
-  inline static With_point_tag with_point{ {-1} };
-  inline static With_point_and_info_tag with_point_and_info{ { {-1} } };
+
+  // The two following functions return an object that can be written to a `std::ostream`.
+  // `t` can be a vertex handle or a `Triangulation_simplex_3`.
+  template <typename T>
+  auto with_point(const T& t) const {
+    return IO::oformat(t, With_point_tag<const T_3>{ {-1}, this });
+  }
+
+  template <typename T>
+  auto with_point_and_info(const T& t) const {
+    return IO::oformat(t, With_point_and_info_tag<const T_3>{ { {-1}, this } });
+  }
 
   Conforming_Delaunay_triangulation_3(const Geom_traits& gt = Geom_traits())
     : T_3(gt)
@@ -320,7 +330,7 @@ protected:
   auto display_vert(Vertex_handle v) const{
     std::stringstream os;
     os.precision(17);
-    os << IO::oformat(v, with_point);
+    os << with_point(v);
     return os.str();
   }
 
@@ -440,7 +450,7 @@ protected:
       // vertices as sub-constraints.
       std::for_each(tr().segment_traverser_simplices_begin(va, vb), tr().segment_traverser_simplices_end(),
                     [&, prev = Vertex_handle{}](auto simplex) mutable {
-                      // std::cerr << "- " << oformat(simplex, With_point_tag{}) << '\n';
+                      // std::cerr << "- " << with_point(simplex) << '\n';
                       if(simplex.dimension() == 0) {
                         const auto v = static_cast<Vertex_handle>(simplex);
                         v->ccdt_3_data().set_on_constraint(c_id);
@@ -625,8 +635,8 @@ public:
                          if constexpr (cdt_3_can_use_cxx20_format()) if(debug().conforming_validation()) {
                            std::cerr << cdt_3_format("is_conforming>> Edge is 3D: {}  ({} , {})\n",
                                                     is_edge,
-                                                    CGAL::IO::oformat(va, with_point_and_info),
-                                                    CGAL::IO::oformat(vb, with_point_and_info));
+                                                    with_point_and_info(va),
+                                                    with_point_and_info(vb));
                          }
                          return is_edge;
                        });
@@ -810,7 +820,7 @@ protected:
       ss << "insert_Steiner_point_on_subconstraint: Steiner point coincides with an existing vertex\n";
       ss << "  -> Steiner point: " << steiner_pt << '\n';
       ss << "     on constraint: " << display_vert(c_va) << "  -  " << display_vert(c_vb) << '\n';
-      ss << "  -> existing vertex: " << IO::oformat(other_v, with_point_and_info) << '\n';
+      ss << "  -> existing vertex: " << with_point_and_info(other_v) << '\n';
       if(other_v->ccdt_3_data().number_of_incident_constraints() > 0) {
         const auto c_id = other_v->ccdt_3_data().constrained_polyline_id(*this);
         const auto [c_va, c_vb] = constraint_extremities(c_id);
@@ -947,7 +957,7 @@ protected:
     };
     auto fill_encroaching_vertices = [&](const auto simplex) {
       if(debug().encroaching_vertices()) {
-        std::cerr << " - " << IO::oformat(simplex, With_point_tag{}) << '\n';
+        std::cerr << " - " << with_point(simplex) << '\n';
       }
       auto visit_cell = [&](Cell_handle cell) {
         for(int i = 0, end = this->tr().dimension() + 1; i < end; ++i) {

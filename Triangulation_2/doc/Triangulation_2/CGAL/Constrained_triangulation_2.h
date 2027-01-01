@@ -195,12 +195,10 @@ intersections between input constraints are dealt with.
 typedef Itag Intersection_tag;
 
 /*!
-Exception, derived from `std::exception`, thrown when the intersection tag is
-`No_constraint_intersection_tag` or `No_constraint_intersection_requiring_constructions_tag`,
-and the insertion of a point or of a constraint would break the conditions associated with the tag
-(see Section \ref PkgTriangulation2IntersectionTags).
+The type of the exception thrown when the insertion of a point or of a constraint would break the conditions
+associated with the intersection tag.
 */
-class Intersection_of_constraints_exception;
+typedef CGAL::Intersection_of_constraints_exception Intersection_of_constraints_exception;
 
 /// @}
 
@@ -367,5 +365,21 @@ Note that `ct` is first cleared.
 */
 template <typename  Traits, typename Tds, typename Itag>
 std::istream& operator>>(std::istream& is,Constrained_triangulation_2<Traits,Tds,Itag> Ct& ct);
+
+/*!
+\ingroup PkgTriangulation2TriangulationClasses
+
+Exception, derived from `std::runtime_error`, thrown when the intersection tag of a constrained triangulation is
+`No_constraint_intersection_tag` or `No_constraint_intersection_requiring_constructions_tag`,
+and the insertion of a point or of a constraint would break the conditions associated with the tag
+(see Section \ref PkgTriangulation2IntersectionTags).
+
+If the points of the triangulation can be written to a `std::ostream`, the string returned by `what()` contains the
+vertices or the point involved.
+
+\inherit std::runtime_error
+\relates Constrained_triangulation_2
+*/
+class Intersection_of_constraints_exception{};
 
 } /* end namespace CGAL */

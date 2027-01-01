@@ -25,6 +25,14 @@ Release date: June 2027
   arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
   other, which could produce wrong results or failed assertions.
 
+### [2D Triangulations](https://doc.cgal.org/6.4/Manual/packages.html#PkgTriangulation2)
+
+- The exception thrown when the insertion of a point or of a constraint in a constrained triangulation breaks the
+  conditions associated with its intersection tag is now the class
+  [`CGAL::Intersection_of_constraints_exception`](https://doc.cgal.org/6.4/Triangulation_2/classCGAL_1_1Intersection__of__constraints__exception.html),
+  derived from `std::runtime_error`. The nested type `Intersection_of_constraints_exception` of the triangulations is
+  now an alias of that class, and `what()` tells which constraints, vertices, or point are involved.
+
 ### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
 
 - Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query

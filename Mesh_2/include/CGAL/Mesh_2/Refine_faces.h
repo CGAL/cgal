@@ -15,6 +15,7 @@
 
 #include <CGAL/license/Mesh_2.h>
 
+#include <CGAL/Compact_container.h>
 #include <CGAL/assertions.h>
 #include <CGAL/boost/iterator/transform_iterator.hpp>
 #include <CGAL/Double_map.h>
@@ -107,6 +108,12 @@ protected:
 
   Mesh_2::Face_badness current_badness;
 
+  /** Returns an object that displays the vertex `v` and its point, when written to a `std::ostream`. */
+  auto with_point(Vertex_handle v) const
+  {
+    return IO::oformat(v, With_point_tag<const Tr>{{-1}, &triangulation_ref_impl()});
+  }
+
 public:
   /** \name CONSTRUCTORS */
 
@@ -194,9 +201,9 @@ public:
     auto v1 = f->vertex(1);
     auto v2 = f->vertex(2);
     std::cerr << "refinement_point_impl(Face: "
-              << IO::oformat(v0, With_point_tag{}) << ", "
-              << IO::oformat(v1, With_point_tag{}) << ", "
-              << IO::oformat(v2, With_point_tag{}) << ") = "
+              << with_point(v0) << ", "
+              << with_point(v1) << ", "
+              << with_point(v2) << ") = "
               << p << '\n';
 #endif // CGAL_MESH_2_DEBUG_BAD_FACES
     return p;
@@ -241,7 +248,7 @@ public:
                 zone.faces.begin(),
                 zone.faces.end());
 #ifdef CGAL_MESH_2_DEBUG_INSERTIONS
-    std::cerr << " inserted new vertex " << IO::oformat(v, With_point_tag{}) << std::endl;
+    std::cerr << " inserted new vertex " << with_point(v) << std::endl;
 #endif // CGAL_MESH_2_DEBUG_INSERTIONS
     return v;
   }
@@ -322,9 +329,9 @@ push_in_bad_faces(Face_handle fh, const Quality& q)
 {
 #ifdef CGAL_MESH_2_DEBUG_BAD_FACES
   std::cerr << "push_in_bad_faces("
-            << IO::oformat(fh->vertex(0), With_point_tag{}) << ", "
-            << IO::oformat(fh->vertex(1), With_point_tag{}) << ", "
-            << IO::oformat(fh->vertex(2), With_point_tag{}) << ")\n";
+            << with_point(fh->vertex(0)) << ", "
+            << with_point(fh->vertex(1)) << ", "
+            << with_point(fh->vertex(2)) << ")\n";
 #endif // CGAL_MESH_2_DEBUG_BAD_FACES
   CGAL_assertion_code
     (typename Geom_traits::Orientation_2 orientation =
@@ -344,9 +351,9 @@ remove_bad_face(Face_handle fh)
 {
 #ifdef CGAL_MESH_2_DEBUG_BAD_FACES
   std::cerr << "bad_faces.erase("
-            << IO::oformat(fh->vertex(0), With_point_tag{}) << ", "
-            << IO::oformat(fh->vertex(1), With_point_tag{}) << ", "
-            << IO::oformat(fh->vertex(2), With_point_tag{}) << ")\n";
+            << with_point(fh->vertex(0)) << ", "
+            << with_point(fh->vertex(1)) << ", "
+            << with_point(fh->vertex(2)) << ")\n";
 #endif // CGAL_MESH_2_DEBUG_BAD_FACES
   bad_faces.erase(fh);
 }
@@ -372,9 +379,9 @@ compute_new_bad_faces(Vertex_handle v)
               {
 #ifdef CGAL_MESH_2_DEBUG_BAD_FACES
                 std::cerr << "Skipping bad face with too small bbox: "
-                          << IO::oformat(fc->vertex(0), With_point_tag{}) << ", "
-                          << IO::oformat(fc->vertex(1), With_point_tag{}) << ", "
-                          << IO::oformat(fc->vertex(2), With_point_tag{}) << "\n";
+                          << with_point(fc->vertex(0)) << ", "
+                          << with_point(fc->vertex(1)) << ", "
+                          << with_point(fc->vertex(2)) << "\n";
                 std::cerr << "Quality: " << IO::oformat(q) << "\n";
 #endif // CGAL_MESH_2_DEBUG_BAD_FACES
                 continue;

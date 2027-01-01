@@ -98,8 +98,8 @@ public:
     auto display_return_point = [&](const Point& p) {
 #ifdef CGAL_MESH_2_DEBUG_REFINEMENT_POINTS
       std::cerr << "Refine_edges_with_clusters::refinement_point_impl(Edge: ("
-                << IO::oformat(this->va, With_point_tag{}) << ", "
-                << IO::oformat(this->vb, With_point_tag{}) << ") = "
+                << this->with_point(this->va) << ", "
+                << this->with_point(this->vb) << ") = "
                 << p << '\n';
 #endif // CGAL_MESH_2_DEBUG_REFINEMENT_POINTS
       return p;
@@ -117,8 +117,8 @@ public:
           va_has_a_cluster = true;
           vb_has_a_cluster = true;
 #ifdef CGAL_MESH_2_DEBUG_CLUSTERS
-          std::cerr << "midpoint(" << IO::oformat(this->va, With_point_tag{})
-                    << " , " << IO::oformat(this->vb, With_point_tag{}) << ")\n";
+          std::cerr << "midpoint(" << this->with_point(this->va)
+                    << " , " << this->with_point(this->vb) << ")\n";
 #endif // CGAL_MESH_2_DEBUG_CLUSTERS
           return display_return_point(
               this->maybe_snap_to_existing_vertex(edge, midpoint(this->va->point(), this->vb->point())));
@@ -138,8 +138,8 @@ public:
       // no cluster
 
 #ifdef CGAL_MESH_2_DEBUG_CLUSTERS
-      std::cerr << "midpoint(" << IO::oformat(this->va, With_point_tag{})
-                << " , " << IO::oformat(this->vb, With_point_tag{}) << ")\n";
+      std::cerr << "midpoint(" << this->with_point(this->va)
+                << " , " << this->with_point(this->vb) << ")\n";
 #endif // CGAL_MESH_2_DEBUG_CLUSTERS
 
       return Super::refinement_point_impl(edge);
@@ -272,8 +272,8 @@ private:
     const Point& b = vb->point();
 
 #ifdef CGAL_MESH_2_DEBUG_CLUSTERS
-    std::cerr << "split_cluster_point(" << IO::oformat(va, With_point_tag{})
-              << " , " << IO::oformat(vb, With_point_tag{}) << ")\n"
+    std::cerr << "split_cluster_point(" << this->with_point(va)
+              << " , " << this->with_point(vb) << ")\n"
               << "  reduced: " << c.is_reduced() << "\nresult:  ";
 #endif // CGAL_MESH_2_DEBUG_CLUSTERS
     if( c.is_reduced() ) {

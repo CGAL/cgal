@@ -18,10 +18,14 @@
 
 #include <CGAL/disable_warnings.h>
 
-#include <set>
-#include <exception>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
+#include <utility>
 
+#include <CGAL/Compact_container.h>
 #include <CGAL/assertions.h>
 #include <CGAL/Triangulation_2.h>
 #include <CGAL/Constrained_triangulation_face_base_2.h>
@@ -43,6 +47,15 @@ struct No_constraint_intersection_requiring_constructions_tag{};
 struct Exact_intersections_tag{}; // to be used with an exact number type
 struct Exact_predicates_tag{}; // to be used with filtered exact number
 
+class Intersection_of_constraints_exception : public std::runtime_error
+{
+public:
+  explicit Intersection_of_constraints_exception(
+      const std::string& what = "Unauthorized intersections of constraints")
+      : std::runtime_error(what)
+  {}
+};
+
 // This was deprecated and replaced by ` No_constraint_intersection_tag` and `No_constraint_intersection_requiring_constructions_tag`
 // due to an inconsistency between the code and the documentation.
 struct CGAL_DEPRECATED No_intersection_tag :
@@ -50,6 +63,13 @@ struct CGAL_DEPRECATED No_intersection_tag :
 { };
 
 namespace internal {
+
+template <typename T, typename = void>
+struct Is_ostream_insertable : std::false_type {};
+
+template <typename T>
+struct Is_ostream_insertable<T, std::void_t<decltype(std::declval<std::ostream&>() << std::declval<const T&>())>>
+  : std::true_type {};
 
 #if defined(CGAL_CDT_2_DEBUG_INTERSECTIONS) || defined(CGAL_DEBUG_POLYLINE_CONSTRAINT_HIERARCHY_2)
   struct Indentation_level {
@@ -127,15 +147,7 @@ public:
     }
   };
 
-
-  class Intersection_of_constraints_exception : public std::exception
-  {
-  public:
-    const char* what() const noexcept override
-    {
-      return "Unauthorized intersections of constraints";
-    }
-  };
+  using Intersection_of_constraints_exception = CGAL::Intersection_of_constraints_exception;
 
   typedef boost::filter_iterator<Is_constrained,
                                  typename Triangulation::All_edges_iterator>
@@ -346,7 +358,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
       // - contain a vertex in its interior (`vi != vbb`);
       // - overlap a constrained edge.
       if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-        throw Intersection_of_constraints_exception();
+        throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
       }
     }
 
@@ -369,7 +381,7 @@ insert_constraint(Vertex_handle vaa, Vertex_handle vbb, OutputIterator out)
     // includes_edge has checked a vi along the edge direction,
     // but we need a check for cases such as T-junctions
     if(!intersection && vi != vbb) {
-      throw Intersection_of_constraints_exception();
+      throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
     }
   }
   if ( intersection) {
@@ -603,13 +615,61 @@ public:
       return are_there;
     }
 
-#ifdef CGAL_CDT_2_DEBUG_INTERSECTIONS
   auto display_vertex(Vertex_handle v) const {
-    With_point_tag point_tag;
+    With_point_tag<const Constrained_triangulation_2> point_tag{ {-1}, this };
     using CGAL::IO::oformat;
     return IO::oformat(v, point_tag);
   }
-#endif // CGAL_CDT_2_DEBUG_INTERSECTIONS
+
+protected:
+  // The following functions construct the string for `Intersection_of_constraints_exception::what()`.
+
+  // The details are omitted if the points cannot be displayed (that is the case in the package Partition_2).
+  template <typename Display_details>
+  static std::string error_message(Display_details display_details)
+  {
+    std::ostringstream ss;
+    ss.copyfmt(std::cerr);
+    ss.precision(17); // so that different points are displayed differently
+    ss << "Unauthorized intersections of constraints";
+    if constexpr (internal::Is_ostream_insertable<Point>::value) {
+      ss << ": ";
+      display_details(ss);
+    }
+    return ss.str();
+  }
+
+  // The constraint `(vaa, vbb)` intersects the constraint `(v1, v2)`.
+  std::string intersection_error_message(Vertex_handle vaa, Vertex_handle vbb,
+                                         Vertex_handle v1, Vertex_handle v2) const
+  {
+    return error_message([&](auto& os) {
+      os << "(" << display_vertex(vaa) << ", " << display_vertex(vbb) << ")"
+         << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
+    });
+  }
+
+  // The point `p` lies on the constraint `(v1, v2)`.
+  std::string intersection_error_message(const Point& p, Vertex_handle v1, Vertex_handle v2) const
+  {
+    return error_message([&](auto& os) {
+      os << "point " << p << " intersects with (" << display_vertex(v1) << ", " << display_vertex(v2) << ")";
+    });
+  }
+
+  // The constraint `(vaa, vbb)` passes through the vertex `vi`, or is already constrained if `vi == vbb`.
+  std::string overlap_error_message(Vertex_handle vaa, Vertex_handle vbb, Vertex_handle vi) const
+  {
+    return error_message([&](auto& os) {
+      os << "(" << display_vertex(vaa) << ", " << display_vertex(vbb) << ")";
+      if(vi != vbb)
+        os << " passes through the vertex " << display_vertex(vi);
+      else
+        os << " is already a constrained edge";
+    });
+  }
+
+public:
 
  template<class OutputItEdges>
  OutputItEdges  incident_constraints(Vertex_handle v,
@@ -733,12 +793,12 @@ insert(const Point& a, Locate_type lt, Face_handle loc, int li)
   }
   if ( lt == Triangulation::EDGE && loc->is_constrained(li) )
   {
-    if constexpr (std::is_same_v<Itag, No_constraint_intersection_tag>)
-      throw Intersection_of_constraints_exception();
-
-    insert_in_constrained_edge = true;
     v1=loc->vertex(ccw(li)); //endpoint of the constraint
     v2=loc->vertex(cw(li)); // endpoint of the constraint
+    if constexpr (std::is_same_v<Itag, No_constraint_intersection_tag>)
+      throw Intersection_of_constraints_exception(intersection_error_message(a, v1, v2));
+
+    insert_in_constrained_edge = true;
   }
 
   va = Triangulation::insert(a,lt,loc,li);
@@ -848,7 +908,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
         // - contain a vertex in its interior (`vi != vbb`);
         // - overlap a constrained edge.
         if(vi != vbb || fr->is_constrained(dimension() == 1 ? 2 : i)) {
-          throw Intersection_of_constraints_exception();
+          throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
         }
       }
 
@@ -870,7 +930,7 @@ insert_constraint(Vertex_handle  vaa, Vertex_handle vbb)
       // includes_edge has checked a vi along the edge direction,
       // but we need a check for cases such as T-junctions
       if(!intersection && vi != vbb) {
-        throw Intersection_of_constraints_exception();
+        throw Intersection_of_constraints_exception(overlap_error_message(vaa, vbb, vi));
       }
     }
     if ( intersection) {
@@ -1046,24 +1106,26 @@ intersect(Face_handle f, int i,
 template <class Gt, class Tds, class Itag >
 typename Constrained_triangulation_2<Gt,Tds,Itag>::Vertex_handle
 Constrained_triangulation_2<Gt,Tds,Itag>::
-intersect(Face_handle , int ,
-          Vertex_handle ,
-          Vertex_handle ,
+intersect(Face_handle f, int i,
+          Vertex_handle vaa,
+          Vertex_handle vbb,
           No_constraint_intersection_tag)
 {
-  throw Intersection_of_constraints_exception();
+  auto [v1, v2] = this->vertices(f, i);
+  throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle() ;
 }
 
 template <class Gt, class Tds, class Itag >
 typename Constrained_triangulation_2<Gt,Tds,Itag>::Vertex_handle
 Constrained_triangulation_2<Gt,Tds,Itag>::
-intersect(Face_handle , int ,
-          Vertex_handle ,
-          Vertex_handle ,
+intersect(Face_handle f, int i,
+          Vertex_handle vaa,
+          Vertex_handle vbb,
           No_constraint_intersection_requiring_constructions_tag)
 {
-  throw Intersection_of_constraints_exception();
+  auto [v1, v2] = this->vertices(f, i);
+  throw Intersection_of_constraints_exception(intersection_error_message(vaa, vbb, v1, v2));
   return Vertex_handle() ;
 }
 
