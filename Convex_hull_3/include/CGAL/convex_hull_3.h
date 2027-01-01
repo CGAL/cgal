@@ -922,22 +922,15 @@ convex_hull_3(InputIterator first, InputIterator beyond,
   // all are collinear, so the answer is a segment
   if (point2_it == points.end())
   {
-     typedef typename Traits::Less_distance_to_point_3      Less_dist;
-
-     Less_dist less_dist = traits.less_distance_to_point_3_object();
-     // the point farthest from any point is one end, and the point farthest from it is the other end
-     P3_iterator it = std::max_element(points.begin(), points.end(),
-       [&](const Point_3& p, const Point_3& q)
-       { return less_dist(*points.begin(), p, q); });
-     P3_iterator it2 = std::max_element(points.begin(), points.end(),
-       [&](const Point_3& p, const Point_3& q)
-       { return less_dist(*it, p, q); });
+     // lexicographic order is monotone along a line
+     std::pair<P3_iterator, P3_iterator> endpoints =
+       std::minmax_element(points.begin(), points.end(), traits.less_xyz_3_object());
 
      typename Traits::Construct_segment_3 construct_segment =
             traits.construct_segment_3_object();
      typedef typename Traits::Segment_3                 Segment_3;
 
-     Segment_3 seg = construct_segment(*it, *it2);
+     Segment_3 seg = construct_segment(*endpoints.first, *endpoints.second);
      ch_object = make_object(seg);
      return;
   }
@@ -1029,17 +1022,11 @@ void convex_hull_3(InputIterator first, InputIterator beyond,
   if (point3_it == points.end())
   {
     // only 2 points or all points are collinear
-    typedef typename Traits::Less_distance_to_point_3 Less_dist;
-    Less_dist less_dist = traits.less_distance_to_point_3_object();
-    // the point farthest from any point is one end, and the point farthest from it is the other end
-    P3_iterator it = std::max_element(points.begin(), points.end(),
-      [&](const Point_3& p, const Point_3& q)
-      { return less_dist(*points.begin(), p, q); });
-    P3_iterator it2 = std::max_element(points.begin(), points.end(),
-      [&](const Point_3& p, const Point_3& q)
-      { return less_dist(*it, p, q); });
-    Convex_hull_3::internal::add_isolated_points(*it, polyhedron);
-    Convex_hull_3::internal::add_isolated_points(*it2, polyhedron);
+    // lexicographic order is monotone along a line
+    std::pair<P3_iterator, P3_iterator> endpoints =
+      std::minmax_element(points.begin(), points.end(), traits.less_xyz_3_object());
+    Convex_hull_3::internal::add_isolated_points(*endpoints.first, polyhedron);
+    Convex_hull_3::internal::add_isolated_points(*endpoints.second, polyhedron);
     return;
   }
 
