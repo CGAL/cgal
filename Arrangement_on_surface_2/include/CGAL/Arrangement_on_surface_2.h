@@ -763,59 +763,61 @@ public:
     Face() {}
 
     /*! obtains an iterator for the outer CCBs of the face (non-const version). */
-    Outer_ccb_iterator outer_ccbs_begin()
+    typename Arrangement_on_surface_2::Outer_ccb_iterator outer_ccbs_begin()
     { return (DOuter_ccb_iter(Base::outer_ccbs_begin())); }
 
     /*! obtains an iterator for the outer CCBs the face (const version). */
-    Outer_ccb_const_iterator outer_ccbs_begin() const
+    typename Arrangement_on_surface_2::Outer_ccb_const_iterator outer_ccbs_begin() const
     { return (DOuter_ccb_const_iter(Base::outer_ccbs_begin())); }
 
     /*! obtains a past-the-end iterator for the outer CCBs (non-const version). */
-    Outer_ccb_iterator outer_ccbs_end()
+    typename Arrangement_on_surface_2::Outer_ccb_iterator outer_ccbs_end()
     { return (DOuter_ccb_iter(Base::outer_ccbs_end())); }
 
     /*! obtains a past-the-end iterator for the outer CCBs (const version). */
-    Outer_ccb_const_iterator outer_ccbs_end() const
+    typename Arrangement_on_surface_2::Outer_ccb_const_iterator outer_ccbs_end() const
     { return (DOuter_ccb_const_iter(Base::outer_ccbs_end())); }
 
     /*! obtains an iterator for the inner CCBs of the face (non-const version). */
-    Inner_ccb_iterator inner_ccbs_begin()
+    typename Arrangement_on_surface_2::Inner_ccb_iterator inner_ccbs_begin()
     { return (DInner_ccb_iter(Base::inner_ccbs_begin())); }
 
     /*! obtains an iterator for the inner CCBs the face (const version). */
-    Inner_ccb_const_iterator inner_ccbs_begin() const
+    typename Arrangement_on_surface_2::Inner_ccb_const_iterator inner_ccbs_begin() const
     { return (DInner_ccb_const_iter(Base::inner_ccbs_begin())); }
 
     /*! obtains a past-the-end iterator for the inner CCBs (non-const version). */
-    Inner_ccb_iterator inner_ccbs_end()
+    typename Arrangement_on_surface_2::Inner_ccb_iterator inner_ccbs_end()
     { return (DInner_ccb_iter(Base::inner_ccbs_end())); }
 
     /*! obtains a past-the-end iterator for the inner CCBs (const version). */
-    Inner_ccb_const_iterator inner_ccbs_end() const
+    typename Arrangement_on_surface_2::Inner_ccb_const_iterator inner_ccbs_end() const
     { return (DInner_ccb_const_iter(Base::inner_ccbs_end())); }
 
     /*! obtains an iterator for the isolated_vertices inside the face
      * (non-const version).
      */
-    Isolated_vertex_iterator isolated_vertices_begin()
+    typename Arrangement_on_surface_2::Isolated_vertex_iterator isolated_vertices_begin()
     { return (DIso_vertex_iter(Base::isolated_vertices_begin())); }
 
     /*! obtains an iterator for the isolated_vertices inside the face
      * (const version).
      */
-    Isolated_vertex_const_iterator isolated_vertices_begin() const
+    typename Arrangement_on_surface_2::Isolated_vertex_const_iterator
+    isolated_vertices_begin() const
     { return (DIso_vertex_const_iter(Base::isolated_vertices_begin())); }
 
     /*! obtains a past-the-end iterator for the isolated_vertices
      * (non-const version).
      */
-    Isolated_vertex_iterator isolated_vertices_end()
+    typename Arrangement_on_surface_2::Isolated_vertex_iterator isolated_vertices_end()
     { return (DIso_vertex_iter(Base::isolated_vertices_end())); }
 
     /*! obtains a past-the-end iterator for the isolated_vertices
      * (const version).
      */
-    Isolated_vertex_const_iterator isolated_vertices_end() const
+    typename Arrangement_on_surface_2::Isolated_vertex_const_iterator
+    isolated_vertices_end() const
     { return (DIso_vertex_const_iter(Base::isolated_vertices_end())); }
 
     /// \name These functions are kept for Arrangement_2 compatibility
@@ -855,19 +857,19 @@ public:
     { return (Base::number_of_inner_ccbs()); }
 
     /*! obtains an iterator for the holes inside the face (non-const version). */
-    Inner_ccb_iterator holes_begin()
+    typename Arrangement_on_surface_2::Inner_ccb_iterator holes_begin()
     { return (this->inner_ccbs_begin()); }
 
     /*! obtains an iterator for the holes inside the face (const version). */
-    Inner_ccb_const_iterator holes_begin() const
+    typename Arrangement_on_surface_2::Inner_ccb_const_iterator holes_begin() const
     { return (this->inner_ccbs_begin()); }
 
     /*! obtains a past-the-end iterator for the holes (non-const version). */
-    Inner_ccb_iterator holes_end()
+    typename Arrangement_on_surface_2::Inner_ccb_iterator holes_end()
     { return (this->inner_ccbs_end()); }
 
     /*! obtains a past-the-end iterator for the holes (const version). */
-    Inner_ccb_const_iterator holes_end() const
+    typename Arrangement_on_surface_2::Inner_ccb_const_iterator holes_end() const
     { return (this->inner_ccbs_end()); }
     //@}
 
