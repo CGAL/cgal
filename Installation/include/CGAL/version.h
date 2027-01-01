@@ -22,7 +22,7 @@
 #endif
 #define CGAL_VERSION_NR 1060221000
 #define CGAL_SVN_REVISION 99999
-#define CGAL_RELEASE_DATE 20260608
+#define CGAL_RELEASE_DATE 20270101
 
 #include <CGAL/version_macros.h>
 
