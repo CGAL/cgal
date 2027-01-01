@@ -2,9 +2,9 @@
 
 #include <CGAL/Polygon_mesh_slicer.h>
 
-#ifdef USE_SURFACE_MESH
 #include <CGAL/Surface_mesh.h>
-#else
+#include <CGAL/boost/graph/Euler_operations.h>
+#ifndef USE_SURFACE_MESH
 #include <CGAL/Polyhedron_3.h>
 #endif
 
@@ -170,8 +170,44 @@ int test_slicer()
 }
 
 
+void test_boundary_orientation()
+{
+  using Point = Epic::Point_3;
+  using Mesh = CGAL::Surface_mesh<Point>;
+  for(bool trimmed : {false, true})
+  {
+    Mesh mesh;
+    const auto a = mesh.add_vertex(Point(0, 0, 0));
+    const auto b = mesh.add_vertex(Point(2, 0, 0));
+    const auto c = mesh.add_vertex(Point(0, 2, 0));
+    std::vector<Mesh::Face_index> sides;
+    if(trimmed)
+    {
+      // Leave the same triangle with border halfedges as edge representatives.
+      const auto d = mesh.add_vertex(Point(0, 0, -2));
+      sides = {mesh.add_face(b, a, d), mesh.add_face(c, b, d), mesh.add_face(a, c, d)};
+    }
+    mesh.add_face(a, b, c);
+    for(auto f : sides)
+      CGAL::Euler::remove_face(mesh.halfedge(f), mesh);
+    mesh.collect_garbage();
+    assert(CGAL::is_valid_polygon_mesh(mesh));
+
+    CGAL::Polygon_mesh_slicer<Mesh, Epic> slicer(mesh);
+    for(int sign : {1, -1})
+    {
+      std::vector<std::vector<Point>> lines;
+      slicer(Epic::Plane_3(sign, 0, 0, -sign), std::back_inserter(lines));
+      assert(lines.size() == 1 && lines.front().size() == 2);
+      assert(lines.front().front() == Point(1, sign > 0 ? 1 : 0, 0));
+      assert(lines.front().back() == Point(1, sign > 0 ? 0 : 1, 0));
+    }
+  }
+}
+
 int main()
 {
+  test_boundary_orientation();
   assert(test_slicer<Epic>() == 0);
   assert(test_slicer<Epec>() == 0);
 

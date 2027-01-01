@@ -230,22 +230,15 @@ class Polygon_mesh_slicer
           // intersection in the interior of both edges
           edge_descriptor e2 = std::get<edge_descriptor>(v2);
           halfedge_descriptor h2 = halfedge(e2, m_tmesh);
-          if ( face(h1, m_tmesh) != face(h2,m_tmesh) )
-          {
-            halfedge_descriptor opp_h1 = opposite(h1, m_tmesh),
-                                opp_h2 = opposite(h2, m_tmesh);
-            if ( face(opp_h1, m_tmesh) == face(opp_h2, m_tmesh) )
-            {
-              h1=opp_h1;
-              h2=opp_h2;
-            }
-            else
-              if ( face(opp_h1, m_tmesh)==face(h2,m_tmesh) )
-                h1=opp_h1;
-              else
-                h2=opp_h2;
-          }
-          CGAL_assertion( face(h1, m_tmesh) == face(h2,m_tmesh) );
+          // Two border halfedges share the null face, not the intersected triangle.
+          const auto f = face(h1, m_tmesh);
+          if (f == graph_traits::null_face() ||
+              (f != face(h2, m_tmesh) && f != face(opposite(h2, m_tmesh), m_tmesh)))
+            h1 = opposite(h1, m_tmesh);
+
+          CGAL_assertion(!is_border(h1, m_tmesh));
+          CGAL_assertion(face(h1, m_tmesh) == face(h2, m_tmesh) ||
+                         face(h1, m_tmesh) == face(opposite(h2, m_tmesh), m_tmesh));
         }
         return m_plane.oriented_side( get(m_vpmap, source(h1, m_tmesh)) ) == CGAL::ON_NEGATIVE_SIDE;
       }
