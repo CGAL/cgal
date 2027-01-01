@@ -178,17 +178,17 @@ Oriented_side oriented_side(const Point_2<Kernel> &p) const;
 /// @{
 
 /*!
-
+\pre `l` is not degenerate.
 */
 bool has_on(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `l` is not degenerate.
 */
 bool has_on_positive_side(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `l` is not degenerate.
 */
 bool has_on_negative_side(const Point_2<Kernel> &p) const;
 

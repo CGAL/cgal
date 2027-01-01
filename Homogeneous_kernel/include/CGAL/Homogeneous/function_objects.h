@@ -3941,7 +3941,10 @@ namespace HomogeneousKernelFunctors {
   public:
     Boolean
     operator()( const Line_3& l, const Point_3& p) const
-    { return l.rep().has_on(p); }
+    {
+      CGAL_kernel_precondition(! l.is_degenerate());
+      return l.rep().has_on(p);
+    }
 
     Boolean
     operator()( const Ray_3& r, const Point_3& p) const
@@ -3953,11 +3956,17 @@ namespace HomogeneousKernelFunctors {
 
     Boolean
     operator()( const Plane_3& pl, const Point_3& p) const
-    { return pl.rep().has_on(p); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on(p);
+    }
 
     Boolean
     operator()( const Plane_3& pl, const Line_3& l) const
-    { return pl.rep().has_on(l); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on(l);
+    }
 
     Boolean
     operator()( const Triangle_3& t, const Point_3& p) const

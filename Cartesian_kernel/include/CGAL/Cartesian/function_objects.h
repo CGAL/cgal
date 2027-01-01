@@ -3823,7 +3823,10 @@ namespace CartesianKernelFunctors {
   public:
     Boolean
     operator()( const Line_3& l, const Point_3& p) const
-    { return l.rep().has_on(p); }
+    {
+      CGAL_kernel_precondition(! l.is_degenerate());
+      return l.rep().has_on(p);
+    }
 
     Boolean
     operator()( const Ray_3& r, const Point_3& p) const
@@ -3835,15 +3838,23 @@ namespace CartesianKernelFunctors {
 
     Boolean
     operator()( const Plane_3& pl, const Point_3& p) const
-    { return pl.rep().has_on(p); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on(p);
+    }
 
     Boolean
     operator()( const Plane_3& pl, const Line_3& l) const
-    { return pl.rep().has_on(l); }
+    {
+      CGAL_kernel_precondition(! pl.is_degenerate());
+      return pl.rep().has_on(l);
+    }
 
     Boolean
     operator()( const Triangle_3& t, const Point_3& p) const
     {
+      CGAL_kernel_precondition(! t.is_degenerate());
+
       Point_3  o  = t.vertex(0) + t.supporting_plane().orthogonal_vector();
       Vector_3 v0 = t.vertex(0)-o,
                v1 = t.vertex(1)-o,
@@ -3869,7 +3880,10 @@ namespace CartesianKernelFunctors {
 
     Boolean
     operator()(const Plane_3 &a, const Circle_3 &p) const
-    { return a.rep().has_on(p); }
+    {
+      CGAL_kernel_precondition(! a.is_degenerate());
+      return a.rep().has_on(p);
+    }
 
 
   };
