@@ -48,12 +48,12 @@ namespace CGAL {
 
   /// Attribute associated with a point and an info.
   template < class LCC, class Info_=void, class Tag=Tag_true,
-             class Functor_on_merge_=Null_functor,
-             class Functor_on_split_=Null_functor,
+             class Function_on_merge_=Null_functor,
+             class Function_on_split_=Null_functor,
              class WithID=Tag_false >
   class Cell_attribute_with_point :
     public Cell_attribute<LCC, Info_, Tag,
-                          Functor_on_merge_, Functor_on_split_, WithID>,
+                          Function_on_merge_, Function_on_split_, WithID>,
     public Point_for_cell<typename LCC::Point>
   {
     template <class, class, class, class>
@@ -90,20 +90,20 @@ namespace CGAL {
     friend class GMap_linear_cell_complex_storage_with_index;
 
   public:
-    typedef Cell_attribute_with_point<LCC, Info_, Tag, Functor_on_merge_,
-                                      Functor_on_split_, WithID> Self;
+    typedef Cell_attribute_with_point<LCC, Info_, Tag, Function_on_merge_,
+                                      Function_on_split_, WithID> Self;
 
     typedef Cell_attribute<LCC, Info_, Tag,
-                           Functor_on_merge_, Functor_on_split_, WithID> Base1;
+                           Function_on_merge_, Function_on_split_, WithID> Base1;
     typedef Point_for_cell<typename LCC::Point> Base2;
 
     typedef typename LCC::Point             Point;
     typedef typename LCC::Dart_descriptor       Dart_descriptor;
     typedef typename LCC::Dart_const_descriptor Dart_const_descriptor;
 
-    typedef Info_                Info;
-    typedef Functor_on_merge_    Functor_on_merge;
-    typedef Functor_on_split_    Functor_on_split;
+    typedef Info_                 Info;
+    typedef Function_on_merge_    Function_on_merge;
+    typedef Function_on_split_    Function_on_split;
 
     using Base1::info;
 
@@ -131,14 +131,14 @@ namespace CGAL {
 
   /// Attribute associated with a point and without info.
   template < class LCC, class Tag,
-             class Functor_on_merge_,
-             class Functor_on_split_,
+             class Function_on_merge_,
+             class Function_on_split_,
              class WithID>
   class Cell_attribute_with_point<LCC, void, Tag,
-                                  Functor_on_merge_, Functor_on_split_,
+                                  Function_on_merge_, Function_on_split_,
                                   WithID>:
     public Cell_attribute<LCC, void,
-                          Tag, Functor_on_merge_, Functor_on_split_, WithID>,
+                          Tag, Function_on_merge_, Function_on_split_, WithID>,
     public Point_for_cell<typename LCC::Point>
   {
     template <class, class, class, class>
@@ -179,7 +179,7 @@ namespace CGAL {
 
   public:
     typedef Cell_attribute<LCC, void, Tag,
-                           Functor_on_merge_, Functor_on_split_, WithID> Base1;
+                           Function_on_merge_, Function_on_split_, WithID> Base1;
     typedef Point_for_cell<typename LCC::Point> Base2;
 
     typedef void                            Info;
@@ -187,8 +187,8 @@ namespace CGAL {
     typedef typename LCC::Dart_descriptor       Dart_descriptor;
     typedef typename LCC::Dart_const_descriptor Dart_const_descriptor;
 
-    typedef Functor_on_merge_ Functor_on_merge;
-    typedef Functor_on_split_ Functor_on_split;
+    typedef Function_on_merge_ Function_on_merge;
+    typedef Function_on_split_ Function_on_split;
 
     bool operator==(const Cell_attribute_with_point& other) const
     { return Base1::operator==(other) && this->point()==other.point(); }

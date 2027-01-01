@@ -165,7 +165,7 @@ struct GMap_group_attribute_functor_run
       toSet = adart2;
       if (a2 != GMap::null_descriptor)
       {
-        CGAL::internal::Call_merge_functor<GMap, i>::run(amap, a1, a2);
+        CGAL::internal::Call_merge_function<GMap, i>::run(amap, a1, a2);
       }
     }
     amap.template set_attribute<i>(toSet, a1);
@@ -251,7 +251,7 @@ struct GMap_degroup_attribute_functor_run
       a2 = amap.template copy_attribute<i>(a1);
 
     amap.template set_attribute<i>(adart2, a2);
-    CGAL::internal::Call_split_functor<GMap, i>::run(amap, a1, a2);
+    CGAL::internal::Call_split_function<GMap, i>::run(amap, a1, a2);
   }
 };
 // Specialization for void attributes.
@@ -320,7 +320,7 @@ void GMap_test_split_attribute_functor_one_dart
       amap.template set_dart_attribute<i>(itj, a2);
       amap.mark(itj, mark);
     }
-    CGAL::internal::Call_split_functor<GMap, i>::run(amap, a1, a2);
+    CGAL::internal::Call_split_function<GMap, i>::run(amap, a1, a2);
   }
   else
   {

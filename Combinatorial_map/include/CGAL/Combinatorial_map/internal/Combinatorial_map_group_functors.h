@@ -277,7 +277,7 @@ struct Group_nonvoid_attribute_functor_run
       toSet = adart2;
       if (a2 != CMap::null_descriptor)
       {
-        CGAL::internal::Call_merge_functor<CMap, i>::run(amap, a1, a2);
+        CGAL::internal::Call_merge_function<CMap, i>::run(amap, a1, a2);
       }
     }
     amap.template set_attribute<i>(toSet, a1);
@@ -318,7 +318,7 @@ struct Group_nonvoid_attribute_functor_run<CMap, 0, j, T>
           toSet=od;
           if ( a2!=CMap::null_descriptor )
           {
-            CGAL::internal::Call_merge_functor<CMap, 0>::run(amap, a1, a2);
+            CGAL::internal::Call_merge_function<CMap, 0>::run(amap, a1, a2);
           }
         }
         amap.template set_attribute<0>(toSet, a1);
@@ -341,7 +341,7 @@ struct Group_nonvoid_attribute_functor_run<CMap, 0, j, T>
           toSet=dh2;
           if ( a2!=CMap::null_descriptor )
           {
-            CGAL::internal::Call_merge_functor<CMap, 0>::run(amap, a1, a2);
+            CGAL::internal::Call_merge_function<CMap, 0>::run(amap, a1, a2);
           }
         }
         amap.template set_attribute<0>(toSet, a1);
@@ -379,7 +379,7 @@ struct Group_nonvoid_attribute_functor_run<CMap, 0, 0, T>
           toSet=od;
           if ( a2!=CMap::null_descriptor )
           {
-            CGAL::internal::Call_merge_functor<CMap, 0>::run(amap, a1, a2);
+            CGAL::internal::Call_merge_function<CMap, 0>::run(amap, a1, a2);
           }
         }
         amap.template set_attribute<0>(toSet, a1);
@@ -419,7 +419,7 @@ struct Group_nonvoid_attribute_functor_run<CMap, 0, 1, T>
           toSet=dh2;
           if ( a2!=CMap::null_descriptor )
           {
-            CGAL::internal::Call_merge_functor<CMap, 0>::run(amap, a1, a2);
+            CGAL::internal::Call_merge_function<CMap, 0>::run(amap, a1, a2);
           }
         }
         amap.template set_attribute<0>(toSet, a1);
@@ -545,7 +545,7 @@ struct Degroup_nonvoid_attribute_functor_run
       a2 = amap.template copy_attribute<i>(a1);
 
     amap.template set_attribute<i>(adart2, a2);
-    CGAL::internal::Call_split_functor<CMap, i>::run(amap, a1, a2);
+    CGAL::internal::Call_split_function<CMap, i>::run(amap, a1, a2);
   }
 };
 // Specialization for i==j.
@@ -627,7 +627,7 @@ void test_split_attribute_functor_one_dart
       amap.template set_dart_attribute<i>(itj, a2);
       amap.mark(itj, mark);
     }
-    CGAL::internal::Call_split_functor<CMap, i>::run(amap, a1, a2);
+    CGAL::internal::Call_split_function<CMap, i>::run(amap, a1, a2);
   }
   else
   {

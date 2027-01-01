@@ -517,10 +517,10 @@ namespace CGAL
 
       typedef typename Tuple_converter< Define_cell_attribute_binary_functor,
                                         Enabled_attributes >::type
-      Merge_functors;
+      Merge_functions;
       typedef typename Tuple_converter< Define_cell_attribute_binary_functor,
                                         Enabled_attributes >::type
-      Split_functors;
+      Split_functions;
 
       //Helper class allowing to retrieve the type of the
       // attribute of dimension d
