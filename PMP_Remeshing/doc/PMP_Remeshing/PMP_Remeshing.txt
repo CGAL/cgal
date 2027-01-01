@@ -248,6 +248,11 @@ This triangle surface remeshing solution is available in this package via the fu
 `CGAL::Polygon_mesh_processing::surface_Delaunay_remeshing()`. All meshing criteria defined
 for `CGAL::make_mesh_3()` can be used directly, including those for simplex size, facet shape,
 surface approximation, topology, and one-dimensional feature sampling.
+By default, the output is required to be a manifold surface, with boundaries if the input has some,
+which may produce more facets than the sizing criteria alone. This can be controlled with the named
+parameters `CGAL::parameters::manifold()`, `CGAL::parameters::manifold_with_boundary()`,
+and `CGAL::parameters::non_manifold()`. The named parameter `mesh_facet_min_size` sets a size under which
+facets are no longer refined, which bounds the refinement in the thin parts of the input.
 
 An example demonstrating remeshing of a triangulated surface mesh with the Delaunay refinement
 algorithm, while preserving detected sharp edges, is provided below.

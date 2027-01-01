@@ -28,8 +28,10 @@
 #include <CGAL/Mesh_facet_topology.h>
 #include <CGAL/Mesh_3/polylines_to_protect.h>
 #include <CGAL/facets_in_complex_3_to_triangle_mesh.h>
+#include <CGAL/Polygon_mesh_processing/self_intersections.h>
 
 #include <CGAL/Named_function_parameters.h>
+#include <CGAL/boost/graph/helpers.h>
 #include <CGAL/boost/graph/named_params_helper.h>
 
 #include <limits>
@@ -142,6 +144,14 @@ namespace Polygon_mesh_processing {
 *     \cgalParamDefault{`0.`}
 *   \cgalParamNEnd
 *
+*   \cgalParamNBegin{mesh_facet_min_size}
+*     \cgalParamDescription{A constant describing a uniform lower bound for the radii of the surface Delaunay balls.
+*          Only facets with a radius larger than this bound are refined, whether the other
+*          facet criteria and the topological options are satisfied or not.}
+*     \cgalParamType{A number type `FT` model of the concept `Field`}
+*     \cgalParamDefault{`0.`, that is no lower bound}
+*   \cgalParamNEnd
+*
 *   \cgalParamNBegin{mesh_facet_angle}
 *     \cgalParamDescription{A lower bound for the angles (in degrees) of the surface mesh facets.}
 *     \cgalParamType{A number type `FT` model of the concept `Field`}
@@ -164,9 +174,33 @@ namespace Polygon_mesh_processing {
 *     \cgalParamType{\link PkgMesh3Enum `CGAL::Mesh_facet_topology` \endlink}
 *     \cgalParamDefault{`CGAL::FACET_VERTICES_ON_SURFACE`}
 *   \cgalParamNEnd
+*
+*   \cgalParamSectionBegin{Topological options (manifoldness)}
+*     \cgalParamDescription{In order to drive the meshing algorithm and ensure that the output mesh follows
+*          a desired topological criterion, three named parameters control this option:
+*          <UL>
+*            <LI>`CGAL::parameters::manifold()`: the output is a manifold surface without boundary,
+*            <LI>`CGAL::parameters::manifold_with_boundary()`: the output is a manifold surface,
+*                possibly with boundaries,
+*            <LI>`CGAL::parameters::non_manifold()`: no topological criterion is enforced.
+*          </UL>}
+*     \cgalParamDefault{deduced from `tmesh`: `CGAL::parameters::manifold()` if `tmesh` is closed,
+*                       `CGAL::parameters::manifold_with_boundary()` if it has border edges, and
+*                       `CGAL::parameters::non_manifold()` if it self-intersects}
+*     \cgalParamExtra{Enforcing manifoldness may require many more facets than the sizing criteria alone,
+*                     in particular where `tmesh` is thin or has very small dihedral angles.
+*                     Use `mesh_facet_min_size` to bound this refinement, in which case the output may be
+*                     non-manifold where the bound is reached, or `CGAL::parameters::non_manifold()`
+*                     to follow the sizing criteria only.}
+*     \cgalParamExtra{The criterion is not enforced along the protected feature edges.}
+*     \cgalParamExtra{If `tmesh` has border edges that are not protected, `CGAL::parameters::manifold()`
+*                     cannot be satisfied and the refinement does not terminate.
+*                     `CGAL::parameters::manifold_with_boundary()` must be used instead.}
+*   \cgalParamSectionEnd
 * \cgalNamedParamsEnd
 *
 * \pre `tmesh` must be free of self-intersections.
+* \pre If `CGAL::parameters::manifold()` is used, `tmesh` must be closed, or all its border edges must be protected.
 *
 * @note Only one of the named parameters defining constrained edges is taken into account
 * for meshing, in the following priority order : `edge_is_constrained_map`,
@@ -280,6 +314,7 @@ surface_Delaunay_remeshing(const TriangleMesh& tmesh,
   auto esize  = choose_parameter(get_parameter(np, internal_np::mesh_edge_size),
                                  (std::numeric_limits<FT>::max)());
   auto fsize  = choose_parameter(get_parameter(np, internal_np::mesh_facet_size), 0.);
+  const FT fmin_size = choose_parameter(get_parameter(np, internal_np::mesh_facet_min_size), FT(0));
   auto fangle = choose_parameter(get_parameter(np, internal_np::mesh_facet_angle), 0.);
   auto fdist  = choose_parameter(get_parameter(np, internal_np::mesh_facet_distance), 0.);
   auto ftopo  = choose_parameter(get_parameter(np, internal_np::mesh_facet_topology),
@@ -287,12 +322,35 @@ surface_Delaunay_remeshing(const TriangleMesh& tmesh,
 
   Mesh_criteria criteria(CGAL::parameters::edge_size = esize,
                          CGAL::parameters::facet_size = fsize,
+                         CGAL::parameters::facet_min_size = fmin_size,
                          CGAL::parameters::facet_angle = fangle,
                          CGAL::parameters::facet_distance = fdist,
                          CGAL::parameters::facet_topology = ftopo);
 
+  // Topological options (manifoldness)
+  using Manifold_options = CGAL::parameters::internal::Manifold_options;
+  Manifold_options manifold_options;
+  if constexpr (!parameters::is_default_parameter<NP, internal_np::manifold_param_t>::value)
+  {
+    manifold_options = get_parameter(np, internal_np::manifold_param);
+  }
+  else
+  {
+    // Deduced from the input. The refinement may not terminate if a manifold output
+    // is requested for a self-intersecting input, so nothing is enforced in that case.
+    if (!CGAL::Polygon_mesh_processing::does_self_intersect(tmesh))
+      manifold_options = Manifold_options(CGAL::is_closed(tmesh) ? Manifold_options::MANIFOLD
+                                                                 : Manifold_options::MANIFOLD_WITH_BOUNDARY);
+  }
+
+  // Unprotected borders can never satisfy `manifold()`: the refinement would not terminate
+  CGAL_precondition((manifold_options.mesh_topology & Manifold_options::NO_BOUNDARY) == 0
+                    || protect
+                    || CGAL::is_closed(tmesh));
+
   // Mesh generation
   C3t3 c3t3 = CGAL::make_mesh_3<C3t3>(domain, criteria,
+                                      CGAL::parameters::manifold_option = manifold_options,
                                       CGAL::parameters::no_perturb(),
                                       CGAL::parameters::no_exude(),
                                       CGAL::parameters::surface_only());

@@ -21,6 +21,15 @@ Release date: June 2027
   a quality measure between -1 and 1.
 - Added an optional named parameters argument to the function CGAL::IO::write_VTK(), which supports stream_precision() to control the precision of the output stream.
 
+### [Polygon Mesh Processing - Meshing and Remeshing of Polygon Meshes](https://doc.cgal.org/6.4/Manual/packages.html#PkgPMPRemeshing)
+- Added the named parameters `manifold()`, `manifold_with_boundary()`, and `non_manifold()` to the function
+  [`CGAL::Polygon_mesh_processing::surface_Delaunay_remeshing()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__global__remeshing__grp.html),
+  to control the manifoldness of the output surface mesh.
+- Added the named parameter `mesh_facet_min_size` to the same function, to set a size under which facets are not refined.
+- **Breaking change**: By default, [`CGAL::Polygon_mesh_processing::surface_Delaunay_remeshing()`](https://doc.cgal.org/6.4/PMP_Remeshing/group__PMP__global__remeshing__grp.html)
+  now enforces a manifold output, with boundaries if the input has some, unless the input self-intersects.
+  The previous behavior can be obtained with the named parameter `non_manifold()`.
+
 ### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
 - In the same way, a drawer can attach a value to each volume through the new members
   `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
