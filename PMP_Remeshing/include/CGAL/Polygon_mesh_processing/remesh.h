@@ -457,15 +457,23 @@ void isotropic_remeshing(const FaceRange& faces
 *     \cgalParamDefault{a default property map where no edge is constrained}
 *     \cgalParamExtra{A constrained edge can be split and the property map is kept up-to-date.}
 *   \cgalParamNEnd
-* \cgalNamedParamsEnd
 *
-* \cgalParamNBegin{edge_is_protected_map}
+*   \cgalParamNBegin{edge_is_protected_map}
 *     \cgalParamDescription{a property map containing the protected-or-not status of each edge of `pmesh`}
 *     \cgalParamType{a class model of `ReadPropertyMap`
 *                    with `boost::graph_traits<PolygonMesh>::%edge_descriptor`
 *                    as key type and `bool` as value type.}
 *     \cgalParamDefault{a default property map where no edge is protected}
 *     \cgalParamExtra{A protected edge cannot be split.}
+*   \cgalParamNEnd
+*
+*   \cgalParamNBegin{edge_polyline_map}
+*     \cgalParamDescription{a property map associating a polyline id (or any other value) to the edges of `pmesh`}
+*     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%edge_descriptor`
+*                    as key type and a model of `CopyConstructible` as value type.}
+*     \cgalParamDefault{a default property map that is not updated}
+*     \cgalParamExtra{When an edge is split, all the resulting sub-edges get the value of the original edge.
+*                     The value of the edges created to triangulate the faces incident to a split edge is not modified.}
 *   \cgalParamNEnd
 * \cgalNamedParamsEnd
 *
@@ -525,9 +533,17 @@ void split_long_edges(const EdgeRange& edges
     get_parameter(np, internal_np::face_patch),
     internal::Connected_components_pmap<PM, FIMap>(faces(pmesh), pmesh, ecmap, fimap, false));
 
+  typedef typename internal_np::Lookup_named_param_def<
+      internal_np::edge_polyline_t,
+      NamedParameters,
+      Constant_property_map<edge_descriptor, int> // default (no polyline map)
+    >::type EPLMap;
+  EPLMap eplmap = choose_parameter(get_parameter(np, internal_np::edge_polyline),
+                                   Constant_property_map<edge_descriptor, int>());
+
   typename internal::Incremental_remesher<PM, VPMap, GT, ECMap, EPMap,
     Static_boolean_property_map<vertex_descriptor, false>, // no vertex constraint pmap
-    FPMap,FIMap
+    FPMap,FIMap,EPLMap
   >
     remesher(pmesh, vpmap, gt, false/*protect constraints*/,
              ecmap,//constraints map, kept valid
@@ -535,7 +551,8 @@ void split_long_edges(const EdgeRange& edges
              Static_boolean_property_map<vertex_descriptor, false>(), // no vertex constraint pmap
              fpmap,
              fimap,
-             false/*need aabb_tree*/);
+             false/*need aabb_tree*/,
+             eplmap);
 
      remesher.split_long_edges(edges, sizing);
 }
