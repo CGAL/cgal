@@ -11,7 +11,7 @@ POLYGON
    |
 POLYGON
 
-#polygons with holes (range of Polygon_with_holes_2)
+# polygons with holes (range of Polygon_with_holes_2)
 N # number of polygons with holes
 POLYGON_WITH_HOLES
    |
@@ -21,36 +21,67 @@ POLYGON_WITH_HOLES
 
 
 # aggregate union on Polygon_2 range
-N # number of polygon with holes
+N # number of polygons with holes
 POLYGON_WITH_HOLES # (Polygon_with_holes_2)
-    |
     |
     |
 POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
 # aggregate union on Polygon_with_holes_2 range
-RESULT # the same as above
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
-# aggregate union on Polygon_2 and  Polygon_with_holes_2 ranges
-RESULT # the same as above
+# aggregate union on Polygon_2 and Polygon_with_holes_2 ranges
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
 # aggregate intersection on Polygon_2 range
-RESULT  # the same as above
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
 # aggregate intersection on Polygon_with_holes_2 range
-RESULT  # the same as above
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
-# aggregate intersection on Polygon_2 and  Polygon_with_holes_2 ranges
-RESULT  # the same as above
+# aggregate intersection on Polygon_2 and Polygon_with_holes_2 ranges
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+
+# aggregate symmetric difference on Polygon_2 range
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
 # aggregate symmetric difference on Polygon_with_holes_2 range
-RESULT  # the same as above
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
-# aggregate symmetric difference on Polygon_2 and  Polygon_with_holes_2 ranges
-RESULT  # the same as above
-
-# aggregate symmetric difference on Polygon_2 and  Polygon_with_holes_2 ranges
-RESULT  # the same as in union
+# aggregate symmetric difference on Polygon_2 and Polygon_with_holes_2 ranges
+N # number of polygons with holes
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
+    |
+    |
+POLYGON_WITH_HOLES # (Polygon_with_holes_2)
 
 
 example:
@@ -71,7 +102,7 @@ example:
 1/1 3/1
 
 
-# range pf Polygon_with_holes_2
+# range of Polygon_with_holes_2
 1 # one polygon with holes
 0
 1/1 1/1
