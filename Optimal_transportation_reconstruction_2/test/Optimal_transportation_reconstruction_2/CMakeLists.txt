@@ -7,6 +7,7 @@ include_directories(BEFORE "include")
 
 create_single_source_cgal_program("test_basic.cpp")
 create_single_source_cgal_program("test_flip_procedure.cpp")
+create_single_source_cgal_program("test_minimum_vertices.cpp")
 create_single_source_cgal_program("test_output_modules.cpp")
 create_single_source_cgal_program("test_quality.cpp")
 create_single_source_cgal_program("test_reconstruction_until.cpp")

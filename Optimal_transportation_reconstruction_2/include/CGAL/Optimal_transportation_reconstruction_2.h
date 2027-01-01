@@ -486,6 +486,12 @@ private:
     v->id() = id;
     return v;
   }
+
+  // the corners of the loose bbox are pinned and are not part of the output
+  bool is_incident_to_bbox(const Edge& edge) const {
+    return m_dt.source_vertex(edge)->pinned() ||
+           m_dt.target_vertex(edge)->pinned();
+  }
 public:
 
   // ASSIGNMENT //
@@ -661,6 +667,10 @@ public:
   // PEDGE //
 
   bool decimate() {
+    // keep at least one vertex in addition to the 4 pinned bbox corners
+    if (m_dt.number_of_vertices() <= 4 + 1)
+      return false;
+
     bool ok;
     Rec_edge_2 pedge;
     ok = pick_edge(m_mchoice, pedge);
@@ -1746,20 +1756,27 @@ public:
     for (Vertex_iterator vi = m_dt.vertices_begin();
          vi != m_dt.vertices_end(); ++vi)
     {
+      if (vi->pinned())
+        continue;
+
       bool incident_edges_have_sample = false;
+      bool bbox_edges_have_sample = false;
       typename Triangulation::Edge_circulator start = m_dt.incident_edges(vi);
       typename Triangulation::Edge_circulator cur   = start;
 
       do {
         if (!m_dt.is_ghost(*cur)) {
-          incident_edges_have_sample = true;
-          break;
+          if (!is_incident_to_bbox(*cur)) {
+            incident_edges_have_sample = true;
+            break;
+          }
+          bbox_edges_have_sample = true;
         }
         ++cur;
       } while (cur != start);
 
       if (!incident_edges_have_sample) {
-        if ((*vi).has_sample_assigned()) {
+        if (bbox_edges_have_sample || (*vi).has_sample_assigned()) {
           Point p = (*vi).point();
           *v_it = p;
           v_it++;
@@ -1770,7 +1787,7 @@ public:
     for (Finite_edges_iterator ei = m_dt.finite_edges_begin(); ei != m_dt.finite_edges_end(); ++ei)
     {
       Edge edge = *ei;
-      if (m_dt.is_ghost(edge))
+      if (m_dt.is_ghost(edge) || is_incident_to_bbox(edge))
         continue;
 
       int index = edge.second;
