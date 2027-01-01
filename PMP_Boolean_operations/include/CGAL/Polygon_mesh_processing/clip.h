@@ -304,7 +304,7 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
       }
 
       std::sort(hedges.begin(), hedges.end());
-      // we need to get rid of halfedges that are reacheable --> not true 3D umbrellas.
+      // we need to get rid of halfedges that are reachable --> not true 3D umbrellas.
       std::vector<halfedge_descriptor> umbrellas;
       while (!hedges.empty())
       {
