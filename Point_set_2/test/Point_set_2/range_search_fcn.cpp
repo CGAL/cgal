@@ -4,6 +4,8 @@
 #include <CGAL/point_generators_2.h>
 #include <CGAL/algorithm.h>
 #include <list>
+#include <algorithm>
+#include <vector>
 
 typedef CGAL::Exact_predicates_inexact_constructions_kernel  K;
 
@@ -79,5 +81,31 @@ int main()
                      points.end(),
                      Has_not_on_unbounded_side<Iso_rectangle_2>(Iso_rectangle_2(p,r)));
   assert((std::size_t) m == LV.size());
+    Delaunay dt;
+  std::vector<Vertex_handle> expected = {
+    dt.insert(Point_2(0, 0)), dt.insert(Point_2(1, 0)), dt.insert(Point_2(0, 1))
+  };
+  Circle_2 disk(Point_2(0, 0), 4);
+  std::vector<Vertex_handle> out(3);
+  auto end = range_search(dt, disk, out.begin());
+  assert(end == out.end());
+  assert(std::is_permutation(out.begin(), end, expected.begin()));
+
+  struct Match_all {
+    bool operator()(const Point_2&) const { return true; }
+    void set_result(bool) {}
+  } match;
+  for (bool stop : {false, true}) {
+    std::fill(out.begin(), out.end(), Vertex_handle());
+    end = range_search(dt, disk, out.begin(), match, stop);
+    if (stop) {
+      assert(end == out.begin() + 1);
+      assert(std::find(expected.begin(), expected.end(), out.front()) != expected.end());
+      assert(out[1] == Vertex_handle() && out[2] == Vertex_handle());
+    } else {
+      assert(end == out.end());
+      assert(std::is_permutation(out.begin(), end, expected.begin()));
+    }
+  }
   return 0;
 }
