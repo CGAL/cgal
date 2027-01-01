@@ -790,16 +790,19 @@ Triangulation_data_structure<Dim, Vb, Fcb>
     CGAL_precondition( (1 <= fd ) && (fd < current_dimension()));
     std::vector<Full_cell_handle> simps;
     // save the Face's vertices:
-    Full_cell s(current_dimension());
+    std::vector<Vertex_handle> f_vertices(fd + 1);
     for( int i = 0; i <= fd; ++i )
-        s.set_vertex(i, f.vertex(i));
-    // compute the star of f
+        f_vertices[i] = f.vertex(i);
+    // compute the star of f and a facet on its boundary
     simps.reserve(64);
     std::back_insert_iterator<std::vector<Full_cell_handle> > out(simps);
-    star(f, out);
-    Vertex_handle v = insert_in_hole(simps.begin(), simps.end(), Facet(f.full_cell(), f.index(0)));
+    Star_traversal_predicate tp(*this, f);
+    Facet ft = gather_full_cells(f.full_cell(), tp, out);
+    CGAL_precondition_msg(Full_cell_handle() != full_cell(ft),
+                          "the star of f must have a non-empty boundary");
+    Vertex_handle v = insert_in_hole(simps.begin(), simps.end(), ft);
     for( int i = 0; i <= fd; ++i )
-        delete_vertex(s.vertex(i));
+        delete_vertex(f_vertices[i]);
     return v;
 }
 
