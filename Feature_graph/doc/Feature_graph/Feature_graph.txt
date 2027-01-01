@@ -1,0 +1,288 @@
+namespace CGAL {
+/*!
+
+\mainpage User Manual
+\anchor Chapter_Feature_Graph
+\cgalAutoToc
+\author Ange Clément
+
+\section Feature_graphIntroduction Introduction
+
+Sharp edges and corners carry much of the shape of an object, and a mesh that
+misses them looks rounded or chipped whatever its resolution. The mesh generator of the
+package \ref PkgMesh3 can preserve them, provided that they are given
+as input, in the form of polylines.
+
+When the object is described by a segmented 3D image, these polylines are
+not readily available. The boundary of a set of voxels is a staircase, in which
+all dihedral angles are multiples of 90 degrees, so that the angle between two adjacent
+faces says nothing about the sharpness of the underlying object.
+
+This package extracts the sharp features of a segmented 3D image as a
+<em>sharp feature graph</em>, whose vertices are placed with subvoxel precision.
+The graph can then be used as input for mesh generation.
+The method is described by Clément et al. \cgalCite{cgal:cfft-sfge-26}.
+
+\section Feature_graphDefinitions Definitions
+
+\subsection Feature_graphDefElements Image Elements
+
+A <em>segmented</em> (or <em>labeled</em>) 3D image is a grid of volume elements called
+<em>voxels</em>, each of which stores a label. The voxels with the same label form a
+<em>subdomain</em>. The space around the image is also a subdomain, whose label is given by the
+named parameter `value_outside`.
+
+The face shared by two voxels of different subdomains is a <em>surfel</em>. The edges of the
+surfels are called <em>linels</em>, and their vertices <em>pointels</em>.
+The <em>surface</em> is the union of all surfels.
+
+\cgalFigureBegin{Feature_graphFigElements,feature_graph_elements.svg}
+Elements of an image, and its sharp feature graph. (a) An object made of eight voxels.
+(b) The surfels (blue), linels (green), and pointels (red) of its surface.
+(c) A sharp feature graph of the object, with its corners in orange.
+\cgalFigureEnd
+
+\subsection Feature_graphDefGraph Sharp Feature Graph
+
+A <em>sharp feature graph</em> is an undirected graph embedded on the surface.
+Its vertices are points, and its edges are segments between these points.
+
+- A <em>corner</em> is a vertex whose degree is different from two.
+- A <em>line</em> is a sequence of adjacent vertices that is bounded by corners.
+  A closed line without any corner is also allowed, for example along the rim of a cylinder.
+
+A corner of degree one is called an <em>isthmus corner</em>. It is the end of a feature that
+fades out on the surface.
+
+\subsection Feature_graphDefSharpness Sharpness Measure
+
+A <em>sharpness measure</em> assigns a value to each surfel, linel, and pointel. The higher
+the value, the sharper the surface at this element. In this package, the sign of the value is
+meaningful: elements with a negative value are considered to be <em>smooth</em>.
+
+\section Feature_graphAlgorithm Algorithm
+
+The algorithm has four steps: <em>selection</em>, <em>thinning</em>,
+<em>regularization</em>, and <em>optimization</em>.
+They are illustrated in \cgalFigureRef{Feature_graphFigPipeline}.
+The first three determine the topology of the graph, and the last one its geometry.
+
+\cgalFigureBegin{Feature_graphFigPipeline,feature_graph_pipeline.svg}
+Steps of the algorithm, on the image of a block that is not aligned with the grid.
+(a) Input image. (b) Sharpness measure, from smooth (yellow) to sharp (red).
+(c) Selected surfels. (d) Graph after thinning and regularization. (e) Graph after optimization.
+\cgalFigureEnd
+
+In a multi-label image, there is one surface for each pair of subdomains that are in contact.
+The steps are applied to each surface independently, and the resulting graphs are
+then merged.
+
+\subsection Feature_graphAlgoSelection Selection
+
+The surfels whose sharpness value is negative are discarded. The remaining ones form bands
+around the sharp features. They are represented by a graph with one vertex per surfel, linel, and
+pointel. The vertex of a surfel is connected to those of its linels and pointels, and the
+vertex of a linel to those of its two pointels.
+
+The topology of the final graph depends on this selection, which makes the sharpness measure
+the most influential parameter of the method.
+
+\subsection Feature_graphAlgoThinning Thinning
+
+The bands are then thinned to lines. The vertices of the graph are removed one by one,
+the least sharp first, so that the lines that are left follow the highest values of the measure.
+
+A vertex can only be removed if this does not change the topology of the graph.
+It must be <em>simple</em>, that is, satisfy the two following conditions:
+- its neighbors remain connected to each other without it, and
+- it is adjacent to an element that has already been discarded or removed.
+
+In addition, a pointel that has a single neighbor is never removed. Without this
+rule, lines that end at an isthmus corner would be shortened until they disappear.
+
+\subsection Feature_graphAlgoRegularization Regularization
+
+Where a band is wide or the measure is noisy, thinning can leave several lines along the same
+feature. A line is a <em>double line</em> if all its vertices are within a given distance
+of another line. Note that this criterion is not symmetric: a short line
+can be the double of a long one while the converse does not hold.
+Lines that are shorter than the distance are handled in the same way.
+
+Double lines are eliminated iteratively. The operation depends on the type of the line, and the
+types are processed in the following order
+(see \cgalFigureRef{Feature_graphFigLineTypes}):
+
+-# An <em>isthmus line</em> has at least one isthmus corner. It is removed.
+-# A <em>simple line</em> is not an isthmus line, and the lines incident to its corners remain
+   connected to each other without it. It is removed, the longest one first.
+-# Any <em>other line</em> is needed to keep the graph connected.
+   It is collapsed to a single corner.
+
+\cgalFigureBegin{Feature_graphFigLineTypes,feature_graph_line_types.svg}
+The three types of double lines (red), before and after regularization.
+\cgalFigureEnd
+
+\subsection Feature_graphAlgoOptimization Optimization
+
+At this stage, the vertices of the graph are still located on the elements of the
+image. The lines zigzag, and the corners may be off by a few voxels.
+The optimization moves the vertices, while keeping them on the surface.
+
+The target position is derived from normals. The lines of the graph locally split the surface into
+<em>patches</em>: usually two around a vertex in the interior of a line, and three or more
+around a corner. A plane is fitted to each patch, using the centroids and the estimated normals of its surfels.
+The underlying sharp feature is assumed to lie at the intersection of these planes.
+As normals tend to be too smooth near the features, they are first corrected there, by
+diffusing the normals of farther surfels without crossing the lines.
+
+A vertex \f$ v_i \f$ of a line is moved by a gradient descent that minimizes
+\f[
+  E(v_i) = \left\| p - v_i \right\| + \beta \left\| \frac{v_{i-1} + v_{i+1}}{2} - v_i \right\|,
+\f]
+where \f$ p \f$ is the projection of \f$ v_i \f$ onto the intersection of the planes.
+The second term smoothes the line and evens out the spacing of its vertices. It is not used for corners.
+
+The step size decreases from one iteration to the next. Large steps at the beginning
+help to escape the local minima that are caused by the staircase shape of the surface.
+After each iteration, the vertices of a line that are too close to each other are merged.
+
+\section Feature_graphUsing Package API
+
+\subsection Feature_graphUsingDetector Feature Detection
+
+The class `CGAL::Feature_graph::Detect_sharp_features_on_labeled_image` is a function object that takes
+a `CGAL::Image_3` and returns the graph:
+
+\snippet Feature_graph/feature_graph_from_multidomain_image.cpp Detector definition
+\snippet Feature_graph/feature_graph_from_multidomain_image.cpp Feature detection
+
+The graph is a model of `VertexAndEdgeListGraph`. The point of a vertex `v` is
+given by `feature_graph[v]`. The lines can be enumerated with the function
+`CGAL::split_graph_into_polylines()`.
+
+The named parameter `point_to_element_output_map` makes it possible to retrieve, for each
+vertex of the graph, the surfel on which it lies.
+
+\subsection Feature_graphUsingParameters Parameters
+
+The default values were found to be robust on a variety of images \cgalCite{cgal:cfft-sfge-26}.
+The table below lists the main named parameters of the detector.
+In this table, \f$ h \f$ is the length of the longest edge of a voxel.
+
+<center>
+<table>
+<tr><th>Step</th><th>Named parameter</th><th>%Default</th><th>Effect</th></tr>
+<tr><td>Selection</td><td>`sharpness_estimator`</td><td>Ambrosio-Tortorelli</td><td>sharpness measure</td></tr>
+<tr><td>Regularization</td><td>`line_distance_threshold`</td><td>\f$ 4h \f$</td><td>distance under which a line is a double line</td></tr>
+<tr><td rowspan="8">Optimization</td><td>`normal_estimator`</td><td>Ambrosio-Tortorelli</td><td>normals of the surfels</td></tr>
+<tr><td>`maximum_number_of_iterations`</td><td>20</td><td>number of steps of the gradient descent</td></tr>
+<tr><td>`start_step_size`, `end_step_size`</td><td>\f$ h \f$, \f$ h/8 \f$</td><td>step size at the first and last iterations</td></tr>
+<tr><td>`minimum_energy_delta`</td><td>\f$ 10^{-4}h \f$</td><td>energy change under which the descent stops</td></tr>
+<tr><td>`smoothing_factor`</td><td>1</td><td>weight \f$ \beta \f$ of the smoothing term</td></tr>
+<tr><td>`collapse_distance`</td><td>\f$ h/2 \f$</td><td>distance under which vertices are merged</td></tr>
+<tr><td>`plane_detection_distance`</td><td>\f$ 4h \f$</td><td>extent of the patches used to fit the planes</td></tr>
+<tr><td>`normal_refinement_distance`</td><td>\f$ 4h \f$</td><td>distance to the lines up to which normals are corrected</td></tr>
+</table>
+</center>
+
+\attention Distances passed by the user are expressed in the world coordinates expressed by
+the image origin and voxel size, and not in number of voxels. When the size of the voxels is not 1,
+they must be scaled accordingly, for example `line_distance_threshold(3. * image.vx())` for cubic voxels.
+
+The following guidelines may help when the result is not satisfactory:
+
+- <b>Some features are missing, or there are lines on smooth parts.</b> The cause is the selection.
+  Decrease, respectively increase, the threshold on the sharpness
+  (see Section \ref Feature_graphUsingEstimators).
+- <b>Several lines follow the same feature.</b> Increase `line_distance_threshold`. It should be larger
+  than the width of the bands of selected surfels.
+- <b>Distinct features have been merged.</b> Decrease `line_distance_threshold`. It should be smaller
+  than the distance between two features, for example than the thickness of a thin plate.
+  The threshold can also be a field, which makes it possible to vary it over the surface, and it can be set
+  separately for each type of line with `isthmus_line_distance_threshold`,
+  `simple_line_distance_threshold`, and `corner_line_distance_threshold`.
+- <b>The vertices did not reach the features.</b> Increase `start_step_size` if they are
+  stuck close to their initial position, or the number of iterations.
+- <b>The lines are jagged, or their vertices unevenly spaced.</b> Increase `smoothing_factor`.
+
+The optimization can be disabled with the parameter `do_optimize`, for example to inspect the topology of the
+graph.
+
+\subsection Feature_graphUsingEstimators Sharpness and Normal Estimators
+
+By default, the sharpness and the normals are computed by the class
+`CGAL::Feature_graph::Image_AmbrosioTortorelli`. It relies on the Ambrosio-Tortorelli functional,
+which was adapted to the surface of digital objects by Coeurjolly et al. \cgalCite{cgal:cfgl-psrnv-16}.
+This functional describes a normal field that is smooth everywhere, except across a set of
+discontinuities. Minimizing it provides both a regularized normal field and the location of the
+discontinuities, which is used as sharpness measure.
+
+The measure ranges from 0 (smooth) to 1 (sharp), and the elements below a selection threshold,
+0.25 by default, are considered to be smooth. To use another threshold, construct the
+object explicitly and pass its two estimators to the detector:
+
+\code{.cpp}
+CGAL::Feature_graph::Image_AmbrosioTortorelli<K> estimator(image, 0.35);
+
+auto feature_graph =
+  detector(image, CGAL::parameters::sharpness_estimator(estimator.sharpness_estimator())
+                                   .normal_estimator(estimator.normal_estimator()));
+\endcode
+
+This also avoids computing the functional again when the detector is called several times on the same image.
+The two estimators refer to data stored in `estimator`, which must therefore outlive them.
+
+The method is not tied to this measure. Any model of the concept `SharpnessEstimator`, respectively
+`NormalEstimator`, can be used instead.
+
+\subsection Feature_graphUsingMeshing Lines to Protect in a Multi-Domain Mesh
+
+When the image has several subdomains, two types of lines must be protected
+during mesh generation (see \cgalFigureRef{Feature_graphFigDomainLines}):
+
+- the <em>sharp lines</em>, which are the lines of the sharp feature graph, and
+- the <em>domain lines</em>, along which three or more subdomains meet. They are defined by the
+  topology of the image, whether the surface is sharp or not.
+
+\cgalFigureBegin{Feature_graphFigDomainLines,feature_graph_domain_lines.svg}
+Lines to protect in an image with four subdomains. (a) Sharp lines, extracted with this package.
+(b) Domain lines, extracted with the package \ref PkgMesh3. (c) Both sets of lines.
+\cgalFigureEnd
+
+This package only extracts the sharp lines. The domain lines are provided
+by the functor `CGAL::Mesh_3::Detect_features_in_image`.
+
+\warning The polylines that are given to the mesh generator may only intersect at common vertices,
+otherwise the meshing process may not terminate. In general, sharp lines and domain lines that
+are extracted separately do not satisfy this condition: they may cross without sharing a vertex, or pass at
+a small distance from each other. They must be merged into a single set of polylines beforehand.
+
+\subsection Feature_graphUsingLimitations Limitations
+
+- <b>Isolated voxels.</b> The method is robust to the staircase shape of the surface, but not to
+  voxels that float around the object, as they can be found in thresholded MRI images.
+  These voxels are sharp everywhere, and they should be removed from the image beforehand.
+- <b>Small details.</b> Parts of the object whose size is just a few voxels cannot be distinguished from noise.
+  On rounded parts of small radius, the curvature can also be mistaken for a sharp feature.
+
+\subsection Feature_graphUsingDependencies Dependencies
+
+The class `CGAL::Feature_graph::Image_AmbrosioTortorelli` requires the third party libraries
+<a href="https://dgtal.org/">DGtal</a> and \ref thirdpartyEigen "Eigen".
+
+\section Feature_graphExamples Examples
+
+\subsection Feature_graphExampleImage From a Segmented Image to a Mesh with Sharp Features
+
+The following example extracts the sharp feature graph of a segmented image, splits it
+into polylines, and passes them to the mesh generator as features to protect.
+
+\cgalExample{Feature_graph/feature_graph_from_multidomain_image.cpp}
+
+\section Feature_graphHistory Design and Implementation History
+
+The package was designed and implemented by Ange Clément. It is based on the method published by
+Ange Clément, Emmanuel Faure, Noura Faraj, and Jane Tournois \cgalCite{cgal:cfft-sfge-26}.
+
+*/
+} /* namespace CGAL */
