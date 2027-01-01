@@ -21,6 +21,7 @@
 #include <set>
 #include <exception>
 #include <type_traits>
+#include <utility>
 
 #include <CGAL/assertions.h>
 #include <CGAL/Triangulation_2.h>
@@ -1104,46 +1105,26 @@ intersect(Face_handle f, int i,
 
 namespace internal {
 
-  template <typename Type>
-  class Has_barycenter_2
-  {
-    typedef char Yes;
-    typedef struct { char a[2]; } No;
+  template <typename T, typename = void>
+  struct Has_barycenter_2 : std::false_type {};
 
-    template <typename U>
-    static auto check(int)
-        -> decltype(std::declval<typename U::Point_2>() =
-                        std::declval<U>().construct_barycenter_2_object()(
-                            std::declval<typename U::Point_2>(),
-                            std::declval<typename U::FT>(),
-                            std::declval<typename U::Point_2>()),
-                    Yes());
+  template <typename T>
+  struct Has_barycenter_2<
+    T, std::void_t<decltype(std::declval<typename T::Point_2>() =
+                                std::declval<T>().construct_barycenter_2_object()(
+                                    std::declval<typename T::Point_2>(),
+                                    std::declval<typename T::FT>(),
+                                    std::declval<typename T::Point_2>()))>>
+    : std::true_type {};
 
-    template <typename U>
-    static No check(...);
+  template <typename T, typename = void>
+  struct Has_exact_kernel : std::false_type {};
 
-  public:
-    static const bool value = (sizeof(Yes) == sizeof(check<Type>(0)));
-  };
-
-  template <typename Type>
-  class Has_exact_kernel
-  {
-    typedef char Yes;
-    typedef struct { char a[2]; } No;
-
-    template <typename U>
-    static auto check(int)
-        -> decltype(std::declval<typename U::Exact_kernel>() =
-                        std::declval<U>().exact_kernel(),
-                    Yes());
-
-    template <typename U>
-    static No check(...);
-
-  public:
-    static const bool value = (sizeof(Yes) == sizeof(check<Type>(0)));
-  };
+  template <typename T>
+  struct Has_exact_kernel<
+    T, std::void_t<decltype(std::declval<typename T::Exact_kernel>() =
+                                std::declval<T>().exact_kernel())>>
+    : std::true_type {};
 
   template <typename Gt, bool = Has_exact_kernel<Gt>::value >
   struct Can_construct_almost_exact_intersection {

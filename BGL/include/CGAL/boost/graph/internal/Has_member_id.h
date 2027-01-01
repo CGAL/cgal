@@ -12,21 +12,18 @@
 #ifndef CGAL_HAS_MEMBER_ID_H
 #define CGAL_HAS_MEMBER_ID_H
 
+#include <type_traits>
+#include <utility>
+
 namespace CGAL {
 namespace internal {
 
-  template <typename Type>
-  class Has_member_id
-  {
-    template <typename U>
-    static auto check(int) -> decltype(std::declval<U>().id(), char());
+  template <typename T, typename = void>
+  struct Has_member_id : std::false_type {};
 
-    template <typename U>
-    static int check(...);
-
-  public:
-    static const bool value = (sizeof(char) == sizeof(check<Type>(0)));
-  };
+  template <typename T>
+  struct Has_member_id<T, std::void_t<decltype(std::declval<T>().id())>>
+    : std::true_type {};
 
 }  // internal
 }  // cgal
