@@ -700,6 +700,7 @@ Consider the following program. It reads a nonnegative linear program from
 the file <TT>cycling.mps</TT> (which is in the example directory as well),
 and then solves it in verbose mode, using <I>Bland's rule</I>, see
 \link CGAL::Quadratic_program_pricing_strategy `Quadratic_program_pricing_strategy`\endlink.
+
 \cgalExample{QP_solver/cycling.cpp}
 
 If you comment the line

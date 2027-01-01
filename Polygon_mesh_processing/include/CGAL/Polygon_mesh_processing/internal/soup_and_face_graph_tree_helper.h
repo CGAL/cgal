@@ -27,6 +27,11 @@
 #include <CGAL/property_map.h>
 #include <type_traits>
 
+#ifdef CGAL_LINKED_WITH_TBB
+#include <tbb/parallel_for.h>
+#include <tbb/blocked_range.h>
+#endif
+
 namespace CGAL {
 namespace Polygon_mesh_processing {
 namespace internal {

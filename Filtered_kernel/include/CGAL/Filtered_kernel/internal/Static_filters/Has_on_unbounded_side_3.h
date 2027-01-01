@@ -207,7 +207,7 @@ public:
   Boolean
   operator()(const Iso_cuboid_3& b, const Sphere_3& s) const
   {
-    this->operator()(s, b);
+    return this->operator()(s, b);
   }
 
 

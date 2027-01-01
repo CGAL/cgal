@@ -82,7 +82,7 @@ int test_limited_self_intersections(const std::filesystem::path& filename)
   std::vector<std::pair<std::size_t, std::size_t> > intersected_tris;
 
 #ifdef CGAL_LINKED_WITH_TBB
-  PMP::triangle_soup_self_intersections()<CGAL::Parallel_if_available_tag>(
+  PMP::triangle_soup_self_intersections<CGAL::Parallel_if_available_tag>(
         points, triangles,
         std::back_inserter(intersected_tris), CGAL::parameters::maximum_number(40));
   std::cout << "self_intersections test for 40 SI took " << timer.time() << " sec." << std::endl;

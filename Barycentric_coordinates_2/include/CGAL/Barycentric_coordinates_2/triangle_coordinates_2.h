@@ -237,11 +237,9 @@ namespace Barycentric_coordinates {
       const Point_2 &third_vertex,
       const Traits &b_traits = Traits()) :
     vertex(),
-    barycentric_traits(b_traits),
-    area_2(barycentric_traits.compute_area_2_object()),
-    collinear_2(barycentric_traits.collinear_2_object())
+    barycentric_traits(b_traits)
     {
-      CGAL_precondition( !collinear_2(first_vertex, second_vertex, third_vertex) );
+      CGAL_precondition( !barycentric_traits.collinear_2_object()(first_vertex, second_vertex, third_vertex) );
 
       vertex.resize(3);
       vertex[0] = first_vertex;
@@ -318,7 +316,7 @@ namespace Barycentric_coordinates {
       output_stream << "The internal data structure is triangle." << std::endl;
 
       output_stream << std::endl << "DEGENERACY: " << std::endl << std::endl;
-      if(!collinear_2(vertex[0], vertex[1], vertex[2])) output_stream << "This triangle is not degenerate." << std::endl;
+      if(!barycentric_traits.collinear_2_object()(vertex[0], vertex[1], vertex[2])) output_stream << "This triangle is not degenerate." << std::endl;
       else std::cout << "This triangle is degenerate. The correct computation is not expected!" << std::endl;
 
       output_stream << std::endl << "TYPE OF COORDINATES: " << std::endl << std::endl;
@@ -333,7 +331,7 @@ namespace Barycentric_coordinates {
     // Internal global variables.
     Vertex_range vertex;
 
-    const Traits &barycentric_traits;
+    const Traits barycentric_traits;
 
     FT area_second;
     FT area_third;
@@ -342,13 +340,12 @@ namespace Barycentric_coordinates {
     FT b_first;
     FT b_second;
 
-    typename Traits::Compute_area_2 area_2;
-    typename Traits::Collinear_2 collinear_2;
-
     // Compute triangle coordinates.
     template<class OutputIterator>
     std::optional<OutputIterator> triangle_coordinates_2(
       const Point_2 &query_point, OutputIterator &output) {
+
+      const typename Traits::Compute_area_2 area_2 = barycentric_traits.compute_area_2_object();
 
       // Compute some related sub-areas.
       area_second = area_2(vertex[1], vertex[2], query_point);

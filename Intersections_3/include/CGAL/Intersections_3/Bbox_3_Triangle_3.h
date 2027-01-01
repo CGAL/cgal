@@ -50,8 +50,7 @@ intersection(const CGAL::Bbox_3& box,
              const Triangle_3<K>& tr)
 {
   // @fixme illegal for non-CGAL kernels
-  typename K::Iso_cuboid_3 cub(box.xmin(), box.ymin(), box.zmin(),
-                               box.xmax(), box.ymax(), box.zmax());
+  const typename K::Iso_cuboid_3 cub(box);
   return typename K::Intersect_3()(cub, tr);
 }
 

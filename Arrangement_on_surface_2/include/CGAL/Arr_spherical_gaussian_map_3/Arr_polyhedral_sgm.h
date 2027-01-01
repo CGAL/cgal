@@ -25,6 +25,7 @@
 #include <vector>
 #include <list>
 #include <iostream>
+#include <utility>
 
 #include <boost/type_traits.hpp>
 
@@ -620,6 +621,9 @@ public:
   // we declare the Base to be public to overcome the problem.
   typedef Arr_spherical_gaussian_map_3<Geometry_traits_2, Dcel_T>   Base;
 
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = typename Base::Shared_geometry_traits;
+
   // WE NEED TO ADD THE CGAL NAMESPACE TO PACIFY THE G++ 4.3.3 COMPILER.
   typedef CGAL::Arr_polyhedral_sgm_overlay<Self>
     Arr_polyhedral_sgm_overlay;
@@ -658,6 +662,9 @@ private:
 public:
   /*! constructs default */
   Arr_polyhedral_sgm() : m_dirty_center(true) {}
+
+  /*! constructs given a shared traits object. The Gaussian map (co-)owns the traits. */
+  explicit Arr_polyhedral_sgm(Shared_geometry_traits tr) : Base(std::move(tr)), m_dirty_center(true) {}
 
   /*! constructs copy */
   Arr_polyhedral_sgm(const Self& sgm) { assign(sgm); }

@@ -5551,6 +5551,21 @@ move_if_no_collision(Vertex_handle v, const Point& p,
   if((lt == OUTSIDE_AFFINE_HULL) && (dim == 2) && (n_vertices == 4))
   {
     v->set_point(p);
+    // The orientation given by coplanar_orientation(p,q,r) is only coherent
+    // within a given plane: moving v changes the supporting plane of the
+    // triangulation, so the orientation of its faces might have to be flipped.
+    for(All_cells_iterator afi = tds().raw_cells_begin();
+                           afi != tds().raw_cells_end(); ++afi)
+    {
+      if(!afi->has_vertex(infinite_vertex()))
+      {
+        if(coplanar_orientation(afi->vertex(0)->point(),
+                                afi->vertex(1)->point(),
+                                afi->vertex(2)->point()) == NEGATIVE)
+          tds().reorient();
+        break;
+      }
+    }
     return v;
   }
 
@@ -5829,6 +5844,21 @@ move_if_no_collision_and_give_new_cells(Vertex_handle v, const Point& p,
   if((lt == OUTSIDE_AFFINE_HULL) && (dim == 2) && (n_vertices == 4))
   {
     v->set_point(p);
+    // The orientation given by coplanar_orientation(p,q,r) is only coherent
+    // within a given plane: moving v changes the supporting plane of the
+    // triangulation, so the orientation of its faces might have to be flipped.
+    for(All_cells_iterator afi = tds().raw_cells_begin();
+                           afi != tds().raw_cells_end(); ++afi)
+    {
+      if(!afi->has_vertex(infinite_vertex()))
+      {
+        if(coplanar_orientation(afi->vertex(0)->point(),
+                                afi->vertex(1)->point(),
+                                afi->vertex(2)->point()) == NEGATIVE)
+          tds().reorient();
+        break;
+      }
+    }
     for(All_cells_iterator afi = tds().raw_cells_begin();
                            afi != tds().raw_cells_end(); afi++)
     {

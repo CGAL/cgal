@@ -267,7 +267,8 @@ private:
 public:
   friend std::istream& operator>>(std::istream &is, Mesh_vertex_3& v)
   {
-    is >> static_cast<Cmvb3_base&>(v);
+    if(!(is >> static_cast<Cmvb3_base&>(v)))
+      return is;
     int dimension;
     if(IO::is_ascii(is)) {
       is >> dimension;

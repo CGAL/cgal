@@ -13,6 +13,8 @@
 #ifndef CGAL_GENERAL_POLYGON_SET_2_H
 #define CGAL_GENERAL_POLYGON_SET_2_H
 
+#include <utility>
+
 #include <CGAL/license/Boolean_set_operations_2.h>
 
 #include <CGAL/disable_warnings.h>
@@ -42,8 +44,14 @@ public:
   using Polygon_2 = typename Base::Polygon_2;
   using Polygon_with_holes_2 = typename Base::Polygon_with_holes_2;
 
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = typename Base::Shared_geometry_traits;
+
   // default constructor
   General_polygon_set_2() : Base() {}
+
+  // constructor from a shared traits object; the set (co-)owns the traits
+  explicit General_polygon_set_2(Shared_geometry_traits traits) : Base(std::move(traits)) {}
 
   // constructor from a traits object
   General_polygon_set_2(const Traits_2& traits) : Base(traits) {}
@@ -53,6 +61,13 @@ public:
 
   // constructor from a polygon with holes
   explicit General_polygon_set_2(const Polygon_with_holes_2& pwh) : Base(pwh) {}
+
+  // constructor from a polygon and a shared traits object
+  General_polygon_set_2(const Polygon_2& pgn, Shared_geometry_traits traits) : Base(pgn, std::move(traits)) {}
+
+  // constructor from a polygon with holes and a shared traits object
+  General_polygon_set_2(const Polygon_with_holes_2& pwh, Shared_geometry_traits traits) :
+    Base(pwh, std::move(traits)) {}
 
   // constructor from a polygon and a traits object
   explicit General_polygon_set_2(const Polygon_2& pgn, const Traits_2& traits) :

@@ -16,6 +16,8 @@
 #define CGAL_GPS_ON_SURFACE_BASE_2_H
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 #include <CGAL/license/Boolean_set_operations_2.h>
 
@@ -26,7 +28,6 @@
 #include <CGAL/enum.h>
 #include <CGAL/iterator.h>
 #include <CGAL/Arrangement_on_surface_2.h>
-#include <CGAL/Arrangement_2/Arr_traits_adaptor_2.h>
 
 #include <CGAL/Arr_overlay_2.h>
 #include <CGAL/Arr_do_intersect_overlay_2.h>
@@ -121,13 +122,13 @@ private:
 
   using Point_location = typename Arrangement_on_surface_2::Topology_traits::Default_point_location_strategy;
 
+public:
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = std::shared_ptr<const Traits_2>;
+
 protected:
-  // Traits* should be removed and only m_traits should be used.
-  // If you, who reads this text, have time, replace m_traits
-  // with m_traits_adaptor and try to do something about m_traits_owner.
-  const Traits_2* m_traits;
-  CGAL::Arr_traits_adaptor_2<Traits_2> m_traits_adaptor;
-  bool m_traits_owner;
+  // The traits, shared with the arrangements of the set and of its copies. Traits given by reference are copied.
+  Shared_geometry_traits m_traits;
 
 
   Aos_2* m_arr;         // the underlying arrangement
@@ -136,26 +137,26 @@ protected:
 public:
   // constructs default
   Gps_on_surface_base_2() :
-    m_traits(new Traits_2()),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(true),
+    m_traits(std::make_shared<Traits_2>()),
     m_arr(new Aos_2(m_traits))
   {}
 
 
-  // constructs with traits object
+  // constructs with a shared traits object; the set (co-)owns the traits
+  explicit Gps_on_surface_base_2(Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
+    m_arr(new Aos_2(m_traits))
+  {}
+
+  // constructs with traits object; the set keeps a copy of the traits
   Gps_on_surface_base_2(const Traits_2& tr) :
-    m_traits(&tr),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(false),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits))
   {}
 
-  // copy constructs
+  // copy constructs; the copy shares the traits (with its arrangement, a copy of the arrangement of the other set)
   Gps_on_surface_base_2(const Self& ps) :
-    m_traits(new Traits_2(*(ps.m_traits))),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(true),
+    m_traits(ps.m_traits),
     m_arr(new Aos_2(*(ps.m_arr)))
   {}
 
@@ -163,20 +164,23 @@ public:
   Gps_on_surface_base_2& operator=(const Self& ps) {
     if (this == &ps) return (*this);
 
-    if (m_traits_owner) delete m_traits;
     delete m_arr;
-    m_traits = new Traits_2(*(ps.m_traits));
-    m_traits_adaptor = CGAL::Arr_traits_adaptor_2<Traits_2>(*m_traits);
-    m_traits_owner = true;
+    m_traits = ps.m_traits;
     m_arr = new Aos_2(*(ps.m_arr));
     return (*this);
   }
 
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_2& pgn) :
-    m_traits(new Traits_2()),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(true),
+    m_traits(std::make_shared<Traits_2>()),
+    m_arr(new Aos_2(m_traits)) {
+    ValidationPolicy::is_valid(pgn, *m_traits);
+    _insert(pgn, *m_arr);
+  }
+
+  // constructs from a polygon and a shared traits object
+  Gps_on_surface_base_2(const Polygon_2& pgn, Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn, *m_traits);
     _insert(pgn, *m_arr);
@@ -184,9 +188,7 @@ public:
 
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_2& pgn, const Traits_2& tr) :
-    m_traits(&tr),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(false),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn, *m_traits);
     _insert(pgn, *m_arr);
@@ -194,40 +196,39 @@ public:
 
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes) :
-    m_traits(new Traits_2()),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(true),
+    m_traits(std::make_shared<Traits_2>()),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn_with_holes,*m_traits);
+    _insert(pgn_with_holes, *m_arr);
+  }
+
+  // constructs from a polygon with holes and a shared traits object
+  Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes, Shared_geometry_traits tr) :
+    m_traits(std::move(tr)),
+    m_arr(new Aos_2(m_traits)) {
+    ValidationPolicy::is_valid(pgn_with_holes, *m_traits);
     _insert(pgn_with_holes, *m_arr);
   }
 
   // constructs
   explicit Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes,
                                  const Traits_2& tr) :
-    m_traits(&tr),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(false),
+    m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits)) {
     ValidationPolicy::is_valid(pgn_with_holes,*m_traits);
     _insert(pgn_with_holes, *m_arr);
   }
 
 protected:
+  // constructs given an arrangement, which the set adopts; the set shares the traits of the arrangement
   Gps_on_surface_base_2(Aos_2* arr) :
-    m_traits(new Traits_2()),
-    m_traits_adaptor(*m_traits),
-    m_traits_owner(true),
+    m_traits(arr->shared_geometry_traits()),
     m_arr(arr)
    {}
 
 public:
   // destructs
-  virtual ~Gps_on_surface_base_2() {
-    delete m_arr;
-
-    if (m_traits_owner) delete m_traits;
-  }
+  virtual ~Gps_on_surface_base_2() { delete m_arr; }
 
   void simplify(const Polygon_2& pgn, Polygon_with_holes_2& res) {
     using Simplifier = Gps_polygon_simplifier<Aos_2>;
@@ -275,14 +276,14 @@ public:
   // tests for intersection with a simple polygon
   bool do_intersect(const Polygon_2& pgn) const {
     ValidationPolicy::is_valid(pgn, *m_traits);
-    Self other(pgn, *m_traits);
+    Self other(pgn, m_traits);
     return do_intersect(other);
   }
 
   // tests for intersection with a polygon with holes
   bool do_intersect(const Polygon_with_holes_2& pgn_with_holes) const {
     ValidationPolicy::is_valid(pgn_with_holes, *m_traits);
-    Self other(pgn_with_holes, *m_traits);
+    Self other(pgn_with_holes, m_traits);
     return do_intersect(other);
   }
 

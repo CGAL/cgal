@@ -68,10 +68,9 @@ public:
 
   GarlandHeckbert_quadrics_storage(TriangleMesh& tmesh,
                                    const Quadric_calculator& quadric_calculator)
-    : m_quadric_calculator(quadric_calculator)
-  {
-    m_cost_matrices = get(Cost_property(), tmesh, Cost_matrix(Cost_matrix::Zero()));
-  }
+    : m_cost_matrices(get(Cost_property(), tmesh, Cost_matrix(Cost_matrix::Zero()))),
+      m_quadric_calculator(quadric_calculator)
+  { }
 
   Quadric_calculator quadric_calculator() const{
     return m_quadric_calculator;

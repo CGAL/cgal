@@ -254,6 +254,7 @@ it is more general and offers dispatching functionality.
 \subsection Algebraic_foundationsExamples_1 Examples
 
 The following example show a simple use of `Fraction_traits`:
+
 \cgalExample{Algebraic_foundations/fraction_traits.cpp}
 
 The following example illustrates the integralization of a vector,
