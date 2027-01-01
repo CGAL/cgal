@@ -87,6 +87,19 @@ the point set distribution is not regular (or unknown).
 Since the median policy cannot be much worse than the middle
 policy, while the converse can happen, the median policy is the
 default behavior.
+
+The middle policy is the faster one on well distributed points, as it splits
+a cell with a partition instead of a selection. Its worst case comes from
+point sets for which the split at the middle is very unbalanced at many levels,
+for example a dense cluster and a sequence of points at geometrically decreasing
+distances from it: each level then separates few points from all the others,
+and the running time grows with the number of levels instead of with
+\f$ \log n\f$. The <i>guarded middle</i> policy
+(`CGAL::Hilbert_sort_guarded_middle_policy`, for 2D and 3D points) bounds the
+number of levels as introsort does: a cell that is reached after
+\f$ \lfloor \log_2 n \rfloor + 8\f$ levels is sorted with the median policy.
+On well distributed points it gives the same order as the middle policy,
+at the same speed.
 Most theoretical results are using the middle policy
 \cgalCite{acr-icb-03}, \cgalCite{bg-sfche-89}, \cgalCite{b-aahsf-71}, \cgalCite{pb-scpts-89}.
 
@@ -238,7 +251,8 @@ Olivier Devillers improved its design, and implemented its multidimensional vers
 
 Pedro Machado Manhaes de Castro and Olivier Devillers added Hilbert sorting on the sphere.
 
-Andreas Fabri added a parallel version of Hilbert and spatial sorting.
+Andreas Fabri added a parallel version of Hilbert and spatial sorting, and made the algorithm faster
+by incorporating ideas from \cgalCite{ew-babmq-16}.
 
 */
 } /* namespace CGAL */

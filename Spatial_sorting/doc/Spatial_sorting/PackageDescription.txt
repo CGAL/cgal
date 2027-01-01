@@ -60,8 +60,10 @@
 \cgalCRPSection{Utilities}
 - `CGAL::Median`
 - `CGAL::Middle`
+- `CGAL::Guarded_middle`
 - `CGAL::Hilbert_policy<Tag>`
 - `CGAL::Hilbert_sort_median_policy`
 - `CGAL::Hilbert_sort_middle_policy`
+- `CGAL::Hilbert_sort_guarded_middle_policy`
 */
 

@@ -19,6 +19,7 @@
 #include <array>
 #include <utility>
 #include <CGAL/Hilbert_sort_middle_base.h>
+#include <CGAL/Hilbert_sort_median_3.h>
 #include <CGAL/FPU.h>
 #include <CGAL/number_utils.h>
 
@@ -111,7 +112,11 @@ namespace internal {
     };
 } // namespace internal
 
-template <class K>
+// With `Guarded`, the sort has a budget of levels, as in introsort: a cell that is
+// reached when the budget is spent is sorted with the median policy, so that inputs
+// that make the splits at the middle very unbalanced cannot make the sort deep and slow.
+// Without `Guarded`, the budget is ignored.
+template <class K, bool Guarded = false>
 class Hilbert_sort_middle_3
 {
 public:
@@ -128,7 +133,7 @@ private:
     // Make a sort table to avoid a switch of 24 cases
     template <class RandomAccessIterator>
     using Sort_fn = void (Hilbert_sort_middle_3::*)(RandomAccessIterator, RandomAccessIterator,
-                                                     double, double, double, double, double, double) const;
+                                                     double, double, double, double, double, double, int) const;
 
     template <class RandomAccessIterator, std::size_t... I>
     static std::array<Sort_fn<RandomAccessIterator>, sizeof...(I)>
@@ -140,10 +145,11 @@ private:
     template <class RandomAccessIterator>
     void dispatch_sort (int x, bool upx, bool upy, bool upz,
                         RandomAccessIterator begin, RandomAccessIterator end,
-                        double xmin, double ymin, double zmin, double xmax, double ymax, double zmax) const
+                        double xmin, double ymin, double zmin, double xmax, double ymax, double zmax,
+                        int budget) const
     {
       static const auto table = make_sort_table<RandomAccessIterator>(std::make_index_sequence<24>());
-      (this->*table[x*8 + int(upx)*4 + int(upy)*2 + int(upz)])(begin, end, xmin, ymin, zmin, xmax, ymax, zmax);
+      (this->*table[x*8 + int(upx)*4 + int(upy)*2 + int(upz)])(begin, end, xmin, ymin, zmin, xmax, ymax, zmax, budget);
     }
 
     // Descends through the cells containing all the points without recursion:
@@ -152,7 +158,7 @@ private:
     void skip_empty_cells (int x, bool upx, bool upy, bool upz,
                            RandomAccessIterator begin, RandomAccessIterator end,
                            double xmin, double ymin, double zmin, double xmax, double ymax, double zmax,
-                           const Bbox_3& bb) const
+                           const Bbox_3& bb, int budget) const
     {
       const double lo[3] = { bb.xmin(), bb.ymin(), bb.zmin() };
       const double hi[3] = { bb.xmax(), bb.ymax(), bb.zmax() };
@@ -169,7 +175,7 @@ private:
 
         if( (!x_lower && !x_upper) || (!y_lower && !y_upper) || (!z_lower && !z_upper) ){
           // Not contained in one octant
-          dispatch_sort(x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax);
+          dispatch_sort(x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, budget);
           return;
         }
 
@@ -219,13 +225,23 @@ public:
       : _k(k), _limit (limit)
     {}
 
+    // `budget` is the number of levels left, see `Guarded`
     template <int x, bool upx, bool upy, bool upz, class RandomAccessIterator>
       void sort (RandomAccessIterator begin, RandomAccessIterator end,
                  double xmin, double ymin, double zmin,
-                 double xmax, double ymax, double zmax) const
+                 double xmax, double ymax, double zmax, int budget = 0) const
     {
         const int y = (x + 1) % 3, z = (x + 2) % 3;
         if (end - begin <= _limit) return;
+
+        if constexpr (Guarded) {
+          if (budget <= 0) {
+            // same curve orientation, so that the order stays a Hilbert order
+            Hilbert_sort_median_3<Kernel, Sequential_tag> (_k, _limit).template recursive_sort<x, upx, upy, upz> (begin, end);
+            return;
+          }
+          --budget; // this level partitions the cell
+        }
 
         double xmed= CGAL_IA_FORCE_TO_DOUBLE((xmin+xmax)/2);
         double ymed= CGAL_IA_FORCE_TO_DOUBLE((ymin+ymax)/2);
@@ -257,18 +273,18 @@ public:
           Bbox_3 bb=bbox_3(begin, end, internal::Approximate_point_bbox_traits_3(_k));
           if(bb.xmin() == bb.xmax() && bb.ymin() == bb.ymax() && bb.zmin() == bb.zmax())
             return;
-          skip_empty_cells (x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, bb);
+          skip_empty_cells (x, upx, upy, upz, begin, end, xmin, ymin, zmin, xmax, ymax, zmax, bb, budget);
         }
         else
         {
-          sort<z, upz, upx, upy> (m0, m1, zmin, xmin, ymin, zmed, xmed, ymed);
-          sort<y, upy, upz, upx> (m1, m2, ymin, zmed, xmin, ymed, zmax, xmed);
-          sort<y, upy, upz, upx> (m2, m3, ymed, zmed, xmin, ymax, zmax, xmed);
-          sort<x, upx,!upy,!upz> (m3, m4, xmin, ymax, zmed, xmed, ymed, zmin);
-          sort<x, upx,!upy,!upz> (m4, m5, xmed, ymax, zmed, xmax, ymed, zmin);
-          sort<y,!upy, upz,!upx> (m5, m6, ymax, zmed, xmax, ymed, zmax, xmed);
-          sort<y,!upy, upz,!upx> (m6, m7, ymed, zmed, xmax, ymin, zmax, xmed);
-          sort<z,!upz,!upx, upy> (m7, m8, zmed, xmax, ymin, zmin, xmed, ymed);
+          sort<z, upz, upx, upy> (m0, m1, zmin, xmin, ymin, zmed, xmed, ymed, budget);
+          sort<y, upy, upz, upx> (m1, m2, ymin, zmed, xmin, ymed, zmax, xmed, budget);
+          sort<y, upy, upz, upx> (m2, m3, ymed, zmed, xmin, ymax, zmax, xmed, budget);
+          sort<x, upx,!upy,!upz> (m3, m4, xmin, ymax, zmed, xmed, ymed, zmin, budget);
+          sort<x, upx,!upy,!upz> (m4, m5, xmed, ymax, zmed, xmax, ymed, zmin, budget);
+          sort<y,!upy, upz,!upx> (m5, m6, ymax, zmed, xmax, ymed, zmax, xmed, budget);
+          sort<y,!upy, upz,!upx> (m6, m7, ymed, zmed, xmax, ymin, zmax, xmed, budget);
+          sort<z,!upz,!upx, upy> (m7, m8, zmed, xmax, ymin, zmin, xmed, ymed, budget);
         }
     }
 
@@ -277,7 +293,8 @@ public:
     {
       if (begin == end) return;
       Bbox_3 bb = bbox_3(begin, end, internal::Approximate_point_bbox_traits_3(_k));
-      sort <0, false, false, false> (begin, end, bb.xmin(),bb.ymin(),bb.zmin(),bb.xmax(),bb.ymax(),bb.zmax());
+      sort <0, false, false, false> (begin, end, bb.xmin(),bb.ymin(),bb.zmin(),bb.xmax(),bb.ymax(),bb.zmax(),
+                                     internal::hilbert_sort_level_budget (end - begin));
     }
 };
 

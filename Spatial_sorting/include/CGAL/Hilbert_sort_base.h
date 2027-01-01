@@ -13,8 +13,7 @@
 #define CGAL_HILBERT_SORT_BASE_H
 
 #include <CGAL/config.h>
-#include <algorithm>
-#include <CGAL/algorithm.h>
+#include <CGAL/Spatial_sorting/internal/block_partition.h>
 #include <CGAL/use.h>
 
 namespace CGAL {
@@ -29,15 +28,10 @@ hilbert_split (RandomAccessIterator begin, RandomAccessIterator end,
   if (begin >= end)
     return begin;
 
-#if defined(CGAL_HILBERT_SORT_WITH_MEDIAN_POLICY_CROSS_PLATFORM_BEHAVIOR)
+  // With CGAL_HILBERT_SORT_WITH_MEDIAN_POLICY_CROSS_PLATFORM_BEHAVIOR, the result is the same on all platforms.
   RandomAccessIterator middle = begin + (end - begin) / 2;
-  CGAL::nth_element (begin, middle, end, cmp);
+  block_nth_element (begin, middle, end, cmp);
   return middle;
-#else
-  RandomAccessIterator middle = begin + (end - begin) / 2;
-  std::nth_element (begin, middle, end, cmp);
-  return middle;
-#endif
 }
 
 } // namespace internal

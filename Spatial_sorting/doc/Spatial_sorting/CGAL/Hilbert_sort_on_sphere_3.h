@@ -14,7 +14,8 @@ If input points are not close to the input sphere, this function still works, bu
 
 \tparam PolicyTag is used to specify the strategy policy.
 Possible values are \link CGAL::Hilbert_sort_median_policy `Hilbert_sort_median_policy` \endlink
-(the default policy) or \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink.
+(the default policy), \link CGAL::Hilbert_sort_middle_policy `Hilbert_sort_middle_policy` \endlink,
+or \link CGAL::Hilbert_sort_guarded_middle_policy `Hilbert_sort_guarded_middle_policy` \endlink.
 
 */
 template< typename Traits, typename PolicyTag >

@@ -41,6 +41,12 @@ public:
   {}
 };
 
+template <class K>
+class Hilbert_sort_d<K, Hilbert_sort_guarded_middle_policy >
+{
+  static_assert(sizeof(K) == 0, "Hilbert_sort_guarded_middle_policy is only available in 2D and 3D");
+};
+
 } // namespace CGAL
 
 #endif//CGAL_HILBERT_SORT_d_H
