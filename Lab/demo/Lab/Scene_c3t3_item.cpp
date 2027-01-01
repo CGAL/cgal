@@ -214,13 +214,19 @@ bool Scene_c3t3_item::is_facet_oriented(const T3::Facet& f)const
 }
 
 QString Scene_c3t3_item::toolTip() const {
+  QString badly_oriented_warning;
+  if (c3t3().triangulation().may_have_badly_oriented_cells())
+  {
+    badly_oriented_warning = tr("<p><b>Warning:</b> This mesh may contain badly oriented cells.</p>");
+  }
   return tr("<p><b>3D complex in a 3D triangulation</b></p>"
     "<p>Number of vertices: %1<br />"
     "Number of surface facets: %2<br />"
-    "Number of volume tetrahedra: %3</p>%4")
+    "Number of volume tetrahedra: %3</p>%4%5")
     .arg(c3t3().triangulation().number_of_vertices())
     .arg(c3t3().number_of_facets_in_complex())
     .arg(c3t3().number_of_cells_in_complex())
+    .arg(badly_oriented_warning)
     .arg(property("toolTip").toString());
 }
 QMenu* Scene_c3t3_item::contextMenu()

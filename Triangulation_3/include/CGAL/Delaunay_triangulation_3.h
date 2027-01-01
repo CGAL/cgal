@@ -1918,6 +1918,14 @@ is_valid(bool verbose, int level) const
     return false;
   }
 
+  if(this->may_have_badly_oriented_cells())
+  {
+    if(verbose)
+      std::cerr << "Triangulation may have badly oriented cells since its creation,"
+                << " cannot check empty sphere property" << std::endl;
+    return true;
+  }
+
   switch(dimension())
   {
     case 3:
