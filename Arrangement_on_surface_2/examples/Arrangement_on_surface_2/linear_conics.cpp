@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_on_surface_2/conics.cpp
 // Constructing an arrangement of various conic arcs.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifdef CGAL_USE_CORE
@@ -11,10 +13,10 @@
 #include "arr_print.h"
 
 int main() {
-  Traits traits;
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Traits>();
+  Arrangement arr(traits);
 
-  auto ctr_cv = traits.construct_curve_2_object();
+  auto ctr_cv = traits->construct_curve_2_object();
   Point p0(0, 0);
   Point p1(-1, 0);
   Point p2(0, -1);

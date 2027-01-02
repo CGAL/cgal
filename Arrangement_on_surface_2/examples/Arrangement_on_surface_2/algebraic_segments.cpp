@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <cassert>
+#include <memory>
 #include <CGAL/config.h>
 
 #if (!CGAL_USE_CORE) && (!CGAL_USE_LEDA) && (!(CGAL_USE_GMP && CGAL_USE_MPFI))
@@ -31,12 +32,12 @@ using Point = Traits::Point_2;
 using Make_x_monotone_result = std::variant<Point, X_monotone_curve>;
 
 int main() {
-  Traits traits;
+  auto traits = std::make_shared<Traits>();
 
-  auto make_xmon = traits.make_x_monotone_2_object();
-  auto ctr_cv = traits.construct_curve_2_object();
-  auto ctr_pt = traits.construct_point_2_object();
-  auto construct_xseg = traits.construct_x_monotone_segment_2_object();
+  auto make_xmon = traits->make_x_monotone_2_object();
+  auto ctr_cv = traits->construct_curve_2_object();
+  auto ctr_pt = traits->construct_point_2_object();
+  auto construct_xseg = traits->construct_x_monotone_segment_2_object();
 
   Polynomial x = CGAL::shift(Polynomial(1), 1, 0);
   Polynomial y = CGAL::shift(Polynomial(1), 1, 1);
@@ -90,7 +91,7 @@ int main() {
   Point v2 = ctr_pt(Algebraic_real(0), cv2, 1);
   construct_xseg(cv5, v1, v2, std::back_inserter(segs));
 
-  Arrangement arr(&traits);
+  Arrangement arr(traits);
   CGAL::insert(arr, segs.begin(), segs.end());
 
   // Add some isolated points (must be wrapped into CGAL::Object).

@@ -23,6 +23,7 @@
 #include <CGAL/Gps_segment_traits_2.h>
 #include <CGAL/Boolean_set_operations_2/Gps_default_dcel.h>
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -64,9 +65,12 @@ public:
   /*! Constructor with a shared traits object; the set (co-)owns the traits. */
   explicit Polygon_set_2(Shared_geometry_traits tr) : Base(std::move(tr)) {}
 
-  /*! Constructor with traits object. */
+  /*! Constructor with traits object.
+   * \deprecated pass a shared pointer to the traits instead.
+   */
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   Polygon_set_2 (const Traits_2& tr) :
-    Base(tr)
+    Base(std::make_shared<Traits_2>(tr))
   {}
 
   /*! Constructor from a polygon. */

@@ -89,9 +89,9 @@ protected:
 
 public:
    /*! Construct. */
-  Gps_polygon_simplifier(Arr& arr, const Gt2& tr) :
+  Gps_polygon_simplifier(Arr& arr, std::shared_ptr<const Gt2> tr) :
     m_arr(&arr),
-    m_traits(new Mgt2(tr)),
+    m_traits(new Mgt2(std::move(tr))),
     m_own_traits(true),
     m_visitor(&arr, &m_edges_hash),
     m_surface_sweep(m_traits, &m_visitor)

@@ -4,6 +4,27 @@
 
 Release date: June 2027
 
+### [2D Arrangements](https://doc.cgal.org/6.4/Manual/packages.html#PkgArrangementOnSurface2)
+- Added constructors that accept a shared pointer to the geometry traits object to the class templates
+  [`CGAL::Arrangement_2`](https://doc.cgal.org/6.4/Arrangement_on_surface_2/classCGAL_1_1Arrangement__2.html),
+  [`CGAL::Arrangement_on_surface_2`](https://doc.cgal.org/6.4/Arrangement_on_surface_2/classCGAL_1_1Arrangement__on__surface__2.html),
+  [`CGAL::Arrangement_with_history_2`](https://doc.cgal.org/6.4/Arrangement_on_surface_2/classCGAL_1_1Arrangement__with__history__2.html), and
+  [`CGAL::Arrangement_on_surface_with_history_2`](https://doc.cgal.org/6.4/Arrangement_on_surface_2/classCGAL_1_1Arrangement__on__surface__with__history__2.html).
+  An arrangement and its copies share the ownership of the traits object.
+  The constructors of these class templates that accept a raw pointer to the traits object have been deprecated.
+
+### [2D Regularized Boolean Set-Operations](https://doc.cgal.org/6.4/Manual/packages.html#PkgBooleanSetOperations2)
+- Added constructors that accept a shared pointer to the traits object to the class templates
+  [`CGAL::General_polygon_set_2`](https://doc.cgal.org/6.4/Boolean_set_operations_2/classCGAL_1_1General__polygon__set__2.html) and
+  [`CGAL::Polygon_set_2`](https://doc.cgal.org/6.4/Boolean_set_operations_2/classCGAL_1_1Polygon__set__2.html).
+  The constructors of these class templates that accept a reference to the traits object have been deprecated.
+  A set constructed using one of them keeps a copy of the traits object.
+
+### [3D Envelopes](https://doc.cgal.org/6.4/Manual/packages.html#PkgEnvelope3)
+- Added a constructor that accepts a shared pointer to the traits object to the class template
+  [`CGAL::Envelope_diagram_2`](https://doc.cgal.org/6.4/Envelope_3/classCGAL_1_1Envelope__diagram__2.html).
+  The constructor that accepts a raw pointer to the traits object has been deprecated.
+
 ### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
 - Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
   (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,

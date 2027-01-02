@@ -14,6 +14,7 @@
 #define TRAPEZOID_RIC_PL_ENABLED 1
 #define TRAPEZOID_RIC_NO_GUARANTEE_PL_ENABLED 1
 
+#include <memory>
 #include <vector>
 
 #include <CGAL/Timer.h>
@@ -763,7 +764,9 @@ void Point_location_test<GeomTraits, TopolTraits>::deallocate_pl_strategies()
 template <typename GeomTraits, typename TopolTraits>
 bool Point_location_test<GeomTraits, TopolTraits>::allocate_arrangement()
 {
-  if (!(m_arr = new Arrangement(&m_geom_traits))) return false;
+  // The traits are owned by the caller and outlive the arrangement.
+  std::shared_ptr<const Geom_traits> geom_traits(std::shared_ptr<void>(), &m_geom_traits);
+  if (!(m_arr = new Arrangement(geom_traits))) return false;
   return true;
 }
 

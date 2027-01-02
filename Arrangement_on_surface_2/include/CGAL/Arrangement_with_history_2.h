@@ -22,6 +22,7 @@
  * The header file for the `Arrangement_with_history_2<GeomTraits, Dcel>` class.
  */
 
+#include <memory>
 #include <utility>
 
 #include <CGAL/Arr_default_dcel.h>
@@ -132,8 +133,12 @@ public:
   /*! constructs given a shared traits object. The arrangement (co-)owns the traits. */
   explicit Arrangement_with_history_2(Shared_geometry_traits tr) : Base(std::move(tr)) {}
 
-  /*! constructs from a traits object (owned by the caller). */
-  Arrangement_with_history_2(const Traits_2* tr) : Base(tr) {}
+  /*! constructs from a traits object (owned by the caller).
+   * \deprecated pass a shared pointer to the traits instead.
+   */
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
+  Arrangement_with_history_2(const Traits_2* tr) :
+    Base(Shared_geometry_traits(std::shared_ptr<void>(), tr)) {}
   //@}
 
   /// \name Assignment Functions

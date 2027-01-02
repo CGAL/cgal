@@ -17,6 +17,8 @@
  * Thus, a special treatment is required.
  */
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -51,10 +53,10 @@ int main()
 {
   // Traits class object
   AK1 ak1;
-  Traits_2 traits(&ak1);
+  auto traits = std::make_shared<Traits_2>(&ak1);
 
   // constructor for rational functions
-  Traits_2::Construct_curve_2 construct = traits.construct_curve_2_object();
+  Traits_2::Construct_curve_2 construct = traits->construct_curve_2_object();
 
   // a polynomial representing x .-)
   Polynomial_1 x = CGAL::shift(Polynomial_1(1),1);
@@ -79,7 +81,7 @@ int main()
   Arrangement_2::Size expected_sizes[] = {0, 2, 1, 2, 2};
 
   // Construct the 1st arrangement.
-  Arrangement_2 arr1(&traits);
+  Arrangement_2 arr1(traits);
   arr1.insert_in_face_interior(c1, arr1.reference_face());
 
   if (!arr1.is_valid()) {
@@ -113,7 +115,7 @@ int main()
   std::cout << std::endl;
 
   // Construct the 2nd arrangement.
-  Arrangement_2 arr2(&traits);
+  Arrangement_2 arr2(traits);
   arr2.insert_in_face_interior(c2, arr2.reference_face());
 
   if (!arr2.is_valid()) {

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <vector>
 #include <fstream>
+#include <memory>
 
 #include <CGAL/Exact_rational.h>
 #include <CGAL/Cartesian.h>
@@ -27,11 +28,11 @@ typedef Arrangement_2::Halfedge_iterator                     Halfedge_iterator;
 
 bool test_one_file(std::ifstream& in_file, bool /* verbose */)
 {
-  Geom_traits_2 geom_traits;
+  auto geom_traits = std::make_shared<Geom_traits_2>();
   Geom_traits_2::Construct_point_2 ctr_point =
-    geom_traits.construct_point_2_object();
+    geom_traits->construct_point_2_object();
   Geom_traits_2::Construct_x_monotone_curve_2 ctr_xcv =
-    geom_traits.construct_x_monotone_curve_2_object();
+    geom_traits->construct_x_monotone_curve_2_object();
 
   unsigned int i;
 
@@ -70,7 +71,7 @@ bool test_one_file(std::ifstream& in_file, bool /* verbose */)
   Arrangement_2::Size num_vertices_left, num_edges_left, num_faces_left;
   in_file >> num_vertices_left >> num_edges_left >> num_faces_left;
 
-  Arrangement_2 arr(&geom_traits);;
+  Arrangement_2 arr(geom_traits);;
   std::vector<Halfedge_handle> halfedges;
   std::vector<std::pair<unsigned int, unsigned int> >::const_iterator cit;
 

@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_on_surface_2/conic_multiplicities.cpp
 // Handling intersection points with multiplicity between conic arcs.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifdef CGAL_USE_CORE
@@ -13,10 +15,10 @@
 using Naive_pl = CGAL::Arr_naive_point_location<Arrangement>;
 
 int main() {
-  Traits traits;
-  auto ctr_cv = traits.construct_curve_2_object();
+  auto traits = std::make_shared<Traits>();
+  auto ctr_cv = traits->construct_curve_2_object();
 
-  Arrangement arr(&traits);
+  Arrangement arr(traits);
   Naive_pl pl(arr);
 
   // Insert a hyperbolic arc, supported by the hyperbola y = x^2/(1-x)

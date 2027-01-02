@@ -1,5 +1,7 @@
 // Testing the do_equal function
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -27,13 +29,13 @@ using Polycurve_conic_arrangment = CGAL::Arrangement_2<Polycurve_conic_traits_2>
 
 int main() {
   Traits sub_traits;
-  Polycurve_conic_traits_2 traits(&sub_traits);
+  auto traits = std::make_shared<Polycurve_conic_traits_2>(&sub_traits);
   auto ctr_sub_cv = sub_traits.construct_curve_2_object();
   auto ctr_sub_xcv = sub_traits.construct_x_monotone_curve_2_object();
 
   // Polycurve construction functors
-  auto ctr_xpolycurve = traits.construct_x_monotone_curve_2_object();
-  auto ctr_polycurve = traits.construct_curve_2_object();
+  auto ctr_xpolycurve = traits->construct_x_monotone_curve_2_object();
+  auto ctr_polycurve = traits->construct_curve_2_object();
 
   // Containers to store conic curves that will be used to create polycurve.
   std::vector<Conic_arc> conic_curves;
@@ -111,13 +113,13 @@ int main() {
     ctr_xpolycurve(xmono_conic_curves_2.begin(), xmono_conic_curves_2.end());
 
   // Insert the Polycurves into arrangement and print.
-  Polycurve_conic_arrangment x_pc_arrangment(&traits);
+  Polycurve_conic_arrangment x_pc_arrangment(traits);
   insert(x_pc_arrangment, conic_x_mono_polycurve_1);
   insert(x_pc_arrangment, conic_x_mono_polycurve_2);
   std::cout << "X-monotone polycurve arrangement Statistics:\n";
   print_arrangement(x_pc_arrangment);
 
-  Polycurve_conic_arrangment pc_arrangment(&traits);
+  Polycurve_conic_arrangment pc_arrangment(traits);
   insert(pc_arrangment, conic_polycurve_1);
   insert(pc_arrangment, conic_polycurve_2);
   std::cout << "Polycurve arrangement Statistics:\n";

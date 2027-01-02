@@ -5285,14 +5285,17 @@ The `Arr_algebraic_segment_traits_2` class template carries state to
 expedite some of its computations. Thus, it is essential to have only
 one copy of the traits object during the life time of a program that
 utilizes this traits class. To this end, the example above uses the
-constructor of the `Arrangement_2` data structure that accepts the traits
-object as input. Carrying state is not a unique property of the
+constructor of the `Arrangement_2` data structure that accepts a shared
+pointer to the traits object as input. Carrying state is not a unique property of the
 `Arr_algebraic_segment_traits_2` class template; it is common to many
 traits classes, especially to traits classes that handle algebraic
 curves.  Therefore, as a general rule, if your application requires
-direct access to a traits object, define it locally, and pass it to
-the constructor of the `Arrangement_2` data structure to avoid the
-construction of a duplicate traits-class object.
+direct access to a traits object, construct it using
+`std::make_shared()`, and pass the resulting shared pointer to the
+constructor of the `Arrangement_2` data structure to avoid the
+construction of a duplicate traits-class object. The arrangement shares
+the ownership of the traits object; thus, the traits object remains
+valid as long as the arrangement, or any copy of it, exists.
 
 A weakly \f$x\f$-monotone segment of an algebraic curve is represented
 by the \link Arr_algebraic_segment_traits_2::X_monotone_curve_2

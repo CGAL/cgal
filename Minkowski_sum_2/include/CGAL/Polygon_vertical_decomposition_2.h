@@ -24,6 +24,7 @@
 
 #include <vector>
 #include <list>
+#include <memory>
 
 namespace CGAL {
 
@@ -199,8 +200,7 @@ private:
   template <typename Polygon_, typename OutputIterator_>
   OutputIterator_ decomp(const Polygon_& pgn, OutputIterator_ oi) const
   {
-    const Traits_2& traits = *m_traits;
-    General_polygon_set_2 gps(traits);
+    General_polygon_set_2 gps(std::make_shared<Traits_2>(*m_traits));
     gps.insert(pgn);
     Arrangement_2& arr = gps.arrangement();
     My_observer obs(arr);

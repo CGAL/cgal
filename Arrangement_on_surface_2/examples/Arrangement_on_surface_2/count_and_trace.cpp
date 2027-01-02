@@ -1,4 +1,5 @@
 #include <iostream>
+#include <memory>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arr_segment_traits_2.h>
@@ -87,45 +88,45 @@ using Rat_func_arrangement = CGAL::Arrangement_2<Rat_func_traits>;
 
 int main() {
   // Count and trace segment traits
-  Segment_traits seg_traits;
+  auto seg_traits = std::make_shared<Segment_traits>();
 #if COUNT_TRACE_ORDER
-  seg_traits.disable_all_traces();
-  seg_traits.enable_trace(Segment_trc_traits::COMPARE_Y_AT_X_2_OP);
+  seg_traits->disable_all_traces();
+  seg_traits->enable_trace(Segment_trc_traits::COMPARE_Y_AT_X_2_OP);
 #else
-  seg_traits.traits().disable_all_traces();
-  seg_traits.traits().enable_trace(Segment_trc_traits::COMPARE_Y_AT_X_2_OP);
+  seg_traits->traits().disable_all_traces();
+  seg_traits->traits().enable_trace(Segment_trc_traits::COMPARE_Y_AT_X_2_OP);
 #endif
-  Segment_arrangement seg_arr(&seg_traits);
+  Segment_arrangement seg_arr(seg_traits);
   std::vector<Point> ps = { Point(0,0), Point(1,0), Point(0,1) };
   std::vector<Segment> segs = { Segment(ps[0], ps[1]), Segment(ps[1], ps[2]), Segment(ps[2], ps[0]) };
   CGAL::insert(seg_arr, segs.begin(), segs.end());
 #if COUNT_TRACE_ORDER
-  std::cout << seg_traits.traits();
+  std::cout << seg_traits->traits();
 #else
-  std::cout << seg_traits;
+  std::cout << *seg_traits;
 #endif
   print_arrangement_size(seg_arr);
   std::cout << std::endl;
 
   // Count and trace geodesic arc traits
-  Geodesic_traits geodesic_traits;
+  auto geodesic_traits = std::make_shared<Geodesic_traits>();
 #if COUNT_TRACE_ORDER
-  geodesic_traits.disable_all_traces();
-  geodesic_traits.enable_trace(Geodesic_trc_traits::COMPARE_XY_2_OP);
+  geodesic_traits->disable_all_traces();
+  geodesic_traits->enable_trace(Geodesic_trc_traits::COMPARE_XY_2_OP);
 #else
-  geodesic_traits.traits().disable_all_traces();
-  geodesic_traits.traits().enable_trace(Geodesic_trc_traits::COMPARE_XY_2_OP);
+  geodesic_traits->traits().disable_all_traces();
+  geodesic_traits->traits().enable_trace(Geodesic_trc_traits::COMPARE_XY_2_OP);
 #endif
-  auto ctr_p = geodesic_traits.construct_point_2_object();
-  auto ctr_cv = geodesic_traits.construct_curve_2_object();
+  auto ctr_p = geodesic_traits->construct_point_2_object();
+  auto ctr_cv = geodesic_traits->construct_curve_2_object();
   std::vector<Geodesic_point> gps = { ctr_p(-1,0,0), ctr_p(0,-1,0), ctr_p(0,0,-1) };
   std::vector<Geodesic_curve> gas = { ctr_cv(gps[0], gps[1]), ctr_cv(gps[1], gps[2]), ctr_cv(gps[2], gps[0]) };
-  Geodesic_arrangement geodesic_arr(&geodesic_traits);
+  Geodesic_arrangement geodesic_arr(geodesic_traits);
   CGAL::insert(geodesic_arr, gas.begin(), gas.end());
 #if COUNT_TRACE_ORDER
-  std::cout << geodesic_traits.traits();
+  std::cout << geodesic_traits->traits();
 #else
-  std::cout << geodesic_traits;
+  std::cout << *geodesic_traits;
 #endif
   print_arrangement_size(geodesic_arr);
 

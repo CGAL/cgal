@@ -19,6 +19,7 @@
 #include <CGAL/license/Boolean_set_operations_2.h>
 
 #include <iterator>
+#include <memory>
 
 #include <CGAL/Boolean_set_operations_2/Gps_default_traits.h>
 #include <CGAL/Boolean_set_operations_2/Polygon_conversions.h>
@@ -35,7 +36,7 @@ namespace CGAL {
 // With Traits
 template <typename Pgn1, typename Pgn2, typename Traits>
 inline bool s_do_intersect(const Pgn1& pgn1, const Pgn2& pgn2, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn1, traits);
+  General_polygon_set_2<Traits> gps(pgn1, std::make_shared<Traits>(traits));
   return gps.do_intersect(pgn2);
 }
 
@@ -54,7 +55,7 @@ template <typename InputIterator, typename Traits>
 inline bool r_do_intersect(InputIterator begin, InputIterator end,
                            Traits& traits, std::size_t k = 5) {
   if (begin == end) return false;
-  General_polygon_set_2<Traits> gps(*begin, traits);
+  General_polygon_set_2<Traits> gps(*begin, std::make_shared<Traits>(traits));
   return gps.do_intersect(std::next(begin), end, k);
 }
 
@@ -76,7 +77,7 @@ inline bool r_do_intersect(InputIterator1 begin1, InputIterator1 end1,
                            InputIterator2 begin2, InputIterator2 end2,
                            Traits& traits, std::size_t k = 5) {
   if (begin1 == end1) return do_intersect(begin2, end2, traits, k);
-  General_polygon_set_2<Traits> gps(*begin1, traits);
+  General_polygon_set_2<Traits> gps(*begin1, std::make_shared<Traits>(traits));
   return gps.do_intersect(std::next(begin1), end1, begin2, end2, k);
 }
 
@@ -103,7 +104,7 @@ inline bool r_do_intersect (InputIterator1 begin1, InputIterator1 end1,
 template <typename Obj, typename Pgn, typename Traits>
 inline Oriented_side _oriented_side(const Obj& obj, const Pgn& pgn,
                                     Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn, traits);
+  General_polygon_set_2<Traits> gps(pgn, std::make_shared<Traits>(traits));
   return gps.oriented_side(obj);
 }
 
@@ -137,7 +138,7 @@ inline Oriented_side _oriented_side(const Pgn1& pgn1, const Pgn2& pgn2) {
 template <typename Pgn1, typename Pgn2, typename OutputIterator, typename Traits>
 inline OutputIterator s_intersection(const Pgn1& pgn1, const Pgn2& pgn2,
                                      OutputIterator oi, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn1, traits);
+  General_polygon_set_2<Traits> gps(pgn1, std::make_shared<Traits>(traits));
   gps.intersection(pgn2);
   return gps.polygons_with_holes(oi);
 }
@@ -164,7 +165,7 @@ inline OutputIterator r_intersection(InputIterator begin, InputIterator end,
                                      OutputIterator oi, Traits& traits,
                                      std::size_t k = 5) {
   if (begin == end) return (oi);
-  General_polygon_set_2<Traits> gps(*begin, traits);
+  General_polygon_set_2<Traits> gps(*begin, std::make_shared<Traits>(traits));
   gps.intersection(std::next(begin), end, k);
   return gps.polygons_with_holes(oi);
 }
@@ -191,7 +192,7 @@ inline OutputIterator r_intersection(InputIterator1 begin1, InputIterator1 end1,
                                      OutputIterator oi, Traits& traits,
                                      std::size_t k = 5) {
   if (begin1 == end1) return r_intersection(begin2, end2, oi, traits, k);
-  General_polygon_set_2<Traits> gps(*begin1, traits);
+  General_polygon_set_2<Traits> gps(*begin1, std::make_shared<Traits>(traits));
   gps.intersection(std::next(begin1), end1, begin2, end2, k);
   return gps.polygons_with_holes(oi);
 }
@@ -250,7 +251,7 @@ inline bool s_join(const Pgn1& pgn1, const Pgn2& pgn2,
                    typename Traits::Polygon_with_holes_2& res, Traits& traits) {
   if (_is_empty(pgn1, traits) || _is_empty(pgn2, traits)) return false;
 
-  General_polygon_set_2<Traits> gps(pgn1, traits);
+  General_polygon_set_2<Traits> gps(pgn1, std::make_shared<Traits>(traits));
   gps.join(pgn2);
   if (gps.number_of_polygons_with_holes() == 1) {
     Oneset_iterator<typename Traits::Polygon_with_holes_2> oi(res);
@@ -288,7 +289,7 @@ inline OutputIterator r_join(InputIterator begin, InputIterator end,
                              OutputIterator oi, Traits& traits,
                              std::size_t k = 5) {
   if (begin == end) return oi;
-  General_polygon_set_2<Traits> gps(*begin, traits);
+  General_polygon_set_2<Traits> gps(*begin, std::make_shared<Traits>(traits));
   gps.join(std::next(begin), end, k);
   return gps.polygons_with_holes(oi);
 }
@@ -317,7 +318,7 @@ inline OutputIterator r_join(InputIterator1 begin1, InputIterator1 end1,
                              OutputIterator oi, Traits& traits,
                              std::size_t k = 5) {
   if (begin1 == end1) return r_join(begin2, end2, oi, traits, k);
-  General_polygon_set_2<Traits> gps(*begin1, traits);
+  General_polygon_set_2<Traits> gps(*begin1, std::make_shared<Traits>(traits));
   gps.join(std::next(begin1), end1, begin2, end2, k);
   return gps.polygons_with_holes(oi);
 }
@@ -352,7 +353,7 @@ inline OutputIterator r_join(InputIterator1 begin1, InputIterator1 end1,
 template <typename Pgn1, typename Pgn2, typename OutputIterator, typename Traits>
 inline OutputIterator _difference(const Pgn1& pgn1, const Pgn2& pgn2,
                                   OutputIterator oi, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn1, traits);
+  General_polygon_set_2<Traits> gps(pgn1, std::make_shared<Traits>(traits));
   gps.difference(pgn2);
   return gps.polygons_with_holes(oi);
 }
@@ -381,7 +382,7 @@ template <typename Pgn1, typename Pgn2, typename OutputIterator, typename Traits
 inline OutputIterator s_symmetric_difference(const Pgn1& pgn1, const Pgn2& pgn2,
                                              OutputIterator oi,
                                              Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn1, traits);
+  General_polygon_set_2<Traits> gps(pgn1, std::make_shared<Traits>(traits));
   gps.symmetric_difference(pgn2);
   return gps.polygons_with_holes(oi);
 }
@@ -409,7 +410,7 @@ OutputIterator r_symmetric_difference(InputIterator begin, InputIterator end,
                                       OutputIterator oi, Traits& traits,
                                       std::size_t k = 5) {
   if (begin == end) return (oi);
-  General_polygon_set_2<Traits> gps(*begin, traits);
+  General_polygon_set_2<Traits> gps(*begin, std::make_shared<Traits>(traits));
   gps.symmetric_difference(std::next(begin), end, k);
   return gps.polygons_with_holes(oi);
 }
@@ -440,7 +441,7 @@ inline OutputIterator r_symmetric_difference(InputIterator1 begin1,
                                              OutputIterator oi, Traits& traits,
                                              std::size_t k = 5) {
   if (begin1 == end1) return r_symmetric_difference(begin2, end2, oi, traits, k);
-  General_polygon_set_2<Traits> gps(*begin1, traits);
+  General_polygon_set_2<Traits> gps(*begin1, std::make_shared<Traits>(traits));
   gps.symmetric_difference(std::next(begin1), end1, begin2, end2, k);
   return gps.polygons_with_holes(oi);
 }
@@ -479,7 +480,7 @@ inline OutputIterator r_symmetric_difference(InputIterator1 begin1,
 template <typename Kernel, typename Container, typename Traits>
 void _complement(const Polygon_2<Kernel, Container>& pgn,
                  typename Traits::Polygon_with_holes_2& res, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn, traits);
+  General_polygon_set_2<Traits> gps(pgn, std::make_shared<Traits>(traits));
   gps.complement();
   Oneset_iterator<typename Traits::Polygon_with_holes_2> oi(res);
   gps.polygons_with_holes(oi);
@@ -489,7 +490,7 @@ void _complement(const Polygon_2<Kernel, Container>& pgn,
 template <typename ArrTraits, typename Traits>
 void _complement(const General_polygon_2<ArrTraits>& pgn,
                  typename Traits::Polygon_with_holes_2& res, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn, traits);
+  General_polygon_set_2<Traits> gps(pgn, std::make_shared<Traits>(traits));
   gps.complement();
   Oneset_iterator<typename Traits::Polygon_with_holes_2> oi(res);
   gps.polygons_with_holes(oi);
@@ -500,7 +501,7 @@ template <typename Kernel, typename Container, typename OutputIterator,
           typename Traits>
 OutputIterator _complement(const Polygon_with_holes_2<Kernel, Container>& pgn,
                            OutputIterator oi, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn, traits);
+  General_polygon_set_2<Traits> gps(pgn, std::make_shared<Traits>(traits));
   gps.complement();
   return gps.polygons_with_holes(oi);
 }
@@ -509,7 +510,7 @@ OutputIterator _complement(const Polygon_with_holes_2<Kernel, Container>& pgn,
 template <typename Pgn, typename OutputIterator, typename Traits>
 OutputIterator _complement(const General_polygon_with_holes_2<Pgn>& pgn,
                            OutputIterator oi, Traits& traits) {
-  General_polygon_set_2<Traits> gps(pgn, traits);
+  General_polygon_set_2<Traits> gps(pgn, std::make_shared<Traits>(traits));
   gps.complement();
   return gps.polygons_with_holes(oi);
 }

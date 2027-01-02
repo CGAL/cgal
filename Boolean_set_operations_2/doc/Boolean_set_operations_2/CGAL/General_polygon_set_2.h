@@ -102,6 +102,16 @@ General_polygon_set_2<Traits>(const Self & other);
 
 /*! constructs an empty set of polygons that uses the given
  * `traits` object for performing the geometric operations.
+ * The set and its copies share the ownership of the traits object.
+ * \pre `traits` is not null.
+ */
+explicit General_polygon_set_2<Traits>(std::shared_ptr<const Traits> traits);
+
+/*! constructs an empty set of polygons that uses the given
+ * `traits` object for performing the geometric operations.
+ * The set keeps a copy of the traits object.
+ * \deprecated This constructor is deprecated since \cgal 6.4. Use the
+ * constructor that accepts a shared pointer to the traits object instead.
  */
 General_polygon_set_2<Traits>(const Traits & traits);
 
@@ -116,11 +126,32 @@ General_polygon_set_2<Traits>(const Polygon_with_holes_2 & pgn_with_holes);
 
 /*! constructs a set of polygons that uses the given traits object and consists
  * of the single polygon `pgn`.
+ * The set and its copies share the ownership of the traits object.
+ * \pre `traits` is not null.
+ */
+General_polygon_set_2<Traits>(const Polygon_2 & pgn, std::shared_ptr<const Traits> traits);
+
+/*! constructs a set of polygons that uses the given traits object and consists
+ * of the single polygon `pgn`.
+ * The set keeps a copy of the traits object.
+ * \deprecated This constructor is deprecated since \cgal 6.4. Use the
+ * constructor that accepts a shared pointer to the traits object instead.
  */
 General_polygon_set_2<Traits>(const Polygon_2 & pgn, const Traits & traits);
 
 /*! constructs a set of polygons that uses the given traits object and consists
  * of the single polygon with holes `pgn_with_holes`.
+ * The set and its copies share the ownership of the traits object.
+ * \pre `traits` is not null.
+ */
+General_polygon_set_2<Traits>(const Polygon_with_holes_2 & pgn_with_holes,
+                                std::shared_ptr<const Traits> traits);
+
+/*! constructs a set of polygons that uses the given traits object and consists
+ * of the single polygon with holes `pgn_with_holes`.
+ * The set keeps a copy of the traits object.
+ * \deprecated This constructor is deprecated since \cgal 6.4. Use the
+ * constructor that accepts a shared pointer to the traits object instead.
  */
 General_polygon_set_2<Traits>(const Polygon_with_holes_2 & pgn_with_holes,
                                 const Traits & traits);

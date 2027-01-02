@@ -10,6 +10,7 @@
 #include <iostream>
 #include <iterator>
 #include <vector>
+#include <memory>
 
 #include <qmath.h>
 #include <qvector3d.h>
@@ -56,11 +57,11 @@ std::ostream& operator << (std::ostream& os, const Approximate_Vector_3& v) {
 
 auto Geodesic_arcs::get_approx_arcs(double error) -> Approx_arcs {
   // Construct the arrangement from 12 geodesic arcs.
-  Geom_traits traits;
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Geom_traits>();
+  Arrangement arr(traits);
 
-  auto ctr_p = traits.construct_point_2_object();
-  auto ctr_cv = traits.construct_curve_2_object();
+  auto ctr_p = traits->construct_point_2_object();
+  auto ctr_cv = traits->construct_curve_2_object();
 
   std::vector<Curve> xcvs;
   xcvs.push_back(ctr_cv(ctr_p(1, 0, 0), ctr_p(0, 1, 0)));
@@ -69,7 +70,7 @@ auto Geodesic_arcs::get_approx_arcs(double error) -> Approx_arcs {
   //xcvs.push_back(ctr_cv(ctr_p(1, 0, 0), ctr_p(0, 1, 0), Dir3(0, 0, -1)));
   //xcvs.push_back(ctr_cv(Dir3(0, 0, -1)));
 
-  auto approx = traits.approximate_2_object();
+  auto approx = traits->approximate_2_object();
 
   std::vector<std::vector<QVector3D>> arcs;
   for (const auto& xcv : xcvs) {

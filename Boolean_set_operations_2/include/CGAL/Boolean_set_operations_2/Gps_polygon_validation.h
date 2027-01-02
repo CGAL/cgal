@@ -29,6 +29,7 @@
 #include <iostream>
 #include <list>
 #include <iterator>
+#include <memory>
 
 namespace CGAL {
 
@@ -379,7 +380,7 @@ is_crossover_outer_boundary(const typename Traits_2::Polygon_with_holes_2& pgn,
   // curr.
   Halfedge_handle last_he;
 
-  Polygon_set_2 gps(traits);
+  Polygon_set_2 gps(std::make_shared<Traits_2>(traits));
   Arrangement_2& arr = gps.arrangement();
   pl.attach(arr);
 
@@ -672,7 +673,7 @@ bool are_holes_and_boundary_pairwise_disjoint
   visitor.sweep(curves.begin(), curves.end());
   if (!visitor.is_valid()) return false;
 
-  Polygon_set_2 gps(traits);
+  Polygon_set_2 gps(std::make_shared<Traits_2>(traits));
   // check for 2D  intersections of holes (holes must be disjoint except for
   // vertices)
   // Size num_of_holes = 0;
@@ -735,12 +736,12 @@ bool are_holes_and_boundary_pairwise_disjoint
    */
   Validation_overlay_traits<Arrangement_2> valOverlayTraits;
   valOverlayTraits.setHoleOverlap(false);
-  Polygon_set_2 gps2(traits);
+  Polygon_set_2 gps2(gps.arrangement().shared_geometry_traits());
 
   Arrangement_2& boundary_arr = gps2.arrangement();
   gps2._insert(boundary,boundary_arr);
   Arrangement_2& holes_arr = gps.arrangement();
-  Arrangement_2 output_arr(holes_arr.geometry_traits());
+  Arrangement_2 output_arr(holes_arr.shared_geometry_traits());
   overlay(holes_arr, boundary_arr, output_arr, valOverlayTraits);
   if (valOverlayTraits.getHoleOverlap()) return false;
 

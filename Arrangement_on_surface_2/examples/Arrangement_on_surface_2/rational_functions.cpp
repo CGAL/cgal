@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_2/rational_functions.cpp
 // Constructing an arrangement of arcs of rational functions.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -20,8 +22,8 @@ int main() {
   CGAL::IO::set_pretty_mode(std::cout); // for nice printouts.
 
   // Define a traits class object and a constructor for rational functions.
-  Traits traits;
-  auto construct = traits.construct_x_monotone_curve_2_object();
+  auto traits = std::make_shared<Traits>();
+  auto construct = traits->construct_x_monotone_curve_2_object();
 
   // Define a polynomial representing x.
   Polynomial x = CGAL::shift(Polynomial(1), 1);
@@ -52,7 +54,7 @@ int main() {
   arcs.push_back(construct(P4, Alg_real(-3), Alg_real(0)));
 
   // Construct the arrangement of the four arcs.
-  Arrangement arr(&traits);
+  Arrangement arr(traits);
   insert(arr, arcs.begin(), arcs.end());
   print_arrangement(arr);
 

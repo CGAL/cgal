@@ -2,6 +2,8 @@
 // Associating a name attribute with segments using the generic curve-data
 // traits.
 
+#include <memory>
+
 #include <CGAL/Arr_curve_data_traits_2.h>
 
 #include "arr_polylines.h"
@@ -21,9 +23,9 @@ using Ex_arrangement = CGAL::Arrangement_2<Ex_traits>;
 
 int main() {
   // Construct an arrangement of four polylines named A--D.
-  Ex_traits traits;
-  Ex_arrangement arr(&traits);
-  auto ctr_curve = traits.construct_curve_2_object();
+  auto traits = std::make_shared<Ex_traits>();
+  Ex_arrangement arr(traits);
+  auto ctr_curve = traits->construct_curve_2_object();
 
   Point pts1[5] =
     {Point(0, 0), Point(2, 4), Point(3, 3), Point(4, 4), Point(6, 0)};

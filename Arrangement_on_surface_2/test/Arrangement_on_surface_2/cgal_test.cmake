@@ -1439,6 +1439,7 @@ compile_and_run(test_unbounded_rational_direct_insertion)
 compile_and_run(test_unbounded_linear_overlap_insertion)
 compile_and_run(test_rational_function_traits_2)
 compile_and_run(test_iso_verts)
+compile_and_run(test_shared_traits)
 
 compile_and_run(test_vert_ray_shoot_vert_segments)
 

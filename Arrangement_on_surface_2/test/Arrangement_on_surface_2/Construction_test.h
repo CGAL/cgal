@@ -2,6 +2,7 @@
 #define CGAL_CONSTRUCTION_TEST_H
 
 #include <iostream>
+#include <memory>
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -179,7 +180,9 @@ Construction_test(const Geom_traits& geom_traits) :
 template <typename T_Geom_traits, typename T_Topol_traits>
 bool Construction_test<T_Geom_traits, T_Topol_traits>::allocate_arrangement()
 {
-  if (!(m_arr = new Arrangement(&m_geom_traits))) return false;
+  // The traits are owned by the caller and outlive the arrangement.
+  std::shared_ptr<const Geom_traits> geom_traits(std::shared_ptr<void>(), &m_geom_traits);
+  if (!(m_arr = new Arrangement(geom_traits))) return false;
   return true;
 }
 

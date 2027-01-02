@@ -143,6 +143,7 @@ enum MaxFilesNumber {
 #include <cstdlib>
 #include <iostream>
 #include <list>
+#include <memory>
 
 #include "Option_parser.hpp"
 
@@ -335,7 +336,7 @@ public:
   {
     m_curve_list.clear();
 #if defined(CGAL_TRAITS_COUNTING)
-    if (m_verbose_level > 0) std::cout << m_traits;
+    if (m_verbose_level > 0) std::cout << *m_traits;
 #endif
   }
   void sync(){}
@@ -358,7 +359,7 @@ protected:
   int m_width, m_height;
   float m_x0, m_x1, m_y0, m_y1;
 
-  Traits m_traits;
+  std::shared_ptr<Traits> m_traits = std::make_shared<Traits>();
 };
 
 /*!  This class is supplied to the bench as a templatwe parameter.
@@ -376,7 +377,7 @@ public:
   // inherite from Basic_arr
   void op()
   {
-    Arr arr(&m_traits);
+    Arr arr(m_traits);
     Curve_list::const_iterator i;
     Strategy strategy(arr);
     for (i = m_curve_list.begin(); i != m_curve_list.end(); ++i)
@@ -424,7 +425,7 @@ public:
   void op()
   {
     if (m_verbose_level > 0) std::cout << "Inserting Aggregate" << std::endl;
-    Arr arr(&m_traits);
+    Arr arr(m_traits);
     insert(arr, m_curve_list.begin(), m_curve_list.end());
     if (m_verbose_level > 0) {
       if (m_verbose_level > 1) {
@@ -451,7 +452,7 @@ public:
   /*! */
   void op()
   {
-    Arr arr(&m_traits);
+    Arr arr(m_traits);
     insert(arr, m_curve_list.begin(), m_curve_list.end());
     if (m_verbose_level > 0) {
       if (m_verbose_level > 1) {

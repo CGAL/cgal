@@ -1,15 +1,17 @@
 //! \file examples/Arrangement_on_surface_2/aggregated_insertion.cpp
 // Using the global aggregated insertion functions.
 
+#include <memory>
+
 #include "arr_geodesic_on_sphere.h"
 #include "arr_print.h"
 
 int main() {
-  Geom_traits traits;
-  auto ctr_p = traits.construct_point_2_object();
-  auto ctr_xcv = traits.construct_x_monotone_curve_2_object();
+  auto traits = std::make_shared<Geom_traits>();
+  auto ctr_p = traits->construct_point_2_object();
+  auto ctr_xcv = traits->construct_x_monotone_curve_2_object();
 
-  Arrangement arr(&traits);
+  Arrangement arr(traits);
   Point sp = ctr_p(0, 0, -1);
   Point np = ctr_p(0, 0, 1);
   Vertex_handle spv = arr.insert_in_face_interior(sp, arr.reference_face());

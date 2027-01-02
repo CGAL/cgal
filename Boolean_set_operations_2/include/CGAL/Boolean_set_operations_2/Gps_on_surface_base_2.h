@@ -148,7 +148,9 @@ public:
     m_arr(new Aos_2(m_traits))
   {}
 
-  // constructs with traits object; the set keeps a copy of the traits
+  // constructs with traits object; the set keeps a copy of the traits;
+  // deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   Gps_on_surface_base_2(const Traits_2& tr) :
     m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits))
@@ -186,7 +188,8 @@ public:
     _insert(pgn, *m_arr);
   }
 
-  // constructs
+  // constructs from a polygon and a traits object; deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   explicit Gps_on_surface_base_2(const Polygon_2& pgn, const Traits_2& tr) :
     m_traits(std::make_shared<Traits_2>(tr)),
     m_arr(new Aos_2(m_traits)) {
@@ -210,7 +213,8 @@ public:
     _insert(pgn_with_holes, *m_arr);
   }
 
-  // constructs
+  // constructs from a polygon with holes and a traits object; deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   explicit Gps_on_surface_base_2(const Polygon_with_holes_2& pgn_with_holes,
                                  const Traits_2& tr) :
     m_traits(std::make_shared<Traits_2>(tr)),
@@ -235,7 +239,7 @@ public:
 
     Aos_2* arr = new Aos_2();
 
-    Simplifier simp(*arr, *m_traits);
+    Simplifier simp(*arr, m_traits);
     simp.simplify(pgn);
     _remove_redundant_edges(arr);
     Self gps(arr);

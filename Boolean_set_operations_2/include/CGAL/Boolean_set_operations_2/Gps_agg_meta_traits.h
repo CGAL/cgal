@@ -120,7 +120,7 @@ public:
 
   Gps_agg_meta_traits() {}
 
-  Gps_agg_meta_traits(const Gt2& base_tr) : Base(base_tr) {}
+  explicit Gps_agg_meta_traits(std::shared_ptr<const Gt2> base_tr) : Base(std::move(base_tr)) {}
 
   class Intersect_2 {
   private:

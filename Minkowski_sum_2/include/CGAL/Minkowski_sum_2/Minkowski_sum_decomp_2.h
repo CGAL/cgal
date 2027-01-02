@@ -22,6 +22,7 @@
 #include <CGAL/General_polygon_set_2.h>
 #include <CGAL/Gps_segment_traits_2.h>
 #include <list>
+#include <memory>
 
 namespace CGAL {
 
@@ -335,7 +336,7 @@ public:
       }
     }
 
-    General_polygon_set_2 gps(*m_traits);
+    General_polygon_set_2 gps(std::make_shared<Traits_2>(*m_traits));
     gps.join(sub_sum_polygons.begin(), sub_sum_polygons.end());
 
     Arrangement_2& arr = gps.arrangement();

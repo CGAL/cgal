@@ -100,7 +100,7 @@ public:
 
   Gps_simplifier_traits() {}
 
-  Gps_simplifier_traits(const Traits& tr) : Base(tr) {}
+  explicit Gps_simplifier_traits(std::shared_ptr<const Traits> tr) : Base(std::move(tr)) {}
 
   std::size_t polygon_size() const { return m_pgn_size; }
 

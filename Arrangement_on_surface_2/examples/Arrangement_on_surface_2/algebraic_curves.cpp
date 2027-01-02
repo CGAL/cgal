@@ -2,6 +2,7 @@
 // Constructing an arrangement of algebraic curves.
 
 #include <iostream>
+#include <memory>
 #include <CGAL/config.h>
 
 #if (!CGAL_USE_CORE) && (!CGAL_USE_LEDA) && (!(CGAL_USE_GMP && CGAL_USE_MPFI))
@@ -28,11 +29,11 @@ using Polynomial = Traits::Polynomial_2;
 int main() {
   CGAL::IO::set_pretty_mode(std::cout);             // for nice printouts.
 
-  Traits traits;
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Traits>();
+  Arrangement arr(traits);
 
   // Functor to create a curve from a Polynomial.
-  auto construct_cv = traits.construct_curve_2_object();
+  auto construct_cv = traits->construct_curve_2_object();
 
   Polynomial x = CGAL::shift(Polynomial(1), 1, 0);
   Polynomial y = CGAL::shift(Polynomial(1), 1, 1);

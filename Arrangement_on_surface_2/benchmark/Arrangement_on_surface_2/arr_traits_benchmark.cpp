@@ -22,6 +22,10 @@
 // perform identical work produce identical checksums, which guards against
 // comparing timings of different computations.
 
+// The constructors that accept a raw pointer to the traits are deprecated, but
+// they are also measured, and they are the only ones available in older trees.
+#define CGAL_NO_DEPRECATION_WARNINGS 1
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>

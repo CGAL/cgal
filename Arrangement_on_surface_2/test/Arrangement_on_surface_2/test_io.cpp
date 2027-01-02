@@ -1,5 +1,6 @@
 #include <fstream>
 #include <list>
+#include <memory>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arr_segment_traits_2.h>
@@ -79,9 +80,9 @@ int main()
   }
 
   // Polyline arrangement
-  Polyline_traits_2 polyline_traits;
+  auto polyline_traits = std::make_shared<Polyline_traits_2>();
   Polyline_traits_2::Construct_curve_2 polyline_ctr =
-    polyline_traits.construct_curve_2_object();
+    polyline_traits->construct_curve_2_object();
   Polyline_2 polyline1 = polyline_ctr(segments1.begin(), segments1.end());
   Polyline_2 polyline2 = polyline_ctr(segments2.begin(), segments2.end());
   Polyline_2 polyline3 = polyline_ctr(segments3.begin(), segments3.end());
@@ -90,16 +91,16 @@ int main()
   polylines.push_back(polyline2);
   polylines.push_back(polyline3);
 
-  Polyline_arrangement_2 polyline_arr(&polyline_traits);
+  Polyline_arrangement_2 polyline_arr(polyline_traits);
   CGAL::insert(polyline_arr, polylines.begin(), polylines.end());
   if (! test_io(polyline_arr, "arr_polylines.dat")) return 1;
 
   // Poly-polyline arrangement
-  Polycurve_traits_2 polycurve_traits;
+  auto polycurve_traits = std::make_shared<Polycurve_traits_2>();
   Polycurve_traits_2::Construct_curve_2 polycurve_ctr =
-    polycurve_traits.construct_curve_2_object();
+    polycurve_traits->construct_curve_2_object();
   Polycurve_2 polycurve = polycurve_ctr(polylines.begin(), polylines.end());
-  Polycurve_arrangement_2 polycurve_arr(&polycurve_traits);
+  Polycurve_arrangement_2 polycurve_arr(polycurve_traits);
   CGAL::insert(polycurve_arr, polycurve);
   if (! test_io(polycurve_arr, "arr_polycurves.dat")) return 1;
 

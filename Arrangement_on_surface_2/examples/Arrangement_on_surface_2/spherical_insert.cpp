@@ -3,6 +3,7 @@
 #include <list>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arrangement_on_surface_2.h>
@@ -14,10 +15,10 @@
 #include "arr_print.h"
 
 int main() {
-  Geom_traits traits;
-  auto ctr_p = traits.construct_point_2_object();
-  auto ctr_cv = traits.construct_curve_2_object();
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Geom_traits>();
+  auto ctr_p = traits->construct_point_2_object();
+  auto ctr_cv = traits->construct_curve_2_object();
+  Arrangement arr(traits);
 
   Point p1 = ctr_p(0, 0, -1), p3 = ctr_p(0, -1, 0), p5 = ctr_p(-1, 0, 0);
   Point p2 = ctr_p(0, 0, 1), p4 = ctr_p(0, 1, 0), p6 = ctr_p(1, 0, 0);

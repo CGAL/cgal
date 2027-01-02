@@ -345,7 +345,9 @@ public:
 
   /*! constructs from a traits object. The caller retains ownership of the traits
    * and must keep it alive as long as the arrangement (or any copy of it) exists.
+   * \deprecated pass a shared pointer to the traits instead.
    */
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   Arrangement_on_surface_with_history_2(const Geometry_traits_2* tr);
   //@}
 

@@ -48,7 +48,7 @@ public:
   Gps_insertion_meta_traits() : Base()
   {}
 
-  Gps_insertion_meta_traits(Base_traits& base_traits) : Base(base_traits)
+  explicit Gps_insertion_meta_traits(std::shared_ptr<const Base_traits> base_traits) : Base(std::move(base_traits))
   {}
 
   ~Gps_insertion_meta_traits()

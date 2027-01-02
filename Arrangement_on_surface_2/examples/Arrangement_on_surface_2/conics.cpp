@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_on_surface_2/conics.cpp
 // Constructing an arrangement of various conic arcs.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifdef CGAL_USE_CORE
@@ -9,9 +11,9 @@
 #include "arr_print.h"
 
 int main() {
-  Traits traits;
-  Arrangement arr(&traits);
-  auto ctr_cv = traits.construct_curve_2_object();
+  auto traits = std::make_shared<Traits>();
+  Arrangement arr(traits);
+  auto ctr_cv = traits->construct_curve_2_object();
 
   // Insert a hyperbolic arc (C1), supported by the hyperbola y = 1/x
   // (or: xy - 1 = 0) with the endpoints (1/4, 4) and (2, 1/2).

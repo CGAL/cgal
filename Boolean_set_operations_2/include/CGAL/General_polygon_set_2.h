@@ -13,6 +13,7 @@
 #ifndef CGAL_GENERAL_POLYGON_SET_2_H
 #define CGAL_GENERAL_POLYGON_SET_2_H
 
+#include <memory>
 #include <utility>
 
 #include <CGAL/license/Boolean_set_operations_2.h>
@@ -53,8 +54,9 @@ public:
   // constructor from a shared traits object; the set (co-)owns the traits
   explicit General_polygon_set_2(Shared_geometry_traits traits) : Base(std::move(traits)) {}
 
-  // constructor from a traits object
-  General_polygon_set_2(const Traits_2& traits) : Base(traits) {}
+  // constructor from a traits object; deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
+  General_polygon_set_2(const Traits_2& traits) : Base(std::make_shared<Traits_2>(traits)) {}
 
   // constructor from a polygon
   explicit General_polygon_set_2(const Polygon_2& pgn) : Base(pgn) {}
@@ -69,15 +71,17 @@ public:
   General_polygon_set_2(const Polygon_with_holes_2& pwh, Shared_geometry_traits traits) :
     Base(pwh, std::move(traits)) {}
 
-  // constructor from a polygon and a traits object
+  // constructor from a polygon and a traits object; deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   explicit General_polygon_set_2(const Polygon_2& pgn, const Traits_2& traits) :
-    Base(pgn, traits)
+    Base(pgn, std::make_shared<Traits_2>(traits))
   {}
 
-  // constructor from a polygon with holes and a traits object
+  // constructor from a polygon with holes and a traits object; deprecated, pass a shared pointer to the traits instead
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
   explicit General_polygon_set_2(const Polygon_with_holes_2& pwh,
                                  const Traits_2& traits) :
-    Base(pwh, traits)
+    Base(pwh, std::make_shared<Traits_2>(traits))
   {}
 
   // For some reason the below functions (the ones that we call "using" for)

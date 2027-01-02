@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_2/unbounded_rational_functions.cpp
 // Constructing an arrangement of unbounded portions of rational functions.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -21,8 +23,8 @@ int main() {
 
   // Define a traits class object and a constructor for rational functions.
   AK1 ak1;
-  Traits traits(&ak1);
-  auto construct = traits.construct_curve_2_object();
+  auto traits = std::make_shared<Traits>(&ak1);
+  auto construct = traits->construct_curve_2_object();
 
   // Define a polynomial representing x.
   Polynomial x = CGAL::shift(Polynomial(1), 1);
@@ -55,7 +57,7 @@ int main() {
   arcs.push_back(construct(minusP3, Q3, Alg_real(0), false));
 
   // Construct the arrangement of the six arcs and print its size.
-  Arrangement arr(&traits);
+  Arrangement arr(traits);
   insert(arr, arcs.begin(), arcs.end());
   print_unbounded_arrangement_size(arr);
 

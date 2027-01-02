@@ -1,3 +1,5 @@
+#include <memory>
+
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arr_segment_traits_2.h>
 #include <CGAL/Arr_polyline_traits_2.h>
@@ -60,11 +62,11 @@ void test (const X_monotone_polyline& a, const X_monotone_polyline& b,
 
 int main()
 {
-  Geom_traits_2 traits;
-  Arrangement_2 arr(&traits);
+  auto traits = std::make_shared<Geom_traits_2>();
+  Arrangement_2 arr(traits);
 
   Geom_traits_2::Construct_x_monotone_curve_2 x_mono_polyline_construct =
-    traits.construct_x_monotone_curve_2_object();
+    traits->construct_x_monotone_curve_2_object();
 
   std::array<Segment_2, 2> r2l
     = { Segment_2(Point_2(1, 0), Point_2(0, 1)),

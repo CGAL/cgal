@@ -91,10 +91,10 @@ protected:
   Faces_hash m_faces_hash;      // maps face to its IC (inside count)
 
 public:
-  /*! constructs. */
-  Gps_agg_op(Arr& arr, std::vector<Vertex_handle>& vert_vec, const Gt2& tr) :
+  /*! constructs. The meta traits shares the ownership of the geometry traits with the arrangement. */
+  Gps_agg_op(Arr& arr, std::vector<Vertex_handle>& vert_vec) :
     m_arr(&arr),
-    m_traits(new Mgt2(tr)),
+    m_traits(new Mgt2(std::shared_ptr<const Gt2>(arr.shared_geometry_traits(), arr.traits_adaptor()))),
     m_visitor(&arr, &m_edges_hash, &vert_vec),
     m_surface_sweep(m_traits, &m_visitor)
   {}

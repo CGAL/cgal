@@ -1,4 +1,5 @@
 #include <string>
+#include <memory>
 
 #include <CGAL/Random.h>
 #include <CGAL/Arr_linear_traits_2.h>
@@ -80,9 +81,9 @@ void draw_rect() {
   using Point = Traits::Point_2;
   using Arrangement = CGAL::Arrangement_2<Traits>;
 
-  Traits traits;
-  Arrangement arr(&traits);
-  auto ctr_xcv = traits.construct_x_monotone_curve_2_object();
+  auto traits = std::make_shared<Traits>();
+  Arrangement arr(traits);
+  auto ctr_xcv = traits->construct_x_monotone_curve_2_object();
 
   CGAL::insert(arr, ctr_xcv(Point(-2, -2), Point(2, -2)));
   CGAL::insert(arr, ctr_xcv(Point(2, -2), Point(2, 2)));

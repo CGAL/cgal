@@ -2,6 +2,7 @@
 // Trace all traits operations and count them.
 
 #include <list>
+#include <memory>
 
 #include <CGAL/Arr_tracing_traits_2.h>
 #include <CGAL/Arr_counting_traits_2.h>
@@ -19,21 +20,21 @@ int main() {
   segments.push_back(s1);
   segments.push_back(s2);
 
-  Geom_traits traits;
-  traits.traits().disable_all_traces();
-  traits.traits().enable_trace(Tracing_traits::INTERSECT_2_OP);
+  auto traits = std::make_shared<Geom_traits>();
+  traits->traits().disable_all_traces();
+  traits->traits().enable_trace(Tracing_traits::INTERSECT_2_OP);
 
   // Construct an arrangement using aggregated insertion:
-  My_arrangement arr1(&traits);
+  My_arrangement arr1(traits);
   insert(arr1, segments.begin(), segments.end());
-  std::cout << traits << std::endl;
-  traits.clear_counters();
+  std::cout << *traits << std::endl;
+  traits->clear_counters();
 
   // Construct an arrangement using incremental insertion:
-  My_arrangement arr2(&traits);
+  My_arrangement arr2(traits);
   insert(arr2, s1);
   insert(arr2, s2);
-  std::cout << traits << std::endl;
+  std::cout << *traits << std::endl;
 
   return 0;
 }

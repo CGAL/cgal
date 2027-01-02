@@ -125,8 +125,19 @@ public:
   /*! copy constructor. */
   Arrangement_2<Traits, Dcel>(const Arrangement_2<Traits, Dcel>& other);
 
-  /*! constructs an empty arrangement that uses the given `traits`
-   * instance for performing the geometric predicates.
+  /*! constructs an empty arrangement that uses the given `traits` instance for
+   * performing the geometric predicates. The arrangement and its copies share
+   * the ownership of the traits object.
+   * \pre `traits` is not null.
+   */
+  explicit Arrangement_2<Traits, Dcel>(std::shared_ptr<const Traits> traits);
+
+  /*! constructs an empty arrangement that uses the given `traits` instance for
+   * performing the geometric predicates. The caller retains the ownership of the
+   * traits object, and must keep it alive as long as the arrangement, or any copy
+   * of it, exists.
+   * \deprecated This constructor is deprecated since \cgal 6.4. Use the
+   * constructor that accepts a shared pointer to the traits object instead.
    */
   Arrangement_2<Traits, Dcel>(const Traits* traits);
 

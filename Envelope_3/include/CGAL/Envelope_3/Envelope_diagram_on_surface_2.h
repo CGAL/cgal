@@ -71,8 +71,11 @@ public:
 
   /*! constructs given a traits object. The caller retains ownership of the traits and must keep it alive as long as
    * the diagram (or any copy of it) exists.
+   * \deprecated pass a shared pointer to the traits instead.
    */
-  Envelope_diagram_on_surface_2(const Traits_3* tr) : Base(tr) {}
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
+  Envelope_diagram_on_surface_2(const Traits_3* tr) :
+    Base(Shared_geometry_traits(std::shared_ptr<void>(), tr)) {}
 };
 
 /*! \class Envelope_diagram_2
@@ -113,8 +116,11 @@ public:
 
   /*! constructs given a traits object. The caller retains ownership of the traits and must keep it alive as long as
    * the diagram (or any copy of it) exists.
+   * \deprecated pass a shared pointer to the traits instead.
    */
-  Envelope_diagram_2(const Traits_3* tr) : Base(tr) {}
+  CGAL_DEPRECATED_MSG("pass a shared pointer to the geometry traits instead")
+  Envelope_diagram_2(const Traits_3* tr) :
+    Base(Shared_geometry_traits(std::shared_ptr<void>(), tr)) {}
 };
 
 //-----------------------------------------------------------------------------

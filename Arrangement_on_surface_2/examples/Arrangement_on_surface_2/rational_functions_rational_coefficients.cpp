@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_2/rational_functions_rational_coefficients.cpp
 // Constructing an arrangement of arcs of rational functions.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -32,8 +34,8 @@ int main () {
   CGAL::IO::set_pretty_mode(std::cout);             // for nice printouts.
 
   // Traits class object
-  Traits_2 traits;
-  auto construct_arc = traits.construct_x_monotone_curve_2_object();
+  auto traits = std::make_shared<Traits_2>();
+  auto construct_arc = traits->construct_x_monotone_curve_2_object();
 
   // container storing all arcs
   std::vector<Traits_2::X_monotone_curve_2>  arcs;
@@ -92,7 +94,7 @@ int main () {
     std::cout << arcs[i] << std::endl;
 
   // Construct the arrangement of the four arcs.
-  Arrangement_2 arr(&traits);
+  Arrangement_2 arr(traits);
   insert(arr, arcs.begin(), arcs.end());
 
   // Print the arrangement size.

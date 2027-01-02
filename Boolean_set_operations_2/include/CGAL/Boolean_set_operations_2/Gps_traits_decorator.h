@@ -18,6 +18,7 @@
 #include <memory>
 #include <ostream>
 #include <type_traits>
+#include <utility>
 
 #include <CGAL/enum.h>
 #include <CGAL/Arr_tags.h>
@@ -186,17 +187,11 @@ public:
   typedef Ex_point_2                Point_2;
   typedef Ex_x_monotone_curve_2     X_monotone_curve_2;
 
-protected:
   using Shared_base_traits = std::shared_ptr<const Base>;
 
-  // The base traits, shared with the copies of the decorator. Base traits
-  // given by the caller are not owned.
+protected:
+  // The base traits, shared with the copies of the decorator.
   Shared_base_traits m_base_traits;
-
-  /*! wraps base traits owned by the caller in a non-owning shared pointer.
-   */
-  static Shared_base_traits _non_owning(const Base& base_traits)
-  { return Shared_base_traits(std::shared_ptr<void>(), &base_traits); }
 
 public:
   /*! constructs default. */
@@ -205,12 +200,6 @@ public:
   /*! constructs given a shared base-traits object.
    */
   explicit Gps_traits_decorator(Shared_base_traits base_traits) : m_base_traits(std::move(base_traits)) {}
-
-  /*! constructs given a base-traits object. The caller retains ownership of
-   * the base traits and must keep it alive as long as the decorator (or any
-   * copy of it) exists.
-   */
-  Gps_traits_decorator(const Base& base_traits) : m_base_traits(_non_owning(base_traits)) {}
 
   class Compare_x_2
   {

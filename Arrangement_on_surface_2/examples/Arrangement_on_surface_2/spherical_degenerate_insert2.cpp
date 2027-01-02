@@ -4,14 +4,16 @@
 // #define CGAL_IDENTIFICATION_XY CGAL_X_MINUS_11_Y_7
 // #define CGAL_ARRANGEMENT_ON_SURFACE_INSERT_VERBOSE 1
 
+#include <memory>
+
 #include "arr_geodesic_on_sphere.h"
 #include "arr_print.h"
 
 int main() {
-  Geom_traits traits;
-  auto ctr_p = traits.construct_point_2_object();
-  auto ctr_xcv = traits.construct_x_monotone_curve_2_object();
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Geom_traits>();
+  auto ctr_p = traits->construct_point_2_object();
+  auto ctr_xcv = traits->construct_x_monotone_curve_2_object();
+  Arrangement arr(traits);
   Point sp = ctr_p(0, 0, -1);
   Point np = ctr_p(0, 0, 1);
 

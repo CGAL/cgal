@@ -56,8 +56,8 @@ Arrangement_on_surface_with_history_2(Shared_geometry_traits tr) :
 template <typename GeomTraits, typename TopolTraits>
 Arrangement_on_surface_with_history_2<GeomTraits, TopolTraits>::
 Arrangement_on_surface_with_history_2(const Geometry_traits_2* tr) :
-  Base_arr_2(static_cast<const Data_traits_2*>(tr))
-{ m_observer.attach(*this); }
+  Arrangement_on_surface_with_history_2(Shared_geometry_traits(std::shared_ptr<void>(), tr))
+{}
 
 //-----------------------------------------------------------------------------
 // Assignment operator.

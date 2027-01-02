@@ -1,5 +1,7 @@
 // Constructing an arrangement of polycurves.
 
+#include <memory>
+
 #include <CGAL/config.h>
 
 #ifndef CGAL_USE_CORE
@@ -28,9 +30,9 @@ using Circle_2 = Kernel::Circle_2;
 using Polycurve_circ_arc_arrangment = CGAL::Arrangement_2<Polycurve_traits>;
 
 int main() {
-  Polycurve_traits traits;
-  auto ctr_curve = traits.construct_curve_2_object();
-  auto ctr_xcurve = traits.construct_x_monotone_curve_2_object();
+  auto traits = std::make_shared<Polycurve_traits>();
+  auto ctr_curve = traits->construct_curve_2_object();
+  auto ctr_xcurve = traits->construct_x_monotone_curve_2_object();
 
   //Containers to store conic curves that will be used to create polycurve.
   std::vector<Curve> curves;
@@ -103,7 +105,7 @@ int main() {
     ctr_xcurve(x_curves.begin(), x_curves.end());
 
   // Insert polycurves to Arrangement and print.
-  Polycurve_circ_arc_arrangment polycurve_arrangment(&traits);
+  Polycurve_circ_arc_arrangment polycurve_arrangment(traits);
   insert(polycurve_arrangment, polycurve_1);
   insert(polycurve_arrangment, polycurve_2);
   insert(polycurve_arrangment, x_polycurve_1);

@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <list>
+#include <memory>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arr_geodesic_arc_on_sphere_traits_2.h>
@@ -30,9 +31,9 @@ using Segment_arr =
   CGAL::Arrangement_on_surface_2<Segment_traits_2, Topol_segment_traits_2>;
 
 int main() {
-  Segment_traits_2 seg_traits;
-  auto ctr_p = seg_traits.construct_point_2_object();
-  auto ctr_seg = seg_traits.construct_x_monotone_curve_2_object();
+  auto seg_traits = std::make_shared<Segment_traits_2>();
+  auto ctr_p = seg_traits->construct_point_2_object();
+  auto ctr_seg = seg_traits->construct_x_monotone_curve_2_object();
 
   Point_2 p1 = ctr_p(0, 1, -1);
   Point_2 p2 = ctr_p(-11, 7, -7);
@@ -40,7 +41,7 @@ int main() {
   Point_2 p4 = ctr_p(-11, 7, 7);
   Point_2 p5 = ctr_p(-1, 1, 1);
 
-  Segment_arr seg_arr(&seg_traits);
+  Segment_arr seg_arr(seg_traits);
   X_seg_curve_2 seg_cv1 = ctr_seg(p1, p2);
   X_seg_curve_2 seg_cv2 = ctr_seg(p2, p3);
   X_seg_curve_2 seg_cv3 = ctr_seg(p3, p4);
@@ -59,9 +60,9 @@ int main() {
   points.push_back(p4);
   points.push_back(p5);
 
-  Poly_traits_2 poly_traits;
-  auto ctr = poly_traits.construct_x_monotone_curve_2_object();
-  Poly_arr poly_arr(&poly_traits);
+  auto poly_traits = std::make_shared<Poly_traits_2>();
+  auto ctr = poly_traits->construct_x_monotone_curve_2_object();
+  Poly_arr poly_arr(poly_traits);
   insert(poly_arr, ctr(seg_cv1));
   insert(poly_arr, ctr(seg_cv2));
   insert(poly_arr, ctr(seg_cv3));

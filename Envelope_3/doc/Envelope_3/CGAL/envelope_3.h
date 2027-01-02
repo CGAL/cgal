@@ -62,8 +62,19 @@ copy constructor.
 Envelope_diagram_2 (const Self& other);
 
 /*!
-constructs an empty diagram that uses the given `traits`
-instance for performing the geometric predicates.
+constructs an empty diagram that uses the given `traits` instance for performing
+the geometric predicates. The diagram and its copies share the ownership of the
+traits object.
+\pre `traits` is not null.
+*/
+explicit Envelope_diagram_2 (std::shared_ptr<const EnvTraits> traits);
+
+/*!
+constructs an empty diagram that uses the given `traits` instance for performing
+the geometric predicates. The caller retains the ownership of the traits object,
+and must keep it alive as long as the diagram, or any copy of it, exists.
+\deprecated This constructor is deprecated since \cgal 6.4. Use the constructor
+that accepts a shared pointer to the traits object instead.
 */
 Envelope_diagram_2 (EnvTraits *traits);
 

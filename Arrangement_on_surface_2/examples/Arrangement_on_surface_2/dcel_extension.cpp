@@ -1,6 +1,8 @@
 //! \file examples/Arrangement_on_surface_2/dcel_extension.cpp
 // Extending all DCEL records (vertices, edges and faces).
 
+#include <memory>
+
 #include <CGAL/Arr_extended_dcel.h>
 
 #include "arr_exact_construction_segments.h"
@@ -12,8 +14,8 @@ using Ex_arrangement = CGAL::Arrangement_2<Traits, Dcel>;
 
 int main() {
   // Construct the arrangement containing two intersecting triangles.
-  Traits traits;
-  Ex_arrangement arr(&traits);
+  auto traits = std::make_shared<Traits>();
+  Ex_arrangement arr(traits);
   insert_non_intersecting_curve(arr, Segment(Point(4, 1), Point(7, 6)));
   insert_non_intersecting_curve(arr, Segment(Point(1, 6), Point(7, 6)));
   insert_non_intersecting_curve(arr, Segment(Point(4, 1), Point(1, 6)));
@@ -29,7 +31,7 @@ int main() {
     vit->set_data((degree == 0) ? BLUE : ((degree <= 2) ? RED : WHITE));
   }
 
-  auto equal = traits.equal_2_object();
+  auto equal = traits->equal_2_object();
   for (auto eit = arr.edges_begin(); eit != arr.edges_end(); ++eit) {
     // Check whether the halfedge has the same direction as its segment.
     bool flag = equal(eit->source()->point(),eit->curve().source());

@@ -2,6 +2,7 @@
 // Constructing an arrangement of polylines.
 
 #include <vector>
+#include <memory>
 
 #include <CGAL/Exact_predicates_exact_constructions_kernel.h>
 #include <CGAL/Arr_directional_non_caching_segment_basic_traits_2.h>
@@ -20,10 +21,10 @@ using X_monotone_curve = Geom_traits::X_monotone_curve_2;
 using Arrangement = CGAL::Arrangement_2<Geom_traits>;
 
 int main() {
-  Geom_traits traits;
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Geom_traits>();
+  Arrangement arr(traits);
 
-  auto ctr = traits.construct_x_monotone_curve_2_object();
+  auto ctr = traits->construct_x_monotone_curve_2_object();
 
   std::vector<X_monotone_subcurve> segs1;
   segs1.push_back(X_monotone_subcurve(Point(0, 0), Point(1, 1)));

@@ -1,4 +1,6 @@
 
+#include <memory>
+
 #include <CGAL/Exact_rational.h>
 #include <CGAL/Simple_cartesian.h>
 
@@ -62,8 +64,8 @@ int main(int argc, char* argv[])
     return -1;
   }
 
-  Traits_2 traits;
-  Arrangement_2 arr(&traits);
+  auto traits = std::make_shared<Traits_2>();
+  Arrangement_2 arr(traits);
   Curve_container curves;
 
   unsigned int num_of_curves;
@@ -98,7 +100,7 @@ int main(int argc, char* argv[])
   for (Vertex_iterator vit = arr.vertices_begin(); vit != arr.vertices_end();
        ++vit, ++i)
     pts[i] = vit->point();
-  std::sort(pts.begin(), pts.end(), Point_compare<Traits_2>(traits));
+  std::sort(pts.begin(), pts.end(), Point_compare<Traits_2>(*traits));
   std::copy(pts.begin(), pts.end(),
             std::ostream_iterator<Point_2>(out_file, "\n"));
   out_file << std::endl;
@@ -109,7 +111,7 @@ int main(int argc, char* argv[])
        ++eit, ++i)
     curves_res[i] = eit->curve();
   std::sort(curves_res.begin(), curves_res.end(),
-            Curve_compare<Traits_2>(traits));
+            Curve_compare<Traits_2>(*traits));
 
   for (i = 0; i < curves_res.size(); ++i)
     out_file << curves_res[i] <<' '<<curves_res[i].data()<< std::endl;

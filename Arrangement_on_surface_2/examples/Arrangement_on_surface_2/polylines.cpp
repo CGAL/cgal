@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <list>
+#include <memory>
 
 #include <CGAL/draw_arrangement_2.h>
 
@@ -10,10 +11,10 @@
 #include "arr_print.h"
 
 int main() {
-  Traits traits;
-  Arrangement arr(&traits);
+  auto traits = std::make_shared<Traits>();
+  Arrangement arr(traits);
 
-  auto polyline_construct = traits.construct_curve_2_object();
+  auto polyline_construct = traits->construct_curve_2_object();
 
   Point points1[5];
   points1[0] = Point(0, 0);

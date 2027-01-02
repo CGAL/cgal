@@ -50,12 +50,12 @@ public:
   void operator()(std::size_t i, std::size_t j, std::size_t jump, std::vector<Arr_entry>& arr_vec) {
     if (i == j) return;
 
-    const auto* tr = arr_vec[i].first->geometry_traits();
+    auto tr = arr_vec[i].first->shared_geometry_traits();
     Arrangement_2* res = new Arrangement_2(tr);
     std::vector<Vertex_handle>* verts = new std::vector<Vertex_handle>;
 
     using Agg_op = Gps_agg_op<Arrangement_2, Visitor, Gps_agg_op_visitor>;
-    Agg_op agg_op(*res, *verts, *(res->traits_adaptor()));
+    Agg_op agg_op(*res, *verts);
     agg_op.sweep_arrangements(i, j, jump, arr_vec);
 
     for (std::size_t count = i; count <= j; count += jump) {
@@ -85,12 +85,12 @@ public:
   bool operator()(InputIterator begin, InputIterator end) {
     CGAL_assertion(begin != end);
 
-    const auto* tr = begin->first->geometry_traits();
+    auto tr = begin->first->shared_geometry_traits();
     Arrangement_2* arr = new Arrangement_2(tr);
     std::vector<Vertex_handle>* verts = new std::vector<Vertex_handle>;
 
     using Agg_op = Gps_agg_op<Arrangement_2, Visitor, Gps_do_intersect_agg_op_visitor>;
-    Agg_op agg_op(*arr, *verts, *(arr->traits_adaptor()));
+    Agg_op agg_op(*arr, *verts);
     auto res = agg_op.sweep_intercept_arrangements2(begin, end);
 
     begin->first = arr;
@@ -102,12 +102,12 @@ public:
   bool operator()(std::size_t i, std::size_t j, std::size_t jump, std::vector<Arr_entry>& arr_vec) {
     if (i == j) return false;
 
-    const auto* tr = arr_vec[i].first->geometry_traits();
+    auto tr = arr_vec[i].first->shared_geometry_traits();
     Arrangement_2* arr = new Arrangement_2(tr);
     std::vector<Vertex_handle>* verts = new std::vector<Vertex_handle>;
 
     using Agg_op = Gps_agg_op<Arrangement_2, Visitor, Gps_do_intersect_agg_op_visitor>;
-    Agg_op agg_op(*arr, *verts, *(arr->traits_adaptor()));
+    Agg_op agg_op(*arr, *verts);
     auto res = agg_op.sweep_intercept_arrangements(i, j, jump, arr_vec);
 
     for (auto count = i; count <= j; count += jump) {
