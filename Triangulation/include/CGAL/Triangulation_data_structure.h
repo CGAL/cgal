@@ -23,7 +23,7 @@
 #include <CGAL/Triangulation_face.h>
 #include <CGAL/Triangulation_ds_vertex.h>
 #include <CGAL/Triangulation_ds_full_cell.h>
-#include <CGAL/Triangulation/internal/Combination_enumerator.h>
+#include <CGAL/Combination_enumerator.h>
 #include <CGAL/Triangulation/internal/utilities.h>
 #include <CGAL/Triangulation/internal/Triangulation_ds_iterators.h>
 
@@ -759,10 +759,10 @@ Triangulation_data_structure<Dim, Vb, Fcb>
         for( int i = 0; i <= current_dimension(); ++i )
             sorted_idx[i] = (*s)->index(vertices[i]);
         // init state for enumerating all candidate faces:
-        internal::Combination_enumerator f_idx(dim, v_idx + 1, current_dimension());
+        Combination_enumerator<int> f_idx(dim, v_idx + 1, current_dimension()+1);
         Face f(*s);
         f.set_index(0, sorted_idx[v_idx]);
-        while( ! f_idx.end() )
+        while( ! f_idx.finished() )
         {
             for( int i = 0; i < dim; ++i )
                 f.set_index(1 + i, sorted_idx[f_idx[i]]);
@@ -1094,6 +1094,7 @@ void Triangulation_data_structure<Dim, Vb, Fcb>
     Full_cell_handle start = full_cells_begin();
     Full_cell_handle swap_me;
     const int cur_dim = current_dimension();
+    CGAL_assume(1 <= cur_dim && cur_dim <= maximal_dimension());
     for( Full_cell_iterator S = full_cells_begin(); S != full_cells_end(); ++S )
     {
         if( Vertex_handle() != S->vertex(cur_dim) )

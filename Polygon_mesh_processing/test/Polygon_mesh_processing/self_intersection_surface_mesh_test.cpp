@@ -20,7 +20,7 @@ namespace PMP = ::CGAL::Polygon_mesh_processing;
 namespace CP = ::CGAL::parameters;
 
 template <typename K>
-int test_self_intersections(const std::string filename,
+int test_self_intersections(const std::filesystem::path& filename,
                             const bool expected)
 {
   typedef CGAL::Surface_mesh<typename K::Point_3>                Mesh;
@@ -84,7 +84,7 @@ int test_self_intersections(const std::string filename,
 }
 
 template <typename K>
-int test_limited_self_intersections(const std::string& filename)
+int test_limited_self_intersections(const std::filesystem::path& filename)
 {
   typedef CGAL::Surface_mesh<typename K::Point_3>                Mesh;
   typedef typename boost::graph_traits<Mesh>::face_descriptor    face_descriptor;
@@ -108,9 +108,9 @@ int test_limited_self_intersections(const std::string& filename)
           m, std::back_inserter(intersected_tris), CGAL::parameters::maximum_number(40));
     std::cout << "self_intersections test for 40 SI took " << timer.time() << " sec." << std::endl;
     std::cout << "Found " << intersected_tris.size() << " SIs." << std::endl;
-    if(intersected_tris.size() < 40)
+    if(intersected_tris.size() != 40)
     {
-      std::cerr<<"Not enough intersections found in parallel."<<std::endl;
+      std::cerr<<"Wrong number of intersections found in parallel."<<std::endl;
       return 1;
     }
     intersected_tris.clear();
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
 
   // First test ----------------------------------------------------------------
   bool expected = false;
-  std::string filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/elephant.off");
+  std::filesystem::path filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/elephant.off");
   if(argc > 1) {
     assert(argc > 2);
     std::stringstream ss(argv[2]);

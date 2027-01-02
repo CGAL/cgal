@@ -694,10 +694,12 @@ facet, an edge or on a vertex, one of the cells having `query` on
 its boundary is returned.
 
 If the point `query` lies outside the convex hull of the points,
-an infinite cell with vertices \f$ \{ p, q, r, \infty\}\f$ is returned such that
+an infinite cell with vertices \f$ \{ p, q, r, \infty\}\f$
+(or any even permutation of this sequence) is returned such that
 the tetrahedron \f$ ( p, q, r, query )\f$ is positively oriented
 (the rest of the triangulation lies on the other side of facet
 \f$ ( p, q, r )\f$).
+
 
 Note that locate works even in degenerate dimensions: in dimension 2
 (resp. 1, 0) the `Cell_handle` returned is the one that represents
@@ -1316,6 +1318,15 @@ std::array<Vertex_handle, 2> vertices(const Edge& e) const;
 * opposite to vertex `f.first->vertex(f.second)`.
 */
 std::array<Vertex_handle, 3> vertices(const Facet& f) const;
+
+/*!
+* returns an array containing the three edges of `f`, all represented in the cell `f.first`.
+* If `c` is `f.first`, and `vertices(f)` returns `{v0, v1, v2}`,
+* whose indices in `c` equal to `{index_v0, index_v1, index_v2}` respectively,
+* then the returned three edges are `(c, index_v0, index_v1)`,
+* `(c, index_v1, index_v2)`, and `(c, index_v2, index_v0)`, in this order.
+*/
+std::array<Edge, 3> edges(const Facet& f) const;
 
 /*!
 * returns an array containing the vertices of `c`,

@@ -25,6 +25,7 @@
 
 #ifdef CGAL_USE_VTK
 #include <vtkCell.h>
+#include <vtkIdList.h>
 #include <vtkXMLPolyDataReader.h>
 #include <vtkPointSet.h>
 #include <vtkPolyData.h>
@@ -77,6 +78,7 @@ bool vtkPointSet_to_polygon_mesh(vtkPointSet* poly_data,
   }
 
   // extract cells
+  vtkSmartPointer<vtkIdList> cell_ids = vtkSmartPointer<vtkIdList>::New();
   for(vtkIdType i=0; i<nb_cells; ++i)
   {
     int cell_type = poly_data->GetCellType(i);
@@ -85,16 +87,18 @@ bool vtkPointSet_to_polygon_mesh(vtkPointSet* poly_data,
        && cell_type != 9) // only supported cells are triangles, quads and polygons
       continue;
 
-    vtkCell* cell_ptr = poly_data->GetCell(i);
+    poly_data->GetCellPoints(i, cell_ids);
 
-    vtkIdType nb_vertices = cell_ptr->GetNumberOfPoints();
+    vtkIdType nb_vertices = cell_ids->GetNumberOfIds();
     if(nb_vertices < 3)
       return false;
 
     std::vector<vertex_descriptor> vr(nb_vertices);
     for(vtkIdType k=0; k<nb_vertices; ++k)
     {
-      vtkIdType id = cell_ptr->GetPointId(k);
+      vtkIdType id = cell_ids->GetId(k);
+      if(id < 0 || id >= nb_points)
+        return false;
       vr[k] = vertex_map[id];
     }
 
@@ -141,7 +145,7 @@ bool vtkPointSet_to_polygon_mesh(vtkPointSet* poly_data,
 */
 template<typename Graph,
          typename CGAL_NP_TEMPLATE_PARAMETERS>
-bool read_VTP(const std::string& fname,
+bool read_VTP(const std::filesystem::path& fname,
               Graph& g,
               const CGAL_NP_CLASS& np = parameters::default_values())
 {
@@ -512,7 +516,7 @@ bool write_VTP(std::ostream& os,
  * \returns `true` if writing was successful, `false` otherwise.
  */
 template<typename Graph, typename CGAL_NP_TEMPLATE_PARAMETERS>
-bool write_VTP(const std::string& fname, const Graph& g, const CGAL_NP_CLASS& np = parameters::default_values())
+bool write_VTP(const std::filesystem::path& fname, const Graph& g, const CGAL_NP_CLASS& np = parameters::default_values())
 {
   const bool binary = CGAL::parameters::choose_parameter(CGAL::parameters::get_parameter(np, internal_np::use_binary_mode), true);
   std::ofstream os;

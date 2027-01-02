@@ -12,21 +12,18 @@
 #ifndef CGAL_HAS_MEMBER_CLEAR_H
 #define CGAL_HAS_MEMBER_CLEAR_H
 
+#include <type_traits>
+#include <utility>
+
 namespace CGAL {
 namespace internal {
 
-template<class T>
-class Has_member_clear
-{
-private:
-  template <class C>
-  static auto f(int) -> decltype(std::declval<C>().clear(), char());
+template <class T, class = void>
+struct Has_member_clear : std::false_type {};
 
-  template<class C>
-  static int f(...);
-public:
-  static const bool value = (sizeof(f<T>(0)) == sizeof(char));
-};
+template <class T>
+struct Has_member_clear<T, std::void_t<decltype(std::declval<T>().clear())>>
+  : std::true_type {};
 
 template<class T>
 inline constexpr bool Has_member_clear_v = Has_member_clear<T>::value;

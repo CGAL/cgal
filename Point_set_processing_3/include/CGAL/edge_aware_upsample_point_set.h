@@ -333,11 +333,9 @@ update_new_point(
      \cgalParamNBegin{neighbor_radius}
        \cgalParamDescription{the spherical neighborhood radius}
        \cgalParamType{floating scalar value}
-       \cgalParamDefault{`0` (no limit)}
-       \cgalParamExtra{If provided, the neighborhood of a query point is computed with a fixed spherical
-                       radius instead of a fixed number of neighbors. In that case, the parameter
-                       `k` is used as a limit on the number of points returned by each spherical
-                       query (to avoid overly large number of points in high density areas).}
+       \cgalParamDefault{3 times the average spacing of the point set}
+       \cgalParamExtra{If the value provided is smaller than the average spacing of the point set
+                       (computed using 6 neighbors), the default value is used.}
      \cgalParamNEnd
 
      \cgalParamNBegin{geom_traits}

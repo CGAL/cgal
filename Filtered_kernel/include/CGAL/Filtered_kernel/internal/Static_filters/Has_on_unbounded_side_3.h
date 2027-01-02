@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_HAS_ON_UNBOUNDED_SIDE_3_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
 #include <iostream>
@@ -45,17 +46,18 @@ public:
     CGAL_BRANCH_PROFILER_3(std::string("semi-static failures/attempts/calls to   : ") +
       std::string(CGAL_PRETTY_FUNCTION), tmp);
 
-    Get_approx<Point_3> get_approx; // Identity functor for all points
-    const Point_3& c = s.center();
+    Get_approx<Sphere_3> get_approx; // Identity functor for all spheres
+                                     // but lazy spheres
+    const auto& c = get_approx(s).center();
 
     double scx, scy, scz, ssr;
     double bxmin = b.xmin(), bymin = b.ymin(), bzmin = b.zmin(),
       bxmax = b.xmax(), bymax = b.ymax(), bzmax = b.zmax();
 
-    if (fit_in_double(get_approx(c).x(), scx) &&
-      fit_in_double(get_approx(c).y(), scy) &&
-      fit_in_double(get_approx(c).z(), scz) &&
-      fit_in_double(s.squared_radius(), ssr))
+    if (fit_in_double(c.x(), scx) &&
+      fit_in_double(c.y(), scy) &&
+      fit_in_double(c.z(), scz) &&
+      fit_in_double(get_approx(s).squared_radius(), ssr))
     {
       CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
       bool center_inside = true;
@@ -83,7 +85,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -104,7 +106,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -114,9 +116,7 @@ public:
       if (scy < bymin)
       {
         double bymin_scy = bymin - scy;
-        if (max1 < bymin_scy) {
-          max1 = bymin_scy;
-        }
+        max1 = max_double(max1, bymin_scy);
 
         center_inside = false;
 
@@ -127,14 +127,12 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
       }
       else if (scy > bymax)
       {
         double scy_bymax = scy - bymax;
-        if (max1 < scy_bymax) {
-          max1 = scy_bymax;
-        }
+        max1 = max_double(max1, scy_bymax);
 
         center_inside = false;
 
@@ -145,7 +143,7 @@ public:
           return Base::operator()(s, b);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
       }
 
       double_tmp_result = (distance - ssr);
@@ -157,9 +155,7 @@ public:
       if (scz < bzmin)
       {
         double bzmin_scz = bzmin - scz;
-        if (max1 < bzmin_scz) {
-          max1 = bzmin_scz;
-        }
+        max1 = max_double(max1, bzmin_scz);
 
         center_inside = false;
 
@@ -168,9 +164,7 @@ public:
       else if (scz > bzmax)
       {
         double scz_bzmax = scz - bzmax;
-        if (max1 < scz_bzmax) {
-          max1 = scz_bzmax;
-        }
+        max1 = max_double(max1, scz_bzmax);
 
         center_inside = false;
 
@@ -186,7 +180,7 @@ public:
         return Base::operator()(s, b);
       }
 
-      eps = 1.99986535548615598560e-15 * (std::max)(ssr, square(max1));
+      eps = 1.99986535548615598560e-15 * max_double(ssr, square(max1));
 
       if (double_tmp_result > eps) {
         return true;
@@ -207,7 +201,7 @@ public:
   Boolean
   operator()(const Iso_cuboid_3& b, const Sphere_3& s) const
   {
-    this->operator()(s, b);
+    return this->operator()(s, b);
   }
 
 

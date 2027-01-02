@@ -102,11 +102,13 @@ intersection_type(
 
   halfedge_descriptor h_2=halfedge(f_2,tm2);
 
-  Point_ref2 a = get(vpm2, target(h_2,tm2) );
-  Point_ref2 b = get(vpm2, target(next(h_2,tm2),tm2) );
-  Point_ref2 c = get(vpm2, source(h_2,tm2) );
-  Point_ref1 p = get(vpm1, source(h_1,tm1) );
-  Point_ref1 q = get(vpm1, target(h_1,tm1) );
+  auto va=target(h_2,tm2), vb=target(next(h_2,tm2),tm2), vc=source(h_2,tm2),
+       vp=source(h_1,tm1), vq = target(h_1,tm1);
+  Point_ref2 a = get(vpm2, va);
+  Point_ref2 b = get(vpm2, vb);
+  Point_ref2 c = get(vpm2, vc);
+  Point_ref1 p = get(vpm1, vp);
+  Point_ref1 q = get(vpm1, vq);
 
   const Orientation abcp = orientation(a,b,c,p);
   const Orientation abcq = orientation(a,b,c,q);

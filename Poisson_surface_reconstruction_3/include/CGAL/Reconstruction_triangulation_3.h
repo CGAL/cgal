@@ -26,6 +26,7 @@
 #include <CGAL/Delaunay_triangulation_3.h>
 #include <CGAL/Delaunay_triangulation_cell_base_3.h>
 #include <CGAL/Triangulation_cell_base_with_info_3.h>
+#include <CGAL/Triangulation_simplex_base_with_time_stamp.h>
 #include <CGAL/Triangulation_structural_filtering_traits.h>
 
 #include <CGAL/algorithm.h>
@@ -174,8 +175,9 @@ template <class BaseGt,
           class Gt = Reconstruction_triangulation_default_geom_traits_3<BaseGt>,
           class Tds_ = Triangulation_data_structure_3<
                          Reconstruction_vertex_base_3<Gt>,
-                         Delaunay_triangulation_cell_base_3<
-                           Gt, Triangulation_cell_base_with_info_3<int, Gt> > > >
+                         Triangulation_simplex_base_with_time_stamp<
+                           Delaunay_triangulation_cell_base_3<
+                             Gt, Triangulation_cell_base_with_info_3<int, Gt> > > > >
 class Reconstruction_triangulation_3
   : public Delaunay_triangulation_3<Gt, Tds_>
 {

@@ -214,20 +214,20 @@ class Algebraic_structure_traits_base< Type_,
   class Divides
     : public CGAL::cpp98::binary_function<Type,Type,bool>{
   public:
-    bool operator()( const Type& x,  const Type& y) const {
+    bool operator()( const Type& x, const Type& y) const {
       typedef CGAL::Algebraic_structure_traits<Type> AST;
       typename AST::Gcd gcd;
       typename AST::Unit_part unit_part;
       typename AST::Integral_division idiv;
       return gcd(y,x) == idiv(x,unit_part(x));
     }
-    // second operator computing q = x/y
-    bool operator()( const Type& x,  const Type& y, Type& q) const {
+    // second operator computing q = y/x
+    bool operator()( const Type& x, const Type& y, Type& q) const {
       typedef CGAL::Algebraic_structure_traits<Type> AST;
       typename AST::Integral_division idiv;
       bool result = (*this)(x,y);
       if( result == true )
-        q = idiv(x,y);
+        q = idiv(y,x);
       return result;
     }
     CGAL_IMPLICIT_INTEROPERABLE_BINARY_OPERATOR_WITH_RT(Type,bool)

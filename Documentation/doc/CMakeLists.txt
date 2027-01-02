@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project(Documentation NONE)
 
 # Check whether this cmake script is the top level one
@@ -24,7 +24,7 @@ else()
   set(CGAL_ROOT "${CMAKE_SOURCE_DIR}")
 endif()
 
-cmake_minimum_required(VERSION 3.18...3.31) # for list(SORT ... COMPARE NATURAL)
+cmake_minimum_required(VERSION 3.18...4.4) # for list(SORT ... COMPARE NATURAL)
 
 find_package(Doxygen REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -121,7 +121,9 @@ function(configure_doxygen_package CGAL_PACKAGE_NAME)
     APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
     "ALIASES += \"cgalPkgManuals{2}=<div class=\\\"PkgManuals\\\"></div>\"\n")
   file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS} "INPUT = ${CGAL_PACKAGE_DOC_DIR}\n")
-  if(NOT EXISTS "${CGAL_PACKAGE_DOC_DIR}/CGAL")
+
+  #special cases for Stream_support and Documentation package: stream support also needs include/CGAL while Documentation
+  if((NOT EXISTS "${CGAL_PACKAGE_DOC_DIR}/CGAL" AND (NOT ${CGAL_PACKAGE_NAME} STREQUAL "Documentation")) OR ${CGAL_PACKAGE_NAME} STREQUAL "Stream_support")
     # This package has in-source documentation.
     if(CGAL_BRANCH_BUILD) # use the entire include subdir
       file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
@@ -139,6 +141,10 @@ function(configure_doxygen_package CGAL_PACKAGE_NAME)
   if(EXISTS "${CGAL_PACKAGE_DIR}/include/CGAL/${CGAL_PACKAGE_NAME}/internal")
     file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
         "EXCLUDE += ${CGAL_PACKAGE_DIR}/include/CGAL/${CGAL_PACKAGE_NAME}/internal\n")
+  endif()
+  if(EXISTS "${CGAL_PACKAGE_DIR}/include/CGAL/Polygon_mesh_processing/internal")
+    file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
+        "EXCLUDE += ${CGAL_PACKAGE_DIR}/include/CGAL/Polygon_mesh_processing/internal\n")
   endif()
 
   # IMAGE_PATH is set by default. For Documentation, we generate the extra path using packages.txt
@@ -285,7 +291,7 @@ list(GET DOXYGEN_VERSION 0 DOXYGEN_VERSION)
 message(VERBOSE "Doxygen version ${DOXYGEN_VERSION}: ${DOXYGEN_EXECUTABLE}")
 
 # The Doxygen version is search in that sorted list (to find the index for which the version is less or equal)
-set(CGAL_DOXYGEN_RESOURCES_VERSIONS 1.9.6 1.14.0)
+set(CGAL_DOXYGEN_RESOURCES_VERSIONS 1.9.6 1.14.0 1.17.0)
 list(SORT CGAL_DOXYGEN_RESOURCES_VERSIONS COMPARE NATURAL)
 
 # The GLOB is here to check that the list in CGAL_DOXYGEN_RESOURCES_VERSIONS is correct.

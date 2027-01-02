@@ -1,7 +1,7 @@
 # Created by the script cgal_create_cmake_script
 # This is the CMake script for compiling a CGAL application.
 
-cmake_minimum_required(VERSION 3.12...3.31)
+cmake_minimum_required(VERSION 3.12...4.4)
 project( Mesh_3_Tests )
 
 find_package(CGAL REQUIRED COMPONENTS ImageIO)
@@ -26,6 +26,7 @@ create_single_source_cgal_program( "test_mesh_capsule_var_distance_bound.cpp" )
 create_single_source_cgal_program( "test_implicit_multi_domain_to_labeling_function_wrapper.cpp" )
 create_single_source_cgal_program( "test_criteria.cpp" )
 create_single_source_cgal_program( "test_domain_with_polyline_features.cpp" )
+create_single_source_cgal_program( "test_facet_normal_angle.cpp" )
 create_single_source_cgal_program( "test_labeled_mesh_domain_3.cpp" )
 create_single_source_cgal_program( "test_mesh_criteria_creation.cpp" )
 create_single_source_cgal_program( "test_without_detect_features.cpp" )
@@ -58,6 +59,8 @@ create_single_source_cgal_program( "test_mesh_cell_base_3.cpp")
 create_single_source_cgal_program( "test_min_edge_length.cpp")
 create_single_source_cgal_program( "test_max_edge_distance.cpp")
 create_single_source_cgal_program( "test_remeshing_polyhedron.cpp" )
+create_single_source_cgal_program( "test_is_in_domain_consistency.cpp" )
+create_single_source_cgal_program( "test_meshing_experimental_compact_cell_base.cpp" )
 
 foreach(target
     surface_mesh_to_tetrahedral_mesh
@@ -66,6 +69,7 @@ foreach(target
     test_implicit_multi_domain_to_labeling_function_wrapper
     test_criteria
     test_domain_with_polyline_features
+    test_facet_normal_angle
     test_labeled_mesh_domain_3
     test_mesh_criteria_creation
     test_without_detect_features
@@ -92,6 +96,8 @@ foreach(target
     test_min_size_criteria
     test_meshing_polyhedral_complex_with_manifold_and_min_size
     test_remeshing_polyhedron
+    test_is_in_domain_consistency
+    test_meshing_experimental_compact_cell_base
     )
   if(TARGET ${target})
     target_link_libraries(${target} PRIVATE CGAL::Eigen3_support)
@@ -119,6 +125,7 @@ if(TARGET CGAL::TBB_support)
       test_min_edge_length
       test_max_edge_distance
       test_min_size_criteria
+      test_meshing_experimental_compact_cell_base
       )
     if(TARGET ${target})
       target_link_libraries(${target} PRIVATE CGAL::TBB_support)
@@ -140,6 +147,7 @@ if(TARGET CGAL::TBB_support)
       "execution   of  test_mesh_cell_base_3"
       "execution   of  test_remeshing_polyhedron"
       "execution   of  test_mesh_cell_base_3"
+      "execution   of  test_is_in_domain_consistency"
       PROPERTY RUN_SERIAL 1)
     if(TARGET test_meshing_3D_image)
       set_property(TEST

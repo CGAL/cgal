@@ -98,7 +98,7 @@ intersection_polylines(const TriangleMesh& tm1,
 
   if (&tm1==&tm2)
   {
-    if (throw_on_self_intersection && does_self_intersect(tm1))
+    if (throw_on_self_intersection && does_self_intersect(tm1, np1))
       throw Corefinement::Self_intersection_exception();
     for (auto e : edges(tm1))
     {

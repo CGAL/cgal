@@ -110,6 +110,9 @@ public:
 
   std::optional<FT> is_too_long(const vertex_descriptor va, const vertex_descriptor vb, const PolygonMesh& /* pmesh */) const
   {
+    if (CGAL::is_zero(m_size))
+      return std::nullopt;
+
     const FT sqlen = sqlength(va, vb);
     if (sqlen > m_sq_long)
       //no need to return the ratio for the uniform field

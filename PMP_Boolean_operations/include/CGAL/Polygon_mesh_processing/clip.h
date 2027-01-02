@@ -21,7 +21,6 @@
 #include <CGAL/Polygon_mesh_processing/triangulate_faces.h>
 #include <CGAL/Polygon_mesh_processing/orientation.h>
 #include <CGAL/Polygon_mesh_processing/triangulate_hole.h>
-#include <CGAL/Polygon_mesh_processing/repair.h>
 #include <CGAL/Polygon_mesh_processing/internal/clip_convex.h>
 #include <CGAL/Polygon_mesh_processing/internal/Corefinement/Generic_clip_output_builder.h>
 
@@ -59,6 +58,97 @@ namespace CGAL {
 namespace Polygon_mesh_processing {
 namespace internal {
 
+static constexpr unsigned int NOT_INIT = -1;
+
+template < typename GT,
+           typename Vb = Triangulation_vertex_base_2<GT> >
+struct Triangulation_vertex_base_with_id
+  : public Vb
+{
+  using Face_handle = typename Vb::Face_handle;
+  using Point = typename Vb::Point;
+
+  template < typename TDS2 >
+  struct Rebind_TDS {
+    typedef typename Vb::template Rebind_TDS<TDS2>::Other          Vb2;
+    typedef Triangulation_vertex_base_with_id<GT, Vb2>   Other;
+  };
+
+  Triangulation_vertex_base_with_id()
+    : Vb() {}
+
+  Triangulation_vertex_base_with_id(const Point & p)
+    : Vb(p) {}
+
+  Triangulation_vertex_base_with_id(const Point & p, Face_handle c)
+    : Vb(p, c) {}
+
+  Triangulation_vertex_base_with_id(Face_handle c)
+    : Vb(c) {}
+
+  unsigned int id = NOT_INIT;
+};
+
+template <class PolygonMesh, class VertexPointMap, class Visitor>
+typename boost::graph_traits<PolygonMesh>::halfedge_descriptor
+duplicate_border_attached_edge(typename boost::graph_traits<PolygonMesh>::halfedge_descriptor h, PolygonMesh& pm, VertexPointMap vpm,
+                               Visitor& visitor)
+{
+  auto oh = opposite(h, pm);
+  auto tgt = target(h, pm);
+  auto src = target(oh, pm);
+
+  // look for the incoming border hedge
+  auto in_tgt = opposite(next(h,pm), pm);
+  while (!is_border(in_tgt, pm))
+    in_tgt=opposite(next(in_tgt,pm), pm);
+  auto out_tgt = next(in_tgt,pm);
+
+  auto in_src = opposite(next(oh,pm), pm);
+  while (!is_border(in_src, pm))
+    in_src=opposite(next(in_src,pm), pm);
+  auto out_src = next(in_src,pm);
+  // update halfedge of src/tgt in case they were from a to be disconnected halfedge
+  set_halfedge(tgt, h, pm);
+  set_halfedge(src, oh, pm);
+
+  // replace oh by nh in its triangle
+  auto nh = halfedge(add_edge(pm), pm);
+  auto onh = opposite(nh, pm);
+  auto prev_oh=prev(oh, pm);
+  set_next(prev_oh, nh, pm);
+  set_next(nh, next(oh,pm), pm);
+  set_face(nh, face(oh, pm), pm);
+  set_halfedge(face(nh, pm), nh, pm);
+
+  // handle the border now
+  set_next(in_tgt, oh, pm);
+  set_next(oh, out_src, pm);
+  set_face(oh, boost::graph_traits<PolygonMesh>::null_face(), pm);
+  set_next(in_src, onh, pm);
+  set_next(onh, out_tgt, pm);
+  set_face(onh, boost::graph_traits<PolygonMesh>::null_face(), pm);
+
+  // duplicate vertices of nh
+  visitor.before_vertex_copy(src, pm, pm);
+  auto new_tgt = add_vertex(pm);
+  put(vpm, new_tgt, get(vpm, src)); // nh "is" oh
+  visitor.after_vertex_copy(src, pm, new_tgt, pm);
+  visitor.before_vertex_copy(tgt, pm, pm);
+  auto new_src = add_vertex(pm);
+  put(vpm, new_src, get(vpm, tgt)); // nh "is" oh
+  visitor.after_vertex_copy(tgt, pm, new_src, pm);
+  set_target(nh, new_tgt, pm);
+  set_target(onh, new_src, pm);
+  set_halfedge(new_tgt, nh, pm);
+  set_halfedge(new_src, onh, pm);
+  for (auto hot : halfedges_around_target(nh, pm))
+    set_target(hot, new_tgt, pm);
+  for (auto hot : halfedges_around_target(onh, pm))
+    set_target(hot, new_src, pm);
+  return nh;
+}
+
 #ifndef CGAL_PLANE_CLIP_DO_NOT_USE_TRIANGULATION
 template <class Traits,
           class TriangleMesh,
@@ -69,84 +159,369 @@ void close_and_triangulate(TriangleMesh& tm, VertexPointMap vpm, typename Traits
   using vertex_descriptor = typename boost::graph_traits<TriangleMesh>::vertex_descriptor;
   using halfedge_descriptor = typename boost::graph_traits<TriangleMesh>::halfedge_descriptor;
   using face_descriptor = typename boost::graph_traits<TriangleMesh>::face_descriptor;
+  const vertex_descriptor null_v = boost::graph_traits<TriangleMesh>::null_vertex();
   using P_traits = Projection_traits_3<Traits>;
-  using Vb = Triangulation_vertex_base_with_info_2<vertex_descriptor, P_traits>;
+  using Vb = Triangulation_vertex_base_with_id<P_traits>;
   using Fb = CGAL::Delaunay_mesh_face_base_2<P_traits>;
   using TDS = Triangulation_data_structure_2<Vb, Fb>;
   using Itag = No_constraint_intersection_tag;
   using CDT = Constrained_Delaunay_triangulation_2<P_traits, TDS, Itag>;
+  using Vertex_handle = typename CDT::Vertex_handle;
+  using Face_handle = typename CDT::Face_handle;
 
   P_traits p_traits(plane_normal);
 
-  std::vector<std::pair<typename Traits::Point_3, vertex_descriptor>> points;
+  std::vector<vertex_descriptor> border_vertices;
   std::vector<std::pair<vertex_descriptor, vertex_descriptor>> csts;
 
-  halfedge_descriptor href = boost::graph_traits<TriangleMesh>::null_halfedge ();
-  bool first=true;
+  std::map<vertex_descriptor, std::vector<halfedge_descriptor> > v2h;
 
+  // we assume here that the input mesh is closed,
+  // and all border edges are expected to live in the plane.
   for (halfedge_descriptor h : halfedges(tm))
   {
     if (is_border(h, tm))
     {
-      if (first)
-      {
-        href=h;
-        first=false;
-      }
       vertex_descriptor src = source(h, tm), tgt = target(h, tm);
-      points.emplace_back(get(vpm, tgt), tgt);
+      //TODO: degenerate edges (due to rounding most probably or not handled)
+      if (get(vpm, src)==get(vpm,tgt)) return;
+      v2h[tgt].push_back(h);
+      border_vertices.push_back(tgt);
       csts.emplace_back(src, tgt);
     }
   }
 
-  if (points.empty()) return;
+  if (border_vertices.empty()) return;
 
+  std::sort(border_vertices.begin(), border_vertices.end());
+  border_vertices.erase(std::unique(border_vertices.begin(), border_vertices.end()), border_vertices.end());
+
+// special code to deal with non-manifold situation in the output
+//--------------------------------------------------------------------
+  std::vector< std::vector<halfedge_descriptor> > non_manifold_cones;
+  std::vector<vertex_descriptor> manifold_border_vertices;
+
+  auto compare_xy_2 = p_traits.compare_xy_2_object();
+  auto orientation_2 = p_traits.orientation_2_object();
+
+  // true iff the cap is on the left of border halfedges (counterclockwise in the projection).
+  // The lexicographically smallest border vertex is extreme: the cap is counterclockwise
+  // of its most clockwise border edge.
+  auto is_cap_on_left = [&]()
+  {
+    // the minimum must be taken over all border vertices: the one of a hole cycle is not extreme
+    auto v_min = v2h.begin()->first;
+    for (const auto& v_and_hs : v2h)
+      if (compare_xy_2(get(vpm, v_and_hs.first), get(vpm, v_min)) == SMALLER)
+        v_min = v_and_hs.first;
+
+    // border edges at v_min lie in a half-plane, where orientation_2 is a total order
+    const auto& c = get(vpm, v_min);
+    bool first = true, most_cw_is_in = false;
+    typename P_traits::Point_2 most_cw;
+    for (auto h : halfedges_around_target(v_min, tm))
+    {
+      const bool in = is_border(h, tm);
+      if (!in && !is_border(opposite(h, tm), tm)) continue;
+      auto src = source(h, tm);
+      const auto& p = get(vpm, src); // other end, for both incoming and outgoing border edges
+      if (first || orientation_2(c, p, most_cw) == LEFT_TURN)
+      {
+        most_cw = p;
+        most_cw_is_in = in;
+        first = false;
+      }
+    }
+    return !most_cw_is_in; // the cap is counterclockwise of an outgoing edge iff it is on the left
+  };
+
+  bool flip_ori = !is_cap_on_left();
+
+  // note that the vectors of `v2h` are emptied by the detection of umbrellas below
+  for (auto& [v, hedges] : v2h)
+  {
+    if (hedges.size()!=1)
+    {
+      // we first need to re-link the border halfedges to have only one vertex per cycle
+      // so that the umbrella detection works as expected
+      std::vector to_sort = hedges;
+      for (auto h : hedges)
+        to_sort.push_back(opposite(next(h,tm), tm));
+
+      CGAL_assertion( to_sort.size() % 2==0 );
+      CGAL_assertion( is_border(to_sort.front(), tm) );
+
+      auto c = get(vpm, v), r = get(vpm, source(to_sort.front(), tm));
+
+      auto cr_direction = compare_xy_2(c, r);
+
+      // 0 if the direction c->a is in [0, pi) counterclockwise from the direction c->r, 1 otherwise
+      auto half_circle = [&](const typename P_traits::Point_2& a)
+      {
+        const Orientation o = orientation_2(c, r, a);
+        if (o == LEFT_TURN) return 0;
+        if (o == RIGHT_TURN) return 1;
+        return cr_direction == compare_xy_2(c, a) ? 0 : 1;
+      };
+
+      // the direction c->a is before c->b, counterclockwise from c->r
+      auto ccw_less = [&](const typename P_traits::Point_2& a, const typename P_traits::Point_2& b)
+      {
+        const int ha = half_circle(a), hb = half_circle(b);
+        if (ha != hb) return ha < hb;
+        return orientation_2(c, a, b) == LEFT_TURN;
+      };
+
+      std::sort(std::next(to_sort.begin()), to_sort.end(),
+                [&](halfedge_descriptor h1, halfedge_descriptor h2)
+                {
+                  return ccw_less(get(vpm, source(h1, tm)), get(vpm, source(h2, tm)));
+                });
+
+      if ( flip_ori )
+      {
+        for (std::size_t i = 0; i<to_sort.size()-1; i+=2)
+        {
+          CGAL_assertion(is_border(to_sort[i], tm));
+          CGAL_assertion(!is_border(to_sort[i+1], tm));
+
+          if (next(to_sort[i], tm) != opposite(to_sort[i+1], tm))
+            set_next(to_sort[i], opposite(to_sort[i+1], tm), tm);
+        }
+      }
+      else
+      {
+        for (std::size_t i = 0; i<to_sort.size()-1; i+=2)
+        {
+          std::size_t i2=i==0?to_sort.size()-1:i-1;
+
+          CGAL_assertion(is_border(to_sort[i], tm));
+          CGAL_assertion(!is_border(to_sort[i2], tm));
+
+          if (next(to_sort[i], tm) != opposite(to_sort[i2], tm))
+            set_next(to_sort[i], opposite(to_sort[i2], tm), tm);
+        }
+      }
+
+      std::sort(hedges.begin(), hedges.end());
+      // we need to get rid of halfedges that are reacheable --> not true 3D umbrellas.
+      std::vector<halfedge_descriptor> umbrellas;
+      while (!hedges.empty())
+      {
+        auto it = hedges.begin();
+        umbrellas.push_back(*it);
+        std::vector<halfedge_descriptor> reached;
+        for (auto h : halfedges_around_target(*it, tm))
+        {
+          // here we can skip smaller hedge because hedges contains them all
+          if (is_border(h, tm))
+            reached.push_back(h);
+        }
+        if (reached.size()==hedges.size())
+          break;
+        std::vector<halfedge_descriptor> tmp;
+        std::sort(reached.begin(), reached.end());
+        std::set_difference(hedges.begin(), hedges.end(), reached.begin(), reached.end(), std::back_inserter(tmp));
+        hedges.swap(tmp);
+      }
+
+      if (umbrellas.size()>1)
+      {
+        non_manifold_cones.emplace_back();
+        non_manifold_cones.back().swap(umbrellas);
+      }
+      else
+        manifold_border_vertices.push_back(v);
+    }
+    else
+      manifold_border_vertices.push_back(v);
+  }
+
+  // handle interior edges connecting two border vertices that might end up as a non-manifold edge in the output
+  std::sort(manifold_border_vertices.begin(), manifold_border_vertices.end());
+
+  std::vector<halfedge_descriptor> potential_nm_edges;
+  for (auto v : manifold_border_vertices)
+  {
+    for (auto h : halfedges_around_target(v, tm))
+    {
+      if (!is_border_edge(h, tm) && v < source(h, tm))
+      {
+        if (std::binary_search(manifold_border_vertices.begin(), manifold_border_vertices.end(), source(h, tm)))
+        {
+          potential_nm_edges.push_back(h);
+        }
+      }
+    }
+  }
+
+//--------------------------------------------------------------------
   CDT cdt(p_traits);
-  cdt.insert(points.begin(), points.end());
+  // fill the triangulation
+  std::vector< std::vector<vertex_descriptor> > id_to_vertices;
+  id_to_vertices.reserve(border_vertices.size());
+  {
+  std::vector<std::size_t> indices(border_vertices.size());
+  std::iota(indices.begin(), indices.end(), 0);
+  std::vector<typename Traits::Point_3> points;
+  points.reserve(border_vertices.size());
+  for (auto v : border_vertices)
+  {
+    points.push_back(get(vpm, v));
+  }
+  using Pmap = typename Pointer_property_map<typename CDT::Point>::type;
+  using Search_traits = Spatial_sort_traits_adapter_2<P_traits,Pmap>;
 
-  // TODO: in case of degenerate edges, we don't triangulate but it's kind of an issue on our side
-  if (cdt.number_of_vertices()!=points.size()) return;
+  spatial_sort(indices.begin(), indices.end(),
+               Search_traits(make_property_map(points),p_traits));
+
+  Vertex_handle v_hint;
+  Face_handle hint;
+  unsigned int c_vid=0;
+  for (std::size_t id : indices)
+  {
+    v_hint = cdt.insert(points[id], hint);
+    if (v_hint->id==NOT_INIT)
+    {
+      v_hint->id=c_vid;
+      c_vid++;
+      id_to_vertices.emplace_back();
+    }
+    id_to_vertices[v_hint->id].push_back(border_vertices[id]);
+    hint=v_hint->face();
+  }
+
+  if (cdt.dimension()!=2) return;
+  }
 
 
-  typedef CGAL::dynamic_vertex_property_t<typename CDT::Vertex_handle> V_tag;
-  typename boost::property_map<TriangleMesh, V_tag>::type v2v = get(V_tag(), tm);
+  typedef CGAL::dynamic_vertex_property_t<std::size_t> V_tag;
+  typename boost::property_map<TriangleMesh, V_tag>::type v2vid = get(V_tag(), tm);
+  std::vector<Vertex_handle> vertex_handles(id_to_vertices.size());
   for (auto vh : cdt.finite_vertex_handles())
-    put(v2v, vh->info(), vh);
+  {
+    vertex_handles[vh->id]=vh;
+    for (auto v : id_to_vertices[vh->id])
+      put(v2vid, v, vh->id);
+  }
 
-  for (auto vv : csts)
-    cdt.insert_constraint(get(v2v, vv.first), get(v2v, vv.second));
+  auto vertex_handle = [&](vertex_descriptor vd)
+  {
+    CGAL_assertion(vertex_handles[get(v2vid, vd)]!= typename CDT::Vertex_handle());
+    return vertex_handles[get(v2vid, vd)];
+  };
+
+  // The border might be self-intersecting (rounded intersection points when the plane passes
+  // through a vertex): we don't triangulate in that case.
+  try
+  {
+    for (auto vv : csts)
+      cdt.insert_constraint(vertex_handle(vv.first), vertex_handle(vv.second));
+    if (cdt.constrained_edges().size()!=csts.size())
+      return; // T junction not caught by Itag
+  }
+  catch (const typename CDT::Intersection_of_constraints_exception&)
+  {
+    return;
+  }
 
   mark_domain_in_triangulation(cdt);
 
-  typename CDT::Edge edge_ref;
-  CGAL_assertion_code(bool OK =)
-  cdt.is_edge(get(v2v, csts[0].first), get(v2v, csts[0].second), edge_ref.first, edge_ref.second);
-  CGAL_assertion(OK);
+  //code to duplicate non-manifold edges only if they are in the CDT
+  for (auto h : potential_nm_edges)
+  {
+    typename CDT::Edge edge_ref;
+    if (cdt.is_edge(vertex_handle(source(h,tm)), vertex_handle(target(h, tm)), edge_ref.first, edge_ref.second))
+    {
+      // first no need to duplicate if outside of the domain (the edge is not constrained,
+      // so both its incident faces have the same status)
+      if (!edge_ref.first->is_in_domain()) continue;
+      auto nh=duplicate_border_attached_edge(h, tm, vpm, visitor);
+      // nh is the equivalent to opposite(h)
+      std::size_t id_src = get(v2vid, target(h, tm));
+      std::size_t id_tgt = get(v2vid, source(h, tm));
+      put(v2vid, source(nh, tm), id_src);
+      put(v2vid, target(nh, tm), id_tgt);
+      id_to_vertices[id_src].push_back(source(nh, tm));
+      id_to_vertices[id_tgt].push_back(target(nh, tm));
+    }
+  }
 
-  if (!edge_ref.first->is_in_domain()) edge_ref = cdt.mirror_edge(edge_ref);
-  CGAL_assertion(edge_ref.first->is_in_domain());
+  // now duplicate non-manifold vertices: `non_manifold_cones` contains for each non-manifold vertex
+  // one border halfedge per umbrella.
+  for (const std::vector<halfedge_descriptor>& umbrellas : non_manifold_cones)
+    for (std::size_t i=0; i<umbrellas.size(); ++i)
+    {
+      halfedge_descriptor h = umbrellas[i];
+      vertex_descriptor v = target(h, tm);
+      if (i==0)
+      {
+        set_halfedge(v, h, tm);
+        continue;
+      }
+      visitor.before_vertex_copy(v, tm, tm);
+      vertex_descriptor nv = add_vertex(tm);
+      put(vpm, nv, get(vpm, v));
+      visitor.after_vertex_copy(v, tm, nv, tm);
+      for (halfedge_descriptor hc : halfedges_around_target(h, tm))
+        set_target(hc, nv, tm);
+      set_halfedge(nv, h, tm);
 
-  bool flip_ori = ( edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() != source(href, tm) );
+      std::size_t vid = get(v2vid, v);
+      put(v2vid, nv, vid);
+      id_to_vertices[vid].push_back(nv);
+    }
 
-  CGAL_assertion(
-    ( !flip_ori &&
-      edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() == source(href, tm) &&
-      edge_ref.first->vertex( (edge_ref.second+2)%3 )->info() == target(href, tm) )
-    ||
-    ( flip_ori &&
-      edge_ref.first->vertex( (edge_ref.second+2)%3 )->info() == source(href, tm) &&
-      edge_ref.first->vertex( (edge_ref.second+1)%3 )->info() == target(href, tm) )
-  );
 
+  // The copy of `v` that is the source of a border halfedge between copies of `v` and `w`,
+  // having the orientation of a cap face where `v` and `w` are in ccw order in the CDT.
+  auto copy_on_border_edge = [&](Vertex_handle v, Vertex_handle w) -> vertex_descriptor
+  {
+    for (vertex_descriptor a : id_to_vertices[v->id])
+      for (vertex_descriptor b : id_to_vertices[w->id])
+      {
+        auto hb = flip_ori ? halfedge(b, a, tm) : halfedge(a, b, tm);
+        if (hb.second && is_border(hb.first, tm)) return a;
+      }
+    return null_v;
+  };
+
+  // the mesh vertex for the corner `i` of the domain face `f`
+  auto mesh_vertex = [&](Face_handle f, int i) -> vertex_descriptor
+  {
+    const Vertex_handle v = f->vertex(i);
+    const std::vector<vertex_descriptor>& copies = id_to_vertices[v->id];
+    if (copies.size() == 1) return copies[0];
+
+    // turn around v until an edge (v, w) that is a border edge of tm: the copy of v
+    // on that border halfedge is the one of the cap sector containing f
+    const Face_handle start = f;
+    do {
+      const Vertex_handle w = f->vertex(cdt.ccw(i)); // ccw order in f: v -> w
+      vertex_descriptor a = copy_on_border_edge(v, w);
+      if (a != null_v) return a;
+      f = f->neighbor(cdt.cw(i)); // the face across the edge (v, w)
+      i = f->index(v);
+    } while (f != start);
+    CGAL_assertion(false);
+    return copies[0];
+  };
+
+  // Resolve all corners before adding any face: once a cap face is added, its border
+  // halfedges are no longer border, and the lookup above would fail for its neighbors.
+  std::vector<std::array<vertex_descriptor,3>> triangles;
   for (auto fh : cdt.finite_face_handles())
   {
     if (!fh->is_in_domain()) continue;
-
-    std::array<vertex_descriptor,3> vrts = make_array(fh->vertex(0)->info(),
-                                                      fh->vertex(1)->info(),
-                                                      fh->vertex(2)->info());
+    std::array<vertex_descriptor,3> vrts = make_array(mesh_vertex(fh, 0),
+                                                      mesh_vertex(fh, 1),
+                                                      mesh_vertex(fh, 2));
     if (flip_ori) std::swap(vrts[0], vrts[1]);
+    triangles.push_back(vrts);
+  }
 
+  for (const auto& vrts : triangles)
+  {
     CGAL_assertion(Euler::can_add_face(vrts, tm));
     visitor.before_face_copy(boost::graph_traits<TriangleMesh>::null_face(), tm, tm);
     face_descriptor f = Euler::add_face(vrts, tm);
@@ -820,6 +1195,13 @@ struct Visitor_wrapper_for_triangulate_face
   *
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *     \cgalParamExtra{`np_tm` only}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm` (resp. `clipper`)}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -938,7 +1320,7 @@ clip(TriangleMesh& tm,
   * \cgalNamedParamsBegin
   *
   *   \cgalParamNBegin{concurrency_tag}
-  *     \cgalParamDescription{a tag indicating if the task should be performed using one or several threads.}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
   *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
   *     \cgalParamDefault{`CGAL::Sequential_tag`}
   *   \cgalParamNEnd
@@ -1039,6 +1421,7 @@ bool clip(PolygonMesh& pm,
   using parameters::choose_parameter;
   using parameters::get_parameter;
   using parameters::get_parameter_reference;
+  using parameters::is_default_parameter;
 
   bool use_convex_specialization = choose_parameter(get_parameter(np, internal_np::use_convex_specialization), false);
   if(use_convex_specialization){
@@ -1072,14 +1455,13 @@ bool clip(PolygonMesh& pm,
     choose_parameter(get_parameter(np, internal_np::clip_volume), false);
   bool use_compact_clipper =
     choose_parameter(get_parameter(np, internal_np::use_compact_clipper), true);
-  const bool throw_on_self_intersection =
-    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
   const bool allow_self_intersections =
     choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
+    choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
   constexpr bool traits_supports_cdt2 = !internal::Has_member_Does_not_support_CDT2<GT>::value;
-  auto vos = get(dynamic_vertex_property_t<Oriented_side>(), pm);
-
   using Default_ecm = Static_boolean_property_map<edge_descriptor, false>;
   auto ecm = choose_parameter<Default_ecm>(get_parameter(np, internal_np::edge_is_constrained));
   auto edge_is_marked_map = get(dynamic_edge_property_t<bool>(), pm, false);
@@ -1089,14 +1471,26 @@ bool clip(PolygonMesh& pm,
   if (traits_supports_cdt2 && triangulate && !is_triangle_mesh(pm))
     triangulate = false;
 
+  static constexpr bool use_default_vosm =
+    is_default_parameter<NamedParameters, internal_np::vertex_oriented_side_map_t>::value;
+
+  using V_os_tag = dynamic_vertex_property_t<Oriented_side>;
+  using Vertex_oriented_side_map =
+    std::conditional_t<use_default_vosm,
+                       typename boost::property_map<PolygonMesh, V_os_tag>::type,
+                       typename internal_np::Get_param<typename NamedParameters::base,
+                                                       internal_np::vertex_oriented_side_map_t>::type>;
+
+  Vertex_oriented_side_map vos =
+    choose_parameter(get_parameter(np, internal_np::vertex_oriented_side_map), V_os_tag(), pm);
+
   refine_with_plane(pm, plane, parameters::vertex_oriented_side_map(vos)
                                           .edge_is_marked_map(edge_is_marked_map)
                                           .edge_is_constrained_map(ecm)
                                           .vertex_point_map(vpm)
                                           .geom_traits(traits)
                                           .do_not_triangulate_faces(!triangulate)
-                                          .throw_on_self_intersection(!allow_self_intersections &&
-                                                                      throw_on_self_intersection)
+                                          .throw_on_self_intersection(throw_on_self_intersection)
                                           .visitor(std::ref(visitor))
                                           .concurrency_tag(Concurrency_tag()));
 
@@ -1108,7 +1502,10 @@ bool clip(PolygonMesh& pm,
   if (clip_volume && !is_closed(pm)) clip_volume=false;
   if (clip_volume && use_compact_clipper) use_compact_clipper=false;
 
-  CGAL_precondition(!clip_volume || !triangulate || does_bound_a_volume(pm));
+  // we have to lie for the geom_traits parameter because does_bound_a_volume requires too much thing that Orthogonal_cut_plane_traits don't provide
+  CGAL_precondition(!clip_volume || !triangulate ||
+                    does_bound_a_volume(pm, parameters::vertex_point_map(vpm)
+                                                       .geom_traits(typename Kernel_traits<typename boost::property_traits<decltype(vpm)>::value_type>::Kernel())));
 
   auto fcc = get(dynamic_face_property_t<std::size_t>(), pm);
 
@@ -1179,6 +1576,12 @@ bool clip(PolygonMesh& pm,
   * @param np an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm`}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<PolygonMesh>::%vertex_descriptor`
@@ -1291,6 +1694,13 @@ bool clip(TriangleMesh& tm,
   * @param np_s an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *     \cgalParamExtra{`np_tm` only}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm` (`splitter`)}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -1342,6 +1752,12 @@ void split(TriangleMesh& tm,
   using parameters::get_parameter;
   using parameters::choose_parameter;
 
+  typedef typename internal_np::Lookup_named_param_def <
+    internal_np::concurrency_tag_t,
+    NamedParameters1,
+    Sequential_tag
+  > ::type Concurrency_tag;
+
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters1>::type VPM1;
   typedef typename GetVertexPointMap<TriangleMesh, NamedParameters2>::type VPM2;
 
@@ -1368,7 +1784,7 @@ void split(TriangleMesh& tm,
   const bool do_not_modify_splitter = choose_parameter(get_parameter(np_s, internal_np::do_not_modify), false);
 
   PMP::corefine(tm, splitter,
-                CGAL::parameters::vertex_point_map(vpm_tm).edge_is_marked_map(ecm).visitor(uv),
+                CGAL::parameters::vertex_point_map(vpm_tm).edge_is_marked_map(ecm).visitor(uv).concurrency_tag(Concurrency_tag()),
                 CGAL::parameters::vertex_point_map(vpm_s).do_not_modify(do_not_modify_splitter));
 
   //split mesh along marked edges
@@ -1450,6 +1866,7 @@ void split(PolygonMesh& pm,
   using parameters::choose_parameter;
   using parameters::get_parameter;
   using parameters::get_parameter_reference;
+  using parameters::is_default_parameter;
 
   using GT = typename GetGeomTraits<PolygonMesh, NamedParameters>::type;
   GT traits = choose_parameter<GT>(get_parameter(np, internal_np::geom_traits));
@@ -1463,12 +1880,27 @@ void split(PolygonMesh& pm,
   > ::type Concurrency_tag;
 
   // config flags
-  const bool throw_on_self_intersection =
+  const bool allow_self_intersections =
+    choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
+  const bool throw_on_self_intersection = allow_self_intersections ? false :
     choose_parameter(get_parameter(np, internal_np::throw_on_self_intersection), false);
+
   bool triangulate = !choose_parameter(get_parameter(np, internal_np::do_not_triangulate_faces), false);
 
-  auto vos = get(dynamic_vertex_property_t<Oriented_side>(), pm);
   auto ecm = get(dynamic_edge_property_t<bool>(), pm, false);
+
+  static constexpr bool use_default_vosm =
+    is_default_parameter<NamedParameters, internal_np::vertex_oriented_side_map_t>::value;
+
+  using V_os_tag = dynamic_vertex_property_t<Oriented_side>;
+  using Vertex_oriented_side_map =
+    std::conditional_t<use_default_vosm,
+                       typename boost::property_map<PolygonMesh, V_os_tag>::type,
+                       typename internal_np::Get_param<typename NamedParameters::base,
+                                                       internal_np::vertex_oriented_side_map_t>::type>;
+
+  Vertex_oriented_side_map vos =
+    choose_parameter(get_parameter(np, internal_np::vertex_oriented_side_map), V_os_tag(), pm);
 
   if (triangulate && !is_triangle_mesh(pm))
     triangulate = false;
@@ -1479,9 +1911,11 @@ void split(PolygonMesh& pm,
   Visitor_ref visitor = choose_parameter(get_parameter_reference(np, internal_np::visitor), default_visitor);
 
   refine_with_plane(pm, plane, parameters::vertex_oriented_side_map(vos)
+                                          .read_vertex_oriented_side_map(!use_default_vosm)
                                           .edge_is_marked_map(ecm)
                                           .vertex_point_map(vpm)
                                           .geom_traits(traits)
+                                          .do_not_mark_intersection_polylines(true)
                                           .do_not_triangulate_faces(!triangulate)
                                           .throw_on_self_intersection(throw_on_self_intersection)
                                           .concurrency_tag(Concurrency_tag())
@@ -1511,6 +1945,12 @@ void split(PolygonMesh& pm,
   * @param np an optional sequence of \ref bgl_namedparameters "Named Parameters" among the ones listed below
   *
   * \cgalNamedParamsBegin
+  *   \cgalParamNBegin{concurrency_tag}
+  *     \cgalParamDescription{a tag specifying whether the task should be performed using a single or multiple threads.}
+  *     \cgalParamType{Either `CGAL::Sequential_tag`, or `CGAL::Parallel_tag`, or `CGAL::Parallel_if_available_tag`}
+  *     \cgalParamDefault{`CGAL::Sequential_tag`}
+  *   \cgalParamNEnd
+  *
   *   \cgalParamNBegin{vertex_point_map}
   *     \cgalParamDescription{a property map associating points to the vertices of `tm`}
   *     \cgalParamType{a class model of `ReadWritePropertyMap` with `boost::graph_traits<TriangleMesh>::%vertex_descriptor`
@@ -1587,8 +2027,7 @@ void split(TriangleMesh& tm,
 
   make_hexahedron(iso_cuboid[0], iso_cuboid[1], iso_cuboid[2], iso_cuboid[3],
                   iso_cuboid[4], iso_cuboid[5], iso_cuboid[6], iso_cuboid[7],
-                  splitter);
-  triangulate_faces(splitter);
+                  splitter, parameters::do_not_triangulate_faces(false));
   const bool do_not_modify = choose_parameter(get_parameter(np, internal_np::allow_self_intersections), false);
   return split(tm, splitter, np, params::do_not_modify(do_not_modify));
 }

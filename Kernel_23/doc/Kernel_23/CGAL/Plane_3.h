@@ -221,27 +221,27 @@ Oriented_side oriented_side(const Point_3<Kernel> &p) const;
 /// @{
 
 /*!
-
+\pre `h` is not degenerate.
 */
 bool has_on(const Point_3<Kernel> &p) const;
 
 /*!
-
+\pre `h` is not degenerate.
 */
 bool has_on_positive_side(const Point_3<Kernel> &p) const;
 
 /*!
-
+\pre `h` is not degenerate.
 */
 bool has_on_negative_side(const Point_3<Kernel> &p) const;
 
 /*!
-
+\pre `h` is not degenerate.
 */
 bool has_on(const Line_3<Kernel> &l) const;
 
 /*!
-
+\pre `h` is not degenerate.
 */
 bool has_on(const Circle_3<Kernel> &l) const;
 

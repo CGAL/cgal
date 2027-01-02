@@ -16,8 +16,11 @@
 #include <CGAL/determinant.h>
 #include <CGAL/enum.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
+#include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <cmath>
+#include <algorithm>
 #include <array>
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
@@ -49,16 +52,17 @@ public:
 
       double px, py, pz, qx, qy, qz, rx, ry, rz, sx, sy, sz, tx, ty, tz;
 
-      if (fit_in_double(p.x(), px) && fit_in_double(p.y(), py) &&
-          fit_in_double(p.z(), pz) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy) &&
-          fit_in_double(q.z(), qz) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry) &&
-          fit_in_double(r.z(), rz) &&
-          fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy) &&
-          fit_in_double(s.z(), sz) &&
-          fit_in_double(t.x(), tx) && fit_in_double(t.y(), ty) &&
-          fit_in_double(t.z(), tz))
+      Get_approx<Point_3> get_approx; // Identity functor for all objects but lazy ones
+      if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
+          fit_in_double(get_approx(p).z(), pz) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy) &&
+          fit_in_double(get_approx(q).z(), qz) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry) &&
+          fit_in_double(get_approx(r).z(), rz) &&
+          fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy) &&
+          fit_in_double(get_approx(s).z(), sz) &&
+          fit_in_double(get_approx(t).x(), tx) && fit_in_double(get_approx(t).y(), ty) &&
+          fit_in_double(get_approx(t).z(), tz))
       {
           CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
 
@@ -76,79 +80,68 @@ public:
           double ptz = tz - pz;
 
           // CGAL::abs uses fabs on platforms where it is faster than (a<0)?-a:a
-          // Then semi-static filter.
+          // Then semi-static filter, applied independently to the two determinants
+          // det(pq, pr, ps) and det(pq, pr, pt), with the same bounds as the 4-point version.
 
-          double maxx = CGAL::abs(pqx);
-          double maxy = CGAL::abs(pqy);
-          double maxz = CGAL::abs(pqz);
+          // Maximum absolute value of each row, over the columns pq and pr (shared)...
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz));
 
-          double aprx = CGAL::abs(prx);
-          double apsx = CGAL::abs(psx);
-          double aptx = CGAL::abs(ptx);
+          // ... then with the third column: ps for the first determinant, pt for the second one.
+          const double maxxs = max_double(maxx, CGAL::abs(psx));
+          const double maxys = max_double(maxy, CGAL::abs(psy));
+          const double maxzs = max_double(maxz, CGAL::abs(psz));
 
-          double apry = CGAL::abs(pry);
-          double apsy = CGAL::abs(psy);
-          double apty = CGAL::abs(pty);
+          const double maxxt = max_double(maxx, CGAL::abs(ptx));
+          const double maxyt = max_double(maxy, CGAL::abs(pty));
+          const double maxzt = max_double(maxz, CGAL::abs(ptz));
 
-          double aprz = CGAL::abs(prz);
-          double apsz = CGAL::abs(psz);
-          double aptz = CGAL::abs(ptz);
+          const std::array<double,2> det = CGAL::determinants(pqx, prx, psx, ptx,
+                                                              pqy, pry, psy, pty,
+                                                              pqz, prz, psz, ptz);
 
-          if (maxx < aprx) maxx = aprx;
-          double maxxt = maxx;
-          if (maxx < apsx) maxx = apsx;
-          if (maxxt < aptx) maxxt = aptx;
-          if (maxy < apry) maxy = apry;
-          double maxyt = maxy;
-          if (maxy < apsy) maxy = apsy;
-          if (maxyt < apty) maxyt= apty;
-          if (maxz < aprz) maxz = aprz;
-          double maxzt = maxz;
-          if (maxz < apsz) maxz = apsz;
-          if (maxzt < aptz) maxzt = aptz;
+          // Returns true if the sign of `d` is certified, and sets `o` accordingly.
+          auto filter = [](double d, double mx, double my, double mz, Orientation& o) -> bool
+          {
+            const double eps = 5.1107127829973299e-15 * mx * my * mz;
+            const double lo = min_double(mx, my, mz);
+            const double hi = max_double(mx, my, mz);
 
-          std::array<double,2> det = CGAL::determinants(pqx, prx, psx, ptx,
-                                                        pqy, pry, psy, pty,
-                                                        pqz, prz, psz, ptz);
+            // Protect against underflow in the computation of eps.
+            if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
+              if (lo == 0) { // a whole row of the matrix is zero
+                o = ZERO;
+                return true;
+              }
+            }
+            // Protect against overflow in the computation of det.
+            else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
+              if (d > eps)  { o = POSITIVE; return true; }
+              if (d < -eps) { o = NEGATIVE; return true; }
+            }
+            return false;
+          };
 
-          double epss = 5.1107127829973299e-15 * maxx * maxy * maxz;
-          double epst = 5.1107127829973299e-15 * maxxt * maxyt * maxzt;
-
-          // Sort maxx < maxy < maxz.
-          if (maxx > maxz)
-              std::swap(maxx, maxz);
-          if (maxy > maxz)
-              std::swap(maxy, maxz);
-          else if (maxy < maxx)
-              std::swap(maxx, maxy);
-
-          std::array<Orientation,2> res = {ZERO,ZERO};
-          bool first = false;
-          bool second = false;
-          // Protect against underflow in the computation of eps.
-          if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-            if (maxx == 0)
-              first = true;
-          }
-          if (maxxt < 1e-97) /* cbrt(min_double/eps) */ {
-            if (maxxt == 0)
-              second = true;
-          }
-          // Protect against overflow in the computation of det.
-          if ((!first) && (maxz < 1e102)) /* cbrt(max_double [hadamard]/4) */ {
-             if (det[0] > epss)  { res[0] = POSITIVE; first = true;}
-             else if (det[0] < -epss) { res[0] = NEGATIVE; first = true;}
-          }
-
-          if((! second) && (maxzt < 1e102)){
-            if (det[1] > epst) { res[1] = POSITIVE; second = true;}
-               else if (det[1] < -epst) { res[1] = NEGATIVE; second = true;}
-          }
-          if(first && second){
+          std::array<Orientation,2> res = {ZERO, ZERO};
+          bool pqrs_OK = filter(det[0], maxxs, maxys, maxzs, res[0]);
+          bool pqrt_OK = filter(det[1], maxxt, maxyt, maxzt, res[1]);
+          if (pqrs_OK && pqrt_OK)
+            return res;
+          if (pqrt_OK)
+          {
+            res[0] = Base::operator()(p, q, r, s);
             return res;
           }
+          if (pqrs_OK)
+          {
+            res[1] = Base::operator()(p, q, r, t);
+            return res;
           }
+
           CGAL_BRANCH_PROFILER_BRANCH_2(tmp);
+      }
+
     return Base::operator()(p, q, r, s, t);
   }
 
@@ -162,14 +155,15 @@ public:
 
       double px, py, pz, qx, qy, qz, rx, ry, rz, sx, sy, sz;
 
-      if (fit_in_double(p.x(), px) && fit_in_double(p.y(), py) &&
-          fit_in_double(p.z(), pz) &&
-          fit_in_double(q.x(), qx) && fit_in_double(q.y(), qy) &&
-          fit_in_double(q.z(), qz) &&
-          fit_in_double(r.x(), rx) && fit_in_double(r.y(), ry) &&
-          fit_in_double(r.z(), rz) &&
-          fit_in_double(s.x(), sx) && fit_in_double(s.y(), sy) &&
-          fit_in_double(s.z(), sz))
+      Get_approx<Point_3> get_approx; // Identity functor for all objects but lazy ones
+      if (fit_in_double(get_approx(p).x(), px) && fit_in_double(get_approx(p).y(), py) &&
+          fit_in_double(get_approx(p).z(), pz) &&
+          fit_in_double(get_approx(q).x(), qx) && fit_in_double(get_approx(q).y(), qy) &&
+          fit_in_double(get_approx(q).z(), qz) &&
+          fit_in_double(get_approx(r).x(), rx) && fit_in_double(get_approx(r).y(), ry) &&
+          fit_in_double(get_approx(r).z(), rz) &&
+          fit_in_double(get_approx(s).x(), sx) && fit_in_double(get_approx(s).y(), sy) &&
+          fit_in_double(get_approx(s).z(), sz))
       {
           CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
 
@@ -186,64 +180,26 @@ public:
           // CGAL::abs uses fabs on platforms where it is faster than (a<0)?-a:a
           // Then semi-static filter.
 
-          double maxx = CGAL::abs(pqx);
-          double maxy = CGAL::abs(pqy);
-          double maxz = CGAL::abs(pqz);
+          double maxx = max_double(CGAL::abs(pqx), CGAL::abs(prx), CGAL::abs(psx));
+          double maxy = max_double(CGAL::abs(pqy), CGAL::abs(pry), CGAL::abs(psy));
+          double maxz = max_double(CGAL::abs(pqz), CGAL::abs(prz), CGAL::abs(psz));
 
-          double aprx = CGAL::abs(prx);
-          double apsx = CGAL::abs(psx);
-
-          double apry = CGAL::abs(pry);
-          double apsy = CGAL::abs(psy);
-
-          double aprz = CGAL::abs(prz);
-          double apsz = CGAL::abs(psz);
-#ifdef CGAL_USE_SSE2_MAX
-          CGAL::Max<double> mmax;
-
-          maxx = mmax(maxx, aprx, apsx);
-          maxy = mmax(maxy, apry, apsy);
-          maxz = mmax(maxz, aprz, apsz);
-#else
-          if (maxx < aprx) maxx = aprx;
-          if (maxx < apsx) maxx = apsx;
-          if (maxy < apry) maxy = apry;
-          if (maxy < apsy) maxy = apsy;
-          if (maxz < aprz) maxz = aprz;
-          if (maxz < apsz) maxz = apsz;
-#endif
           double det = CGAL::determinant(pqx, pqy, pqz,
                                          prx, pry, prz,
                                          psx, psy, psz);
 
           double eps = 5.1107127829973299e-15 * maxx * maxy * maxz;
 
-#ifdef CGAL_USE_SSE2_MAX
-#if 0
-          CGAL::Min<double> mmin;
-          double tmp = mmin(maxx, maxy, maxz);
-          maxz = mmax(maxx, maxy, maxz);
-          maxx = tmp;
-#else
-          sse2minmax(maxx,maxy,maxz);
-          // maxy can contain ANY element
-#endif
-#else
-          // Sort maxx < maxy < maxz.
-          if (maxx > maxz)
-              std::swap(maxx, maxz);
-          if (maxy > maxz)
-              std::swap(maxy, maxz);
-          else if (maxy < maxx)
-              std::swap(maxx, maxy);
-#endif
+          double lo = min_double(maxx, maxy, maxz);
+          double hi = max_double(maxx, maxy, maxz);
+
           // Protect against underflow in the computation of eps.
-          if (maxx < 1e-97) /* cbrt(min_double/eps) */ {
-            if (maxx == 0)
+          if (lo < 1e-97) /* cbrt(DBL_MIN/eps) */ {
+            if (lo == 0)
               return ZERO;
           }
           // Protect against overflow in the computation of det.
-          else if (maxz < 1e102) /* cbrt(max_double [hadamard]/4) */ {
+          else if (hi < 1e102) /* cbrt(DBL_MAX/4) (Hadamard bound) */ {
 
             if (det > eps)  return POSITIVE;
             if (det < -eps) return NEGATIVE;

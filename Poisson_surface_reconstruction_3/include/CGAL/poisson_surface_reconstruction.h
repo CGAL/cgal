@@ -23,6 +23,8 @@
 #include <CGAL/Poisson_reconstruction_function.h>
 #include <CGAL/property_map.h>
 
+#include <vector>
+
 namespace CGAL {
 
 
@@ -102,7 +104,7 @@ namespace CGAL {
     typedef CGAL::Poisson_mesh_domain_3<Kernel> Mesh_domain;
     typedef typename CGAL::Mesh_triangulation_3<Mesh_domain, CGAL::Default, Sequential_tag>::type Tr;
     typedef CGAL::Mesh_complex_3_in_triangulation_3<Tr> C3t3;
-    typedef CGAL::Mesh_criteria_3<Tr> Mesh_criteria;
+    typedef CGAL::Mesh_criteria_3<C3t3> Mesh_criteria;
 
     Poisson_reconstruction_function function(begin, end, point_map, normal_map);
     if ( ! function.compute_implicit_function() )
@@ -115,7 +117,7 @@ namespace CGAL {
     FT sm_sphere_radius = 5.0 * radius;
     FT sm_dichotomy_error = sm_distance * spacing / 1000.0;
 
-    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, Sphere(inner_point, sm_sphere_radius),
+    Mesh_domain domain = Mesh_domain::create_Poisson_mesh_domain(function, Sphere(inner_point, CGAL::square(sm_sphere_radius)),
       CGAL::parameters::relative_error_bound(sm_dichotomy_error / sm_sphere_radius));
 
     Mesh_criteria criteria(CGAL::parameters::facet_angle = sm_angle,
@@ -141,6 +143,30 @@ namespace CGAL {
 
     if(tr.number_of_vertices() == 0)
       return false;
+
+    // With `surface_only()`, the mesher removes all cells from the complex,
+    // but `facets_in_complex_3_to_triangle_mesh()` needs their subdomain indices to orient the facets.
+    // The surface is closed, so the side of each cell is found by flooding from infinity,
+    // switching side each time a facet of the complex is crossed.
+    typedef typename Tr::Cell_handle Cell_handle;
+    std::vector<Cell_handle> stack;
+    stack.push_back(tr.infinite_cell());
+    stack.back()->tds_data().mark_processed();
+    while(!stack.empty())
+    {
+      const Cell_handle c = stack.back();
+      stack.pop_back();
+      for(int i = 0; i < 4; ++i)
+      {
+        const Cell_handle n = c->neighbor(i);
+        if(!n->tds_data().is_clear())
+          continue;
+        n->tds_data().mark_processed();
+        if(c3t3.is_in_complex(c) != c3t3.is_in_complex(c, i))
+          c3t3.add_to_complex(n, 1);
+        stack.push_back(n);
+      }
+    }
 
     CGAL::facets_in_complex_3_to_triangle_mesh(c3t3, output_mesh);
 

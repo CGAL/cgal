@@ -703,8 +703,7 @@ volume(const TriangleMesh& tmesh,
   ::CGAL::internal::Evaluate<FT> evaluate;
 
   FT volume = 0;
-  typename CGAL::Kernel_traits<typename property_map_value<TriangleMesh,
-      CGAL::vertex_point_t>::type>::Kernel::Compute_volume_3 cv3;
+  typename GetGeomTraits<TriangleMesh, CGAL_NP_CLASS>::type::Compute_volume_3 cv3;
 
   for(face_descriptor f : faces(tmesh))
   {

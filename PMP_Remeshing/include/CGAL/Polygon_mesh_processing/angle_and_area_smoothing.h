@@ -95,7 +95,7 @@ namespace Polygon_mesh_processing {
 *   \cgalParamNBegin{use_safety_constraints}
 *     \cgalParamDescription{If `true`, vertex moves that would worsen the mesh are ignored.}
 *     \cgalParamType{Boolean}
-*     \cgalParamDefault{`false`}
+*     \cgalParamDefault{`true`}
 *   \cgalParamNEnd
 *
 *   \cgalParamNBegin{use_Delaunay_flips}
@@ -282,7 +282,7 @@ void angle_and_area_smoothing(const FaceRange& faces,
                              false /*do not enforce a minimum angle improvement*/);
       if(do_project)
       {
-        if(use_safety_constraints && does_self_intersect(tmesh))
+        if(use_safety_constraints && does_self_intersect(tmesh, parameters::vertex_point_map(vpmap).geom_traits(gt)))
         {
 #ifdef CGAL_PMP_SMOOTHING_DEBUG
           std::cerr << "Cannot re-project as there are self-intersections in the mesh!\n";
@@ -310,7 +310,7 @@ void angle_and_area_smoothing(const FaceRange& faces,
 
       if(do_project)
       {
-        if(use_safety_constraints && does_self_intersect(tmesh))
+        if(use_safety_constraints && does_self_intersect(tmesh, parameters::vertex_point_map(vpmap).geom_traits(gt)))
         {
 #ifdef CGAL_PMP_SMOOTHING_DEBUG
           std::cerr << "Can't do re-projection, there are self-intersections in the mesh!\n";

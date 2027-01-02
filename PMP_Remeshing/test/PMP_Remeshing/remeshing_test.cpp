@@ -13,6 +13,7 @@
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 
 #include <CGAL/boost/graph/border.h>
+#include <CGAL/boost/graph/generators.h>
 #include <CGAL/Timer.h>
 
 #include <fstream>
@@ -38,7 +39,7 @@ typedef typename boost::graph_traits<Mesh>::face_descriptor      face_descriptor
 
 
 
-void collect_patch(const char* file,
+void collect_patch(const std::filesystem::path& file,
                    const Mesh& m,
                    std::set<face_descriptor>& patch)
 {
@@ -73,7 +74,7 @@ void collect_patch(const char* file,
   in.close();
 }
 
-void test_precondition(const std::string& filename,
+void test_precondition(const std::filesystem::path& filename,
                        const char* bad_selection_file)
 {
   Mesh m;
@@ -155,7 +156,7 @@ Main(int argc, const char* argv[])
   std::cout.precision(17);
 #endif
 
-  const std::string filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/joint_refined.off");
+  const std::filesystem::path filename = (argc > 1) ? argv[1] : CGAL::data_file_path("meshes/joint_refined.off");
 
   Mesh m;
   std::ifstream input(filename);
@@ -303,8 +304,23 @@ Main(int argc, const char* argv[])
 }
 };
 
+void test_zero_target_edge_length()
+{
+  using Point = Epic::Point_3;
+  CGAL::Surface_mesh<Point> mesh;
+  CGAL::make_triangle(Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), mesh);
+
+  PMP::isotropic_remeshing(faces(mesh), 0., mesh, CGAL::parameters::protect_constraints(true));
+  assert(mesh.number_of_vertices() == 3);
+
+  PMP::Uniform_sizing_field<CGAL::Surface_mesh<Point>> sizing(0., mesh);
+  PMP::isotropic_remeshing(faces(mesh), sizing, mesh);
+  assert(mesh.number_of_vertices() == 3);
+}
+
 int main(int argc, const char* argv[])
 {
+  test_zero_target_edge_length();
   Main<Epic> m(argc,argv);
 
   const char* param[6] = { "remesh",//command
@@ -319,6 +335,19 @@ int main(int argc, const char* argv[])
                                "data-remeshing/cheese_transformed-facets-2.off",
                                param[2], param[3], param[4], param[5] };
   Main<Epic> sharp2(6, param_bis);
+
+  // Projecting one closed component must leave the other component untouched.
+  using Point = Epic::Point_3;
+  using Mesh = CGAL::Surface_mesh<Point>;
+  Mesh mesh;
+  CGAL::make_tetrahedron(Point(0, 0, 0), Point(1, 0, 0), Point(0, 1, 0), Point(0, 0, 1), mesh);
+  std::vector<Mesh::Face_index> patch(mesh.faces().begin(), mesh.faces().end());
+  CGAL::make_tetrahedron(Point(10, 0, 0), Point(11, 0, 0), Point(10, 1, 0), Point(10, 0, 1), mesh);
+  const Mesh original = mesh;
+  PMP::isotropic_remeshing(patch, 1., mesh, CGAL::parameters::do_split(false).do_collapse(false)
+                                                            .do_flip(false).number_of_relaxation_steps(0));
+  for (auto v : original.vertices())
+    assert(mesh.point(v) == original.point(v));
 
   return 0;
 }

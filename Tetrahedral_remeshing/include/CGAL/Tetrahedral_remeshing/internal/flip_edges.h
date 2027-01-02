@@ -602,10 +602,17 @@ void find_best_flip_to_improve_dh(C3t3& c3t3,
   }
   while (++curr_fcirc != curr_fdone);
 
-  //Only keep the possible flips
-  std::vector<Vertex_handle> opposite_vertices;
-  int nb_cells_around_edge = 0;
   const int n_apices = static_cast<int>(ring_apices.size());
+
+  //Gather the star of every finite apex. An infinite apex has no star and is
+  //never a candidate, but it can still be the far end of a chord, so it keeps
+  //its place on the ring and is marked by a null star here.
+  //All of them are gathered, not only those the chord test below asks about:
+  //inc_cells is shared by the whole flip pass, and whether a star is cached
+  //changes the order of its cells, which changes the flips chosen.
+  using Star = boost::container::small_vector<Cell_handle, 64>;
+  boost::container::small_vector<Star*, 32> apex_star(n_apices, nullptr);
+  int nb_cells_around_edge = 0;
   for (int p = 0; p < n_apices; ++p)
   {
     const Vertex_handle vh = ring_apices[p];
@@ -613,99 +620,114 @@ void find_best_flip_to_improve_dh(C3t3& c3t3,
     if(tr.is_infinite(vh))
       continue;
 
-    boost::container::small_vector<Cell_handle, 64>& o_inc_vh = inc_cells[vh];
+    Star& o_inc_vh = inc_cells[vh];
     if (o_inc_vh.empty())
       tr.incident_cells(vh, std::back_inserter(o_inc_vh));
 
-    //a chord is an edge joining vh to an apex that is not one of its two
-    //neighbors on the ring (positions p-1 and p+1)
-    bool is_edge = false;
-    for (int j = p + 2; j <= p + n_apices - 2; ++j)
-    {
-      if (is_edge_uv(vh, ring_apices[j % n_apices], o_inc_vh))
-      {
-        is_edge = true;
-        break;
-      }
-    }
-
-    if (!is_edge)
-      opposite_vertices.push_back(vh);
-
+    apex_star[p] = &o_inc_vh;
     nb_cells_around_edge++;
   }
+
   if (nb_cells_around_edge < 4)
     return;
 
+  //Judge each apex on its angles first, and ask whether a chord rules it out
+  //only if it would be kept: the angle test usually rejects on the first
+  //facet, while the chord test walks a whole star per pair. The apices kept,
+  //and their order, are unchanged.
+  //
   //Facets that will be used to create new cells
   //    i.e. all the facets opposite to vh1 and don't have vh
   //Facets that will be used to update cells
   //    i.e. all the facets opposite to vh0 will be set to vh:
   //    facet.first->set_vertex( facet.second, vh )
-
-  Cell_circulator cell_circulator = tr.incident_cells(edge);
-  Cell_circulator done = cell_circulator;
-
-  boost::container::small_vector<Facet, 60> facets;
-  for (Vertex_handle vh : opposite_vertices)
+  //
+  // Judge each facet as the circulation produces it: the tests below usually
+  // reject the vertex on its first facet, so collecting the whole ring first is wasted.
+  for (int p = 0; p < n_apices; ++p)
   {
+    if (apex_star[p] == nullptr)
+      continue;
+
+    const Vertex_handle vh = ring_apices[p];
+
     bool keep = true;
+    Dihedral_angle_cosine max_flip_cos_dh(CGAL::NEGATIVE, 1., 1.);
+
+    Cell_circulator cell_circulator = tr.incident_cells(edge);
+    Cell_circulator done = cell_circulator;
     do
     {
-      //Store it if it do not have vh
+      //Cells that do not have vh are the ones the flip rewrites
       if (!cell_circulator->has_vertex(vh))
       {
-        //Facets opposite to vh0
-        Facet facet_vh0(cell_circulator, cell_circulator->index(vh0));
+        //Facets opposite to vh1, then opposite to vh0
+        const Facet ring_facets[2]
+          = { Facet(cell_circulator, cell_circulator->index(vh1)),
+              Facet(cell_circulator, cell_circulator->index(vh0)) };
 
-        //Facets opposite to vh1
-        Facet facet_vh1(cell_circulator, cell_circulator->index(vh1));
+        for (const Facet& fi : ring_facets)
+        {
+          if (tr.is_infinite(fi.first))
+            continue;
 
-        facets.push_back(facet_vh1);
-        facets.push_back(facet_vh0);
+          if (is_well_oriented(tr, vh, fi.first->vertex(indices(fi.second, 0)),
+                               fi.first->vertex(indices(fi.second, 1)),
+                               fi.first->vertex(indices(fi.second, 2))))
+          {
+            max_flip_cos_dh = (std::max)(max_flip_cos_dh,
+              max_cos_dihedral_angle(tr, vh, fi.first->vertex(indices(fi.second, 0)),
+                                             fi.first->vertex(indices(fi.second, 1)),
+                                             fi.first->vertex(indices(fi.second, 2))));
+          }
+          else
+          {
+            keep = false;
+            break;
+          }
+
+          if (max_flip_cos_dh.is_one())//it will not get worse than 1.
+          {
+            keep = false;
+            break;
+          }
+
+          // the worst angle of the flip only ever grows from here, so once it has
+          // reached the one the edge already has, this vertex cannot be kept -
+          // unless the cells are inverted, where it is kept whatever it measures
+          if (is_sliver_well_oriented && !(max_flip_cos_dh < curr_max_cosdh))
+          {
+            keep = false;
+            break;
+          }
+        }
+
+        if (!keep)
+          break;
       }
     }
     while (++cell_circulator != done);
 
-    Dihedral_angle_cosine max_flip_cos_dh(CGAL::NEGATIVE, 1., 1.);
-    for (const Facet& fi : facets)
+    if (!keep || !(max_flip_cos_dh < curr_max_cosdh || !is_sliver_well_oriented))
+      continue;
+
+    //a chord is an edge joining vh to an apex that is not one of its two
+    //neighbors on the ring (positions p-1 and p+1)
+    const Star& o_inc_vh = *apex_star[p];
+
+    bool chorded = false;
+    for (int j = 0; j < n_apices && !chorded; ++j)
     {
-      if (!tr.is_infinite(fi.first))
-      {
-        if (is_well_oriented(tr, vh, fi.first->vertex(indices(fi.second, 0)),
-                             fi.first->vertex(indices(fi.second, 1)),
-                             fi.first->vertex(indices(fi.second, 2))))
-        {
-          max_flip_cos_dh = (std::max)(max_flip_cos_dh,
-            max_cos_dihedral_angle(tr, vh, fi.first->vertex(indices(fi.second, 0)),
-                                           fi.first->vertex(indices(fi.second, 1)),
-                                           fi.first->vertex(indices(fi.second, 2))));
-        }
-        else
-        {
-          keep = false;
-          break;
-        }
+      if (j == p || j == p - 1 || j == p + 1)
+        continue;
+      if ((p == 0 && j == n_apices - 1) || (p == n_apices - 1 && j == 0))
+        continue;
 
-        if (max_flip_cos_dh.is_one())//it will not get worse than 1.
-        {
-          keep = false;
-          break;
-        }
-
-        // the worst angle of the flip only ever grows from here, so once it has
-        // reached the one the edge already has, this vertex cannot be kept -
-        // unless the cells are inverted, where it is kept whatever it measures
-        if (is_sliver_well_oriented && !(max_flip_cos_dh < curr_max_cosdh))
-        {
-          keep = false;
-          break;
-        }
-      }
+      if (is_edge_uv(vh, ring_apices[j], o_inc_vh))
+        chorded = true;
     }
-    facets.clear();
 
-    if (keep && (max_flip_cos_dh < curr_max_cosdh || !is_sliver_well_oriented))
+    if (!chorded)
     {
       //std::cout << "vh " << vh->info() <<" old " << curr_max_cosdh << " min " << min_flip_tan_dh << std::endl;
       candidates.push(std::make_pair(max_flip_cos_dh, std::make_pair(vh, e_id)));
@@ -1254,11 +1276,32 @@ void collect_subdomains_on_boundary(const C3t3& c3t3,
   }
 }
 
+// collects internal edges, and boundary edges if `collect_boundary_edges` is true,
+// in a single traversal of the edges
 template<typename C3T3, typename CellSelector>
-void collectBoundaryEdgesAndComputeVerticesValences(
+void collect_internal_and_boundary_edges(
   const C3T3& c3t3,
   const CellSelector& cell_selector,
-  std::vector<typename C3T3::Edge>& boundary_edges,
+  const bool collect_boundary_edges,
+  std::vector<std::pair<typename C3T3::Vertex_handle,
+                        typename C3T3::Vertex_handle> >& internal_edges,
+  std::vector<typename C3T3::Edge>& boundary_edges)
+{
+  typedef typename C3T3::Edge Edge;
+
+  for (const Edge& e : c3t3.triangulation().finite_edges())
+  {
+    if (is_internal(e, c3t3, cell_selector))
+      internal_edges.push_back(make_vertex_pair(e));
+    else if (collect_boundary_edges && is_boundary(c3t3, e, cell_selector))
+      boundary_edges.push_back(e);
+  }
+}
+
+template<typename C3T3>
+void computeVerticesValences(
+  const C3T3& c3t3,
+  const std::vector<typename C3T3::Edge>& boundary_edges,
   boost::unordered_map<typename C3T3::Vertex_handle,
                        boost::unordered_map<typename C3T3::Surface_patch_index, unsigned int> >&
       boundary_vertices_valences,
@@ -1272,14 +1315,7 @@ void collectBoundaryEdgesAndComputeVerticesValences(
 
   const typename C3T3::Triangulation& tr = c3t3.triangulation();
 
-  boundary_edges.clear();
   boundary_vertices_valences.clear();
-
-  for (const Edge& e : tr.finite_edges())
-  {
-    if (is_boundary(c3t3, e, cell_selector))
-      boundary_edges.push_back(e);
-  }
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
   CGAL::Tetrahedral_remeshing::debug::dump_edges(boundary_edges,
@@ -1500,7 +1536,7 @@ Sliver_removal_result flip_on_surface(C3T3& c3t3,
     return NOT_FLIPPABLE;
 #endif
     Surface_patch_index patch = c3t3.surface_patch_index(ch0, ch0->index(vh4));
-    CGAL_assertion(patch != Surface_patch_index());
+    CGAL_assertion(!(patch == Surface_patch_index()));
     CGAL_assertion(c3t3.is_in_complex(ch0, ch0->index(vh4)));
     c3t3.remove_from_complex(ch0, ch0->index(vh4));
     CGAL_assertion(c3t3.is_in_complex(ch3, ch3->index(vh4)));
@@ -1761,7 +1797,8 @@ template<typename C3T3, typename SurfaceIndexMapMap,
          typename CellSelector, typename Visitor>
 std::size_t flipBoundaryEdges(
   C3T3& c3t3,
-  const std::vector<typename C3T3::Edge>& boundary_edges,
+  const std::vector<std::pair<typename C3T3::Vertex_handle,
+                              typename C3T3::Vertex_handle> >& candidate_edges_for_flip,
   SurfaceIndexMapMap& boundary_vertices_valences,
   IncidentCellsVectorMap& inc_cells,
   const Flip_Criterion& flip_criterion,
@@ -1774,18 +1811,10 @@ std::size_t flipBoundaryEdges(
   typedef typename C3T3::Edge          Edge;
   typedef typename C3T3::Surface_patch_index Surface_patch_index;
   typedef typename C3T3::Triangulation Tr;
-  typedef std::pair<Vertex_handle, Vertex_handle> Edge_vv;
 
   std::size_t nb_success = 0;
 
   Tr& tr = c3t3.triangulation();
-
-  std::vector<Edge_vv> candidate_edges_for_flip;
-  for (const Edge& e : boundary_edges)
-  {
-    if (!c3t3.is_in_complex(e))
-      candidate_edges_for_flip.push_back(make_vertex_pair(e));
-  }
 
   for (const auto& [vh0, vh1] : candidate_edges_for_flip)
   {
@@ -1830,6 +1859,11 @@ std::size_t flipBoundaryEdges(
 
     const Facet& f0 = boundary_facets[0];
     const Facet& f1 = boundary_facets[1];
+
+    // facets between selected and non-selected cells are on the boundary
+    // of the selection, but they may not belong to the complex
+    if (!c3t3.is_in_complex(f0) || !c3t3.is_in_complex(f1))
+      continue;
 
     // find 3rd and 4th vertices to flip on surface
     const Vertex_handle vh2 = third_vertex(f0, vh0, vh1, tr);
@@ -1951,9 +1985,31 @@ void flip_edges(C3T3& c3t3,
   //const Flip_Criterion criterion = VALENCE_MIN_DH_BASED;
 
   std::vector<Edge_vv> inside_edges;
-  get_internal_edges(c3t3,
-                     cell_selector,
-                     std::back_inserter(inside_edges));
+  std::vector<Edge> boundary_edges;
+  collect_internal_and_boundary_edges(c3t3, cell_selector, !protect_boundaries,
+                                      inside_edges, boundary_edges);
+
+  // Flips in volume modify neither the boundary edges, nor the valences
+  // and subdomains around boundary vertices. They are computed now,
+  // while `boundary_edges` is valid
+  typedef typename C3T3::Surface_patch_index Surface_patch_index;
+  typedef boost::unordered_map<Surface_patch_index, unsigned int> Spi_map;
+  boost::unordered_map<Vertex_handle, Spi_map> boundary_vertices_valences;
+  std::vector<Edge_vv> boundary_candidate_edges;
+  if (!protect_boundaries)
+  {
+    boost::unordered_map<Vertex_handle, std::unordered_set<Subdomain_index> > vertices_subdomain_indices;
+    computeVerticesValences(c3t3,
+                            boundary_edges,
+                            boundary_vertices_valences,
+                            vertices_subdomain_indices);
+
+    for (const Edge& e : boundary_edges)
+    {
+      if (!c3t3.is_in_complex(e))
+        boundary_candidate_edges.push_back(make_vertex_pair(e));
+    }
+  }
 
 //  //if (criterion == VALENCE_BASED)
 //  //  flip_inside_edges(inside_edges);
@@ -1967,6 +2023,7 @@ void flip_edges(C3T3& c3t3,
 
   std::unordered_map<Vertex_handle,
     boost::container::small_vector<Cell_handle, 64> > inc_cells;
+  inc_cells.reserve(c3t3.triangulation().number_of_vertices());
 
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
   nb_flips_in_volume +=
@@ -1974,19 +2031,7 @@ void flip_edges(C3T3& c3t3,
     flip_all_edges(inside_edges, c3t3, inc_cells, MIN_ANGLE_BASED, cell_selector, visitor);
   if (!protect_boundaries)
   {
-    typedef typename C3T3::Surface_patch_index Surface_patch_index;
-    typedef boost::unordered_map<Surface_patch_index, unsigned int> Spi_map;
-
     //Boundary flip
-    std::vector<Edge> boundary_edges;
-    boost::unordered_map<Vertex_handle, Spi_map> boundary_vertices_valences;
-    boost::unordered_map<Vertex_handle, std::unordered_set<Subdomain_index> > vertices_subdomain_indices;
-    collectBoundaryEdgesAndComputeVerticesValences(c3t3,
-                                                   cell_selector,
-                                                   boundary_edges,
-                                                   boundary_vertices_valences,
-                                                   vertices_subdomain_indices);
-
 #ifdef CGAL_TETRAHEDRAL_REMESHING_DEBUG
    if(!debug::are_cell_orientations_valid(c3t3.triangulation()))
       std::cerr << "ERROR in ORIENTATION" << std::endl;
@@ -1998,7 +2043,7 @@ void flip_edges(C3T3& c3t3,
 #ifdef CGAL_TETRAHEDRAL_REMESHING_VERBOSE
    nb_flips_on_surface +=
 #endif
-      flipBoundaryEdges(c3t3, boundary_edges, boundary_vertices_valences,
+      flipBoundaryEdges(c3t3, boundary_candidate_edges, boundary_vertices_valences,
                         inc_cells,
                         MIN_ANGLE_BASED,
                         cell_selector, visitor);

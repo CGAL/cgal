@@ -1,5 +1,5 @@
 #include <CGAL/Voronoi_diagram_2.h>
-#include "vda_test.h"
+#include <CGAL/Voronoi_diagram_2/vda_test.h>
 
 #include <CGAL/Exact_predicates_inexact_constructions_kernel.h>
 #include <CGAL/Delaunay_triangulation_on_sphere_adaptation_traits_2.h>
@@ -35,7 +35,7 @@ typedef CGAL::Voronoi_diagram_2<DToS2, AT, AP> VD;
 
 int main(int argc, char** argv)
 {
-  const std::string filename = (argc > 1) ? argv[1] : CGAL::data_file_path("points_3/radar.xyz");
+  const std::filesystem::path filename = (argc > 1) ? argv[1] : CGAL::data_file_path("points_3/radar.xyz");
   const double radius = (argc > 2) ? std::stod(argv[2]) : 1;
   const double step = (argc > 3) ? std::stod(argv[3]) : 0.01;
 

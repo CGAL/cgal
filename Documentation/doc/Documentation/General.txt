@@ -1,42 +1,89 @@
+/*!
+\defgroup PkgManualConcepts General Concepts
+
+The concepts in this group are not specific to a \cgal package, and are used
+throughout the manual to document the requirements on template parameters.
+See Section \ref preliminaries_secconmod for an introduction to concepts and models.
+*/
+
+/*!
+\defgroup PkgManualConceptsCpp C++ Named Requirements
+\ingroup PkgManualConcepts
+
+These concepts are <a href="https://en.cppreference.com/cpp/named_req">named requirements</a>
+of the \cpp standard. The page of each concept links to its definition.
+*/
+
+/*!
+\defgroup PkgManualConceptsCGAL CGAL General Concepts
+\ingroup PkgManualConcepts
+
+These concepts are defined by \cgal. They describe function objects, regular types, and containers,
+and complement the named requirements of the \cpp standard.
+*/
+
+/*!
+\defgroup PkgManualConceptsBoost Boost Concepts
+\ingroup PkgManualConcepts
+
+These concepts are defined by the \boost libraries
+<a href="https://www.boost.org/doc/libs/latest/libs/property_map/doc/property_map.html">Property Map</a>,
+<a href="https://www.boost.org/doc/libs/latest/libs/range/doc/html/index.html">Range</a>, and
+<a href="https://www.boost.org/doc/libs/latest/libs/graph/doc/index.html">Graph</a>.
+The page of each concept links to its definition.
+*/
+
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/DefaultConstructible
+/// See https://en.cppreference.com/cpp/named_req/DefaultConstructible
 class DefaultConstructible {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/CopyConstructible
+/// See https://en.cppreference.com/cpp/named_req/CopyConstructible
 class CopyConstructible {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/CopyAssignable
+/// See https://en.cppreference.com/cpp/named_req/CopyAssignable
 class CopyAssignable {};
 
-///This concept refines both `CopyAssignable` and `CopyConstructible`.
+/// \ingroup PkgManualConceptsCGAL
+/// \cgalConcept
+/// This concept refines both `CopyAssignable` and `CopyConstructible`.
+/// \cgalRefines{CopyAssignable, CopyConstructible}
 class Assignable {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/Callable
+/// See https://en.cppreference.com/cpp/named_req/Callable
 class Callable {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/EqualityComparable
+/// See https://en.cppreference.com/cpp/named_req/EqualityComparable
 class EqualityComparable {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/LessThanComparable
+/// See https://en.cppreference.com/cpp/named_req/LessThanComparable
 class LessThanComparable {};
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// The concept `AdaptableFunctor` defines an adaptable functor, that is, a functor that can be
 /// used with function object adaptors such as binders and composers.
 ///
+/// See Section \ref preliminaries_secfunctors for what is called a functor in \cgal.
 class AdaptableFunctor {};
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// Adaptable functor with one argument
 /// \cgalRefines{AdaptableFunctor}
@@ -51,6 +98,7 @@ public:
   result_type operator()(argument_type);
 };
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// Adaptable functor with two arguments
 /// \cgalRefines{AdaptableFunctor}
@@ -67,6 +115,7 @@ public:
   result_type operator()(first_argument_type, second_argument_type);
 };
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// Adaptable functor with three arguments
 /// \cgalRefines{AdaptableFunctor}
@@ -85,6 +134,7 @@ public:
   result_type operator()(first_argument_type, second_argument_type, third_argument_type);
 };
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// Adaptable functor with four arguments
 /// \cgalRefines{AdaptableFunctor}
@@ -105,6 +155,7 @@ public:
   result_type operator()(first_argument_type, second_argument_type, third_argument_type, fourth_argument_type);
 };
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// Adaptable functor with five arguments
 /// \cgalRefines{AdaptableFunctor}
@@ -127,76 +178,90 @@ public:
   result_type operator()(first_argument_type, second_argument_type, third_argument_type, fourth_argument_type, fifth_argument_type);
 };
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/Iterator
+/// See https://en.cppreference.com/cpp/named_req/Iterator
 class Iterator {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/OutputIterator
+/// See https://en.cppreference.com/cpp/named_req/OutputIterator
 class OutputIterator {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/InputIterator
+/// See https://en.cppreference.com/cpp/named_req/InputIterator
 class InputIterator {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/ForwardIterator
+/// See https://en.cppreference.com/cpp/named_req/ForwardIterator
 class ForwardIterator {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/RandomAccessIterator
+/// See https://en.cppreference.com/cpp/named_req/RandomAccessIterator
 class RandomAccessIterator {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/BidirectionalIterator
+/// See https://en.cppreference.com/cpp/named_req/BidirectionalIterator
 class BidirectionalIterator {};
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// A regular type is a type similar to `int`: it is copyable, assignable, and equality comparable.
 /// \cgalRefines{DefaultConstructible, CopyConstructible, CopyAssignable, EqualityComparable}
-/// See also the C++ concept `std::regular` at https://en.cppreference.com/w/cpp/concepts/regular
+/// See also the C++ concept `std::regular` at https://en.cppreference.com/cpp/concepts/regular
 class Regular {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/Swappable
+/// See https://en.cppreference.com/cpp/named_req/Swappable
 class Swappable {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/Container
+/// See https://en.cppreference.com/cpp/named_req/Container
 class Container {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/ReversibleContainer
+/// See https://en.cppreference.com/cpp/named_req/ReversibleContainer
 class ReversibleContainer {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/AssociativeContainer
+/// See https://en.cppreference.com/cpp/named_req/AssociativeContainer
 class AssociativeContainer {};
 
+/// \ingroup PkgManualConceptsCpp
 /// \cgalConcept
 /// Concept from the \cpp standard.
-/// See https://en.cppreference.com/w/cpp/named_req/SequenceContainer
+/// See https://en.cppreference.com/cpp/named_req/SequenceContainer
 class SequenceContainer {};
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
 /// This container concept refines
-/// <a href="https://en.cppreference.com/w/cpp/named_req/ReversibleContainer"><tt>ReversibleContainer</tt></a> and its iterator type is a model of
-/// <a href="https://en.cppreference.com/w/cpp/named_req/RandomAccessIterator"><tt>RandomAccessIterator</tt></a>.
+/// <a href="https://en.cppreference.com/cpp/named_req/ReversibleContainer"><tt>ReversibleContainer</tt></a> and its iterator type is a model of
+/// <a href="https://en.cppreference.com/cpp/named_req/RandomAccessIterator"><tt>RandomAccessIterator</tt></a>.
 class RandomAccessContainer {};
 
+/// \ingroup PkgManualConceptsCGAL
 /// \cgalConcept
-/// This container concepts refines
-/// <a href="https://en.cppreference.com/w/cpp/named_req/SequenceContainer"><tt>SequenceContainer</tt></a> and
+/// This container concept refines
+/// <a href="https://en.cppreference.com/cpp/named_req/SequenceContainer"><tt>SequenceContainer</tt></a> and
 /// has the ability to append elements at the end of the sequence and to access the last element, both in amortized constant time.
 class BackInsertionSequence
 {
@@ -204,54 +269,62 @@ public:
   /// returns the last inserted element.
   const value_type& back() const;
   /// removes the last inserted element if not empty.
-  void pop_back()
+  void pop_back();
   /// inserts an element
-  void push_back(const value_type&)
+  void push_back(const value_type&);
 };
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/property_map/doc/LvaluePropertyMap.html
 \cgalConcept
 */
 class LvaluePropertyMap {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/property_map/doc/ReadWritePropertyMap.html
 \cgalConcept
 */
 class ReadWritePropertyMap {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/property_map/doc/WritablePropertyMap.html
 \cgalConcept
 */
 class WritablePropertyMap {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/property_map/doc/ReadablePropertyMap.html
 \cgalConcept
 */
 class ReadablePropertyMap {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/range/doc/html/range/concepts/single_pass_range.html
 \cgalConcept
 */
 class SinglePassRange {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/range/doc/html/range/concepts/random_access_range.html
 \cgalConcept
 */
 class RandomAccessRange {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 See https://www.boost.org/doc/libs/latest/libs/range/doc/html/range/concepts/forward_range.html
 \cgalConcept
 */
 class ForwardRange {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/IncidenceGraph.html
 \cgalConcept
@@ -259,6 +332,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Inc
 class IncidenceGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/BidirectionalGraph.html
 \cgalConcept
@@ -266,6 +340,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Bid
 class BidirectionalGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/VertexAndEdgeListGraph.html
 \cgalConcept
@@ -273,6 +348,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Ver
 class VertexAndEdgeListGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/AdjacencyGraph.html
 \cgalConcept
@@ -280,6 +356,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Adj
 class AdjacencyGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/AdjacencyMatrix.html
 \cgalConcept
@@ -287,6 +364,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Adj
 class AdjacencyMatrix {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/MutableGraph.html
 \cgalConcept
@@ -294,6 +372,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Mut
 class MutableGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/PropertyGraph.html
 \cgalConcept
@@ -301,6 +380,7 @@ See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/Pro
 class PropertyGraph {};
 
 /*!
+\ingroup PkgManualConceptsBoost
 Concept from the Boost Graph Library.
 See https://www.boost.org/doc/libs/latest/libs/graph/doc/html/graph/concepts/MutablePropertyGraph.html
 \cgalConcept

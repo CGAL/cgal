@@ -47,7 +47,7 @@ class Combination_enumerator
 public:
 
     // For generating all the combinations of |k| distinct elements in the
-    // interval [first, beyond] (both included)
+    // interval [first, beyond) (`beyond` excluded)
     Combination_enumerator(const int k, const T & first, const T & beyond)
     : combi_(k), k_(k), first_(first), beyond_(beyond), max_at_pos_0_(beyond - k)
     {
@@ -98,16 +98,19 @@ public:
     {
         int i(k_ - 1);
         T max_at_pos_i(beyond_-1);
-        while( ( i >= 0 ) && ( ! (element(i) < max_at_pos_i) ) )
+        while( ! (element(i) < max_at_pos_i) )
         {
-            --i;
+            // Stop before decrementing `max_at_pos_i` below `first_`, which is
+            // undefined behavior for iterators when `k_ == beyond_ - first_`.
+            if( --i < 0 )
+                break;
             --max_at_pos_i;
         }
         if( -1 == i )
         {
             if( element(0) == max_at_pos_0_ )
-                ++element(0); // mark then end of the enumeration with an impossible value.
-            // Note than when we have arrived at the end of the enumeration, applying
+                ++element(0); // mark the end of the enumeration with an impossible value.
+            // Note that when we have arrived at the end of the enumeration, applying
             // operator++() again does not change anything, so it is safe to
             // apply it too many times.
         }

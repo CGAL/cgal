@@ -47,9 +47,10 @@ namespace internal {
     typedef typename GT::FT FT;
     typename GT::Construct_vector_3 vec = gt.construct_vector_3_object();
 
-    return vec(FT(rng.get_double(-max_size, max_size)),
-               FT(rng.get_double(-max_size, max_size)),
-               FT(rng.get_double(-max_size, max_size)));
+    const double x = rng.get_double(-max_size, max_size);
+    const double y = rng.get_double(-max_size, max_size);
+    const double z = rng.get_double(-max_size, max_size);
+    return vec(FT(x), FT(y), FT(z));
   }
 
   template<typename GT, typename VertexRange,
@@ -66,14 +67,14 @@ namespace internal {
     typedef typename boost::graph_traits<PM>::vertex_descriptor vertex_descriptor;
     typedef typename GT::Point_3    Point_3;
 
-    typedef CGAL::AABB_face_graph_triangle_primitive<PM> Primitive;
+    typedef CGAL::AABB_face_graph_triangle_primitive<PM, VPMap> Primitive;
     typedef CGAL::AABB_traits_3<GT, Primitive> Traits;
     typedef CGAL::AABB_tree<Traits> Tree;
 
     Tree tree;
     if(do_project)
     {
-      tree.rebuild(faces(tmesh).first, faces(tmesh).second, tmesh);
+      tree.rebuild(faces(tmesh).first, faces(tmesh).second, tmesh, vpmap);
     }
     typename GT::Construct_translated_point_3 translate
       = gt.construct_translated_point_3_object();

@@ -90,7 +90,7 @@ public:
   typedef Convex_hull_3::internal::Forward_functor<
             typename Base_traits::Coplanar_3, PointPropertyMap>                Coplanar_3;
   typedef Convex_hull_3::internal::Forward_functor<
-            typename Base_traits::Less_distance_to_point_3, PointPropertyMap>  Less_distance_to_point_3;
+            typename Base_traits::Less_xyz_3, PointPropertyMap>                Less_xyz_3;
 
   class Less_signed_distance_to_plane_3
     : public Base_traits::Less_signed_distance_to_plane_3
@@ -119,8 +119,8 @@ public:
   { return Collinear_3(vpm_, static_cast<const Base_traits*>(this)->collinear_3_object()); }
   Coplanar_3 coplanar_3_object() const
   { return Coplanar_3(vpm_, static_cast<const Base_traits*>(this)->coplanar_3_object()); }
-  Less_distance_to_point_3 less_distance_to_point_3_object() const
-  { return Less_distance_to_point_3(vpm_, static_cast<const Base_traits*>(this)->less_distance_to_point_3_object()); }
+  Less_xyz_3 less_xyz_3_object() const
+  { return Less_xyz_3(vpm_, static_cast<const Base_traits*>(this)->less_xyz_3_object()); }
   Less_signed_distance_to_plane_3 less_signed_distance_to_plane_3_object() const
   { return Less_signed_distance_to_plane_3(vpm_, static_cast<const Base_traits*>(this)->less_signed_distance_to_plane_3_object()); }
 

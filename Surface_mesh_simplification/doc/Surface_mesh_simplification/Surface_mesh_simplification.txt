@@ -148,7 +148,15 @@ The next constraints, if needed, optimize the local changes in volume and bounda
 Lastly, if a constraint is still needed (because the ones previously computed were incompatible),
 a third (and last) constraint is added to favor equilateral triangles over elongated triangles.
 
-The cost is then a weighted sum of the shape, volume and boundary optimization terms, where the user specifies the unit <I>weighting unit factor</I> for each term.
+The cost is then a weighted sum of the volume, boundary, and shape optimization terms:
+\f$ w_v \, f_v + w_b \, L^2 f_b + w_s \, L^4 f_s \f$, where \f$ L \f$ is the length of the edge.
+The factors \f$ L^2 \f$ and \f$ L^4 \f$ make the three terms homogeneous, so that the weights do not depend on the scale of the mesh.
+The weights \f$ w_v \f$, \f$ w_b \f$, and \f$ w_s \f$ can be specified by the user with the class
+`Surface_mesh_simplification::LindstromTurk_parameters`, and are by default 0.5, 0.5, and 0, respectively.
+The volume and boundary weights are also used in the computation of the placement of the replacement vertex, to balance
+the volume and boundary optimization constraints when the edge profile has boundary edges.
+The same parameters should thus be passed to both `Surface_mesh_simplification::LindstromTurk_cost`
+and `Surface_mesh_simplification::LindstromTurk_placement`.
 
 The local changes are computed independently for each edge using only
 the triangles currently adjacent to it at the time when the edge
@@ -425,6 +433,33 @@ using behavior modifiers such as `Surface_mesh_simplification::Bounded_normal_ch
 \cgalExample{Surface_mesh_simplification/edge_collapse_garland_heckbert.cpp}
 
 Note that these policies depend on the third party \ref thirdpartyEigen library.
+
+
+\subsection Surface_mesh_simplificationExampleParallel Example Using Parallelism
+
+When using only local criteria such as collapsing and stopping based on edge length, a trivial parallelization is possible using a divide-and-conquer approach.
+The mesh is first partitioned with the help of the \ref thirdpartyMETIS library.
+Each patch is copied and simplified independently.
+Finally, the result is reassembled and a final pass is performed sequentially for the boundaries of the patches.
+
+The first example uses the classical Lindstrom-Turk placement to collapse all edges shorter
+than a given threshold. The work can be dispatched across multiple threads, and the final mesh
+still satisfies the criterion. The resulting speed-up coefficient depends on the distribution of short edges
+among the parts of the mesh partition.
+
+\cgalExample{Surface_mesh_simplification/collapse_small_edges_in_parallel.cpp}
+
+The second example uses the more recently introduced Garland-Heckbert policies to reduce the
+number of edges by a given ratio. Here, the load is as well balanced as the partition is in
+terms of face count.
+In this setting, the criterion is applied locally within each part, so the result may differ
+significantly from what a global criterion would produce. In particular, the partition is
+independent of the local geometry: a densely tessellated planar region, for instance,
+could be prioritized by a global criterion but may be split arbitrarily across parts.
+The partition is also likely to introduce visual artifacts in the output triangle mesh,
+such as visible seams along part boundaries.
+
+\cgalExample{Surface_mesh_simplification/edge_collapse_gh_edge_count_parallel.cpp}
 
 \section SimplificationDesign Design and Implementation History
 

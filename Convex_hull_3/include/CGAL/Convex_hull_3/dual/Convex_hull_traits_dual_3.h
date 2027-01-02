@@ -108,7 +108,7 @@ namespace CGAL
           typedef Collinear_3_dual_point<R>                 Collinear_3;
           typedef Coplanar_3_dual_point<R>                  Coplanar_3;
           typedef Has_on_positive_side_3_dual_point<R>      Has_on_positive_side_3;
-          typedef Less_distance_to_point_3_dual_point<R>    Less_distance_to_point_3;
+          typedef Less_xyz_3_dual_point<R>                  Less_xyz_3;
           typedef Less_signed_distance_to_plane_3_dual_point<R> Less_signed_distance_to_plane_3;
 
           Construct_segment_3
@@ -131,9 +131,9 @@ namespace CGAL
               coplanar_3_object() const
               { return Coplanar_3(origin); }
 
-          Less_distance_to_point_3
-              less_distance_to_point_3_object() const
-              { return Less_distance_to_point_3(origin); }
+          Less_xyz_3
+              less_xyz_3_object() const
+              { return Less_xyz_3(origin); }
 
           Has_on_positive_side_3
               has_on_positive_side_3_object() const
@@ -226,10 +226,10 @@ namespace CGAL
                     Converter_approx_dual > Coplanar_3;
 
                 typedef Filtered_predicate<
-                    typename Exact_traits::Less_distance_to_point_3,
-                    typename Filtering_traits::Less_distance_to_point_3,
+                    typename Exact_traits::Less_xyz_3,
+                    typename Filtering_traits::Less_xyz_3,
                     Converter_exact_dual,
-                    Converter_approx_dual > Less_distance_to_point_3;
+                    Converter_approx_dual > Less_xyz_3;
 
                 typedef Filtered_predicate<
                     typename Exact_traits::Has_on_positive_side_3,
@@ -249,8 +249,8 @@ namespace CGAL
                 Coplanar_3 coplanar_3_object() const
                 { return Coplanar_3(origin); }
 
-                Less_distance_to_point_3 less_distance_to_point_3_object() const
-                { return Less_distance_to_point_3(origin); }
+                Less_xyz_3 less_xyz_3_object() const
+                { return Less_xyz_3(origin); }
 
                 Equal_3 equal_3_object() const
                 { return Equal_3(origin); }

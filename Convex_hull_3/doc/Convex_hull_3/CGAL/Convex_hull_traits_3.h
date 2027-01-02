@@ -95,7 +95,7 @@ R::Coplanar_3 Coplanar_3;
 /*!
 
 */
-R::Less_distance_to_point_3 Less_distance_to_point_3;
+R::Less_xyz_3 Less_xyz_3;
 
 /*!
 

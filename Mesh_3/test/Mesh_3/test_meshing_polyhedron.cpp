@@ -40,13 +40,16 @@ struct Polyhedron_tester : public Tester<K>
                             std::pair<int, int>
                            >::value);
 
+    // Mesh_3 silently changes behavior if this value flips
+    static_assert(CGAL::Mesh_3::internal::Has_bbox_queryable_aabb_tree<Mesh_domain>::value);
+
     typedef typename CGAL::Mesh_triangulation_3<
       Mesh_domain,
       typename CGAL::Kernel_traits<Mesh_domain>::Kernel,
       Concurrency_tag>::type Tr;
     typedef CGAL::Mesh_complex_3_in_triangulation_3<Tr> C3t3;
 
-    typedef CGAL::Mesh_criteria_3<Tr> Mesh_criteria;
+    typedef CGAL::Mesh_criteria_3<C3t3> Mesh_criteria;
     typedef typename Mesh_criteria::Facet_criteria Facet_criteria;
     typedef typename Mesh_criteria::Cell_criteria Cell_criteria;
 
