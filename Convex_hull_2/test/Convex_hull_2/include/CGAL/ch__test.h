@@ -105,6 +105,8 @@ bool test_all_and_compare(InputIterator first, InputIterator beyond,
     return false;
   if(!ch__test(first, beyond, ch_traits, ch_LOWER_UPPER, check_level))
     return false;
+  if(!ch__test(first, beyond, ch_traits, ch_DEFAULT, check_level))
+    return false;
   if(call_melkman)
   {
     if(!ch__test(first, beyond, ch_traits, ch_MELKMAN, check_level))
@@ -176,43 +178,50 @@ ch__test(InputIterator first, InputIterator beyond,
 {
   using Point_2 = typename Traits::Point_2;
   std::vector<Point_2> VI(first, beyond);
-  std::vector<Point_2> VO;
+
+  std::vector<Point_2> ref;
+  convex_hull_2(first, beyond, std::back_inserter(ref), ch_traits);
+
+  std::vector<Point_2> VO(ref.size());
+  auto out = VO.begin();
 
   std::cout << "Algorithm: " << algorithm_names[std::size_t(alg)] << std::endl;
   switch(alg)
   {
     case ch_AKL_TOUSSAINT:
-      ch_akl_toussaint(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_akl_toussaint(first, beyond, out, ch_traits);
       break;
     case ch_BYKAT:
-      ch_bykat(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_bykat(first, beyond, out, ch_traits);
       break;
     case ch_BYKAT_WITH_THRESHOLD:
-      ch_bykat_with_threshold(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_bykat_with_threshold(first, beyond, out, ch_traits);
       break;
     case ch_EDDY:
-      ch_eddy(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_eddy(first, beyond, out, ch_traits);
       break;
     case ch_JARVIS:
-      ch_jarvis(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_jarvis(first, beyond, out, ch_traits);
       break;
     case ch_GRAHAM_ANDREW:
-      ch_graham_andrew(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_graham_andrew(first, beyond, out, ch_traits);
       break;
     case ch_LOWER_UPPER:
-      lower_hull_points_2(first, beyond, std::back_inserter(VO), ch_traits);
-      upper_hull_points_2(first, beyond, std::back_inserter(VO), ch_traits);
+      out = lower_hull_points_2(first, beyond, out, ch_traits);
+      out = upper_hull_points_2(first, beyond, out, ch_traits);
       break;
     case ch_MELKMAN:
-      ch_melkman(first, beyond, std::back_inserter(VO), ch_traits);
+      out = ch_melkman(first, beyond, out, ch_traits);
       break;
     case ch_ALL:
       return test_all_and_compare(first, beyond, ch_traits, check_level);
     case ch_DEFAULT:
     default:
-      convex_hull_2(first, beyond, std::back_inserter(VO), ch_traits);
+      out = convex_hull_2(first, beyond, out, ch_traits);
       break;
   }
+
+  assert(out == VO.end());
 
   switch(check_level)
   {

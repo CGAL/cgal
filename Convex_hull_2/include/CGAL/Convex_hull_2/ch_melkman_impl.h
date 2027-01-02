@@ -114,9 +114,7 @@ ch_melkman( InputIterator first, InputIterator last,
   is_ccw_strongly_convex_2( Q.begin(), Q.end(), ch_traits));
   CGAL_expensive_postcondition( \
   ch_brute_force_check_2( IN.begin(),IN.end(), Q.begin(),Q.end(), ch_traits));
-  std::copy( Q.begin(), Q.end(), result);
-  return result;
-
+  return std::copy( Q.begin(), Q.end(), result);
 }
 
 } //namespace CGAL

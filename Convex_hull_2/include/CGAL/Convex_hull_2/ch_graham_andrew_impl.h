@@ -250,17 +250,7 @@ ch_lower_hull_scan( InputIterator  first,
       return result;
   }
 
-  #if defined(CGAL_CH_NO_POSTCONDITIONS) || defined(CGAL_NO_POSTCONDITIONS)
-  OutputIterator  res(result);
-  #else
-  Tee_for_output_iterator<OutputIterator,Point_2> res(result);
-  #endif // no postconditions ...
-  ch_graham_andrew_scan( V.begin(), V.end(), res, ch_traits);
-  #if defined(CGAL_CH_NO_POSTCONDITIONS) || defined(CGAL_NO_POSTCONDITIONS)
-  return res;
-  #else
-  return res.to_output_iterator();
-  #endif // no postconditions ...
+  return ch_graham_andrew_scan( V.begin(), V.end(), result, ch_traits);
 }
 template <class InputIterator, class OutputIterator, class Traits>
 OutputIterator
@@ -279,17 +269,7 @@ ch_upper_hull_scan( InputIterator  first,
   std::sort( V.begin(), V.end(), ch_traits.less_xy_2_object() );
   if (equal_points( *(V.begin()), *(V.rbegin())) )
   { return result; }
-  #if defined(CGAL_CH_NO_POSTCONDITIONS) || defined(CGAL_NO_POSTCONDITIONS)
-  OutputIterator  res(result);
-  #else
-  Tee_for_output_iterator<OutputIterator,Point_2> res(result);
-  #endif // no postconditions ...
-  ch_graham_andrew_scan( V.rbegin(), V.rend(), res, ch_traits);
-  #if defined(CGAL_CH_NO_POSTCONDITIONS) || defined(CGAL_NO_POSTCONDITIONS)
-  return res;
-  #else
-  return res.to_output_iterator();
-  #endif // no postconditions ...
+  return ch_graham_andrew_scan( V.rbegin(), V.rend(), result, ch_traits);
 }
 } //namespace CGAL
 
