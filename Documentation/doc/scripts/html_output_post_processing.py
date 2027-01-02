@@ -264,8 +264,9 @@ removes some unneeded files, and performs minor repair on some glitches.''')
       span_tags.each(lambda i: rearrange_icon(i, dir_name))
       file_content.close()
       write_out_html(d,fn)
-    class_files=list(package_glob('./*/class*.html'))
-    class_files.extend(package_glob('./*/struct*.html'))
+    # the Manual is included, as it documents the general concepts
+    class_files=list(glob.glob('./*/class*.html'))
+    class_files.extend(glob.glob('./*/struct*.html'))
     for fn in class_files:
         file_content = open(fn, 'r', encoding='utf-8')
         d = pq(file_content.read(), parser="html")
@@ -293,7 +294,7 @@ removes some unneeded files, and performs minor repair on some glitches.''')
         write_out_html(d, fn)
 
     # in a group we only need to change the nested-classes
-    group_files=package_glob('./*/group*Concepts*.html')
+    group_files=glob.glob('./*/group*Concepts*.html')
     for fn in group_files:
         file_content = open(fn, 'r', encoding='utf-8')
         d = pq(file_content.read(), parser="html")

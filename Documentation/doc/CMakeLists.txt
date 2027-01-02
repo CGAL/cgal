@@ -142,6 +142,10 @@ function(configure_doxygen_package CGAL_PACKAGE_NAME)
     file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
         "EXCLUDE += ${CGAL_PACKAGE_DIR}/include/CGAL/${CGAL_PACKAGE_NAME}/internal\n")
   endif()
+  if(EXISTS "${CGAL_PACKAGE_DIR}/include/CGAL/Polygon_mesh_processing/internal")
+    file(APPEND ${CGAL_DOC_PACKAGE_DEFAULTS}
+        "EXCLUDE += ${CGAL_PACKAGE_DIR}/include/CGAL/Polygon_mesh_processing/internal\n")
+  endif()
 
   # IMAGE_PATH is set by default. For Documentation, we generate the extra path using packages.txt
   set(IMAGE_PATHS "${CGAL_PACKAGE_DOC_DIR}/fig")
@@ -287,7 +291,7 @@ list(GET DOXYGEN_VERSION 0 DOXYGEN_VERSION)
 message(VERBOSE "Doxygen version ${DOXYGEN_VERSION}: ${DOXYGEN_EXECUTABLE}")
 
 # The Doxygen version is search in that sorted list (to find the index for which the version is less or equal)
-set(CGAL_DOXYGEN_RESOURCES_VERSIONS 1.9.6 1.14.0)
+set(CGAL_DOXYGEN_RESOURCES_VERSIONS 1.9.6 1.14.0 1.17.0)
 list(SORT CGAL_DOXYGEN_RESOURCES_VERSIONS COMPARE NATURAL)
 
 # The GLOB is here to check that the list in CGAL_DOXYGEN_RESOURCES_VERSIONS is correct.

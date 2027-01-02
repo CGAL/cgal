@@ -30,6 +30,8 @@
 #include <cmath>
 #include <climits>
 #include <cstddef>
+#include <type_traits>
+#include <utility>
 
 namespace CGAL {
 
@@ -320,21 +322,12 @@ void dump_box_numbers( ForwardIter begin, ForwardIter end, Traits /* traits */ )
 }
 
 
-template<class T>
-class Has_member_report
-{
-private:
-  template<class U, U>
-  class check {};
+template <class T, class = void>
+struct Has_member_report : std::false_type {};
 
-  template<class C>
-  static auto f(int) -> decltype(std::declval<C>().report(0) == true, char());
-
-  template<class C>
-  static int f(...);
-public:
-  static const bool value = (sizeof(f<T>(0)) == sizeof(char));
-};
+template <class T>
+struct Has_member_report<T, std::void_t<decltype(std::declval<T>().report(0) == true)>>
+  : std::true_type {};
 
 template <class T>
 inline constexpr bool Has_member_report_v = Has_member_report<T>::value;

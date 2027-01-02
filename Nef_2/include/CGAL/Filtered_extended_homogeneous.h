@@ -203,7 +203,7 @@ class Extended_point_rep {
   friend class Extended_point<RT>;
   SPolynomial<RT> x_,y_; RT w_;
   typedef Interval_nt_advanced DT;
-  DT mxd,myd,nxd,nyd,wd;
+  DT mxd=0.,myd=0.,nxd=0.,nyd=0.,wd=0.;
 public:
   Extended_point_rep(const RT& x, const RT& y, const RT& w) :
     x_(x),y_(y),w_(w)

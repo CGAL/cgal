@@ -16,16 +16,46 @@ on:
         required: true
       host:
         required: true
+      known_hosts:
+        description: 'Trusted SSH host-key entry for the configured host'
+        required: true
 
+permissions: {}
+
+# The message may contain text written by others (e.g. wiki page titles): pass it
+# and the secrets through the environment, never with ${{ }} in a script.
 jobs:
   send_email:
     runs-on: ubuntu-latest
     steps:
     - name: install ssh keys
+      env:
+        PRIVATE_KEY: ${{ secrets.private_key }}
+        KNOWN_HOSTS: ${{ secrets.known_hosts }}
       run: |
+        set -euo pipefail
+        if [ -z "${KNOWN_HOSTS}" ]; then
+          echo "ERROR: the trusted SSH host key is not configured" >&2
+          exit 1
+        fi
+        install -m 700 -d ~/.ssh
         install -m 600 -D /dev/null ~/.ssh/id_rsa
-        echo "${{ secrets.private_key }}" > ~/.ssh/id_rsa
-        ssh-keyscan -H ${{ secrets.host }} > ~/.ssh/known_hosts
+        printf '%s\n' "${PRIVATE_KEY}" > ~/.ssh/id_rsa
+        printf '%s\n' "${KNOWN_HOSTS}" > ~/.ssh/known_hosts
+        chmod 600 ~/.ssh/known_hosts
     - name: send email via ssh
+      env:
+        MESSAGE: ${{ inputs.message }}
+        SSH_USER: ${{ secrets.user }}
+        SSH_HOST: ${{ secrets.host }}
+        EMAIL: ${{ secrets.email }}
       run: |
-        echo -e '${{ inputs.message }}' | ssh  ${{ secrets.user }}@${{ secrets.host }} "/sbin/sendmail -t ${{ secrets.email }}"
+        set -euo pipefail
+        case "${EMAIL}" in
+          *$'\n'*|*$'\r'*)
+            echo "ERROR: recipient address must not contain a newline" >&2
+            exit 1
+            ;;
+        esac
+        printf 'To: %s\n%s\n' "${EMAIL}" "${MESSAGE}" |
+          ssh -o StrictHostKeyChecking=yes "${SSH_USER}@${SSH_HOST}" "/sbin/sendmail -t"

@@ -3,7 +3,8 @@
 \page preliminaries General Information
 \cgalAutoToc
 
-The chapter explains some basic features of \cgal such as thread safety, code deprecation,
+The chapter explains some basic features and notions of \cgal such as thread safety,
+concepts and models, functors, code deprecation,
 checking of pre- and postconditions and altering the failure behavior, and how to control inlining.
 
 These concepts are further developed in the \ref dev_manual.
@@ -76,6 +77,69 @@ The requirements described by the concept-model pattern are more akin to the pre
 found in the C++ standard, which serve as a formal description of the interface and behavior
 required of template arguments. The concept-model pattern provides the philosophical framework
 for designing generic libraries like \cgal.
+
+Most concepts are documented in the reference manual of the package that uses them.
+The concepts that are not specific to a package are listed in \ref PkgManualConcepts,
+which is divided into three groups:
+
+- \ref PkgManualConceptsCpp, such as `CopyConstructible` or `ForwardIterator`,
+- \ref PkgManualConceptsCGAL, such as `AdaptableUnaryFunction` or `RandomAccessContainer`,
+- \ref PkgManualConceptsBoost, such as `ReadWritePropertyMap` or `BidirectionalGraph`.
+
+\section preliminaries_secfunctors Functors
+
+In this manual, a <em>functor</em> is what the \cpp standard calls a
+<a href="https://en.cppreference.com/cpp/named_req/FunctionObject">function object</a>:
+an object that can be called with the syntax of a function call. The two terms are used
+interchangeably. In most cases a functor is an instance of a class that defines one or several
+overloads of the member function `operator()`. The word is also used for the class itself,
+for example when a traits class is required to provide the functor `Less_xy_2`. It is unrelated to the functors of
+category theory and of functional programming languages.
+
+Compared to a function, a functor has a type of its own, which can be a template argument or
+a nested type of a class, and it can store data that is used when it is called.
+
+The geometric predicates and constructions used by the algorithms and data structures of \cgal are
+typically functors provided by a \ref devman_traits_classes "traits class", often a kernel.
+By convention, a traits class has a nested type for the functor, for example `Less_xy_2`, and a
+member function that returns an instance of it, named after the type in lower case and with the
+suffix `_object`, for example `less_xy_2_object()`. The functor can then be called, or passed to
+another algorithm:
+
+\code{.cpp}
+typedef CGAL::Exact_predicates_inexact_constructions_kernel K;
+
+std::vector<K::Point_2> points = { {1, 1}, {0, 2}, {0, 0} };
+
+K kernel;
+K::Less_xy_2 less_xy = kernel.less_xy_2_object();
+
+bool b = less_xy(points[0], points[1]);           // calls K::Less_xy_2::operator()
+std::sort(points.begin(), points.end(), less_xy); // passes the functor to an algorithm
+\endcode
+
+Users can write their own functors. The following one stores a query point, and compares two
+points by their distance to it:
+
+\code{.cpp}
+struct Closer_to_query
+{
+  K::Point_2 query;
+
+  bool operator()(const K::Point_2& p, const K::Point_2& q) const
+  {
+    return CGAL::has_smaller_distance_to_point(query, p, q);
+  }
+};
+
+std::sort(points.begin(), points.end(), Closer_to_query{K::Point_2(1, 0)});
+\endcode
+
+When a functor is passed as a function argument whose type is a template parameter, as in the calls
+to `std::sort()` above, a lambda expression can be used as well.
+
+The requirements on a functor are described by a concept, which lists the overloads of `operator()`
+that a model must provide. Many of these concepts refine `AdaptableFunctor`.
 
 \section preliminaries_secchecks Checks
 

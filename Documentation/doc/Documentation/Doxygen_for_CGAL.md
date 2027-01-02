@@ -28,15 +28,11 @@ If `PKG_NAME` is of the form `A/B` the selected file is
 
 ### Footnotes ###
 
-A JQuery footnotes plug-in jquery.footnotes is used to handle
-footnotes. The special doxygen command `\cgalFootnote` expands to the
-appropriate html marker. Some JavaScript in `header.html` is used to
-append the `<ol div="autoFootnotes0">` to the current doc-content
-div. It is not added to the footer because this would break when tree
-views are enabled.
-
-The plug-in code is part of `hacks.js` to minimize the amount of files
-that have to be delivered.
+The special doxygen command `\cgalFootnote` expands to the appropriate
+html marker. The function `generate_footnotes()` of `hacks.js` moves the
+content of the footnotes to an `<ol id="autoFootnotes0">` appended to the
+current doc-content div. It is not added to the footer because this
+would break when tree views are enabled.
 
 ### autotoc ###
 

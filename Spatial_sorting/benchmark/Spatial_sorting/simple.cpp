@@ -1,6 +1,5 @@
 //#define CGAL_PROFILE
 //#define CGAL_USE_SSE2_FABS
-//#define CGAL_USE_SSE2_MAX
 //#define CGAL_MSVC_USE_STD_FABS  // use this one with precise
 #define CGAL_DONT_USE_INDEPENDENT_SHUFFLE 1
 

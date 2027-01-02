@@ -15,6 +15,8 @@
 #include <CGAL/disable_warnings.h>
 
 #include <map>
+#include <type_traits>
+#include <utility>
 #include <vector>
 #include <boost/graph/adjacency_list.hpp>
 #include <CGAL/assertions.h>
@@ -33,27 +35,15 @@ struct IsTerminalDefault
   }
 };
 
-template<class T, class ED>
-class BGL_sgip_visitor_has_add_edge
-{
-private:
-  template<class U, U>
-  class check {};
+// Checks that `visitor.add_edge(e)` is valid, for lvalues `visitor` and `e`,
+// including when `add_edge()` is inherited, `const`, or a template.
+template <class T, class ED, class = void>
+struct BGL_sgip_visitor_has_add_edge : std::false_type {};
 
-  template<class C>
-  static char f(check<void(C::*)(ED), &C::add_edge>*);
-
-  template<class C>
-  static char f(check<void(C::*)(const ED&), &C::add_edge>*);
-
-  template<class C>
-  static char f(check<void(C::*)(ED&), &C::add_edge>*);
-
-  template<class C>
-  static int f(...);
-public:
-  static const bool value = (sizeof(f<T>(0)) == sizeof(char));
-};
+template <class T, class ED>
+struct BGL_sgip_visitor_has_add_edge<
+  T, ED, std::void_t<decltype(std::declval<T&>().add_edge(std::declval<ED&>()))>>
+  : std::true_type {};
 
 template <typename Visitor, typename Edge_descriptor>
 void

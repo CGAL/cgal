@@ -15,6 +15,7 @@
 #define CGAL_INTERNAL_STATIC_FILTERS_HAS_ON_UNBOUNDED_SIDE_2_H
 
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
 #include <iostream>
@@ -46,15 +47,16 @@ public:
     CGAL_BRANCH_PROFILER_3(std::string("semi-static failures/attempts/calls to   : ") +
       std::string(CGAL_PRETTY_FUNCTION), tmp);
 
-    Get_approx<Point_2> get_approx; // Identity functor for all points
+    Get_approx<Circle_2> get_approx; // Identity functor for all circles
+                                     // but lazy circles
 
     double cx, cy, csr;
     double rxmin = r.xmin(), rymin = r.ymin(),
       rxmax = r.xmax(), rymax = r.ymax();
 
-    if (fit_in_double(get_approx(c.center()).x(), cx) &&
-      fit_in_double(get_approx(c.center()).y(), cy) &&
-      fit_in_double(c.squared_radius(), csr))
+    if (fit_in_double(get_approx(c).center().x(), cx) &&
+      fit_in_double(get_approx(c).center().y(), cy) &&
+      fit_in_double(get_approx(c).squared_radius(), csr))
     {
       CGAL_BRANCH_PROFILER_BRANCH_1(tmp);
 
@@ -83,7 +85,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -104,7 +106,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
 
         if (double_tmp_result > eps) {
           return true;
@@ -114,9 +116,7 @@ public:
       if (cy < rymin)
       {
         double bymin_scy = rymin - cy;
-        if (max1 < bymin_scy) {
-          max1 = bymin_scy;
-        }
+        max1 = max_double(max1, bymin_scy);
 
         center_inside = false;
 
@@ -128,14 +128,12 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
       }
       else if (cy > rymax)
       {
         double scy_bymax = cy - rymax;
-        if (max1 < scy_bymax) {
-          max1 = scy_bymax;
-        }
+        max1 = max_double(max1, scy_bymax);
 
         center_inside = false;
 
@@ -147,7 +145,7 @@ public:
           return Base::operator()(c, r);
         }
 
-        eps = 1.99986535548615598560e-15 * (std::max)(csr, square(max1));
+        eps = 1.99986535548615598560e-15 * max_double(csr, square(max1));
       }
 
       if (center_inside)
@@ -174,7 +172,7 @@ public:
   Boolean
   operator()(const Iso_rectangle_2& r, const Circle_2& c) const
   {
-    this->operator()(c, r);
+    return this->operator()(c, r);
   }
 
 }; // end class Has_on_bounded_side_2

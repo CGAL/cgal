@@ -809,7 +809,7 @@ bool build_mesh_complex_from_file(std::istream& is,
   {
     Corner_with_index corner;
     corner.v = corners[i];
-    corner.corner_index = point_refs[i];
+    corner.corner_index = point_refs[corners[i]];
     corner_indices.emplace_back(corner);
   }
 

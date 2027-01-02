@@ -29,10 +29,10 @@
 
 #ifdef CGAL_USE_FASTFLOAT
 #include <fast_float/fast_float.h>
-#else
-#include <charconv>
 #endif
 
+#include <charconv>
+#include <cmath>
 #include <cstdio>
 #include <cctype>
 #include <string>
@@ -55,6 +55,11 @@
   #define CGAL_DISABLE_FROM_CHARS
 #endif
 #endif
+#endif
+
+// std::to_chars for floating-point types is not provided by all standard libraries
+#if !defined(CGAL_DISABLE_TO_CHARS) && defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+#define CGAL_HAS_FLOATING_POINT_TO_CHARS 1
 #endif
 
 
@@ -252,6 +257,92 @@ public:
   }
 };
 
+#ifndef CGAL_DISABLE_TO_CHARS
+
+namespace internal {
+
+// Writes a number of type T with to_chars. The output is the same as that of
+// `os << t`, which is called when the formatting state of the stream cannot
+// be reproduced with to_chars.
+template <class T>
+std::ostream& to_chars_output(std::ostream& os, const T& t)
+{
+  const std::ios_base::fmtflags flags = os.flags();
+
+  char buffer[128];
+  std::to_chars_result result{buffer, std::errc::invalid_argument};
+
+  if (os.width() == 0 && !(flags & std::ios_base::showpos))
+  {
+    char* const end_buffer = buffer + sizeof(buffer);
+
+    if constexpr (std::is_integral_v<T>) {
+      if ((flags & std::ios_base::basefield) == std::ios_base::dec) {
+        result = std::to_chars(buffer, end_buffer, t);
+      }
+    } else {
+      const std::ios_base::fmtflags floatfield = flags & std::ios_base::floatfield;
+      const std::streamsize precision = os.precision();
+
+      // a hexfloat, and the output of infinities and NaNs, are left to operator<<
+      if (!(flags & (std::ios_base::showpoint | std::ios_base::uppercase)) &&
+          floatfield != (std::ios_base::fixed | std::ios_base::scientific) &&
+          precision > 0 && precision <= 1024 && std::isfinite(t))
+      {
+        const std::chars_format format =
+          floatfield == std::ios_base::fixed      ? std::chars_format::fixed :
+          floatfield == std::ios_base::scientific ? std::chars_format::scientific :
+                                                    std::chars_format::general;
+        result = std::to_chars(buffer, end_buffer, t, format, static_cast<int>(precision));
+      }
+    }
+  }
+
+  // also reached when the buffer is too small
+  if (result.ec != std::errc{}) {
+    return os << t;
+  }
+
+  return os.write(buffer, result.ptr - buffer);
+}
+
+// Character types and bool are excluded: `os << c` writes a character, not a number.
+template <class T>
+inline constexpr bool is_to_chars_type_v =
+  (std::is_integral_v<T>
+#ifdef CGAL_HAS_FLOATING_POINT_TO_CHARS
+   || std::is_same_v<T, float> || std::is_same_v<T, double>
+#endif
+  ) &&
+  !std::is_same_v<T, bool> && !std::is_same_v<T, char> &&
+  !std::is_same_v<T, signed char> && !std::is_same_v<T, unsigned char> &&
+  !std::is_same_v<T, wchar_t> && !std::is_same_v<T, char16_t> &&
+  !std::is_same_v<T, char32_t>
+#ifdef __cpp_char8_t
+  && !std::is_same_v<T, char8_t>
+#endif
+  ;
+
+} // namespace internal
+
+template <class T>
+class Output_rep<T, std::enable_if_t<internal::is_to_chars_type_v<T>, Null_tag>>
+  : public IO_rep_is_specialized
+{
+  const T& t;
+
+public:
+  //! initialize with a const reference to \a t.
+  Output_rep(const T& tt, Null_tag = {}) : t(tt) {}
+
+  std::ostream& operator()(std::ostream& os) const
+  {
+    return internal::to_chars_output(os, t);
+  }
+};
+
+#endif
+
 /*!
   \relates Output_rep
   \brief stream output of the \c Output_rep calls its \c operator().
@@ -323,6 +414,17 @@ public:
 
   //! perform the input, calls \c operator\>\> by default.
   std::istream& operator()( std::istream& is) const {
+    // an empty optional is written as "--" (see `Output_rep<std::optional<T>>`)
+    is >> std::ws;
+    if(is.peek() == '-') {
+      is.get();
+      if(is.peek() == '-') {
+        is.get();
+        t = std::nullopt;
+        return is;
+      }
+      is.putback('-');
+    }
     T v;
     if(is >> v) t = v;
     return is;
@@ -349,6 +451,12 @@ std::istream& from_chars_input(std::istream& is, T& t)
 {
   using Iterator = std::istreambuf_iterator<char>;
 
+  // do nothing on a stream that is already in a failed or eof state
+  if (!is.good()) {
+    is.setstate(std::ios_base::failbit);
+    return is;
+  }
+
   Iterator it(is);
   Iterator end;
 
@@ -357,7 +465,9 @@ std::istream& from_chars_input(std::istream& is, T& t)
   }
 
   if (it == end) {
-    is.setstate(std::ios_base::failbit);
+    // like the standard extractors: reaching the end while skipping
+    // whitespace sets both eofbit and failbit
+    is.setstate(std::ios_base::eofbit | std::ios_base::failbit);
     return is;
   }
 
@@ -375,9 +485,23 @@ std::istream& from_chars_input(std::istream& is, T& t)
     ++it;
   }
 
-  auto [ptr, ec] = CGAL_FROM_CHARS_NAMESPACE::from_chars(buffer, p, t);
+  // the number ended at the end of the stream: set eofbit (but not failbit)
+  if (it == end) {
+    is.setstate(std::ios_base::eofbit);
+  }
+
+  // from_chars does not accept a leading '+', contrary to operator>>
+  const char* first = buffer;
+  if (p - first > 1 && first[0] == '+' && first[1] != '+' && first[1] != '-') {
+    ++first;
+  }
+
+  auto [ptr, ec] = CGAL_FROM_CHARS_NAMESPACE::from_chars(first, p, t);
 
   if (ec != std::errc{} || ptr != p) {
+    while(--p >= buffer) {
+      is.putback(*p);
+    }
     is.setstate(std::ios_base::failbit);
   }
 
@@ -724,10 +848,12 @@ inline std::istream &operator>>(std::istream &is, Color& col)
     default:
       std::cerr << "" << std::endl;
       std::cerr << "Stream must be in ASCII or binary mode" << std::endl;
+      is.setstate(std::ios_base::failbit);
       break;
   }
 
-  col = Color(r,g,b,a);
+  if(is)
+    col = Color(r,g,b,a);
   return is;
 }
 
@@ -810,9 +936,9 @@ OutputIterator parse_doubles(const std::string& line, OutputIterator it)
 // From polynomial.h TODO: Where to put this?
 inline void swallow(std::istream &is, char d)
 {
-  char c;
-  do { is.get(c); } while(isspace(c));
-  if(c != d)
+  char c = 0;
+  while(is.get(c) && std::isspace(static_cast<unsigned char>(c))) {}
+  if(!is || c != d)
   {
     std::stringstream msg;
     msg << "input error: expected '" << d << "' but got '" << c << "'";
@@ -944,7 +1070,9 @@ inline void read_float_or_quotient(std::istream& is, Rat &z)
     if(internal::is_eof(is, c) || internal::is_space(is, c))
     {
       is.flags(old_flags);
-      if(digits && !is.fail())
+      if(!digits) // nothing (or only a sign) was read
+        is.setstate(std::ios_base::failbit);
+      else if(!is.fail())
         z = negative? compose(-n,1): compose(n,1);
       return;
     }

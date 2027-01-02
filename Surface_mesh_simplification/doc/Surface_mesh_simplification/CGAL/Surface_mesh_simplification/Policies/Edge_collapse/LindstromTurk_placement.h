@@ -14,6 +14,7 @@ a halfedge collapse, following the Lindstrom-Turk strategy
 \cgalModels{GetPlacement}
 
 \sa `CGAL::Surface_mesh_simplification::LindstromTurk_cost<TriangleMesh>`
+\sa `CGAL::Surface_mesh_simplification::LindstromTurk_parameters`
 
 */
 template <typename TriangleMesh>
@@ -24,10 +25,11 @@ public:
   /// @{
 
   /*!
-  Initializes the policy with the given <I>weighting unit factor</I>.
-  See \ref SurfaceMeshSimplificationLindstromTurkStrategy for details on the meaning of this factor.
+  Initializes the policy with the given weights.
+  See \ref SurfaceMeshSimplificationLindstromTurkStrategy for details on the meaning of these weights.
+  The shape weight has no influence on the placement.
   */
-  LindstromTurk_placement(const Edge_profile::FT& factor = FT(0.5));
+  LindstromTurk_placement(const LindstromTurk_parameters& parameters = LindstromTurk_parameters());
 
   /// @}
 

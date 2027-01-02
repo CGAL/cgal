@@ -1,5 +1,53 @@
 # Release History
 
+## [Release 6.4](https://github.com/CGAL/cgal/releases/tag/v6.4)
+
+Release date: June 2027
+
+### [3D Convex Hulls](https://doc.cgal.org/6.4/Manual/packages.html#PkgConvexHull3)
+
+- **Breaking change**: The concept [`ConvexHullTraits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classConvexHullTraits__3.html)
+  requires a new predicate `Less_xyz_3`, together with the member function `less_xyz_3_object()`.
+  All models provided by CGAL, as well as models of the concept [`Kernel`](https://doc.cgal.org/6.4/Kernel_23/classKernel.html),
+  provide it.
+- **Breaking change**: The predicate `Less_distance_to_point_3` has been removed from the concept
+  [`ConvexHullTraits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classConvexHullTraits__3.html), as well as from its models
+  [`CGAL::Convex_hull_traits_3`](https://doc.cgal.org/6.4/Convex_hull_3/classCGAL_1_1Convex__hull__traits__3.html)
+  and [`CGAL::Extreme_points_traits_adapter_3`](https://doc.cgal.org/6.4/Convex_hull_3/classCGAL_1_1Extreme__points__traits__adapter__3.html).
+
+### [Linear Cell Complex](https://doc.cgal.org/6.4/Manual/packages.html#PkgLinearCellComplex)
+- Added the function [`CGAL::scaled_jacobian_of_hexahedron()`](https://doc.cgal.org/6.3/Linear_cell_complex/group__PkgLinearCellComplexOperations.html)
+  (header `CGAL/Linear_cell_complex/lcc_scaled_jacobian.h`), which computes the scaled Jacobian of a hexahedron,
+  a quality measure between -1 and 1.
+- Added an optional named parameters argument to the function CGAL::IO::write_VTK(), which supports stream_precision() to control the precision of the output stream.
+
+### [Basic Viewer](https://doc.cgal.org/6.4/Manual/packages.html#PkgBasicViewer)
+- In the same way, a drawer can attach a value to each volume through the new members
+  `is_volume_valued` and `volume_value` (with `volume_value_name` for the legend) of the concept
+  [`GraphicsSceneOptionsWithVolumes`](https://doc.cgal.org/6.3/Basic_viewer/classGraphicsSceneOptionsWithVolumes.html).
+  The linear cell complex drawer supports both face and volume values.
+
+### [Number Types](https://doc.cgal.org/6.4/Manual/packages.html#PkgNumberTypes)
+
+- **Breaking change**: The precisions of `CORE` (the default relative and absolute precisions of `CORE::Expr`, and the
+  precisions of `CORE::BigFloat` division and square root), which `CGAL::set_precision()` sets for `CORE::BigFloat`
+  intervals, are now thread-local: setting them affects only the calling thread, and every thread starts with the default
+  precisions. Previously they were shared by all threads, so concurrent computations with algebraic numbers (e.g.,
+  arrangements of algebraic curves or of rational functions constructed in different threads) used the precisions of each
+  other, which could produce wrong results or failed assertions.
+
+### [2D Snap Rounding](https://doc.cgal.org/6.4/Manual/packages.html#PkgSnapRounding2) (major changes)
+
+- Hot-pixel snap rounding now locates the hot pixels a segment intersects with a single kd-tree and a query
+  that approximates the Minkowski sum of the segment and a pixel, rather than its bounding box. The running time
+  no longer depends on the orientation of the input, and the parameter `number_of_kd_trees` of the deprecated
+  function `CGAL::snap_rounding_2()` is ignored. The following types, which are no longer used, have been
+  removed from the concept `HotPixelSnapRoundingTraits_2` and from the traits class
+  `CGAL::Hot_pixel_snap_rounding_traits_2`: `Minkowski_sum_with_pixel_2`, `Iso_rectangle_2`,
+  `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
+  `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
+  `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
+
 ### [2D Straight Skeleton and Polygon Offsetting](https://doc.cgal.org/6.4/Manual/packages.html#PkgStraightSkeleton2)
 
 - Added the member function `enter_weighted_contour()` to the class [`CGAL::Straight_skeleton_builder_2`](https://doc.cgal.org/6.4/Straight_skeleton_2/classCGAL_1_1Straight__skeleton__builder__2.html),
@@ -43,7 +91,8 @@ Release date: December 2026
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_union()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga95f618914f8d54d840065204b029492f)
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_difference()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga02fa6ed9116a759ecfb87063392f5455)
   - [`CGAL::Polygon_mesh_processing::corefine_and_compute_intersection()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga3ff96d36cad8f37efcdada916c46fbbe)
-  - [`CGAL::Polygon_mesh_processing::corefine_and_compute_boolean_operations()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga7c9ebe739f9b4eb2961ff4a9733258d0)<br>
+  - [`CGAL::Polygon_mesh_processing::corefine_and_compute_boolean_operations()`](https://doc.cgal.org/6.3/PMP_Boolean_operations/group__PMP__boolop__grp.html#ga7c9ebe739f9b4eb2961ff4a9733258d0)
+
   A named parameter `concurrency_tag` is used to control whether the task should be performed
   using a single or multiple threads.
 - All functions above have had their runtime significantly improved.
@@ -84,6 +133,34 @@ Release date: December 2026
   Similarly, the concept `SnapRoundingTraits_2` has been renamed
   [`HotPixelSnapRoundingTraits_2`](https://doc.cgal.org/6.3/Snap_rounding_2/classHotPixelSnapRoundingTraits__2.html).
 
+### [Kinetic Space Partition](https://doc.cgal.org/6.3/Manual/packages.html#PkgKineticSpacePartition) (major changes)
+
+- **Breaking change**: The concept `KineticLCCFaceAttribute` requires a new member `input_plane_index`.
+- **Breaking change**: `CGAL::Kinetic_space_partition_3::input_planes()` now contains each plane only once;
+  use the new function `input_plane_indices()` to map each input polygon to its plane.
+- Reimplemented the kinetic propagation as a vertex-based propagation, which improves robustness, handles singular
+  configurations and creates lower complexity partitions in concave areas. The parameter `k` now limits
+  the number of intersections per polygon vertex.
+- Added support for coplanar input polygons: polygons that are coplanar up to a small tolerance share a common
+  support plane and expand separately. Degenerate input polygons are dropped.
+- Added the function `insert_exact()` to provide exact support planes.
+- Added the function `init_and_partition()`, which needs much less memory than `initialize()` followed by `partition()`.
+- `initialize()`, `partition()` and `init_and_partition()` have a template parameter `ConcurrencyTag`,
+  which defaults to `CGAL::Parallel_if_available_tag`, to compute the partitions of the octree nodes in parallel.
+
+### [Kinetic Surface Reconstruction](https://doc.cgal.org/6.3/Manual/packages.html#PkgKineticSurfaceReconstruction) (major changes)
+
+- **Breaking change**: `detect_planar_shapes()` no longer regularizes. Use the new function `regularize_planar_shapes()` for that.
+- **Breaking change**: `detected_planar_shapes()` and `detected_planar_shape_indices()` have been replaced by `planar_shapes()`,
+  which provides the support plane and the inlier indices of each shape.
+- **Breaking change**: `initialize_partition()` has been removed. `partition()` now takes the partition named parameters.
+- Added the functions `insert_planar_shapes()` and `insert_planar_shapes_and_linear_cell_complex()` to skip
+  shape detection or partitioning.
+- Added the function `get_linear_cell_complex()` to access the kinetic partition as a linear cell complex.
+- `CGAL::Kinetic_surface_reconstruction_3::partition()` has a template parameter `ConcurrencyTag`,
+  which defaults to `CGAL::Parallel_if_available_tag`. It also applies to the mapping of the inlier points
+  onto the partition faces during the reconstruction.
+
 ### [2D and 3D Linear Geometry Kernel](https://doc.cgal.org/6.3/Manual/packages.html#PkgKernel23)
 
 - The concept [`Kernel`](https://doc.cgal.org/6.3/Kernel_23/classKernel.html) now requires an additional
@@ -103,7 +180,7 @@ Release date: December 2026
   by default). When [`CGAL::Parallel_tag`](https://doc.cgal.org/6.3/STL_Extension/structCGAL_1_1Parallel__tag.html)
   is specified, the tree construction is performed in parallel.
 - Added the functions [`CGAL::AABB_trees::do_intersect()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#ga7434a520645c7a8cc2be71cf33d14a85)
-  and [`CGAL::AABB_trees::all_pairs_of_intersecting_primitives()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#ga00e13d3ea9a2adc9726e5df5902952c5).
+  and [`CGAL::AABB_trees::all_pairs_of_intersecting_primitives()`](https://doc.cgal.org/6.3/AABB_tree/group__PkgAABBTreeRef.html#gac1f3e1538c56bcb0fe80dc20d2ced376).
   These functions respectively determine whether two AABB trees intersect and compute all pairs
   of intersecting primitives between two AABB trees.
 - Added a new primitive type, [`CGAL::AABB_indexed_triangle_primitive_3`](https://doc.cgal.org/6.3/AABB_tree/classCGAL_1_1AABB__indexed__triangle__primitive__3.html),
@@ -157,6 +234,12 @@ Release date: December 2026
   explicitly instantiates these criteria classes must be updated accordingly.
   `CGAL::Mesh_criteria_3` also uses `C3T3` as its template parameter, but
   continues to accept the triangulation type for backward compatibility.
+- Added a new facet criterion, which bounds the angle between the normals of two neighbor surface facets
+  sharing an edge that is not in the 1D complex. It is set with the named parameter `facet_normal_angle`
+  of `CGAL::Mesh_criteria_3`, or with the new parameter `normal_angle_bound` of the constructor of `CGAL::Mesh_facet_criteria_3`.
+- When meshing with the named parameter `manifold()` or `manifold_with_boundary()`,
+  edges and vertices of the 1D complex (protected features) are now allowed to be non-manifold,
+  and are no longer refined to enforce manifoldness.
 
 ### [Polygon Mesh Processing](https://doc.cgal.org/6.3/Manual/packages.html#PkgPolygonMeshProcessing)
 
@@ -185,6 +268,7 @@ Release date: December 2026
   which duplicates elements so as to achieve a combinatorially manifold structure. The new named parameter
   `number_of_corners` can be used to check if duplication happened by comparing its value to
   the number of vertices of the output mesh.
+- Added the function `edges(const Facet&)` to the class `Triangulation_3` and to the concept `TriangulationDataStructure_3`, which returns the three edges of a facet.
 
 ### [Polygon Mesh Processing - Mesh Repair](https://doc.cgal.org/6.3/Manual/packages.html#PkgPMPMeshRepair)
 
@@ -204,6 +288,11 @@ Release date: December 2026
 - The constructors of the classes [`CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_plane_policies`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1GarlandHeckbert__probabilistic__plane__policies.html)
   and [`CGAL::Surface_mesh_simplification::GarlandHeckbert_probabilistic_triangle_policies`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1GarlandHeckbert__probabilistic__triangle__policies.html)
   now accept an optional vertex point map.
+- Added the class [`CGAL::Surface_mesh_simplification::LindstromTurk_parameters`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__parameters.html),
+  which stores the volume, boundary, and shape weights used by the policies
+  [`CGAL::Surface_mesh_simplification::LindstromTurk_cost`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__cost.html)
+  and [`CGAL::Surface_mesh_simplification::LindstromTurk_placement`](https://doc.cgal.org/6.3/Surface_mesh_simplification/classCGAL_1_1Surface__mesh__simplification_1_1LindstromTurk__placement.html).
+  The documentation of the constructors of these policies, which did not match the code, has been fixed.
 
 ### [2D Polygon Partitioning](https://doc.cgal.org/6.3/Manual/packages.html#PkgPartition2)
 
@@ -3101,7 +3190,7 @@ Release date: May 2017
     sets based on the assumption that they sample a curve in 2D or a
     surface in 3D.
 
-### CGAL and the Boost Graph Library (BGL)
+### CGAL and the Boost Graph Library (BGL), other changes
 
 - Add function `CGAL::convert_nef_polyhedron_to_polygon_mesh()` to
     convert a `Nef_polyhedron_3` to any model of the `MutableFaceGraph`

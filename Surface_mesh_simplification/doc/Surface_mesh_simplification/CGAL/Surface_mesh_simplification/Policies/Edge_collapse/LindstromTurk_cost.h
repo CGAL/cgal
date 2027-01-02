@@ -12,6 +12,7 @@ It computes the collapse cost following the Lindstrom-Turk strategy
 \cgalModels{GetCost}
 
 \sa `CGAL::Surface_mesh_simplification::LindstromTurk_placement<TriangleMesh>`
+\sa `CGAL::Surface_mesh_simplification::LindstromTurk_parameters`
 
 */
 template <typename TriangleMesh>
@@ -22,10 +23,10 @@ public:
 /// @{
 
 /*!
-Initializes the policy with the given <I>weighting unit factor</I>.
-See \ref SurfaceMeshSimplificationLindstromTurkStrategy for details on the meaning of this factor.
+Initializes the policy with the given weights.
+See \ref SurfaceMeshSimplificationLindstromTurkStrategy for details on the meaning of these weights.
 */
-LindstromTurk_cost<TriangleMesh>(const FT factor = FT(0.5));
+LindstromTurk_cost(const LindstromTurk_parameters& parameters = LindstromTurk_parameters());
 
 /// @}
 

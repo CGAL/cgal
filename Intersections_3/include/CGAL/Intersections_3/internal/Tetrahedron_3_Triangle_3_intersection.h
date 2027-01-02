@@ -81,7 +81,7 @@ intersection(const typename K::Tetrahedron_3& tet,
         //--
         if (supporting_planes[i].count()==3)
         {
-          for (int b=0; i<4; ++b)
+          for (int b=0; b<4; ++b)
           {
             if (!supporting_planes[i].test(b))
             {
@@ -107,7 +107,7 @@ intersection(const typename K::Tetrahedron_3& tet,
             current_sp.back().set(pid);
             if (current_sp.back().count()==3)
             {
-              for (int b=0; i<4; ++b)
+              for (int b=0; b<4; ++b)
                 if (!current_sp.back().test(b))
                 {
                   current.push_back(vertex(tet, b));
@@ -127,7 +127,7 @@ intersection(const typename K::Tetrahedron_3& tet,
             current_sp.back().set(pid);
             if (current_sp.back().count()==3)
             {
-              for (int b=0; i<4; ++b)
+              for (int b=0; b<4; ++b)
                 if (!current_sp.back().test(b))
                 {
                   current.push_back(vertex(tet, b));

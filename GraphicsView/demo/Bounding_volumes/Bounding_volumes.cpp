@@ -303,10 +303,10 @@ MainWindow::update_from_points()
     CGAL::min_parallelogram_2(convex_hull.vertices_begin(), convex_hull.vertices_end(), std::back_inserter(min_parallelogram));
 
     std::vector<Point_2> center;
-    double radius;
+    double side;
 
-    CGAL::rectangular_p_center_2 (points.begin(), points.end(), std::back_inserter(center), radius, static_cast<int>(P));
-    Vector_2 rvec(radius, radius);
+    CGAL::rectangular_p_center_2 (points.begin(), points.end(), std::back_inserter(center), side, static_cast<int>(P));
+    Vector_2 rvec(side / 2, side / 2);
 
     for(std::size_t i = 0; i < center.size(); i++){
       p_center_iso_rectangle[i] = Iso_rectangle_2(center[i]-rvec, center[i]+rvec);
@@ -337,10 +337,10 @@ MainWindow::processInput(CGAL::Object o)
     CGAL::min_parallelogram_2(convex_hull.vertices_begin(), convex_hull.vertices_end(), std::back_inserter(min_parallelogram));
 
     std::vector<Point_2> center;
-    double radius;
+    double side;
     if (points.size()>=P){
-      CGAL::rectangular_p_center_2 (points.begin(), points.end(), std::back_inserter(center), radius, static_cast<int>(P));
-      Vector_2 rvec(radius, radius);
+      CGAL::rectangular_p_center_2 (points.begin(), points.end(), std::back_inserter(center), side, static_cast<int>(P));
+      Vector_2 rvec(side / 2, side / 2);
 
       for(std::size_t i=0; i < center.size(); i++){
         p_center_iso_rectangle[i] = Iso_rectangle_2(center[i]-rvec, center[i]+rvec);

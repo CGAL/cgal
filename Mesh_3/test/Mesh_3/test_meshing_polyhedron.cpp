@@ -40,6 +40,9 @@ struct Polyhedron_tester : public Tester<K>
                             std::pair<int, int>
                            >::value);
 
+    // Mesh_3 silently changes behavior if this value flips
+    static_assert(CGAL::Mesh_3::internal::Has_bbox_queryable_aabb_tree<Mesh_domain>::value);
+
     typedef typename CGAL::Mesh_triangulation_3<
       Mesh_domain,
       typename CGAL::Kernel_traits<Mesh_domain>::Kernel,

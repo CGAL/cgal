@@ -97,22 +97,22 @@ depending on where point `p` is.
 Bounded_side bounded_side(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `t` is not degenerate.
 */
 bool has_on_positive_side(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `t` is not degenerate.
 */
 bool has_on_negative_side(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `t` is not degenerate.
 */
 bool has_on_boundary(const Point_2<Kernel> &p) const;
 
 /*!
-
+\pre `t` is not degenerate.
 */
 bool has_on_bounded_side(const Point_2<Kernel> &p) const;
 

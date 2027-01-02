@@ -635,7 +635,7 @@ void interpolated_corrected_curvatures_one_vertex(
   typename GT::FT radius = choose_parameter(get_parameter(np, internal_np::ball_radius), -1);
 
   // calculate avg_edge_length as it is used in case radius is 0, and in the principal curvature computation later
-  typename GT::FT avg_edge_length = average_edge_length<PolygonMesh>(pmesh);
+  typename GT::FT avg_edge_length = average_edge_length<PolygonMesh>(pmesh, parameters::vertex_point_map(vpm).geom_traits(GT()));
 
   // if the radius is 0, we use a small epsilon to expand the ball (scaled with the average edge length)
   if (is_zero(radius))
@@ -783,7 +783,7 @@ private:
 
     // if no radius is given, we pass -1 which will make the expansion be only on the incident faces instead of a ball
     const FT radius = choose_parameter(get_parameter(np, internal_np::ball_radius), -1);
-    avg_edge_length = average_edge_length<PolygonMesh>(pmesh);
+    avg_edge_length = average_edge_length<PolygonMesh>(pmesh, parameters::vertex_point_map(vpm).geom_traits(GT()));
     set_ball_radius(radius);
 
     // check which curvature maps are provided by the user (determines which curvatures are computed)

@@ -93,10 +93,12 @@ is associated a 3D point that is on the convex hull.
 
 The following program reads a set of points from an OFF file and outputs the indices
 of the points that are on the convex hull.
+
 \cgalExample{Convex_hull_3/extreme_indices_3.cpp}
 
 The following program reads and builds a mesh from an OFF file, and then collects the vertices
 that are on the convex hull of the mesh.
+
 \cgalExample{Convex_hull_3/extreme_points_3_sm.cpp}
 
 \subsection Convex_hull_3HalfspaceIntersection Halfspace Intersection
@@ -164,6 +166,7 @@ This is especially true when the convex hull is made of a large number of vertic
 
 \subsection Do_intersectExample Example
 The following program reads points from two input files, computes their convex hulls with `Convex_hull_hierarchy_3` and prints if they intersect or not.
+
 \cgalExample{Convex_hull_3/do_intersect_ch3.cpp}
 
 \section Convex_hull_3Performance Performance

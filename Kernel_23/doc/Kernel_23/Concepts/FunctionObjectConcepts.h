@@ -743,6 +743,8 @@ public:
                                const K::Vector_3& v1,
                                const K::Vector_3& u2,
                                const K::Vector_3& v2);
+
+  /// @}
 };
 
 /*!
@@ -7941,6 +7943,7 @@ public:
 
   /*!
     returns true iff `p` lies on the boundary of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_2&t,
                   const Kernel::Point_2&p);
@@ -7979,6 +7982,7 @@ public:
 
   /*!
     returns true iff `p` lies on the boundary of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Tetrahedron_3&t,
                   const Kernel::Point_3&p);
@@ -8029,6 +8033,7 @@ public:
 
   /*!
     returns true iff `p` lies on the bounded side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_2&t,
                   const Kernel::Point_2&p);
@@ -8066,6 +8071,7 @@ public:
 
   /*!
     returns true iff `p` lies on the bounded side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Tetrahedron_3&t,
                   const Kernel::Point_3&p);
@@ -8123,12 +8129,14 @@ public:
   /*!
     returns true iff `p` lies on the negative side of `l`
     (`l` is considered a halfspace).
+    \pre `l` is not degenerate.
   */
   bool operator()(const Kernel::Line_2&l,
                   const Kernel::Point_2&p);
 
   /*!
     returns true iff `p` lies on the negative side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_2&t,
                   const Kernel::Point_2&p);
@@ -8158,6 +8166,7 @@ public:
   /*!
     returns true iff `p` lies on the negative side of `h`
     (`h` is considered a halfspace).
+    \pre `h` is not degenerate.
   */
   bool operator()(const Kernel::Plane_3&h,
                   const Kernel::Point_3&p);
@@ -8170,6 +8179,7 @@ public:
 
   /*!
     returns true iff `p` lies on the negative side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Tetrahedron_3&t,
                   const Kernel::Point_3&p);
@@ -8205,12 +8215,14 @@ public:
   /*!
     returns true iff `p` lies on the positive side of `l`
     (`l` is considered a halfspace).
+    \pre `l` is not degenerate.
   */
   bool operator()(const Kernel::Line_2&l,
                   const Kernel::Point_2&p);
 
   /*!
     returns true iff `p` lies on the positive side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_2&t,
                   const Kernel::Point_2&p);
@@ -8240,6 +8252,7 @@ public:
   /*!
     returns true iff `p` lies on the positive side of `h`
     (`h` is considered a halfspace).
+    \pre `h` is not degenerate.
   */
   bool operator()(const Kernel::Plane_3&h,
                   const Kernel::Point_3&p);
@@ -8252,6 +8265,7 @@ public:
 
   /*!
     returns true iff `p` lies on the positive side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Tetrahedron_3&t,
                   const Kernel::Point_3&p);
@@ -8310,6 +8324,7 @@ public:
 
   /*!
     returns true iff `p` lies on the unbounded side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_2&t,
                   const Kernel::Point_2&p);
@@ -8354,6 +8369,7 @@ public:
 
   /*!
     returns true iff `p` lies on the unbounded side of `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Tetrahedron_3&t,
                   const Kernel::Point_3&p);
@@ -8395,6 +8411,7 @@ public:
 
   /*!
     returns true iff `p` lies on `l`.
+    \pre `l` is not degenerate.
   */
   bool operator()(const Kernel::Line_2&l,
                   const Kernel::Point_2&p);
@@ -8446,6 +8463,7 @@ public:
 
   /*!
     returns true iff `p` lies on `l`.
+    \pre `l` is not degenerate.
   */
   bool operator()(const Kernel::Line_3&l,
                   const Kernel::Point_3&p);
@@ -8464,18 +8482,21 @@ public:
 
   /*!
     returns true iff `p` lies on `pl`.
+    \pre `pl` is not degenerate.
   */
   bool operator()(const Kernel::Plane_3&pl,
                   const Kernel::Point_3&p);
 
   /*!
     returns true iff `l` lies on `pl`.
+    \pre `pl` is not degenerate.
   */
   bool operator()(const Kernel::Plane_3&pl,
                   const Kernel::Line_3&l);
 
   /*!
     returns true iff `c` lies on `pl`.
+    \pre `pl` is not degenerate.
   */
   bool operator()(const Kernel::Plane_3&pl,
                   const Kernel::Circle_3&c);
@@ -8494,6 +8515,7 @@ public:
 
   /*!
     returns true iff `p` lies on `t`.
+    \pre `t` is not degenerate.
   */
   bool operator()(const Kernel::Triangle_3&t,
                   const Kernel::Point_3&p);

@@ -16,6 +16,7 @@
 #include <CGAL/Simple_cartesian.h>
 #include <CGAL/MP_Float.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 
 namespace CGAL { namespace internal { namespace Static_filters_predicates {
 
@@ -139,19 +140,8 @@ private:
                                    prx, pry);
 
     // Then semi-static filter.
-    double maxx = CGAL::abs(px);
-    double maxy = CGAL::abs(py);
-
-    double aqx = CGAL::abs(qx);
-    double aqy = CGAL::abs(qy);
-
-    double arx = CGAL::abs(rx);
-    double ary = CGAL::abs(ry);
-
-    if (maxx < aqx) maxx = aqx;
-    if (maxx < arx) maxx = arx;
-    if (maxy < aqy) maxy = aqy;
-    if (maxy < ary) maxy = ary;
+    double maxx = max_double(CGAL::abs(px), CGAL::abs(qx), CGAL::abs(rx));
+    double maxy = max_double(CGAL::abs(py), CGAL::abs(qy), CGAL::abs(ry));
     double eps = 3.55271e-15 * maxx * maxy;
 
     if (det > eps)  return std::make_pair(true, POSITIVE);

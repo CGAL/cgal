@@ -1,0 +1,556 @@
+/* Color and background rules */
+
+:root {
+  color-scheme: light dark;
+  /* Light defaults */
+  --back-nav-bg: #FAF9FB;
+  --cgaladvanced-bg: #eeb;
+  --cgaladvanced-hl: #66661a;
+  --cgaldebug-bg: #c8a8d0;
+  --cgaldebug-hl: #5c2d6b;
+  --cgalmodification-bg: #f85858;
+  --cgalmodification-hl: #5a0000;
+  --collapsible-after-color: #7A93C5;
+  --collapsible-bg: #fff;
+  --collapsible-color: #602020;
+  --content-bg: #fff;
+  --content-color: #000;
+  --cgaldeprecated-bg: #d8c0a0;
+  --cgaldeprecated-hl: #6b4513;
+  --cgaldeprecated-text: #3d2a12;
+  --iotable-border-color: #2D4068;
+  --iotable-th-bg: #374F7F;
+  --iotable-th-color: #FFFFFF;
+  --iotable-th-link-color: #FFFFFF;
+  --modification-bg: #f85858;
+  --package-section-h1-bg: #EEEDF2;
+  --titlearea-bg: #FFFFFF;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back-nav-bg: #1A1A1A;
+    --cgaladvanced-bg: #4f4f19;
+    --cgaladvanced-hl: #d2d27a;
+    --cgaldebug-bg: #45244d;
+    --cgaldebug-hl: #d3a9df;
+    --cgalmodification-bg: #601616;
+    --cgalmodification-hl: #ffb0b0;
+    --collapsible-after-color: #7A93C5;
+    --collapsible-bg: #000;
+    --collapsible-color: #B0B0B0;
+    --content-bg: #000;
+    --content-color: #fff;
+    --cgaldeprecated-bg: #684618;
+    --cgaldeprecated-hl: #efc389;
+    --cgaldeprecated-text: #f3e6d3;
+    --iotable-border-color: #5A6B9A;
+    --iotable-th-bg: #223055;
+    --iotable-th-color: #FFFFFF;
+    --iotable-th-link-color: #FFFFFF;
+    --modification-bg: #601616;
+    --package-section-h1-bg: #1A1A1A;
+    --titlearea-bg: #1A1A1A;
+  }
+}
+
+#titlearea {
+  background: var(--titlearea-bg);
+}
+
+.package_section h1 {
+  padding: 1ex 0 1ex 0;
+  background-color: var(--package-section-h1-bg);
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+body,
+table,
+div,
+p,
+dl {
+  font: Lucida Grande, sans-serif;
+}
+
+.textsc {
+  font-variant: small-caps;
+}
+
+#projectnumber {
+  display: none;
+}
+
+#back-nav {
+  background-color: var(--back-nav-bg);
+  border-bottom: 1px solid;
+  padding: 0.5em;
+}
+
+#back-nav h2 {
+  display: inline;
+}
+
+#back-nav ul {
+  display: inline;
+  padding: 0;
+  margin: 0;
+}
+
+#back-nav li {
+  display: inline;
+  list-style-type: none;
+  padding-right: 20px;
+}
+
+h1 {
+  font-size: 180%;
+}
+
+h2 {
+  font-size: 120%;
+}
+
+.icon-namespace {
+  font-family: Arial, Helvetica;
+  font-weight: bold;
+  font-size: 12px;
+  height: 22px;
+  width: 16px;
+  display: inline-block;
+  background-color: #FF0000;
+  color: white;
+  text-align: center;
+  border-radius: 4px;
+  margin-left: 2px;
+  margin-right: 2px;
+}
+
+.icon-class {
+  font-family: Arial, Helvetica;
+  font-weight: bold;
+  font-size: 12px;
+  height: 22px;
+  width: 16px;
+  display: inline-block;
+  background-color: #0000FF;
+  color: white;
+  text-align: center;
+  border-radius: 4px;
+  margin-left: 2px;
+  margin-right: 2px;
+}
+
+.icon-concept {
+  font-family: Arial, Helvetica;
+  font-weight: bold;
+  font-size: 12px;
+  height: 22px;
+  width: 16px;
+  display: inline-block;
+  background-color: #67489A;
+  color: white;
+  text-align: center;
+  border-radius: 4px;
+  margin-left: 2px;
+  margin-right: 2px;
+}
+
+
+/* enable this to make sections more alike */
+/* h2.groupheader { */
+/*     border-bottom: none; */
+/*     color: black; */
+/*     font-size: 100%; */
+/*     font-weight: bold; */
+/*     margin-top: 1.75em; */
+/*     padding-bottom: 0; */
+/*     padding-top: 0; */
+/*     width: 100%; */
+/* } */
+
+a.el {
+  font-weight: normal;
+}
+
+.memproto a {
+  font-weight: bold;
+}
+
+.PkgSummary {
+  width: 60%;
+}
+
+.PkgShortInfo {
+  width: 20%;
+}
+
+.PkgSummary,
+.PkgShortInfo,
+.PkgImage,
+.PkgImage .image {
+  display: inline-block;
+  padding: 5px;
+  vertical-align: middle;
+}
+
+@media (prefers-color-scheme: dark) {
+
+  .image > img {
+    border-radius: 1ex;
+    background-color: white;
+    padding: 1ex;
+  }
+}
+
+.PkgAuthors {
+  font-style: italic;
+}
+
+.PkgDescription {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  text-align: justify;
+}
+
+/* footnote support */
+
+blockquote sup {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+}
+
+.footnote ol li:hover {
+  text-decoration: underline;
+}
+
+a.footnoteBackref,
+a.footnoteLink {
+  text-decoration: none;
+}
+
+ol.footnotesList {
+  margin: 0;
+  font-size: 0.8em;
+  padding-top: 5px;
+}
+
+ol.footnotesList > li {
+  text-indent: -1.5em;
+  padding-left: 1.5em;
+  vertical-align: top;
+}
+
+.footnoteBackReferenceGroup {
+  padding-right: 0.5em;
+}
+
+.footnoteBackref {
+  padding-right: 0.25em;
+}
+
+span.footnoteContent > p:first-child,
+span.footnoteContent > div:first-child {
+  display: inline;
+}
+
+span.footnoteContent p,
+span.footnoteContent div {
+  text-indent: 0em;
+}
+
+/* footnote support end */
+
+
+dl.hasModels,
+dl.debugs,
+dl.models,
+dl.refines,
+dl.requires {
+  margin-left: 0px;
+  padding-left: 0px;
+}
+
+dl.section dt a,
+dl.hasModels dt a,
+dl.debugs dt a,
+dl.models dt a,
+dl.refines dt a,
+dl.advanced dt a,
+dl.requires dt a,
+dl.todo dt a,
+dl.bug dt a,
+dl.test dt a {
+  font-weight: bold;
+  color: inherit;
+}
+
+div.toc {
+  width: auto;
+}
+
+.ui-resizable-e {
+  background-repeat: repeat-y;
+}
+
+div.cgal_figure_caption {
+  text-align: center;
+}
+
+div.cgal_video_caption {
+  text-align: center;
+}
+
+div.groupText {
+  font-style: none;
+}
+
+#projectname {
+  font: 200% Tahoma, Arial, sans-serif;
+}
+
+#MSearchResultsWindow {
+  z-index: 2;
+}
+
+/* Colored boxes: doxygen's own ones (\warning, \note, \pre, ...) and CGAL's ones
+   (\cgalAdvancedBegin, \cgalDebugBegin, \cgalModifBegin) share the same layout.
+   Each box publishes its colors in --box-bg and --box-hl. As custom properties are
+   inherited, the title and the inline code always use the colors of the innermost
+   box, also when boxes are nested (e.g. \cgalEpicExact in a \warning). */
+dl.warning, dl.attention, dl.important {
+  --box-bg: var(--warning-color-bg);
+  --box-hl: var(--warning-color-hl);
+}
+
+dl.note, dl.remark {
+  --box-bg: var(--note-color-bg);
+  --box-hl: var(--note-color-hl);
+}
+
+dl.pre, dl.post, dl.invariant {
+  --box-bg: transparent;
+  --box-hl: var(--invariant-color-hl);
+}
+
+dl.todo {
+  --box-bg: var(--todo-color-bg);
+  --box-hl: var(--todo-color-hl);
+}
+
+dl.test {
+  --box-bg: var(--test-color-bg);
+  --box-hl: var(--test-color-hl);
+}
+
+dl.bug {
+  --box-bg: var(--bug-color-bg);
+  --box-hl: var(--bug-color-hl);
+}
+
+/* Keep the brown of CGAL: change the variables used by doxygen.css. Not done in
+   :root, where the dark mode of doxygen.css would have a higher specificity. */
+dl.deprecated {
+  --deprecated-color-bg: var(--cgaldeprecated-bg);
+  --deprecated-color-hl: var(--cgaldeprecated-hl);
+  --deprecated-color-text: var(--cgaldeprecated-text);
+  --box-bg: var(--deprecated-color-bg);
+  --box-hl: var(--deprecated-color-hl);
+}
+
+div.CGALAdvanced {
+  --box-bg: var(--cgaladvanced-bg);
+  --box-hl: var(--cgaladvanced-hl);
+}
+
+div.CGALDebug {
+  --box-bg: var(--cgaldebug-bg);
+  --box-hl: var(--cgaldebug-hl);
+}
+
+div.CGALModification {
+  --box-bg: var(--cgalmodification-bg);
+  --box-hl: var(--cgalmodification-hl);
+}
+
+/* Same layout as the boxes in doxygen.css */
+div.CGALAdvanced,
+div.CGALDebug,
+div.CGALModification {
+  background: var(--box-bg);
+  border-left: 8px solid var(--box-hl);
+  border-radius: 4px;
+  margin: 10px 0;
+  padding: 10px;
+}
+
+/* Titles. The first div in CGALAdvanced and CGALDebug is the title. */
+:is(dl.warning, dl.attention, dl.important, dl.note, dl.remark, dl.pre, dl.post,
+    dl.invariant, dl.todo, dl.test, dl.bug, dl.deprecated) > dt,
+div.CGALAdvanced > div:first-child,
+div.CGALDebug > div:first-child,
+div.CGALModification > dl.Modification > dt a {
+  color: var(--box-hl);
+  font-weight: bold;
+}
+
+/* Inline code: same formula as in doxygen.css */
+:is(dl.warning, dl.attention, dl.important, dl.note, dl.remark, dl.pre, dl.post,
+    dl.invariant, dl.todo, dl.test, dl.bug, dl.deprecated,
+    div.CGALAdvanced, div.CGALDebug, div.CGALModification) span.tt {
+  background-color: hsl(from var(--box-bg) h s calc(l + var(--fragment-highlight-filter)));
+}
+
+/* \pre, \post and \invariant are part of the regular description of a function and
+   are very frequent: only a thin bar, and the layout of "Parameters" and "Returns". */
+dl.pre, dl.post, dl.invariant {
+  background: none;
+  border-left-width: 4px;
+  border-radius: 0;
+  color: inherit;
+  padding: 0 0 0 6px;
+}
+
+dl.pre > dt, dl.post > dt, dl.invariant > dt {
+  color: inherit;
+}
+
+dl.pre > dd, dl.post > dd, dl.invariant > dd {
+  margin-inline-start: 30px;
+}
+
+div.CGALAdvanced > p,
+div.CGALDebug > p {
+  margin: 0.5ex 0;
+}
+
+div.CGALModification > dl.Modification {
+  margin: 0;
+}
+
+div.CGALModification > dl.Modification > dd {
+  margin-left: 0;
+}
+
+.Modification {
+  background: var(--modification-bg);
+  border: 0px;
+  padding-top: 0ex;
+  padding-bottom: 0ex;
+  padding-left: 0ex;
+  padding-right: 0ex;
+  margin-bottom: 0ex;
+}
+
+/* Adjust the top and bottom margins of div.fragment */
+div.fragment {
+  padding: 4px;
+  margin: 1em 4px 1em 4px;
+}
+
+/* Make summary smaller to avoid wrapping of classes and concepts */
+div.summary {
+  width: auto;
+}
+
+.collapsible {
+  background-color: var(--collapsible-bg);
+  color: var(--collapsible-color);
+  cursor: pointer;
+  padding: 3px;
+  width: 100%;
+  border: none;
+  text-align: left;
+  outline: none;
+  font: 14px Roboto, sans-serif;
+  user-select: auto;
+}
+
+.active,
+.collapsible:hover {
+  background-color: var(--collapsible-bg);
+}
+
+.collapsible:after {
+  color: var(--collapsible-after-color);
+  content: '\25B6';
+  font-weight: bold;
+  float: left;
+  margin-left: -20px;
+  margin-right: 5px;
+}
+
+.active:after {
+  content: "\25BC";
+}
+
+.content {
+  color: var(--content-color);
+  background-color: var(--content-bg);
+  padding: 0 18px;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.2s ease-out;
+}
+
+@media print {
+  .collapsible:after {
+    content: '';
+  }
+
+  .content {
+    max-height: unset;
+  }
+}
+
+table.iotable caption {
+  caption-side: top;
+}
+
+table.iotable {
+  border-collapse: collapse;
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+
+table.iotable td,
+table.iotable th {
+  border: 1px solid var(--iotable-border-color, #2D4068);
+  padding: 3px 7px 2px;
+}
+
+table.iotable th {
+  background-color: var(--iotable-th-bg, #374F7F);
+  color: var(--iotable-th-color, #FFFFFF);
+  font-size: 110%;
+  padding-bottom: 4px;
+  padding-top: 5px;
+}
+
+table.iotable th a,
+table.iotable th a:visited {
+  font-weight: bold;
+  color: var(--iotable-th-link-color, #FFFFFF);
+  text-decoration: underline;
+}
+
+th.associated-type {
+  box-sizing: border-box;
+  width: 780px;
+}
+
+th.description {
+  box-sizing: border-box;
+  width: 600px;
+}
+
+th.return-type {
+  box-sizing: border-box;
+  width: 450px;
+}
+
+th.valid-expression {
+  box-sizing: border-box;
+  width: 330px;
+}

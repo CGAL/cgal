@@ -256,50 +256,39 @@ namespace CGAL
                     Point_3 origin;
             };
 
-        // Less distance to point
+        // Less xyz
         template < typename K >
-            struct Less_distance_to_point_3_dual_point
+            struct Less_xyz_3_dual_point
             {
                 typedef typename K::RT        RT;
                 typedef typename K::Plane_3   Plane_3;
                 typedef typename K::Point_3   Point_3;
                 typedef typename K::Boolean   result_type;
 
-                Less_distance_to_point_3_dual_point (Point_3 const& o =
-                                                     Point_3(0, 0, 0)) :
+                Less_xyz_3_dual_point (Point_3 const& o = Point_3(0, 0, 0)) :
                     origin(o)
                 {}
 
                 result_type
-                    operator()(const Plane_3 &p,
-                               const Plane_3 &q,
-                               const Plane_3 &r) const
+                    operator()(const Plane_3 &p, const Plane_3 &q) const
                     {
                         RT dp = p.d() + origin.x() * p.a()
                             + origin.y() * p.b() + origin.z() * p.c();
                         RT dq = q.d() + origin.x() * q.a()
                             + origin.y() * q.b() + origin.z() * q.c();
-                        RT dr = r.d() + origin.x() * r.a()
-                            + origin.y() * r.b() + origin.z() * r.c();
 
-                        RT diffapq = p.a() * dq - q.a() * dp;
-                        RT diffbpq = p.b() * dq - q.b() * dp;
-                        RT diffcpq = p.c() * dq - q.c() * dp;
+                        // the coordinates of the dual points are -a/d, -b/d, and -c/d
+                        RT diff = p.a() * dq - q.a() * dp;
+                        if (CGAL::is_zero(diff))
+                            diff = p.b() * dq - q.b() * dp;
+                        if (CGAL::is_zero(diff))
+                            diff = p.c() * dq - q.c() * dp;
 
-                        RT diffapr = p.a() * dr - r.a() * dp;
-                        RT diffbpr = p.b() * dr - r.b() * dp;
-                        RT diffcpr = p.c() * dr - r.c() * dp;
-
-                        RT distpq = diffapq * diffapq +
-                            diffbpq * diffbpq +
-                            diffcpq * diffcpq;
-
-                        RT distpr = diffapr * diffapr +
-                            diffbpr * diffbpr +
-                            diffcpr * diffcpr;
-
-                        return CGAL::is_positive(dq * dq *
-                                                 distpr - dr * dr * distpq);
+                        if (CGAL::is_positive(dp * dq)) {
+                            return CGAL::is_positive(diff);
+                        } else {
+                            return CGAL::is_negative(diff);
+                        }
                     }
 
                 private:

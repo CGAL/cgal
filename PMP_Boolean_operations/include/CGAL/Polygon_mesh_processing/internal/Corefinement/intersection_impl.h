@@ -29,6 +29,7 @@
 
 #ifdef CGAL_LINKED_WITH_TBB
 #include <tbb/concurrent_vector.h>
+#include <tbb/task_group.h>
 #endif
 
 #include <boost/dynamic_bitset.hpp>
@@ -345,7 +346,7 @@ class Intersection_of_triangle_meshes
 #ifdef CGAL_LINKED_WITH_TBB
       if constexpr(ConcurrencyTag::is_parallel)
       {
-        oneapi::tbb::task_group tg;
+        tbb::task_group tg;
         tg.run([&]{ helper_1.template build<ConcurrencyTag>(tm1_faces_intersecting_bb, tree1, tm1, vpm1); });
         helper_2.template build<ConcurrencyTag>(tm2_faces_intersecting_bb, tree2, tm2, vpm2);
         tg.wait();
@@ -389,14 +390,16 @@ class Intersection_of_triangle_meshes
                                          ? stm_edge_to_ltm_faces
                                          : ltm_edge_to_stm_faces;
     // Select the desire callbacks
-    using Callback = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
-                      TriangleMesh, VPM1, VPM2, Edge_to_faces, Coplanar_face_set, Node_visitor>;
-    Callback callback12(tm1, tm2, vpm1, vpm2, tm2_edge_to_tm1_faces, coplanar_faces, visitor);
-    Callback callback21(tm2, tm1, vpm2, vpm1, tm1_edge_to_tm2_faces, coplanar_faces, visitor);
+    using Callback12 = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
+                         TriangleMesh, VPM1, VPM2, Edge_to_faces, Coplanar_face_set, Node_visitor>;
+    using Callback21 = Collect_face_bbox_per_edge_bbox_with_coplanar_handling<
+                         TriangleMesh, VPM2, VPM1, Edge_to_faces, Coplanar_face_set, Node_visitor>;
+    Callback12 callback12(tm1, tm2, vpm1, vpm2, tm2_edge_to_tm1_faces, coplanar_faces, visitor);
+    Callback21 callback21(tm2, tm1, vpm2, vpm1, tm1_edge_to_tm2_faces, coplanar_faces, visitor);
 
     if (throw_on_self_intersection){
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_12(callback12, tm1_faces, tm2_faces);
-      Callback_with_self_intersection_report<TriangleMesh, Callback> callback_si_21(callback21, tm2_faces, tm1_faces);
+      Callback_with_self_intersection_report<TriangleMesh, Callback12> callback_si_12(callback12, tm1_faces, tm2_faces);
+      Callback_with_self_intersection_report<TriangleMesh, Callback21> callback_si_21(callback21, tm2_faces, tm1_faces);
       AABB_call(callback_si_12, callback_si_21);
       if (throw_on_self_intersection && (callback_si_21.self_intersections_found() || callback_si_12.self_intersections_found()))
             throw Self_intersection_exception();
@@ -867,7 +870,8 @@ class Intersection_of_triangle_meshes
                                               const VPM2& vpm2,
                                               const Non_manifold_feature_map<TriangleMesh>& nm_features_map_1,
                                               const Non_manifold_feature_map<TriangleMesh>& nm_features_map_2,
-                                              std::map<vertex_descriptor, Node_id>* vids1=nullptr)
+                                              std::map<vertex_descriptor, Node_id>* vids=nullptr,
+                                              bool vids_for_tm1=false)
   {
     CGAL_assertion( &tm1 < &tm2 || &tm1==&tm2 );
 
@@ -896,10 +900,11 @@ class Intersection_of_triangle_meshes
         halfedge_descriptor h2 = halfedge(f2,tm2);
         if (const_mesh_ptr == &tm1)
         {
+          auto va=source(h2, tm2), vb=target(h2, tm2), vc=target(next(h2, tm2), tm2);
           const typename boost::property_traits<VPM2>::reference
-            a = get(vpm2, source(h2, tm2)),
-            b = get(vpm2, target(h2, tm2)),
-            c = get(vpm2, target(next(h2, tm2), tm2));
+            a = get(vpm2, va),
+            b = get(vpm2, vb),
+            c = get(vpm2, vc);
 
           if (collinear(a, b, c))
           {
@@ -934,10 +939,15 @@ class Intersection_of_triangle_meshes
           switch(ipt.type_2){
           case ON_VERTEX:
           {
-            if (vids1!=nullptr)
+            if (vids!=nullptr)
             {
               if (is_new_node)
-                vids1->emplace(target(ipt.info_1, tm1), node_id);
+              {
+                if (vids_for_tm1)
+                  vids->emplace(target(ipt.info_1, tm1), node_id);
+                else
+                  vids->emplace(target(ipt.info_2, tm2), node_id);
+              }
             }
 
             handle_coplanar_case_VERTEX_VERTEX(ipt.info_1,ipt.info_2,tm1,tm2,nm_features_map_1,nm_features_map_2,node_id,is_new_node);
@@ -2040,9 +2050,9 @@ public:
     //first handle coplanar triangles
     std::map<vertex_descriptor, Node_id> vids1;
     if (&tm1<&tm2)
-      compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1);
+      compute_intersection_of_coplanar_faces(current_node, tm1, tm2, vpm1, vpm2, non_manifold_feature_map_1, non_manifold_feature_map_2, &vids1, true);
     else
-      compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, nullptr);
+      compute_intersection_of_coplanar_faces(current_node, tm2, tm1, vpm2, vpm1, non_manifold_feature_map_2, non_manifold_feature_map_1, &vids1, false);
 
     // look for border halfedges of common faces
     for (auto [h1, h2] : identical_patches)

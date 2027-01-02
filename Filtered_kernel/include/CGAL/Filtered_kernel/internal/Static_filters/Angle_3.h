@@ -16,6 +16,7 @@
 
 #include <CGAL/Bbox_3.h>
 #include <CGAL/Profile_counter.h>
+#include <CGAL/utils_classes.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/Static_filter_error.h>
 #include <CGAL/Filtered_kernel/internal/Static_filters/tools.h>
 #include <cmath>
@@ -72,28 +73,19 @@ public:
       double pqz = pz-qz;
       double rqz = rz-qz;
 
-      double maxpq = CGAL::abs(pqx);
-      double maxrq = CGAL::abs(rqx);
-      double apqy  = CGAL::abs(pqy);
-      double arqy  = CGAL::abs(rqy);
-      double apqz  = CGAL::abs(pqz);
-      double arqz  = CGAL::abs(rqz);
+      double maxpq = max_double(CGAL::abs(pqx), CGAL::abs(pqy), CGAL::abs(pqz));
+      double maxrq = max_double(CGAL::abs(rqx), CGAL::abs(rqy), CGAL::abs(rqz));
 
-      if(maxpq < apqy) maxpq = apqy;
-      if(maxrq < arqy) maxrq = arqy;
-      if(maxpq < apqz) maxpq = apqz;
-      if(maxrq < arqz) maxrq = arqz;
-
-      if(maxrq < maxpq) std::swap(maxrq, maxpq);
-      // then maxrq >= maxpq
+      double lo = min_double(maxpq, maxrq);
+      double hi = max_double(maxpq, maxrq);
 
       // Protect against underflow in the computation of eps.
-      if (maxpq < 1e-146) /* sqrt(min_double/eps) */ {
-        if (maxpq == 0)
+      if (lo < 1e-146) /* sqrt(DBL_MIN/eps) */ {
+        if (lo == 0)
           return RIGHT;
       }
       // Protect against overflow in the computation of scal.
-      else if (maxrq < 7e153) /* sqrt(max_double / 3) */ {
+      else if (hi < 7e153) /* sqrt(DBL_MAX / 3) */ {
         double scal = pqx * rqx + pqy * rqy + pqz * rqz;
 
         double eps = 1.6e-15 * maxpq * maxrq;
@@ -125,11 +117,11 @@ public:
               << err << std::endl;
     std::cerr << "\n"
               << "Now for underflow/overflows...\n"
-              << "       min_double/eps  = "
+              << "       DBL_MIN/eps  = "
               << (std::numeric_limits<double>::min)() / err << std::endl
-              << "  sqrt(min_double/eps) = "
+              << "  sqrt(DBL_MIN/eps) = "
               << CGAL::sqrt((std::numeric_limits<double>::min)() / err) << std::endl
-              << "    sqrt(max_double/3) = "
+              << "    sqrt(DBL_MAX/3) = "
               << CGAL::sqrt((std::numeric_limits<double>::max)() / 3) << std::endl;
     return err;
   }
