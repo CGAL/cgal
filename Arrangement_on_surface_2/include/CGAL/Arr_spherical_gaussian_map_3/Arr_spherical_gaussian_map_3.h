@@ -29,6 +29,7 @@
 #include <vector>
 #include <list>
 #include <iostream>
+#include <utility>
 
 #include <CGAL/Arrangement_on_surface_2.h>
 #include <CGAL/intersections.h>
@@ -355,8 +356,14 @@ public:
     Arr_spherical_topology_traits_2<Traits, T_Dcel<Traits> > >
                                                             Base;
 
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = typename Base::Shared_geometry_traits;
+
   /*! Parameter-less Constructor */
   Arr_spherical_gaussian_map_3() { }
+
+  /*! constructs given a shared traits object. The Gaussian map (co-)owns the traits. */
+  explicit Arr_spherical_gaussian_map_3(Shared_geometry_traits tr) : Base(std::move(tr)) {}
 
   /*! Copy Constructor */
   Arr_spherical_gaussian_map_3

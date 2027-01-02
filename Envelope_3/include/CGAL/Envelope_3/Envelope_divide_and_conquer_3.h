@@ -22,9 +22,11 @@
 
 #include <iostream>
 #include <list>
+#include <memory>
 #include <set>
 #include <vector>
 #include <map>
+#include <utility>
 #include <time.h>
 
 #include <CGAL/enum.h>
@@ -91,6 +93,7 @@ template <typename EnvelopeTraits_3,
 class Envelope_divide_and_conquer_3 {
 public:
   using Traits = EnvelopeTraits_3;
+  using Shared_geometry_traits = std::shared_ptr<const Traits>;
   using Surface_3 = typename Traits::Surface_3;
   using Xy_monotone_surface_3 = typename Traits::Xy_monotone_surface_3;
 
@@ -123,38 +126,21 @@ protected:
 #endif
 
 public:
-  // c'tor
-  Envelope_divide_and_conquer_3(Envelope_type type = ENVELOPE_LOWER) {
-    // Allocate the traits.
-    m_geom_traits = new Traits;
-    m_own_traits = true;
+  /*! constructs default. */
+  Envelope_divide_and_conquer_3(Envelope_type type = ENVELOPE_LOWER) :
+    Envelope_divide_and_conquer_3(std::make_shared<Traits>(), type)
+  {}
 
-    // Allocate the Envelope resolver with our traits
-    m_resolver = new Envelope_resolver(m_geom_traits, type);
-
-    m_is_lower = ((type == ENVELOPE_LOWER) ? true : false);
-  }
-
-  Envelope_divide_and_conquer_3(const Traits* geom_traits,
-                                Envelope_type type = ENVELOPE_LOWER) {
-    // Set the traits.
-    m_geom_traits = geom_traits;
-    m_own_traits = false;
-
-    // Allocate the Envelope resolver with our traits
-    m_resolver = new Envelope_resolver(m_geom_traits, type);
-
-    m_is_lower = ((type == ENVELOPE_LOWER) ? true : false);
-  }
+  /*! constructs given a shared traits object. */
+  explicit Envelope_divide_and_conquer_3(Shared_geometry_traits geom_traits,
+                                         Envelope_type type = ENVELOPE_LOWER) :
+    m_geom_traits(std::move(geom_traits)),
+    m_resolver(std::make_unique<Envelope_resolver>(m_geom_traits, type)),
+    m_is_lower(type == ENVELOPE_LOWER)
+  {}
 
   // virtual destructor.
-  virtual ~Envelope_divide_and_conquer_3() {
-    // Free the traits object, if necessary.
-    if (m_own_traits) delete m_geom_traits;
-
-    // Free the resolver
-    delete m_resolver;
-  }
+  virtual ~Envelope_divide_and_conquer_3() = default;
 
   // compute the envelope of surfaces in 3D, using the default arbitrary
   // divider
@@ -212,7 +198,7 @@ public:
   }
 
   /*! Access the traits object. */
-  const Traits* get_traits() const { return m_geom_traits; }
+  const Traits* get_traits() const { return m_geom_traits.get(); }
 
   void reset() { m_resolver->reset(); }
 
@@ -1574,9 +1560,8 @@ protected:
 #endif
 
 protected:
-  Envelope_resolver* m_resolver;
-  const Traits* m_geom_traits;
-  bool m_own_traits;
+  Shared_geometry_traits m_geom_traits;  // must be declared before m_resolver
+  std::unique_ptr<Envelope_resolver> m_resolver;
   bool m_is_lower;
 };
 
