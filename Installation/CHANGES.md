@@ -47,7 +47,17 @@ Release date: June 2027
   `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
   `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
   `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
-  
+
+### [Polygon Mesh Processing](https://doc.cgal.org/6.3/Manual/packages.html#PkgPolygonMeshProcessing)
+- The function `CGAL::Polygon_mesh_processing::barycentric_coordinates()`
+  now accepts degenerate (collinear) triangles
+- Added the functions `CGAL::Polygon_mesh_processing::is_on_vertex()`
+  and `CGAL::Polygon_mesh_processing::is_on_halfedge()`
+  taking a location (or only barycentric coordinates), and an overload of `CGAL::Polygon_mesh_processing::is_in_face()`
+  taking only barycentric coordinates.
+- The overload of `CGAL::Polygon_mesh_processing::is_in_face()` taking barycentric coordinates
+  and a mesh has been deprecated.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
