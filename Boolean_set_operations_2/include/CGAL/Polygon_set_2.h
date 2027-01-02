@@ -23,6 +23,7 @@
 #include <CGAL/Gps_segment_traits_2.h>
 #include <CGAL/Boolean_set_operations_2/Gps_default_dcel.h>
 
+#include <utility>
 #include <vector>
 
 namespace CGAL {
@@ -47,6 +48,9 @@ public:
   typedef  typename Base::Arrangement_2                   Arrangement_2;
   typedef  typename Base::Size                            Size;
 
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = typename Base::Shared_geometry_traits;
+
   /*! Default constructor. */
   Polygon_set_2 () :
     Base()
@@ -56,6 +60,9 @@ public:
   Polygon_set_2 (const Base& base) :
     Base (base)
   {}
+
+  /*! Constructor with a shared traits object; the set (co-)owns the traits. */
+  explicit Polygon_set_2(Shared_geometry_traits tr) : Base(std::move(tr)) {}
 
   /*! Constructor with traits object. */
   Polygon_set_2 (const Traits_2& tr) :

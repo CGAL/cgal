@@ -22,6 +22,8 @@
  * The header file for the Arrangement_2<Traits,Dcel> class.
  */
 
+#include <utility>
+
 #include <CGAL/Arr_tags.h>
 #include <CGAL/Arrangement_on_surface_2.h>
 #include <CGAL/Arrangement_2/Arr_default_planar_topology.h>
@@ -63,6 +65,9 @@ public:
   typedef typename Base::X_monotone_curve_2               X_monotone_curve_2;
 
   typedef typename Default_topology::Traits               Topology_traits;
+
+  /*! a shared pointer to the (immutable) geometry traits. */
+  using Shared_geometry_traits = typename Base::Shared_geometry_traits;
 
   // Type definitions.
   typedef typename Base::Vertex                   Vertex;
@@ -132,7 +137,10 @@ public:
     Base (base)
   {}
 
-  /*! constructs given a traits object. */
+  /*! constructs given a shared traits object. The arrangement (co-)owns the traits. */
+  explicit Arrangement_2(Shared_geometry_traits tr) : Base(std::move(tr)) {}
+
+  /*! constructs given a traits object (owned by the caller). */
   Arrangement_2 (const Traits_2 *tr) :
     Base (tr)
   {}
