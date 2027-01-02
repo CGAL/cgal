@@ -913,10 +913,14 @@ output_to_medit(std::ostream& os,
  * \cgalNamedParamsEnd
  * \see \ref IOStreamMedit
  */
-template<typename T3, typename NamedParameters = parameters::Default_named_parameters>
+template<typename T3, typename CGAL_NP_TEMPLATE_PARAMETERS>
 void write_MEDIT(std::ostream& os,
                  const T3& t3,
-                 const NamedParameters& np = parameters::default_values())
+                 const CGAL_NP_CLASS& np = parameters::default_values()
+#ifndef DOXYGEN_RUNNING
+                 , std::enable_if_t<!internal::is_Range<T3>::value>* = nullptr
+#endif
+                 )
 {
   CGAL::Mesh_complex_3_in_triangulation_3<T3, int, int> c3t3;
   c3t3.triangulation() = t3;
@@ -993,10 +997,10 @@ void write_MEDIT(std::ostream& os,
 template<typename T3,
          typename CornerIndex,
          typename CurveIndex,
-         typename NamedParameters = parameters::Default_named_parameters>
+         typename CGAL_NP_TEMPLATE_PARAMETERS>
 void write_MEDIT(std::ostream& os,
                  const CGAL::Mesh_complex_3_in_triangulation_3<T3, CornerIndex, CurveIndex>& c3t3,
-                 const NamedParameters& np = parameters::default_values())
+                 const CGAL_NP_CLASS& np = parameters::default_values())
 {
   using parameters::get_parameter;
   using parameters::choose_parameter;
@@ -1056,7 +1060,11 @@ void write_MEDIT(std::ostream& os,
 template<typename T3, typename CGAL_NP_TEMPLATE_PARAMETERS>
 bool read_MEDIT(std::istream& in,
                 T3& t3,
-                const CGAL_NP_CLASS& np = parameters::default_values())
+                const CGAL_NP_CLASS& np = parameters::default_values()
+#ifndef DOXYGEN_RUNNING
+                , std::enable_if_t<!internal::is_Range<T3>::value>* = nullptr
+#endif
+                )
 {
   using parameters::choose_parameter;
   using parameters::get_parameter;
