@@ -540,7 +540,7 @@ is_intersection_valid_impl(const Point_2& ip,
 
 /*! Implementation for all the rest.
  * It would be better to split into the various cases, which is the cartesian
- * product of (contructed, closed, open) X (contructed, closed, open)
+ * product of (constructed, closed, open) X (constructed, closed, open)
  */
 template <typename Arrangement, typename ZoneVisitor>
 bool Arrangement_zone_2<Arrangement, ZoneVisitor>::
