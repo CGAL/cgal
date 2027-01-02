@@ -57,10 +57,10 @@ namespace IO
  */
 template <typename Traits,
           typename Tr,
-          typename NamedParameters = parameters::Default_named_parameters>
+          typename CGAL_NP_TEMPLATE_PARAMETERS>
 void write_MEDIT(std::ostream& os,
                  const Conforming_constrained_Delaunay_triangulation_3<Traits, Tr>& ccdt,
-                 const NamedParameters& np = parameters::default_values())
+                 const CGAL_NP_CLASS& np = parameters::default_values())
 {
   const auto& tr = ccdt.triangulation();
 

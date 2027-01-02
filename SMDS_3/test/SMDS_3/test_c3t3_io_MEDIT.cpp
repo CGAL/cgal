@@ -2,6 +2,7 @@
 
 #include <CGAL/Tetrahedral_remeshing/Remeshing_triangulation_3.h>
 #include <CGAL/IO/File_medit.h>
+#include <CGAL/IO/MEDIT.h>
 #include <CGAL/Iso_cuboid_3.h>
 
 #include <CGAL/Mesh_polyhedron_3.h>
@@ -13,9 +14,12 @@
 
 #include <CGAL/tags.h>
 
+#include <array>
+#include <functional>
 #include <string>
 #include <iostream>
 #include <fstream>
+#include <vector>
 
 int test_MEDIT_with_features()
 {
@@ -104,6 +108,55 @@ int test_MEDIT_negative_cells()
   return EXIT_SUCCESS;
 }
 
+int test_MEDIT_soup()
+{
+  using K = CGAL::Exact_predicates_inexact_constructions_kernel;
+  using Point_3 = K::Point_3;
+  using Tr = CGAL::Tetrahedral_remeshing::Remeshing_triangulation_3<K>;
+  using C3t3 = CGAL::Mesh_complex_3_in_triangulation_3<Tr>;
+
+  const std::vector<Point_3> points = { Point_3(0,0,0), Point_3(1,0,0), Point_3(0,1,0),
+                                        Point_3(0,0,1), Point_3(0,0,-1) };
+  const std::vector<std::array<int, 4> > tets = { {0,1,2,3}, {0,2,1,4} };
+
+  std::ofstream os("points_out.mesh");
+  CGAL::IO::write_MEDIT(os, points);
+  os.close();
+
+  std::ofstream os2("soup_out.mesh");
+  CGAL::IO::write_MEDIT(os2, points, CGAL::parameters::tetrahedra(std::cref(tets)));
+  os2.close();
+
+  std::vector<Point_3> points_in;
+  std::ifstream is("soup_out.mesh");
+  CGAL::IO::read_MEDIT(is, points_in);
+  is.close();
+  assert(points_in == points);
+
+  points_in.clear();
+  std::vector<std::array<int, 4> > tets_in;
+  std::ifstream is2("soup_out.mesh");
+  CGAL::IO::read_MEDIT(is2, points_in, CGAL::parameters::tetrahedra(std::ref(tets_in)));
+  is2.close();
+  assert(points_in == points);
+  assert(tets_in == tets);
+
+  Tr tr;
+  std::ifstream is3("soup_out.mesh");
+  CGAL::IO::read_MEDIT(is3, tr);
+  is3.close();
+  assert(tr.is_valid());
+  assert(tr.number_of_finite_cells() == tets.size());
+
+  C3t3 c3t3;
+  std::ifstream is4("soup_out.mesh");
+  CGAL::IO::read_MEDIT(is4, c3t3);
+  is4.close();
+  assert(c3t3.number_of_cells_in_complex() == tets.size());
+
+  return EXIT_SUCCESS;
+}
+
 int test()
 {
   using K = CGAL::Exact_predicates_inexact_constructions_kernel;
@@ -164,6 +217,9 @@ int main()
     return EXIT_FAILURE;
 
   if(test_MEDIT_negative_cells() != EXIT_SUCCESS)
+    return EXIT_FAILURE;
+
+  if(test_MEDIT_soup() != EXIT_SUCCESS)
     return EXIT_FAILURE;
 
   return test();
