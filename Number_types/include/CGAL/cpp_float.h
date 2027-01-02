@@ -36,18 +36,6 @@ namespace internal {
     return __builtin_ctzll (x);
 #endif
   }
-  inline int high_bit (boost::uint64_t x) {
-#if defined(_MSC_VER)
-    unsigned long ret;
-    _BitScanReverse64(&ret, x);
-    return (int)ret;
-#elif defined(__xlC__)
-    // Macro supposedly not defined on z/OS.
-    return 63 - __cntlz8 (x);
-#else
-    return 63 - __builtin_clzll (x);
-#endif
-  }
 
 } // namespace internal
 
@@ -169,10 +157,8 @@ public:
 
     m >>= shifted;
 
-    int nbits = internal::high_bit(m);
-    // std::cout << "nbits = " << nbits << std::endl;
-
-    exp = idexp - nbits;
+    // d == +/- m * 2^(idexp - 52) before the shift, for normal and denormal numbers
+    exp = idexp - 52 + shifted;
     man = m;
     if(u.s.sig){
       man.backend().negate();
