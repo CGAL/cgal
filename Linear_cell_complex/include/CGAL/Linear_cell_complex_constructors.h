@@ -334,7 +334,9 @@ import_from_plane_graph(LCC& alcc, const char* filename)
     return load_off(alcc, input);
   }
 
-  /** Export the alcc in off file format. If dimension>2, export all faces but only once.
+  /** Export the alcc in off file format. If dimension>2, all faces are exported, and
+   *  faces shared by two volumes are exported twice, once for each volume. The number
+   *  of faces in the header counts both copies.
    *  @pre all faces are closed (i.e. form by closed cycles of edges)
    */
   template < class LCC >
@@ -357,7 +359,7 @@ import_from_plane_graph(LCC& alcc, const char* filename)
     writer.write_header(out,
                         alcc.number_of_vertex_attributes(),
                         alcc.number_of_halfedges(),
-                        alcc.template one_dart_per_cell<2>().size());
+                        alcc.template one_dart_per_cell<2,2>().size());
 
     typedef typename LCC::Vertex_attribute_range::const_iterator VCI;
     VCI vit, vend = alcc.vertex_attributes().end();
