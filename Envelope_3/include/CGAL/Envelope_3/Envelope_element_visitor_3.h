@@ -20,7 +20,9 @@
 #include <vector>
 #include <algorithm>
 #include <iostream>
+#include <memory>
 #include <deque>
+#include <utility>
 
 #include <CGAL/Object.h>
 #include <CGAL/enum.h>
@@ -46,6 +48,7 @@ template <typename EnvelopeTraits_3, typename MinimizationDiagram_2>
 class Envelope_element_visitor_3 {
 public:
   using Traits = EnvelopeTraits_3;
+  using Shared_geometry_traits = std::shared_ptr<const Traits>;
   using Minimization_diagram_2 = MinimizationDiagram_2;
 
 private:
@@ -141,23 +144,19 @@ protected:
   };
 
 public:
-  // c'tor
-  Envelope_element_visitor_3(Envelope_type t = ENVELOPE_LOWER) {
-    // Allocate the traits.
-    m_traits = new Traits;
-    own_traits = true;
-    type  = t;
-  }
+  /*! constructs default. */
+  Envelope_element_visitor_3(Envelope_type t = ENVELOPE_LOWER) :
+    Envelope_element_visitor_3(std::make_shared<Traits>(), t)
+  {}
 
-  Envelope_element_visitor_3(const Traits* tr, Envelope_type t = ENVELOPE_LOWER) {
-    // Set the traits.
-    m_traits = tr;
-    own_traits = false;
-    type  = t;
-  }
+  /*! constructs given a shared traits object. */
+  explicit Envelope_element_visitor_3(Shared_geometry_traits tr, Envelope_type t = ENVELOPE_LOWER) :
+    m_traits(std::move(tr)),
+    type(t)
+  {}
 
   // virtual destructor.
-  virtual ~Envelope_element_visitor_3() { if (own_traits) delete m_traits; }
+  virtual ~Envelope_element_visitor_3() = default;
 
   // get a face with 2 surfaces defined over it, and compute the arrangement
   // of the/ envelope of these surfaces over the face
@@ -653,7 +652,7 @@ public:
   }
 
   /*! Access the traits object (const version). */
-  const Traits* traits() const { return (m_traits); }
+  const Traits* traits() const { return m_traits.get(); }
 
 protected:
 
@@ -2715,10 +2714,7 @@ protected:
   };
 
   //! The geometry traits object.
-  const Traits* m_traits;
-
-  //! Indicates whether the geometry traits object should be freed up.
-  bool own_traits;
+  Shared_geometry_traits m_traits;
 
   //! The type of envelope (ENVELOPE_LOWER or ENVELOPE_UPPER).
   Envelope_type type;
