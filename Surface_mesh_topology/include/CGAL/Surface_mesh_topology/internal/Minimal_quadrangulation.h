@@ -692,10 +692,10 @@ protected:
       if (!is_contracted(path[i]))
       {
         res.push_back(get_first_dart_of_the_path
-                      (path[i], path.get_ith_flip(i)), true);
+                      (path[i], path.get_ith_flip(i)), false);
         if (!edge_path_has_only_one_dart(path[i]))
         { res.push_back(get_second_dart_of_the_path
-                        (path[i], path.get_ith_flip(i)), true); }
+                        (path[i], path.get_ith_flip(i)), false); }
       }
     }
     res.update_is_closed();
