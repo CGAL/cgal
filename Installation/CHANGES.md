@@ -47,7 +47,14 @@ Release date: June 2027
   `Construct_iso_rectangle_2`, `Cartesian_const_iterator_2`, `Construct_cartesian_const_iterator_2`, and
   `To_double`. The traits class no longer defines `Vector_2`, `Line_2`, `Direction_2`, and
   `Aff_transformation_2`. The number type `FT` of the concept must now be a model of `RealEmbeddable`.
-  
+
+### [2D Straight Skeleton and Polygon Offsetting](https://doc.cgal.org/6.4/Manual/packages.html#PkgStraightSkeleton2)
+
+- Added the member function `enter_weighted_contour()` to the class [`CGAL::Straight_skeleton_builder_2`](https://doc.cgal.org/6.4/Straight_skeleton_2/classCGAL_1_1Straight__skeleton__builder__2.html),
+  which enters a contour along with the weights of its edges, and checks that these weights are valid.
+- The member function `enter_contour_weights()` of the class [`CGAL::Straight_skeleton_builder_2`](https://doc.cgal.org/6.4/Straight_skeleton_2/classCGAL_1_1Straight__skeleton__builder__2.html)
+  has been deprecated. The function `enter_weighted_contour()` should be used instead.
+
 ## [Release 6.3](https://github.com/CGAL/cgal/releases/tag/v6.3)
 
 Release date: December 2026
